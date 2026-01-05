@@ -1,0 +1,5 @@
+{
+  "name": "The Baldifier",
+  "description": "Upload a photo and make the person bald using Gemini Nano Banana (Flash Image).",
+  "requestFramePermissions": []
+}
