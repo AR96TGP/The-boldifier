@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Atlas Forge</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Barlow+Condensed:wght@500;600&family=Cinzel:wght@500;600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Exo+2:ital,wght@0,500;0,600;0,700;1,500&family=Special+Elite&display=swap">
+<style>
+/* Layout: the map is the whole screen; chrome floats on it as brass-and-ink glass panels, controls gathered at the thumb end. */
+:root {
+  --ink: #0f1318;
+  --glass: rgba(16, 20, 26, 0.80);
+  --glass-strong: rgba(14, 18, 23, 0.94);
+  --line: rgba(222, 196, 140, 0.22);
+  --text: #eee8dc;
+  --muted: #a9a294;
+  --brass: #d8b46a;
+  --brass-deep: #9c7a36;
+  --font-ui: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-display: "Cinzel", Georgia, serif;
+  --r: 14px;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--ink); color: var(--text);
+  font: 15px/1.4 var(--font-ui);
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+#map { position: fixed; inset: 0; touch-action: none; display: block; cursor: grab; }
+#map:active { cursor: grabbing; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.panel { background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 28px rgba(0,0,0,0.35); }
+
+/* top cartouche */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none;
+  display: flex; gap: 10px; align-items: flex-start; justify-content: space-between;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+.cartouche { pointer-events: auto; padding: 9px 14px 10px; min-width: 0; max-width: min(520px, 100%); }
+.eyebrow { margin: 0; font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.18em; text-transform: uppercase; color: var(--brass); }
+#world-name { margin: 5px 0 6px; font-size: 19px; line-height: 1.15; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+#seed-chip {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: rgba(255,255,255,0.04);
+  border-radius: 999px; padding: 3px 10px; font: 500 12px/1.4 var(--font-cond); letter-spacing: 0.06em; color: var(--muted); cursor: pointer;
+}
+#seed-chip::before { content: "SEED"; color: var(--brass); font-weight: 600; }
+.icon-btn {
+  pointer-events: auto; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--glass);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.icon-btn svg { width: 21px; height: 21px; stroke: var(--text); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn[aria-expanded="true"] { border-color: var(--brass); }
+
+#layers {
+  position: fixed; z-index: 6; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 62px);
+  padding: 8px; width: 200px; display: grid; gap: 2px;
+}
+#layers label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 9px; cursor: pointer; font-weight: 500; }
+#layers label:hover { background: rgba(255,255,255,0.05); }
+#layers input { appearance: none; -webkit-appearance: none; width: 36px; height: 21px; border-radius: 999px; background: #3a3f46; position: relative; cursor: pointer; transition: background .2s; flex: none; margin: 0; }
+#layers input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%; background: #d9d4c8; transition: transform .2s; }
+#layers input:checked { background: var(--brass-deep); }
+#layers input:checked::after { transform: translateX(15px); background: #fff3d6; }
+
+.zoom {
+  position: fixed; z-index: 4; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-60%);
+  display: grid; gap: 8px;
+}
+#tiles-status {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 96px);
+  font: 600 11px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+  padding: 7px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); pointer-events: none;
+}
+#tiles-status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--brass); margin-right: 8px; vertical-align: 1px; animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+/* bottom: info sheet + dock */
+.bottom {
+  position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; pointer-events: none;
+  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
+}
+.bottom > * { pointer-events: auto; width: 100%; max-width: 560px; }
+#info { position: relative; padding: 14px 16px 15px; background: var(--glass-strong); transform: translateY(16px); opacity: 0; transition: transform .25s ease, opacity .25s ease; max-height: 46vh; overflow: auto; user-select: text; -webkit-user-select: text; }
+#info.open { transform: none; opacity: 1; }
+#info-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; background: rgba(255,255,255,0.06); border-radius: 50%; cursor: pointer; font-size: 20px; line-height: 1; color: var(--muted); }
+.info-head h2 { margin: 4px 40px 0 0; font: 600 23px/1.15 var(--font-display); text-wrap: balance; }
+.desc { margin: 8px 0 0; color: var(--text); max-width: 60ch; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 12px 0 0; }
+.facts div { min-width: 0; }
+.facts dt { font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+.facts dd { margin: 4px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.known { margin: 12px 0 0; color: var(--muted); }
+.known span { font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); margin-right: 6px; }
+
+#dock { padding: 10px; display: grid; gap: 10px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px; scroll-snap-type: x proximity; }
+.chips::-webkit-scrollbar { display: none; }
+.style-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; scroll-snap-align: start;
+  padding: 8px 13px 8px 9px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,0.04);
+  font: 600 14px/1 var(--font-ui); cursor: pointer; color: var(--text); transition: background .15s, border-color .15s;
+}
+.style-chip .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); flex: none; }
+.style-chip[aria-pressed="true"] { background: #f1e3c0; color: #1d1609; border-color: #f1e3c0; }
+.actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.btn {
+  height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); cursor: pointer; font-weight: 600;
+}
+.btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn.primary { background: linear-gradient(180deg, #e3c27d, #c79a48); color: #1b1307; border-color: #e7c886; font-size: 16px; letter-spacing: 0.01em; }
+.btn.primary:active { transform: translateY(1px); }
+.btn .lbl { display: inline; }
+@media (max-width: 380px) { .btn:not(.primary) .lbl { display: none; } .btn:not(.primary) { width: 48px; padding: 0; } }
+
+#loading {
+  position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10, 12, 16, 0.55);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+#loading .box { display: grid; justify-items: center; gap: 14px; padding: 22px 26px; }
+.compass { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--brass); position: relative; }
+.compass::before { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 8px; margin-left: -4px; background: linear-gradient(180deg, #e04b3a 0 50%, #e9e1cf 50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation: spin 1.6s cubic-bezier(.5,.1,.3,1) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading p { margin: 0; font: 600 13px/1 var(--font-cond); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+
+.modal { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(6, 8, 11, 0.6); padding: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.modal .panel { background: var(--glass-strong); padding: 18px; width: 100%; max-width: 440px; display: grid; gap: 12px; user-select: text; -webkit-user-select: text; }
+.modal h3 { margin: 0; font: 600 20px/1.2 var(--font-display); }
+.modal p { margin: 0; color: var(--muted); }
+.field { display: grid; gap: 6px; }
+.field span { font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+.field input { height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--text); padding: 0 12px; font: 500 16px var(--font-ui); min-width: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+#export-img { width: 100%; border-radius: 10px; border: 1px solid var(--line); max-height: 55vh; object-fit: contain; background: #000; -webkit-touch-callout: default; user-select: auto; }
+#export-dl { text-decoration: none; color: var(--text); }
+
+#toast { position: fixed; z-index: 10; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translate(-50%, -10px); opacity: 0; transition: .25s; padding: 10px 16px; border-radius: 999px; background: #f1e3c0; color: #1d1609; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: calc(100% - 32px); text-align: center; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (pointer: coarse) {
+  .zoom { top: calc(env(safe-area-inset-top, 0px) + 62px); transform: none; }
+  #zoom-in, #zoom-out { display: none; }
+}
+@media (min-width: 900px) {
+  .bottom { align-items: flex-start; padding-left: 16px; }
+  .bottom > * { max-width: 460px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="map" aria-label="Interactive map. Drag to move, pinch or scroll to zoom, tap a place for details."></canvas>
+
+<header class="topbar">
+  <div class="cartouche panel">
+    <p class="eyebrow">Atlas Forge</p>
+    <h1 id="world-name">Forging a world…</h1>
+    <button id="seed-chip" type="button" aria-label="Seed and share options"></button>
+  </div>
+  <button id="layers-btn" class="icon-btn" type="button" aria-label="Map layers" aria-expanded="false" aria-controls="layers">
+    <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 4.5 9-4.5" opacity=".55"/></svg>
+  </button>
+</header>
+
+<div id="layers" class="panel" hidden>
+  <label>Place names <input id="layer-labels" type="checkbox" data-layer="labels" checked></label>
+  <label>Towns &amp; landmarks <input id="layer-icons" type="checkbox" data-layer="icons" checked></label>
+  <label>Roads <input id="layer-roads" type="checkbox" data-layer="roads" checked></label>
+  <label>Borders <input id="layer-borders" type="checkbox" data-layer="borders" checked></label>
+  <label>Rivers <input id="layer-rivers" type="checkbox" data-layer="rivers" checked></label>
+</div>
+
+<div class="zoom">
+  <button id="zoom-in" class="icon-btn" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zoom-out" class="icon-btn" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="zoom-fit" class="icon-btn" type="button" aria-label="Show whole map"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+
+<div id="tiles-status" hidden>Painting detail</div>
+
+<div class="bottom">
+  <section id="info" class="panel" hidden aria-live="polite">
+    <button id="info-close" type="button" aria-label="Close details">×</button>
+    <div id="info-body"></div>
+  </section>
+  <footer id="dock" class="panel">
+    <div id="styles" class="chips" role="group" aria-label="Map style"></div>
+    <div class="actions">
+      <button id="generate" class="btn primary" type="button">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>
+        New map
+      </button>
+      <button id="share" class="btn" type="button" aria-label="Copy share link"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lbl">Share</span></button>
+      <button id="save" class="btn" type="button" aria-label="Save map image"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span class="lbl">Image</span></button>
+    </div>
+  </footer>
+</div>
+
+<div id="loading"><div class="box"><div class="compass" aria-hidden="true"></div><p>Forging world</p></div></div>
+
+<div id="seed-sheet" class="modal" hidden>
+  <form id="seed-form" class="panel">
+    <h3>Seed</h3>
+    <p>The same style and seed always make the same map. Type a seed, or paste a map code like <b>fantasy-amber-1234</b>.</p>
+    <label class="field"><span>Seed</span><input id="seed-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+    <label class="field"><span>Share link</span><input id="share-url" type="text" readonly></label>
+    <div class="row">
+      <button id="seed-close" class="btn" type="button">Close</button>
+      <button class="btn primary" type="submit">Build this seed</button>
+    </div>
+  </form>
+</div>
+
+<div id="export" class="modal" hidden>
+  <div class="panel">
+    <h3>Map image</h3>
+    <img id="export-img" alt="Snapshot of the current map view">
+    <p>Press and hold the image to save it to your photos.</p>
+    <div class="row">
+      <a id="export-dl" class="btn" href="#" hidden>Download PNG</a>
+      <button id="export-close" class="btn primary" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="core.js"></script>
+<script src="styles.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
