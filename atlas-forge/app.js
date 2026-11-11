@@ -40,11 +40,11 @@
 
   function initWorkers() {
     const w = state.world;
-    const msg = { type: 'init', P: w.P, pal: STYLES[w.styleKey].pal, setl: w.settlements.map((s) => ({ x: s.x, y: s.y, r: s.r, a: s.a })), worldId: state.worldId };
+    const msg = { type: 'init', P: w.P, clim: w.clim, pal: STYLES[w.styleKey].pal, setl: w.settlements.map((s) => ({ x: s.x, y: s.y, r: s.r, a: s.a })), worldId: state.worldId };
     for (const wk of workers) { wk.postMessage(msg); wk.busy = null; }
     inflight.clear();
     cache.clear();
-    mainT = makeTerrain(w.P);
+    mainT = makeTerrain(w.P, w.clim);
   }
 
   function onTile(wk, d) {
@@ -144,7 +144,9 @@
     for (const l of w.borders) { borders.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) borders.lineTo(l[i][0], l[i][1]); }
     const roads = [new Path2D(), new Path2D(), new Path2D()];
     for (const r of w.roads) { const p = roads[r.cls]; p.moveTo(r.pts[0][0], r.pts[0][1]); for (let i = 1; i < r.pts.length; i++) p.lineTo(r.pts[i][0], r.pts[i][1]); }
-    return { rivers, lakes, borders, roads };
+    const zones = new Path2D();
+    for (const z of w.history.zones) for (const l of z.polys) { zones.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) zones.lineTo(l[i][0], l[i][1]); zones.closePath(); }
+    return { rivers, lakes, borders, roads, zones, hasZones: w.history.zones.length > 0 };
   }
 
   // ---------------------------------------------------------------- drawing
@@ -231,6 +233,21 @@
     ctx.stroke(P.lakes);
     ctx.globalAlpha = 1;
 
+    if (state.layers.borders && P.hasZones) {
+      // disputed land: hatched in the border colour
+      ctx.save();
+      ctx.clip(P.zones, 'evenodd');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = ui.border; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      const off = ((v.cx + v.cy) * s) % 9;
+      for (let d = -vh - off; d < vw + 9; d += 9) { ctx.moveTo(d, 0); ctx.lineTo(d + vh, vh); }
+      ctx.stroke();
+      ctx.restore();
+      ctx.setTransform(k, 0, 0, k, dpr * (vw / 2 - v.cx * s), dpr * (vh / 2 - v.cy * s));
+      ctx.strokeStyle = ui.border; ctx.lineWidth = 1 / s; ctx.globalAlpha = 0.7; ctx.setLineDash([2 / s, 3 / s]);
+      ctx.stroke(P.zones); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
     if (state.layers.borders) {
       ctx.strokeStyle = ui.borderBand; ctx.lineWidth = Math.max(5, Math.min(9, 3 + Z)) / s;
       ctx.stroke(P.borders);
@@ -372,6 +389,7 @@
         else if (l.type === 'sea') { size = clamp(12 + Math.log2(Math.max(1, Z)) * 2, 11, 19) * l.size; font = ui.labelFont; col = ui.water; halo = ui.waterHalo; sp = size * 0.18; italic = true; hw = 2.5; }
         else if (l.type === 'lake') { size = 10.5; font = ui.labelFont; col = ui.water; halo = ui.waterHalo; italic = true; sp = 0.5; hw = 2.5; }
         else if (l.type === 'range') { size = clamp(10 + Math.log2(Math.max(1, Z)) * 1.5, 10, 15) * l.size; font = ui.labelFont; col = ui.mountain; halo = ui.icon === 'modern' ? 'rgba(60,40,20,0.6)' : ui.halo; sp = size * 0.35; upper = true; hw = 2.5; }
+        else if (l.type === 'disputed') { size = 10.5; font = regionF; col = ui.region; halo = ui.regionHalo; sp = 2.2; upper = true; italic = true; hw = 2.5; }
         else { size = clamp(10 + Math.log2(Math.max(1, Z)), 10, 14) * l.size; font = ui.labelFont; col = l.type === 'forest' ? (ui.icon === 'modern' ? '#e8f2d8' : ui.label) : ui.label; halo = l.type === 'forest' && ui.icon === 'modern' ? 'rgba(20,50,20,0.6)' : ui.halo; italic = true; sp = size * 0.15; hw = 2.5; }
         const text = upper ? l.text.toUpperCase() : l.text;
         ctx.font = `${italic ? 'italic ' : ''}${l.type === 'region' ? 600 : 500} ${size.toFixed(1)}px ${font}, serif`;
@@ -411,7 +429,10 @@
       }
       if (!chosen && (tier >= 2 || overlaps(ibox, placed))) continue;
       placed.push(ibox);
-      if (state.layers.icons) drawIcon(ui.icon, it.x, it.y, tier, ui, r);
+      if (state.layers.icons) {
+        drawIcon(ui.icon, it.x, it.y, tier, ui, r);
+        if (r.oldCapital) { ctx.save(); ctx.setLineDash([2.5, 2.5]); ctx.lineWidth = 1.3; ctx.strokeStyle = ui.label; ctx.beginPath(); ctx.arc(it.x, it.y, iconR + 4, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+      }
       hitItems.push({ x: it.x, y: it.y, ref: r, kind: it.kind });
       if (chosen) {
         placed.push(chosen.b);
@@ -436,6 +457,27 @@
         ctx.strokeStyle = ui.icon === 'modern' || ui.icon === 'hex' || ui.icon === 'waste' ? 'rgba(0,0,0,0.6)' : 'rgba(245,232,200,0.8)';
         ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(x, y - 5.5); ctx.lineTo(x + 5, y + 3.5); ctx.lineTo(x - 5, y + 3.5); ctx.closePath(); ctx.stroke(); ctx.fill();
+      } else if (ref.icon === 'ruin' || ref.icon === 'battle') {
+        const dark = ui.icon === 'modern' || ui.icon === 'hex' || ui.icon === 'waste';
+        const fg = dark ? '#f2ead8' : '#3b2a1a', bg = dark ? 'rgba(0,0,0,0.65)' : 'rgba(245,232,200,0.9)';
+        const sz = ref.big ? 7.5 : 5.5;
+        const path = () => {
+          ctx.beginPath();
+          if (ref.icon === 'ruin') {
+            // broken columns on a base
+            ctx.moveTo(x - sz, y + sz * 0.7); ctx.lineTo(x + sz, y + sz * 0.7);
+            ctx.moveTo(x - sz * 0.6, y + sz * 0.7); ctx.lineTo(x - sz * 0.6, y - sz * 0.8);
+            ctx.moveTo(x, y + sz * 0.7); ctx.lineTo(x, y - sz * 0.25);
+            ctx.moveTo(x + sz * 0.6, y + sz * 0.7); ctx.lineTo(x + sz * 0.6, y - sz * 0.55);
+            ctx.moveTo(x - sz * 0.85, y - sz * 0.8); ctx.lineTo(x - sz * 0.2, y - sz * 0.8);
+          } else {
+            ctx.moveTo(x - sz, y - sz); ctx.lineTo(x + sz, y + sz); ctx.moveTo(x + sz, y - sz); ctx.lineTo(x - sz, y + sz);
+            ctx.moveTo(x - sz, y + sz * 0.45); ctx.lineTo(x - sz * 0.45, y + sz); ctx.moveTo(x + sz, y + sz * 0.45); ctx.lineTo(x + sz * 0.45, y + sz);
+          }
+        };
+        ctx.lineCap = 'round';
+        path(); ctx.strokeStyle = bg; ctx.lineWidth = 4.2; ctx.stroke();
+        path(); ctx.strokeStyle = fg; ctx.lineWidth = 1.7; ctx.stroke();
       } else {
         star(x, y, 6, 2.2);
         ctx.fillStyle = ui.icon === 'hex' ? '#ff9df0' : ui.icon === 'waste' ? '#ffb347' : ui.icon === 'modern' ? '#ffcf3f' : '#8a1f1f';
@@ -504,9 +546,11 @@
   }
 
   // ---------------------------------------------------------------- terrain info
-  function biomeName(e, m, t) {
-    if (e < 0) return e < -0.25 ? 'Deep ocean' : 'Shallow sea';
-    if (t < 0.13 || e > 0.42 + t * 0.55) return 'Snowfields';
+  function biomeName(e, m, t, wet) {
+    if (e < 0) return t < 0.1 ? 'Sea ice' : e < -0.25 ? 'Deep ocean' : 'Shallow sea';
+    if (wet > 0.4 && e < 0.05 && t > 0.2) return t > 0.72 ? 'Mangrove swamp' : 'Marsh';
+    if (t < 0.13) return 'Ice sheet';
+    if (e > 0.5 + t * 0.45) return 'Snowfields';
     if (e > 0.33) return 'Mountains';
     if (e > 0.2) return 'Highlands';
     if (e < 0.012 && t > 0.2) return 'Beach';
@@ -520,21 +564,35 @@
     const w = state.world, S = STYLES[w.styleKey];
     const sheet = $('#info');
     let html = '';
+    const hist = (o, n) => {
+      const h = (o && o.hist) || [];
+      if (!h.length) return '';
+      return `<p class="sub">History</p><ul class="hist">${h.slice(-(n || 4)).map((e) => `<li><span class="yr">${e.when}</span><span>${e.text}</span></li>`).join('')}</ul>`;
+    };
     if (target.kind === 'terrain') {
       const { x, y } = target;
-      const e = mainT.elevation(x, y, 6), m = mainT.moisture(x, y), t = mainT.temperature(x, y, e);
+      const e = mainT.elevation(x, y, 6), m = mainT.moisture(x, y), t = mainT.temperature(x, y, e), wet = mainT.wetland(x, y);
       const gi = clamp(Math.floor(x / w.CS), 0, w.GW - 1), gj = clamp(Math.floor(y / w.CS), 0, w.GH - 1);
-      const reg = w.region[gj * w.GW + gi];
+      const cell = gj * w.GW + gi;
+      const reg = w.region[cell], R = e >= 0 && reg >= 0 ? w.regions[reg] : null;
       let near = null, nd = Infinity;
       for (const s of w.settlements) { const d = Math.hypot(s.x - x, s.y - y); if (d < nd) { nd = d; near = s; } }
       const elevTxt = e >= 0 ? `${fmt(Math.round(e * 5200))} m above sea level` : `${fmt(Math.round(-e * 5200))} m deep`;
-      html = `<div class="info-head"><div><p class="eyebrow">${e >= 0 ? 'Terrain' : 'Water'}</p><h2>${biomeName(e, m, t)}</h2></div></div>
+      const zone = e >= 0 && w.disputedGrid[cell] ? w.history.zones[0] : null;
+      const lat = S.lat[0] + (S.lat[1] - S.lat[0]) * y / H;
+      const al = Math.abs(lat), wind = al < 30 ? 'east (trade winds)' : al < 60 ? 'west' : 'east (polar)';
+      html = `<div class="info-head"><div><p class="eyebrow">${e >= 0 ? 'Terrain' : 'Water'}</p><h2>${biomeName(e, m, t, wet)}</h2></div></div>
+        ${zone ? `<span class="badge warn">Disputed land</span><p class="desc">${zone.text}</p>` : ''}
         <dl class="facts">
           <div><dt>Elevation</dt><dd>${elevTxt}</dd></div>
-          ${e >= 0 && reg >= 0 ? `<div><dt>Territory</dt><dd>${w.regions[reg].name}</dd></div>` : ''}
-          <div><dt>Climate</dt><dd>${t < 0.3 ? 'Cold' : t < 0.6 ? 'Temperate' : 'Hot'}, ${m < 0.3 ? 'dry' : m < 0.6 ? 'mild rain' : 'wet'}</dd></div>
+          <div><dt>Climate</dt><dd>${t < 0.3 ? 'Cold' : t < 0.6 ? 'Temperate' : 'Hot'}, ${m < 0.25 ? 'arid' : m < 0.45 ? 'dry' : m < 0.65 ? 'mild rain' : 'wet'}</dd></div>
+          <div><dt>Latitude</dt><dd>${Math.abs(Math.round(lat))}° ${lat >= 0 ? 'N' : 'S'}</dd></div>
+          <div><dt>Wind from</dt><dd>${wind}</dd></div>
           ${near ? `<div><dt>Nearest</dt><dd>${near.name}, ${fmt(Math.round(nd * KM))} km</dd></div>` : ''}
-        </dl>`;
+          ${R ? `<div><dt>Nation</dt><dd>${R.name}</dd></div>` : ''}
+          ${R && R.ruler ? `<div><dt>Ruler</dt><dd>${R.ruler}</dd></div>` : ''}
+          ${R ? `<div><dt>Language</dt><dd>${R.language} (${R.family})</dd></div>` : ''}
+        </dl>${R ? hist(R, 4) : ''}`;
       state.selected = { x, y };
     } else if (target.kind === 'poi') {
       const p = target.ref;
@@ -542,26 +600,43 @@
         <dl class="facts">
           <div><dt>Elevation</dt><dd>${fmt(Math.max(0, p.elev))} m</dd></div>
           ${p.range ? `<div><dt>Range</dt><dd>${titleCase(p.range)}</dd></div>` : ''}
-          ${p.region ? `<div><dt>Territory</dt><dd>${p.region}</dd></div>` : ''}
-        </dl>`;
+          ${p.region ? `<div><dt>Nation</dt><dd>${p.region}</dd></div>` : ''}
+          ${p.culture ? `<div><dt>Built by</dt><dd>${p.culture} people</dd></div>` : ''}
+        </dl>${hist(p, 4)}`;
       state.selected = p;
     } else {
       const s = target.ref;
       html = `<div class="info-head"><div><p class="eyebrow">${s.kind}${s.port ? ' · Port' : ''}</p><h2>${s.name}</h2></div></div>
+        ${s.oldCapital ? '<span class="badge">Former capital</span>' : ''}${s.culture ? `<span class="badge">${s.culture} settlers</span>` : ''}
         <p class="desc">${s.desc}</p>
         <dl class="facts">
           <div><dt>Population</dt><dd>${fmt(s.pop)} ${S.lists.people}</dd></div>
-          ${s.regionName ? `<div><dt>Territory</dt><dd>${s.regionName}</dd></div>` : ''}
+          ${s.regionName ? `<div><dt>Nation</dt><dd>${s.regionName}</dd></div>` : ''}
+          ${s.founded !== undefined ? `<div><dt>Founded</dt><dd>${yearText(w, s.founded)}</dd></div>` : ''}
+          <div><dt>Language</dt><dd>${s.culture || s.language}</dd></div>
           <div><dt>Elevation</dt><dd>${fmt(Math.max(2, s.elev))} m</dd></div>
           ${s.river ? `<div><dt>River</dt><dd>${s.river}</dd></div>` : ''}
         </dl>
-        <p class="known"><span>Known for</span> ${s.known.join(' · ')}</p>`;
+        <p class="known"><span>Known for</span> ${s.known.join(' · ')}</p>${hist(s, 5)}`;
       state.selected = s;
     }
     $('#info-body').innerHTML = html;
     sheet.hidden = false;
     requestAnimationFrame(() => sheet.classList.add('open'));
     startPulse();
+  }
+  function yearText(w, y) {
+    const any = w.history.events.find((e) => e.year >= 0), neg = w.history.events.find((e) => e.year < 0);
+    const tpl = (y < 0 ? neg : any) || any || neg;
+    return tpl ? tpl.when.replace(String(Math.abs(tpl.year)), String(Math.abs(y))) : String(y);
+  }
+  function showChronicle() {
+    const w = state.world; if (!w) return;
+    const h = w.history;
+    $('#chron-title').textContent = 'Chronicle of ' + w.worldName.replace(/^The /, 'the ');
+    $('#chron-era').textContent = 'The present year is ' + h.nowText;
+    $('#chron-list').innerHTML = h.events.length ? h.events.map((e) => `<li data-type="${e.type}"><span class="yr">${e.when}</span><span class="tx">${e.text}</span></li>`).join('') : '<li><span class="yr">—</span><span class="tx">No history has been written for this world.</span></li>';
+    $('#chronicle').hidden = false;
   }
   const titleCase = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
   function hideInfo() { const sheet = $('#info'); sheet.classList.remove('open'); state.selected = null; requestDraw(); setTimeout(() => { if (!sheet.classList.contains('open')) sheet.hidden = true; }, 250); }
@@ -697,7 +772,7 @@
     hideInfo();
     updateChrome();
     const done = (w) => {
-      w.T = makeTerrain(w.P);
+      w.T = makeTerrain(w.P, w.clim);
       state.world = w; state.worldId++;
       state.paths = buildPaths(w);
       initWorkers();
@@ -819,6 +894,8 @@
     $('#zoom-out').addEventListener('click', () => zoomAt(vw / 2, vh / 2, 0.5));
     $('#zoom-fit').addEventListener('click', () => flyTo(W / 2, H / 2 - 20, Math.max(vw / W, (vh - 60) / H * 0.82)));
     $('#info-close').addEventListener('click', hideInfo);
+    $('#chron-chip').addEventListener('click', showChronicle);
+    $('#chron-close').addEventListener('click', () => { $('#chronicle').hidden = true; });
     $('#share').addEventListener('click', shareLink);
     $('#save').addEventListener('click', saveImage);
     $('#export-close').addEventListener('click', () => { $('#export').hidden = true; });
@@ -846,6 +923,6 @@
     if (h) generate(h.style, h.seed); else generate(style, randomSeed());
   }
 
-  window.AtlasApp = { state, generate, flyTo, draw, zoomAt };
+  window.AtlasApp = { state, generate, flyTo, draw, zoomAt, showInfo, showChronicle };
   init();
 })();

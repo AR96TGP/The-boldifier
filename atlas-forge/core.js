@@ -57,12 +57,13 @@
   // The terrain is one continuous function of world position. `ppu` is the
   // pixels-per-world-unit we sample at: finer zoom adds more noise octaves,
   // so zooming in reveals new detail instead of blurring.
-  function makeTerrain(P) {
+  function makeTerrain(P, clim) {
     const n1 = makeNoise(P.seed), n2 = makeNoise(P.seed + 101), n3 = makeNoise(P.seed + 202);
     const n4 = makeNoise(P.seed + 303), n5 = makeNoise(P.seed + 404), n6 = makeNoise(P.seed + 505);
     const W = P.W, H = P.H;
     const F = P.freq / W;
     const craters = P.craters || [];
+    const deltas = P.deltas || [];
 
     function edge(u, v) {
       const dx = (u - 0.5) * 2, dy = (v - 0.5) * 2;
@@ -119,21 +120,46 @@
         }
       }
       // per-world normalisation so every style shares the same height scale
-      return e > 0 ? e * P.kL : e * P.kW;
+      e = e > 0 ? e * P.kL : e * P.kW;
+      // river deltas: low fans of sediment pushed out past the old coastline
+      for (let k = 0; k < deltas.length; k++) {
+        const d = deltas[k];
+        const dx = x - d.x, dy = y - d.y, d2 = dx * dx + dy * dy;
+        if (d2 < d.r * d.r && e < 0.03 && e > -0.14) {
+          const q = 1 - d2 / (d.r * d.r);
+          const lobes = 0.62 + 0.38 * n4(x * 0.11 + d.x, y * 0.11);
+          const lift = d.amp * q * q * lobes * smooth(-0.14, -0.03, e);
+          if (e + lift > e) e = Math.min(0.012, e + lift);
+        }
+      }
+      return e;
     }
 
+    // Climate comes from the simulated grids (winds, rain shadows) when present;
+    // the plain noise versions below are only used before the simulation has run.
+    const CG = clim ? clim.GW : 0, CH = clim ? clim.GH : 0, CCS = clim ? clim.CS : 1;
+    function grid(a, x, y) {
+      let gx = x / CCS - 0.5, gy = y / CCS - 0.5;
+      if (gx < 0) gx = 0; else if (gx > CG - 1.001) gx = CG - 1.001;
+      if (gy < 0) gy = 0; else if (gy > CH - 1.001) gy = CH - 1.001;
+      const i = gx | 0, j = gy | 0, fx = gx - i, fy = gy - j, o = j * CG + i;
+      return (a[o] * (1 - fx) + a[o + 1] * fx) * (1 - fy) + (a[o + CG] * (1 - fx) + a[o + CG + 1] * fx) * fy;
+    }
     function moisture(x, y) {
+      if (clim) return clamp(grid(clim.M, x, y) + 0.05 * n5(x * F * 9, y * F * 9), 0, 1);
       const f = F * 1.6;
       return clamp(0.5 + 0.38 * n5(x * f, y * f) + 0.16 * n5(x * f * 3.1 + 3.3, y * f * 3.1 + 7.9) + P.humidity, 0, 1);
     }
 
+    function wetland(x, y) { return clim ? grid(clim.WET, x, y) : 0; }
     function temperature(x, y, e) {
+      if (clim) return clamp(grid(clim.T0, x, y) - Math.max(0, e) * P.lapse, 0, 1);
       const v = y / H;
       const lat = Math.abs(v - 0.5) * 2;
-      return clamp(1 - P.latEffect * lat + P.temp + 0.13 * n6(x * F * 1.2, y * F * 1.2) - Math.max(0, e) * P.lapse, 0, 1);
+      return clamp(1 - 0.7 * lat + P.temp + 0.13 * n6(x * F * 1.2, y * F * 1.2) - Math.max(0, e) * P.lapse, 0, 1);
     }
 
-    return { elevation, moisture, temperature, noise: n6, noiseB: n4 };
+    return { elevation, moisture, temperature, wetland, noise: n6, noiseB: n4, noiseC: n5 };
   }
 
   function lerpC(out, a, b, t) {
@@ -220,6 +246,14 @@
           c[0] *= fk * mv; c[1] *= fk * mv; c[2] *= fk * mv;
           // beaches
           if (e < 0.014 && t > 0.2) lerpC(c, c, pal.beach, smooth(0.014, 0.004, e) * (1 - ww * 0.6));
+          // marsh and swamp on wet lowlands and river mouths
+          const wet = e < 0.06 ? T.wetland(wx, wy) : 0;
+          if (wet > 0.05) {
+            const sw = clamp(wet * 1.25, 0, 1) * smooth(0.06, 0.03, e) * smooth(0.18, 0.3, t);
+            const pool = tex(wx + 31, wy + 77, 1.6, 1) + tex(wx, wy, 0.45, 0.7);
+            lerpC(c, c, pal.swamp, sw * 0.85);
+            if (pool > 0.42 && ppu > 1.5) lerpC(c, c, pal.shallow, sw * clamp((pool - 0.42) * 3, 0, 0.7));
+          }
           // bare rock on steep or high ground, snow above the snowline
           const steep = smooth(0.45, 1.3, grad * pal.steepScale);
           const rockW = clamp(smooth(0.3, 0.6, e) + steep * 0.6, 0, 1);

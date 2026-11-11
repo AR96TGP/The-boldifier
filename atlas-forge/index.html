@@ -57,6 +57,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   border-radius: 999px; padding: 3px 10px; font: 500 12px/1.4 var(--font-cond); letter-spacing: 0.06em; color: var(--muted); cursor: pointer;
 }
 #seed-chip::before { content: "SEED"; color: var(--brass); font-weight: 600; }
+.chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.mini-chip { border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 999px; padding: 3px 10px; font: 600 12px/1.4 var(--font-cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); cursor: pointer; }
 .icon-btn {
   pointer-events: auto; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
   border-radius: 12px; border: 1px solid var(--line); background: var(--glass);
@@ -147,6 +149,22 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .field span { font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
 .field input { height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--text); padding: 0 12px; font: 500 16px var(--font-ui); min-width: 0; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.modal .panel.wide { max-width: 560px; max-height: min(82vh, 760px); grid-template-rows: auto 1fr; overflow: hidden; }
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.x-btn { width: 36px; height: 36px; flex: none; border: 0; background: rgba(255,255,255,0.06); border-radius: 50%; cursor: pointer; font-size: 20px; line-height: 1; color: var(--muted); }
+.timeline { list-style: none; margin: 0; padding: 0 4px 0 0; overflow: auto; display: grid; gap: 0; }
+.timeline li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.timeline li:first-child { border-top: 0; }
+.timeline .yr { font: 600 12px/1.5 var(--font-cond); letter-spacing: 0.08em; color: var(--brass); font-variant-numeric: tabular-nums; }
+.timeline .tx { color: var(--text); }
+.timeline li[data-type="war"] .tx, .timeline li[data-type="battle"] .tx, .timeline li[data-type="dispute"] .tx { color: #f0b9a8; }
+.timeline li[data-type="empire"] .tx, .timeline li[data-type="fall"] .tx { font-style: italic; }
+.hist { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.hist li { display: grid; grid-template-columns: 78px 1fr; gap: 10px; font-size: 14px; }
+.hist .yr { font: 600 11.5px/1.6 var(--font-cond); letter-spacing: 0.06em; color: var(--brass); }
+.sub { margin: 14px 0 0; font: 600 10.5px/1 var(--font-cond); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+.badge { display: inline-block; margin: 8px 6px 0 0; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font: 600 11px/1.4 var(--font-cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); background: rgba(255,255,255,0.05); }
+.badge.warn { border-color: rgba(240,150,120,0.5); color: #f0b9a8; }
 #export-img { width: 100%; border-radius: 10px; border: 1px solid var(--line); max-height: 55vh; object-fit: contain; background: #000; -webkit-touch-callout: default; user-select: auto; }
 #export-dl { text-decoration: none; color: var(--text); }
 
@@ -171,7 +189,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   <div class="cartouche panel">
     <p class="eyebrow">Atlas Forge</p>
     <h1 id="world-name">Forging a world…</h1>
-    <button id="seed-chip" type="button" aria-label="Seed and share options"></button>
+    <div class="chip-row">
+      <button id="seed-chip" type="button" aria-label="Seed and share options"></button>
+      <button id="chron-chip" class="mini-chip" type="button">Chronicle</button>
+    </div>
   </div>
   <button id="layers-btn" class="icon-btn" type="button" aria-label="Map layers" aria-expanded="false" aria-controls="layers">
     <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 4.5 9-4.5" opacity=".55"/></svg>
@@ -239,10 +260,19 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   </div>
 </div>
 
+<div id="chronicle" class="modal" hidden>
+  <div class="panel wide">
+    <div class="modal-head"><div><p class="eyebrow" id="chron-era"></p><h3 id="chron-title">Chronicle</h3></div><button id="chron-close" class="x-btn" type="button" aria-label="Close chronicle">×</button></div>
+    <ol id="chron-list" class="timeline"></ol>
+  </div>
+</div>
+
 <div id="toast" role="status" hidden></div>
 
 <script src="core.js"></script>
 <script src="styles.js"></script>
+<script src="lang.js"></script>
+<script src="history.js"></script>
 <script src="world.js"></script>
 <script src="app.js"></script>
 </body>
