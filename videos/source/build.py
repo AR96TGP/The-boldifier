@@ -21,10 +21,13 @@ for e in elems:
 def strip_fill(e): return re.sub(r'<g fill="[^"]*" fill-opacity="1">','<g>',e)
 
 NAVY=(8,35,63)   # rgb(3.137%,13.725%,24.705%)
-def make_bg(W,H,scale,ox,oy):
-    tex=Image.open(D+'src/img-000.jpg').convert('L').rotate(90,expand=True)  # matrix rotates 90deg
-    tw,th=tex.size; tex=tex.resize((round(tw*scale),round(th*scale)),Image.LANCZOS)
-    canvas=Image.new('L',(W,H),0); canvas.paste(tex,(ox,oy))
+def make_bg(W,H,scale=None,ox=None,oy=None):
+    # texture always covers the full canvas: scale to cover, then center-crop
+    tex=Image.open(D+'src/img-000.jpg').convert('L').rotate(90,expand=True)
+    tw,th=tex.size; sc=max(W/tw,H/th)
+    tex=tex.resize((round(tw*sc),round(th*sc)),Image.LANCZOS)
+    l=(tex.size[0]-W)//2; t0=(tex.size[1]-H)//2
+    canvas=tex.crop((l,t0,l+W,t0+H))
     t=np.asarray(canvas,dtype=np.float32)/255
     n=np.array(NAVY,dtype=np.float32)/255
     scr=1-(1-t[...,None])*(1-n)

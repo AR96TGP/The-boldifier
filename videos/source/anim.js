@@ -27,7 +27,8 @@ function bbox(el){ if(!el._bb) el._bb=el.getBBox(); return el._bb; }
 window.render=function(t){
   // background: slow push-in + drift
   const k=t/DUR;
-  bg.setAttribute('transform',`translate(${lerp(-25,15,k)},${lerp(-10,12,k)}) scale(${lerp(1.0,1.03,k)})`);
+  const sc=lerp(1.0,1.03,k), cx=CFG.W/2, cy=CFG.H/2;
+  bg.setAttribute('transform',`translate(${lerp(-10,10,k)},${lerp(-6,6,k)}) translate(${cx},${cy}) scale(${sc}) translate(${-cx},${-cy})`);
 
   const p=sweepPos(t);
   const sweepOn=t>=SW_S;
