@@ -47,6 +47,7 @@ def build(name,W,H,oy,bandTop,logoDy,logoScale,bgscale,bgo):
         parts.append(f'<g clip-path="url(#lc{i})"><g class="line" data-row="{row}" data-i="{i}"><g class="in">'+''.join(strip_fill(e) for e in lines[y])+'</g></g></g>')
     parts.append('</g>')
     bpath=re.sub(r'd="[^"]*"',f'd="M 0 {bandTop} L {W} {bandTop} L {W} {H} L 0 {H} Z"',band)
+    bpath=re.sub(r'fill="[^"]*"','fill="#11385b"',bpath,count=1)
     parts.append(f'<g id="band">{bpath}</g>')
     cx,cy=540,1250
     parts.append(f'<g id="logoPos" transform="translate({cx},{cy+logoDy}) scale({logoScale}) translate({-cx},{-cy})"><g id="logo">'+''.join(logo)+'</g></g>')
