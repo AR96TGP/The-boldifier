@@ -1,0 +1,19 @@
+/* Glam Dash: start-up */
+(function () {
+  const load = document.getElementById('loading'), txt = document.getElementById('loadTxt');
+  const fail = msg => { txt.textContent = msg; };
+  if (!window.THREE || !window.GD || !GD.Game || !GD.UI) { fail('The game could not load. Check your connection and reload.'); return; }
+  try {
+    GD.Save.load();
+    GD.Game.init(document.getElementById('gl'));
+    GD.UI.init();
+    const imgs = ['logo', 'btn_pink', 'btn_purple', 'panel', 'ribbon', 'heart', 'joy_base', 'joy_knob', 'round_pink', 'round_purple'];
+    let n = 0;
+    const done = () => { if (++n >= imgs.length) setTimeout(() => load.remove(), 200); };
+    imgs.forEach(s => { const i = new Image(); i.onload = i.onerror = done; i.src = 'ui/' + s + '.webp'; });
+    setTimeout(() => { if (load.parentNode) load.remove(); }, 6000);
+  } catch (e) {
+    fail('Something went wrong while starting the game.');
+    console.error(e);
+  }
+})();

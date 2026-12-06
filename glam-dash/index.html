@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#5ec8ff">
+<title>Glam Dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="Glam Dash game"></canvas>
+  <div id="floats" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <!-- HOME -->
+  <section id="home" class="screen" hidden>
+    <div class="home-left">
+      <img class="logo" src="ui/logo.webp" alt="Glam Dash">
+      <button id="playBtn" class="ib pink play" type="button"><img src="ui/play.webp" alt=""><span class="gt">PLAY</span></button>
+      <div class="home-row">
+        <button id="wardBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_purple.webp" alt=""><img class="ic" src="ui/hanger.webp" alt=""></span><span class="gt lbl">Wardrobe</span></button>
+        <button id="shopBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_pink.webp" alt=""><img class="ic" src="ui/bag.webp" alt=""></span><span class="gt lbl">Shop</span></button>
+        <button id="chalBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_gold.webp" alt=""><img class="ic" src="ui/star.webp" alt=""></span><span class="gt lbl">Challenges</span></button>
+      </div>
+    </div>
+    <div class="home-top">
+      <div class="chip"><img src="ui/coin.webp" alt="Coins"><span id="hCoins" class="gt">0</span></div>
+      <div class="chip"><img src="ui/trophy.webp" alt="Best score"><span id="hBest" class="gt">0</span></div>
+      <button id="soundBtn" class="ib purple tiny" type="button"><span class="gt" id="soundTxt">Sound on</span></button>
+    </div>
+    <div class="portal panel">
+      <img class="pic" src="ui/portal.webp" alt="">
+      <div class="pbody">
+        <b id="pTitle">Meadow Isle portal</b>
+        <div class="bar"><i id="pFill"></i></div>
+        <span id="pTxt" class="small"></span>
+      </div>
+      <button id="bossBtn" class="ib purple boss" type="button" hidden><span class="gt">BOSS</span></button>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <section id="hud" class="screen" hidden>
+    <div class="hud-tl">
+      <div id="hearts"></div>
+      <div class="glam"><img src="ui/gem.webp" alt="Glam meter"><div class="bar"><i id="glamFill"></i></div></div>
+    </div>
+    <div class="hud-tc">
+      <div id="score" class="gt">0</div>
+      <div id="sub" class="gt"></div>
+      <div id="bossbar" hidden><span class="gt">KING JELLY</span><div class="bar boss"><i id="bossFill"></i></div></div>
+    </div>
+    <div class="hud-tr">
+      <div class="chip"><img src="ui/coin.webp" alt="Coins this round"><span id="rCoins" class="gt">0</span></div>
+      <button id="pauseBtn" class="iconbtn" type="button" aria-label="Pause"><img src="ui/pause.webp" alt=""></button>
+    </div>
+    <div id="joy" class="joy"><img class="jb" src="ui/joy_base.webp" alt=""><img id="knob" class="jk" src="ui/joy_knob.webp" alt=""></div>
+    <div class="hud-br">
+      <button id="specialBtn" class="act special" type="button" aria-label="Glam Blast"><img class="bg" src="ui/round_pink.webp" alt=""><img class="ic" src="ui/star.webp" alt=""><span class="gt lbl">BLAST</span></button>
+      <button id="dashBtn" class="act dash" type="button" aria-label="Dash"><img class="bg" src="ui/round_purple.webp" alt=""><img class="ic" src="ui/bolt.webp" alt=""><i id="dashCd"></i><span class="gt lbl">DASH</span></button>
+    </div>
+    <div id="banner" hidden><div class="ribbon"><span id="bannerText" class="gt"></span></div></div>
+    <p id="tip" class="gt small" hidden></p>
+  </section>
+
+  <!-- WARDROBE + SHOP -->
+  <section id="wardrobe" class="screen" hidden>
+    <div class="ward panel">
+      <div class="wmode" id="wmode"></div>
+      <div class="tabs" id="wtabs"></div>
+      <div class="items" id="witems"></div>
+      <div class="wfoot">
+        <div class="chip dark"><img src="ui/coin.webp" alt="Coins"><span id="wCoins">0</span></div>
+        <button id="capBtn" class="pillbtn" type="button" hidden></button>
+        <button id="wDone" class="ib pink small" type="button"><span class="gt">DONE</span></button>
+      </div>
+    </div>
+    <p class="hint gt small">Drag to spin her</p>
+  </section>
+
+  <!-- MODALS -->
+  <section id="over" class="screen modal" hidden>
+    <div class="mbox">
+      <div class="ribbon"><span id="overTitle" class="gt">ROUND OVER</span></div>
+      <div class="panel obody">
+        <div class="stats" id="stats"></div>
+        <div class="earn" id="earn"></div>
+        <div id="newCh"></div>
+      </div>
+      <div class="mbtns">
+        <button id="againBtn" class="ib pink" type="button"><span class="gt">PLAY AGAIN</span></button>
+        <button id="homeBtn" class="ib purple" type="button"><span class="gt">HOME</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="screen modal" hidden>
+    <div class="mbox">
+      <div class="ribbon"><span class="gt">PAUSED</span></div>
+      <div class="mbtns col">
+        <button id="resumeBtn" class="ib pink" type="button"><span class="gt">RESUME</span></button>
+        <button id="quitBtn" class="ib purple" type="button"><span class="gt">HOME</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="chal" class="screen modal" hidden>
+    <div class="mbox wide">
+      <div class="panel cbody">
+        <h2>Meadow Isle challenges</h2>
+        <p class="small">Each one gives portal energy and coins the first time you do it.</p>
+        <div id="chList"></div>
+      </div>
+      <div class="mbtns"><button id="chClose" class="ib pink" type="button"><span class="gt">CLOSE</span></button></div>
+    </div>
+  </section>
+
+  <div id="toast" class="gt" role="status" aria-live="polite"></div>
+  <div id="loading"><img src="ui/logo.webp" alt="Glam Dash"><span id="loadTxt" class="gt">Loading…</span></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/character.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
