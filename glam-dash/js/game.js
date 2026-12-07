@@ -14,7 +14,8 @@
   G.on = (k, f) => { cb[k] = f; };
 
   let renderer, scene, camera, clock, canvas;
-  let view = 'menu', mode = 'menu', charRot = 0, shake = 0, focus = 'body';
+  let view = 'menu', mode = 'menu', charRot = 0, shake = 0, focus = 'body', panelFrac = 0.56, showTrail = false;
+  const ROOM = new V(120, 0, 0); /* the cozy dressing room sits far away from the arena */
   let player = null, r = null, boss = null;
   let enemies = [], pending = [], pickups = [], bombs = [], puddles = [], spikes = [];
   const rocks = [], sweepers = [];
@@ -140,40 +141,138 @@
   }
 
   /* ---------- particles and rings ---------- */
-  const PN = 420, parts = []; let pm, pIdx = 0;
+  /* two pools: sparkles (octahedra) and little hearts for the Love hearts trail */
   const pAxis = new V(0.5, 1, 0.3).normalize(), pq = new THREE.Quaternion(), ps = new V(), pmx = new THREE.Matrix4(), pcol = new THREE.Color();
-  function initParticles() {
-    pm = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), PN);
-    pm.frustumCulled = false;
-    const z = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < PN; i++) { pm.setMatrixAt(i, z); pm.setColorAt(i, pcol.set(1, 1, 1)); parts.push({ i, on: false, p: new V(), v: new V(), life: 0, max: 1, s: 1, g: 0, rot: 0 }); }
-    scene.add(pm);
+  let SPARK, HEARTS;
+  function makePool(geo, n, spin) {
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    mesh.frustumCulled = false;
+    const z = new THREE.Matrix4().makeScale(0, 0, 0), list = [];
+    for (let i = 0; i < n; i++) { mesh.setMatrixAt(i, z); mesh.setColorAt(i, pcol.set(1, 1, 1)); list.push({ i, on: false, p: new V(), v: new V(), life: 0, max: 1, s: 1, g: 0, rot: 0, floor: 0.05 }); }
+    scene.add(mesh);
+    return { mesh, list, idx: 0, n, spin };
   }
-  function burst(x, y, z, n, cols, spd, size, life, grav, up) {
+  function initParticles() {
+    SPARK = makePool(new THREE.OctahedronGeometry(0.1, 0), 520, true);
+    HEARTS = makePool(new THREE.ExtrudeGeometry(GD.heartShape(1.1), { depth: 0.05, bevelEnabled: false, curveSegments: 4 }).center(), 90, false);
+  }
+  function burst(x, y, z, n, cols, spd, size, life, grav, up, pool) {
+    const P = pool || SPARK;
     for (let k = 0; k < n; k++) {
-      const p = parts[pIdx]; pIdx = (pIdx + 1) % PN;
-      p.on = true; p.p.set(x, y, z);
+      const p = P.list[P.idx]; P.idx = (P.idx + 1) % P.n;
+      p.on = true; p.p.set(x, y, z); p.floor = y < 20 ? 0.05 : y - 30;
       const a = Math.random() * TAU, s = spd * rand(0.35, 1), h = s * rand(0.4, 1);
       p.v.set(Math.cos(a) * h, (up || 0) + s * rand(-0.2, 1), Math.sin(a) * h);
       p.life = p.max = life * rand(0.6, 1.1); p.s = size * rand(0.6, 1.25); p.g = grav; p.rot = Math.random() * TAU;
-      pm.setColorAt(p.i, pcol.set(pick(cols)));
+      P.mesh.setColorAt(p.i, pcol.set(pick(cols)));
     }
-    pm.instanceColor.needsUpdate = true;
+    P.mesh.instanceColor.needsUpdate = true;
   }
-  function updParticles(dt) {
+  function updPool(P, dt) {
     let any = false;
-    for (const p of parts) {
+    for (const p of P.list) {
       if (!p.on) continue; any = true;
       p.life -= dt;
-      if (p.life <= 0) { p.on = false; pmx.makeScale(0, 0, 0); pm.setMatrixAt(p.i, pmx); continue; }
+      if (p.life <= 0) { p.on = false; pmx.makeScale(0, 0, 0); P.mesh.setMatrixAt(p.i, pmx); continue; }
       p.v.y -= p.g * dt; p.p.addScaledVector(p.v, dt);
-      if (p.p.y < 0.05) { p.p.y = 0.05; p.v.y *= -0.3; p.v.x *= 0.8; p.v.z *= 0.8; }
+      if (p.p.y < p.floor) { p.p.y = p.floor; p.v.y *= -0.3; p.v.x *= 0.8; p.v.z *= 0.8; }
       const k = p.s * Math.sqrt(p.life / p.max); ps.set(k, k, k);
-      pq.setFromAxisAngle(pAxis, p.rot + p.life * 6);
-      pmx.compose(p.p, pq, ps); pm.setMatrixAt(p.i, pmx);
+      if (P.spin) pq.setFromAxisAngle(pAxis, p.rot + p.life * 6);
+      else pq.setFromAxisAngle(UPV, Math.sin(p.rot + p.life * 4) * 0.6); /* hearts sway but stay upright */
+      pmx.compose(p.p, pq, ps); P.mesh.setMatrixAt(p.i, pmx);
     }
-    if (any) pm.instanceMatrix.needsUpdate = true;
+    if (any) P.mesh.instanceMatrix.needsUpdate = true;
   }
+  function updParticles(dt) { updPool(SPARK, dt); updPool(HEARTS, dt); }
+
+  /* ---------- dash trail ----------
+     A ribbon that follows her while she runs (wider and longer while dashing), plus sparkles,
+     glitter or hearts by trail type. Rainbow draws six coloured lanes side by side. */
+  const TN = 44, LANES = 6;
+  const trail = { pts: [], emit: new V(), last: new V(), has: false, fxT: 0, item: null };
+  function initTrail() {
+    const g = new THREE.BufferGeometry(), nv = TN * LANES * 2;
+    trail.pos = new Float32Array(nv * 3); trail.col = new Float32Array(nv * 4);
+    const idx = [];
+    for (let l = 0; l < LANES; l++) for (let i = 0; i < TN - 1; i++) {
+      const a = (i * LANES + l) * 2, b = ((i + 1) * LANES + l) * 2;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    g.setIndex(idx);
+    g.setAttribute('position', new THREE.BufferAttribute(trail.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(trail.col, 4).setUsage(THREE.DynamicDrawUsage));
+    trail.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    trail.mesh.frustumCulled = false; trail.mesh.renderOrder = 2; scene.add(trail.mesh);
+    trail.cols = []; trail.g = g;
+  }
+  function setTrailItem(it) {
+    trail.item = it; trail.cols = it.colors.map(c => new THREE.Color(c));
+  }
+  const tA = new V(), tB = new V(), tSide = new V(), tCam = new V();
+  function updTrail(dt, t) {
+    const it = trail.item; if (!it) return;
+    const p = player, dashing = mode === 'play' && p.dashT > 0;
+    let emitting = false, wide = 0.34, life = 0.42;
+    if (view === 'play' && (mode === 'play' || mode === 'over')) {
+      const spd = Math.hypot(p.vel.x, p.vel.z);
+      emitting = mode === 'play' && !p.ko && (spd > 1.2 || dashing);
+      trail.emit.set(p.pos.x - Math.sin(p.face) * 0.15, 0.42, p.pos.z - Math.cos(p.face) * 0.15);
+      if (dashing) { wide = 0.62; life = 0.6; }
+    } else if (showTrail && (view === 'room' || view === 'side' || view === 'menu')) {
+      /* preview: the trail loops around her so you can see it in the wardrobe and shop */
+      const a = t * 2.6;
+      trail.emit.set(p.pos.x + Math.cos(a) * 1.0, 0.55 + Math.sin(a * 1.5) * 0.25, p.pos.z + Math.sin(a) * 1.0);
+      emitting = true; wide = 0.26; life = 0.55;
+    }
+    trail.life = life;
+    for (const q of trail.pts) q.age += dt;
+    while (trail.pts.length && trail.pts[0].age > trail.pts[0].life) trail.pts.shift();
+    if (emitting) {
+      const last = trail.pts[trail.pts.length - 1];
+      if (!last || last.p.distanceTo(trail.emit) > 0.07) {
+        trail.pts.push({ p: trail.emit.clone(), age: 0, life, w: wide });
+        if (trail.pts.length > TN) trail.pts.shift();
+      } else { last.p.copy(trail.emit); last.age = 0; }
+      /* trail-type sparkles */
+      trail.fxT -= dt;
+      if (trail.fxT <= 0) {
+        const e = trail.emit, fx = it.fx, cs = it.colors;
+        if (fx === 'hearts') { trail.fxT = dashing ? 0.03 : 0.09; burst(e.x, e.y + 0.1, e.z, 1, cs, 0.8, dashing ? 1.5 : 1.1, 0.7, -1.2, 0.3, HEARTS); }
+        else if (fx === 'glitter') { trail.fxT = 0.025; burst(e.x, e.y, e.z, dashing ? 3 : 2, cs, 1.4, 0.75, 0.55, 3, 0.5); }
+        else if (fx === 'rainbow') { trail.fxT = 0.04; burst(e.x, e.y, e.z, 2, cs, 1.2, 0.9, 0.5, 2, 0.6); }
+        else { trail.fxT = 0.05; burst(e.x, e.y, e.z, dashing ? 2 : 1, cs, 1.1, 0.9, 0.45, 2, 0.5); }
+      }
+    }
+    /* rebuild the ribbon facing the camera */
+    const pts = trail.pts, n = pts.length, rainbow = it.fx === 'rainbow', lanes = rainbow ? trail.cols.length : 1;
+    const P = trail.pos, C = trail.col;
+    C.fill(0);
+    if (n >= 2) {
+      for (let i = 0; i < n; i++) {
+        const q = pts[i], a = pts[Math.max(0, i - 1)].p, b = pts[Math.min(n - 1, i + 1)].p;
+        tA.subVectors(b, a); tCam.subVectors(camera.position, q.p);
+        tSide.crossVectors(tA, tCam).normalize();
+        const u = 1 - q.age / q.life, k = Math.max(0, u), head = Math.min(1, (n - 1 - i) / 2 + 0.35);
+        const w = q.w * Math.sqrt(k) * head, alpha = Math.min(1, k * 1.4) * 0.92;
+        for (let l = 0; l < LANES; l++) {
+          const vi = (i * LANES + l) * 2;
+          if (l >= lanes) { for (let s = 0; s < 2; s++) { P[(vi + s) * 3] = q.p.x; P[(vi + s) * 3 + 1] = q.p.y; P[(vi + s) * 3 + 2] = q.p.z; } continue; }
+          const o0 = -w + 2 * w * l / lanes, o1 = -w + 2 * w * (l + 1) / lanes;
+          for (let s = 0; s < 2; s++) {
+            const o = s ? o1 : o0, j = (vi + s);
+            P[j * 3] = q.p.x + tSide.x * o; P[j * 3 + 1] = q.p.y + tSide.y * o; P[j * 3 + 2] = q.p.z + tSide.z * o;
+            let c;
+            if (rainbow) c = trail.cols[lanes - 1 - l];
+            else { const f = i / Math.max(1, n - 1); c = pcol.copy(trail.cols[1] || trail.cols[0]).lerp(trail.cols[0], f); }
+            C[j * 4] = c.r; C[j * 4 + 1] = c.g; C[j * 4 + 2] = c.b; C[j * 4 + 3] = alpha;
+          }
+        }
+      }
+    }
+    for (let i = n; i < TN; i++) for (let l = 0; l < LANES; l++) for (let s = 0; s < 2; s++) { const j = (i * LANES + l) * 2 + s; P[j * 3] = P[j * 3 + 1] = P[j * 3 + 2] = 0; }
+    trail.g.attributes.position.needsUpdate = true; trail.g.attributes.color.needsUpdate = true;
+  }
+  G.setShowTrail = on => { showTrail = !!on; if (!on) trail.pts.length = 0; };
   const rings = [];
   function ring(x, z, r0, r1, dur, color, y) {
     let o = rings.find(q => !q.on);
@@ -226,16 +325,18 @@
   const distP = (x, z) => Math.hypot(player.pos.x - x, player.pos.z - z);
 
   /* ---------- player ---------- */
-  G.setLook = function (look) {
+  G.setLook = function (look, g) {
     if (!player) {
       player = { group: new THREE.Group(), pos: new V(0, 0, 0), vel: new V(), face: 0, tface: 0, dashT: 0, dashCd: 0, dashDir: new V(0, 0, 1), invuln: 0, slowT: 0, ko: 0 };
       scene.add(player.group); player.shadow = makeShadow(0.6);
     }
     if (player.model) { player.group.remove(player.model.group); player.model.dispose(); }
-    player.model = GD.Character.build(look);
+    player.model = GD.Character.build(look, { g: g || (GD.Save.data && GD.Save.data.gender) || 'f' });
     player.model.group.scale.setScalar(CS);
     player.group.add(player.model.group);
-    player.trail = (GD.itemById[look.trail] || GD.itemById.trail_pink).colors;
+    const tr = GD.itemById[look.trail] || GD.itemById.trail_pink;
+    player.trail = tr.colors;
+    if (trail.item !== tr) { trail.pts.length = 0; setTrailItem(tr); }
   };
 
   function updPlayer(dt) {
@@ -296,7 +397,7 @@
   function hurt(fx, fz) {
     const p = player;
     if (!r || r.ending > 0 || p.dashT > 0 || p.invuln > 0 || god) return;
-    r.hearts--; r.regen = 0; p.invuln = 1.5; r.combo = 0;
+    r.hearts--; r.regen = 0; p.invuln = 1.5; r.combo = 0; r.lastHit = r.t;
     const dx = p.pos.x - fx, dz = p.pos.z - fz, d = Math.hypot(dx, dz) || 1;
     p.vel.set(dx / d * 10, 0, dz / d * 10);
     burst(p.pos.x, 1, p.pos.z, 16, ['#ff3366', '#ffffff', '#ff9ab8'], 5, 1.3, 0.6, 8);
@@ -355,6 +456,8 @@
     r.kills++; r.combo++; r.comboT = 2.6; r.maxCombo = Math.max(r.maxCombo, r.combo);
     let pts = Math.round(T.score * (1 + 0.15 * (r.combo - 1)));
     if (cause === 'trick') { pts *= 2; r.tricks++; cb.float(label || 'TRICK!', e.x, 2.3, e.z, 'trick'); }
+    if (cause === 'dash') r.dashKills++;
+    if (label === 'BOOM!') r.bombKills++;
     r.score += pts;
     cb.float('+' + pts, e.x, 1.5, e.z, 'score');
     burst(e.x, e.r, e.z, 20, [T.color, T.color].concat(CONFETTI), 6, 1.3, 0.7, 12, 3);
@@ -744,8 +847,10 @@
     r = {
       t: 0, score: 0, gems: 0, coins: 0, kills: 0, tricks: 0, combo: 0, comboT: 0, maxCombo: 0, specials: 0, glam: 0, hearts: MAXH, regen: 0, maxHearts: MAXH,
       spawnT: 1.5, bombT: isBoss ? 4 : 8, spikeT: 0, eventT: 25, event: null, eventEnd: 0, gemT: 0.5, coinT: 2, heartT: 30,
-      isBoss: !!isBoss, ending: 0, slow: 1, speedMul: 1, baseSpeed: 1, win: false
+      isBoss: !!isBoss, ending: 0, slow: 1, speedMul: 1, baseSpeed: 1, win: false,
+      dashKills: 0, bombKills: 0, lastHit: 0, noHit: 0
     };
+    trail.pts.length = 0; showTrail = false;
     resetPlayer(isBoss ? 6 : 3);
     if (isBoss) boss = makeBoss();
     mode = 'play'; view = 'play'; G.input.x = 0; G.input.y = 0;
@@ -761,15 +866,29 @@
     mode = 'over';
     cb.end({
       score: Math.floor(r.score), time: Math.floor(r.t), gems: r.gems, coins: r.coins, kills: r.kills, tricks: r.tricks,
-      maxCombo: r.maxCombo, specials: r.specials, boss: r.isBoss, win: !!r.win
+      maxCombo: r.maxCombo, specials: r.specials, boss: r.isBoss, win: !!r.win,
+      dashKills: r.dashKills, bombKills: r.bombKills, noHit: Math.floor(r.noHit)
     });
   }
   G.pause = () => { if (mode === 'play' && r && !(r.ending > 0)) { mode = 'paused'; return true; } return false; };
   G.resume = () => { if (mode === 'paused') mode = 'play'; };
-  G.quit = () => { clearAll(); r = null; mode = 'menu'; view = 'menu'; charRot = 0; resetPlayer(0); };
-  G.setView = v => { view = v; charRot = 0; focus = 'body'; };
-  /* wardrobe camera: 'head' zooms in on her face for hats, hair, glasses and piercings; angle turns her (PI shows her back) */
-  G.setFocus = (f, angle) => { focus = f === 'head' ? 'head' : 'body'; if (angle !== undefined) charRot = angle; };
+  G.quit = () => { clearAll(); r = null; mode = 'menu'; view = 'menu'; charRot = 0; resetPlayer(0); trail.pts.length = 0; };
+  /* views: menu (home), room (dressing room: create, wardrobe, shop), side (challenges), title (opening and saves), play */
+  let snap = false;
+  G.setView = v => {
+    const wasRoom = view === 'room', room = v === 'room';
+    view = v; charRot = 0; focus = 'body';
+    if (wasRoom !== room || v === 'title') {
+      player.pos.copy(room ? ROOM : new V(0, 0, 0)); player.vel.set(0, 0, 0); snap = true;
+      trail.pts.length = 0;
+    }
+    titleDecor(v === 'title');
+    if (v === 'title') { shotI = -1; shotT = 0; cutNow = false; }
+  };
+  /* the share of the screen the right-hand page covers, so she stays centred in the space beside it */
+  G.setPanel = f => { panelFrac = clamp(f, 0, 0.8); };
+  /* wardrobe camera: 'head' zooms in on her face for hats, hair, glasses and piercings; 'far' shows her whole trail; angle turns her (PI shows her back) */
+  G.setFocus = (f, angle) => { focus = f === 'head' || f === 'far' ? f : 'body'; if (angle !== undefined) charRot = angle; };
   G.rotateChar = d => { charRot += d; };
   G.isPlaying = () => mode === 'play';
   G.mode = () => mode;
@@ -781,6 +900,7 @@
   /* ---------- per-frame ---------- */
   function step(dt) {
     r.t += dt;
+    if (r.ending <= 0) r.noHit = Math.max(r.noHit, r.t - r.lastHit);
     updPlayer(dt);
     updRegen(dt);
     updHazardTimers(dt);
@@ -807,35 +927,245 @@
     p.face += d * Math.min(1, dt * (view === 'play' ? 14 : 8)); p.group.rotation.y = p.face;
     const spd = Math.hypot(p.vel.x, p.vel.z);
     const run = view === 'play' && mode === 'play' ? clamp(spd / 6, 0, 1) : 0;
-    p.model.update(t, dt, run);
+    p.model.update(t, dt, run, view === 'title');
     if (p.ko) { p.ko = Math.min(1, p.ko + dt * 3); p.model.group.rotation.x = -PI / 2 * p.ko; p.model.group.position.y = 0.25 * p.ko; }
     p.shadow.position.set(p.pos.x, 0.05, p.pos.z);
     p.group.visible = !(mode === 'play' && p.invuln > 0 && !p.ko && Math.floor(t * 14) % 2 === 0);
   }
   function updCamera(dt) {
     const p = player.pos, aspect = camera.aspect, portrait = aspect < 1;
+    if (view === 'title') { updShots(dt); return; }
     if (view === 'play') {
       const k = portrait ? 1.45 : 1;
       tp.set(p.x, 6.9 * k, p.z + 7.1 * k); tl.set(p.x, 0.7, p.z - 0.4);
-    } else if (view === 'wardrobe') {
+    } else if (view === 'room' || view === 'side') {
       if (portrait) { tp.set(p.x, 0.9, p.z + 5.4); tl.set(p.x, -0.15, p.z); }
       else {
-        /* keep her centred in the free space left of the wardrobe panel, whatever the screen shape */
-        const w = canvas.clientWidth || 1, panel = Math.min(566, 0.58 * w + 6) / w;
-        const dist = focus === 'head' ? 2.7 : 4.4, off = panel * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect * dist;
+        /* keep her centred in the free space left of the page, whatever the screen shape */
+        const dist = focus === 'head' ? 2.7 : focus === 'far' ? 5.8 : 4.4;
+        const off = panelFrac * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect * dist;
         if (focus === 'head') { tp.set(p.x + off, 1.5, p.z + dist); tl.set(p.x + off, 1.3, p.z); }
+        else if (focus === 'far') { tp.set(p.x + off, 2.1, p.z + dist); tl.set(p.x + off, 0.8, p.z); }
         else { tp.set(p.x + off, 1.45, p.z + dist); tl.set(p.x + off, 1.0, p.z); }
       }
     } else {
       if (portrait) { tp.set(p.x, 1.9, p.z + 7.2); tl.set(p.x, 0.35, p.z); }
       else { const off = -0.75; tp.set(p.x + off, 1.45, p.z + 4.3); tl.set(p.x + off, 0.95, p.z); }
     }
-    const k = 1 - Math.exp(-dt * (view === 'play' ? 7 : 4));
+    const k = snap ? 1 : 1 - Math.exp(-dt * (view === 'play' ? 7 : 4));
+    snap = false;
     camPos.lerp(tp, k); camLook.lerp(tl, k);
     camera.position.copy(camPos);
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 1.6); }
     camera.lookAt(camLook);
   }
+
+  /* ---------- the cozy dressing room ---------- */
+  function buildRoom() {
+    const g = new THREE.Group(); g.position.copy(ROOM); scene.add(g);
+    const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.85 }, o || {}));
+    const glow = c => new THREE.MeshBasicMaterial({ color: c });
+    const box = (w, h, d, m, x, y, z, ol) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); if (ol) withOutline(b, 1 + ol); return b; };
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    /* wooden floor */
+    const NP = 26, planks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 0.2, 12), std(0xffffff), NP);
+    for (let i = 0; i < NP; i++) {
+      m4.makeTranslation(-9.4 + i * 0.75, -0.1 - (i % 3) * 0.004, 1.5); planks.setMatrixAt(i, m4);
+      planks.setColorAt(i, col.set(i % 2 ? '#d9a877' : '#cc9a69').offsetHSL(0, 0, ((i * 7) % 5) / 120 - 0.02));
+    }
+    g.add(planks);
+    /* walls: pink with a lilac wainscot and polka dots */
+    box(20, 7, 0.3, std(0xffd3e8), 0, 3.3, -3.4);
+    box(20, 1.3, 0.34, std(0xd9b8ff), 0, 0.65, -3.38);
+    box(20, 0.14, 0.42, std(0xffffff), 0, 1.33, -3.36);
+    for (const s of [-1, 1]) { box(0.3, 7, 12, std(0xffc2df), s * 9.6, 3.3, 2.5); box(0.34, 1.3, 12, std(0xd9b8ff), s * 9.55, 0.65, 2.5); }
+    const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 8), std(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.2 }), 140);
+    for (let i = 0; i < 140; i++) { m4.makeTranslation(-9.2 + (i % 20) * 0.95 + ((i / 20 | 0) % 2) * 0.47, 1.75 + (i / 20 | 0) * 0.62, -3.24); dots.setMatrixAt(i, m4); }
+    g.add(dots);
+    /* round rug under her */
+    const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.04, 28), std(0xff8cc6)); rug.position.set(0, 0.02, 0.2); g.add(rug);
+    const rug2 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.05, 4, 30), std(0xffffff)); rug2.rotation.x = PI / 2; rug2.position.set(0, 0.05, 0.2); g.add(rug2);
+    /* vanity mirror with bulbs, to her left */
+    box(1.7, 2.5, 0.16, std(0xffffff), -2.7, 2.15, -3.12, 0.03);
+    box(1.4, 2.2, 0.05, std(0xcfefff, { roughness: 0.1, metalness: 0.4, emissive: 0x9fd8ff, emissiveIntensity: 0.25 }), -2.7, 2.15, -3.02);
+    for (let i = 0; i < 12; i++) {
+      const side = i < 5 ? -1 : i < 10 ? 1 : 0, k = i < 10 ? i % 5 : i - 10;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), glow(0xfff2b8));
+      if (side) b.position.set(-2.7 + side * 0.85, 1.1 + k * 0.52, -2.98); else b.position.set(-3.1 + k * 0.8, 3.42, -2.98);
+      g.add(b);
+    }
+    box(2.2, 0.12, 0.8, std(0xffffff), -2.7, 0.95, -2.85, 0.03);
+    for (const s of [-1, 1]) box(0.1, 0.9, 0.1, std(0xffffff), -2.7 + s * 0.95, 0.45, -2.6);
+    const pf = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.26, 8), std(0xff6fb5)); pf.position.set(-3.1, 1.14, -2.8); g.add(pf);
+    const pf2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 6), std(0xb79cff)); pf2.position.set(-2.8, 1.1, -2.7); g.add(pf2);
+    /* clothes rail to her right */
+    const rail = std(0xf5c542, { metalness: 0.3, roughness: 0.4 });
+    for (const s of [-1, 1]) { const po = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), rail); po.position.set(2.7 + s * 1.3, 1.15, -2.3); g.add(po); }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.7, 6), rail); bar.rotation.z = PI / 2; bar.position.set(2.7, 2.25, -2.3); g.add(bar);
+    ['#ff6fb5', '#9fe3ff', '#b79cff', '#ffe066', '#7fe3c0', '#ffffff', '#ff9ccc'].forEach((c, i) => {
+      const x = 1.65 + i * 0.35, cl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.95, 6), std(c)); cl.scale.z = 0.35;
+      cl.position.set(x, 1.65, -2.3); cl.rotation.y = 0.3; withOutline(cl, 1.06); g.add(cl);
+      const hg = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 4, 8, PI), rail); hg.position.set(x, 2.18, -2.3); g.add(hg);
+    });
+    /* shoe shelf on the left wall */
+    box(0.6, 0.08, 2.6, std(0xffffff), -9.1, 1.6, -0.5); box(0.6, 0.08, 2.6, std(0xffffff), -9.1, 0.8, -0.5);
+    ['#ff6fb5', '#ffffff', '#2a2633', '#b79cff'].forEach((c, i) => { box(0.32, 0.2, 0.5, std(c), -9.0, 1.75 - (i % 2) * 0.8, -1.3 + i * 0.5); });
+    /* plants and a heart poster */
+    for (const [x, z, s] of [[-5.4, -2.4, 1], [5.6, -2.5, 1.2], [-7.5, 2.5, 0.9]]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * s, 0.24 * s, 0.5 * s, 8), std(0xffffff)); pot.position.set(x, 0.25 * s, z); withOutline(pot, 1.06); g.add(pot);
+      for (let i = 0; i < 4; i++) { const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * s, 0), std(i % 2 ? 0x47b851 : 0x5fd35a)); lf.position.set(x + Math.cos(i * 1.7) * 0.2 * s, (0.7 + i * 0.22) * s, z + Math.sin(i * 1.7) * 0.2 * s); g.add(lf); }
+    }
+    const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(GD.heartShape(5), { depth: 0.06, bevelEnabled: false, curveSegments: 8 }).center(), std(0xff4fa3, { emissive: 0xff2f8a, emissiveIntensity: 0.25 }));
+    heart.position.set(1.2, 3.6, -3.2); g.add(heart);
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(GD.starShape(0.45, 0.2), { depth: 0.06, bevelEnabled: false }), std(0xffd23f, { emissive: 0x7a5200, emissiveIntensity: 0.3 }));
+    star.position.set(-0.6, 4.3, -3.22); g.add(star);
+    /* fairy lights along the top of the back wall */
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 48);
+    for (let i = 0; i < 48; i++) {
+      const u = i / 47, x = -9 + u * 18, sag = Math.abs(Math.sin(u * PI * 4)) * 0.4;
+      m4.makeTranslation(x, 5.6 - sag, -3.15); bulbs.setMatrixAt(i, m4); bulbs.setColorAt(i, col.set(['#fff2b8', '#ffc2e2', '#c9b5ff', '#bfefff'][i % 4]));
+    }
+    g.add(bulbs);
+    const lamp = new THREE.PointLight(0xffd9b8, 0.7, 16); lamp.position.set(0, 4.5, 1.5); g.add(lamp);
+  }
+
+  /* ---------- title cinematic: drifting shots with soft dissolves ---------- */
+  const SHOTS = [
+    { a: [-3.2, 1.0, 3.6], b: [3.2, 1.35, 3.9], la: [0, 0.85, 0], lb: [0, 0.95, 0], d: 4.2 },
+    { a: [0, 15, 17], b: [9, 11, 12], la: [0, 0, 0], lb: [0, 0, -1], d: 4.2 },
+    { a: [4.4, 0.9, -1.0], b: [5.6, 1.6, -2.2], la: [8.2, 0.6, -4.4], lb: [7.9, 0.8, -4.6], d: 3.8 },
+    { a: [-26, 7, 22], b: [-14, 9, 28], la: [0, -1, 0], lb: [0, 1, 0], d: 4.2 },
+    { a: [0.5, 2.3, 2.6], b: [0, 1.45, 1.9], la: [0, 1.15, 0], lb: [0, 1.2, 0], d: 3.8 },
+    { a: [0, 1.6, -3.2], b: [-2, 2.5, -4.2], la: [0, 1, 0], lb: [0, 1.2, 8], d: 3.8 }
+  ];
+  let shotI = -1, shotT = 99, fadeEl = null, fadeCtx = null, cutNow = false;
+  G.setFadeCanvas = el => { fadeEl = el; fadeCtx = el && el.getContext('2d'); };
+  function updShots(dt) {
+    if (shotI < 0) { shotI = 0; shotT = 0; }
+    shotT += dt;
+    const c = SHOTS[shotI];
+    if (shotT >= c.d) cutNow = true; /* this frame is the old shot's last: it is captured after rendering, then the next shot starts */
+    const u = Math.min(1, shotT / c.d), e = u * u * (3 - 2 * u);
+    camera.position.set(c.a[0] + (c.b[0] - c.a[0]) * e, c.a[1] + (c.b[1] - c.a[1]) * e, c.a[2] + (c.b[2] - c.a[2]) * e);
+    camLook.set(c.la[0] + (c.lb[0] - c.la[0]) * e, c.la[1] + (c.lb[1] - c.la[1]) * e, c.la[2] + (c.lb[2] - c.la[2]) * e);
+    camera.lookAt(camLook); camPos.copy(camera.position);
+  }
+  function dissolve() {
+    if (!fadeEl || !fadeCtx) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (fadeEl.width !== w || fadeEl.height !== h) { fadeEl.width = w; fadeEl.height = h; }
+    try { fadeCtx.drawImage(renderer.domElement, 0, 0, w, h); } catch (e) { return; }
+    fadeEl.style.transition = 'none'; fadeEl.style.opacity = '1';
+    void fadeEl.offsetWidth;
+    fadeEl.style.transition = 'opacity .9s ease'; fadeEl.style.opacity = '0';
+  }
+  /* happy blobs hopping about while the camera drifts */
+  const decor = [];
+  function titleDecor(on) {
+    if (!on) { decor.forEach(d => { scene.remove(d.g); scene.remove(d.sh); d.mat.dispose(); }); decor.length = 0; return; }
+    if (decor.length) return;
+    [['#a35cff', 7.6, -3.1], ['#5fd35a', 9.6, -2.6], ['#ff8a3d', 7.1, -5.6], ['#a35cff', -2.6, 2.4], ['#5fd35a', 2.9, 1.8], ['#ff8a3d', -3.4, -1.5]].forEach(([c, x, z], i) => {
+      const b = blobMesh(c, { happy: true }); b.g.position.set(x, 0, z); scene.add(b.g);
+      decor.push({ g: b.g, inner: b.inner, mat: b.mat, x, z, ph: i * 1.3, sh: makeShadow(0.55), s: i % 3 === 1 ? 0.5 : 0.55 });
+    });
+  }
+  function updDecor(t) {
+    for (const d of decor) {
+      const u = (t * 1.6 + d.ph) % 1, hop = Math.sin(u * PI);
+      d.g.position.set(d.x + Math.cos(t * 0.6 + d.ph) * 0.6, hop * 0.7, d.z + Math.sin(t * 0.6 + d.ph) * 0.6);
+      d.g.rotation.y = Math.atan2(-d.g.position.x, -d.g.position.z) + Math.sin(t + d.ph) * 0.4;
+      const sq = u > 0.85 || u < 0.08 ? 0.82 : 1.08;
+      d.inner.scale.set(d.s / Math.sqrt(sq), d.s * sq, d.s / Math.sqrt(sq)); d.inner.position.y = d.s * sq;
+      d.sh.position.set(d.g.position.x, 0.05, d.g.position.z); d.sh.scale.setScalar(0.6 * (1 - hop * 0.3));
+    }
+  }
+
+  /* ---------- 3D item pictures for the wardrobe, shop and save cards ---------- */
+  const TH = 160, thumbQ = [], thumbCache = {};
+  let thumbRT, thumbScene, thumbCam, thumbBuf, thumbCv, thumbCtx;
+  const HEADS = { hair: 1, hairColor: 1, head: 1, face: 1, piercing: 1, skin: 1 };
+  function thumbSetup() {
+    thumbRT = new THREE.WebGLRenderTarget(TH, TH);
+    thumbScene = new THREE.Scene();
+    thumbScene.add(new THREE.HemisphereLight(0xffffff, 0x8a6fc0, 0.75));
+    const sun = new THREE.DirectionalLight(0xfff4ea, 0.85); sun.position.set(4, 8, 7); thumbScene.add(sun);
+    const rim = new THREE.DirectionalLight(0xffb3e0, 0.5); rim.position.set(-6, 3, -6); thumbScene.add(rim);
+    thumbCam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+    thumbBuf = new Uint8Array(TH * TH * 4);
+    thumbCv = document.createElement('canvas'); thumbCv.width = thumbCv.height = TH; thumbCtx = thumbCv.getContext('2d');
+  }
+  /* framing per slot: what to build, where to look from, what to look at */
+  const FRAME = {
+    hair: { parts: ['face', 'hair'], cam: [1.4, 2.55, 3.4], at: [0, 2.0, 0] },
+    hairColor: { parts: ['face', 'hair'], cam: [1.4, 2.55, 3.4], at: [0, 2.0, 0] },
+    head: { parts: ['face', 'hair', 'head'], cam: [1.1, 2.9, 2.7], at: [0, 2.6, 0] },
+    face: { parts: ['face', 'hair', 'glasses'], cam: [0.6, 2.5, 2.1], at: [0, 2.4, 0] },
+    piercing: { parts: ['face', 'piercing'], cam: [1.9, 2.45, 1.2], at: [0.25, 2.33, 0] },
+    skin: { parts: ['face', 'hair', 'body', 'top'], cam: [1.2, 2.3, 4.4], at: [0, 1.8, 0] },
+    top: { parts: ['top'], cam: [1.4, 1.95, 2.9], at: [0, 1.45, 0] },
+    bottom: { parts: ['bottom'], cam: [1.3, 1.2, 2.8], at: [0, 0.62, 0] },
+    shoes: { parts: ['shoes'], cam: [1.5, 0.8, 1.6], at: [0, 0.12, 0.06] },
+    back: { parts: ['back'], cam: [1.6, 2.0, -3.4], at: [0, 1.55, -0.55] },
+    portrait: { parts: null, cam: [0.9, 2.5, 3.6], at: [0, 2.05, 0] }
+  };
+  function makeSwoosh(it) {
+    const g = new THREE.Group(), cols = it.colors, lanes = it.fx === 'rainbow' ? cols.length : 1;
+    const curve = new THREE.CatmullRomCurve3([new V(-1.1, -0.5, 0), new V(-0.4, -0.1, 0.1), new V(0.3, 0.05, 0), new V(1.0, 0.5, -0.1)]);
+    for (let l = 0; l < lanes; l++) {
+      const pts = [], N = 24, w = 0.42, o0 = -w + 2 * w * l / lanes, o1 = -w + 2 * w * (l + 1) / lanes;
+      const pos = [], colA = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, p = curve.getPoint(u), k = Math.sin(u * PI) * 0.8 + 0.2;
+        for (const o of [o0, o1]) { pos.push(p.x - o * 0.25 * k, p.y + o * k, p.z); const c = new THREE.Color(lanes > 1 ? cols[lanes - 1 - l] : cols[0]).lerp(new THREE.Color(cols[1] || cols[0]), lanes > 1 ? 0 : 1 - u); colA.push(c.r, c.g, c.b); }
+        if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); geo.setIndex(idx);
+      g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+      pts.length = 0;
+    }
+    const sp = it.fx === 'hearts' ? new THREE.ExtrudeGeometry(GD.heartShape(1.6), { depth: 0.05, bevelEnabled: false }).center() : new THREE.OctahedronGeometry(0.1, 0);
+    [[0.95, 0.85], [0.55, 0.75], [1.15, 0.2], [-0.2, 0.45], [0.2, -0.45]].forEach(([x, y], i) => {
+      const m = new THREE.Mesh(sp, new THREE.MeshBasicMaterial({ color: cols[i % cols.length] })); m.position.set(x, y, 0.1); m.scale.setScalar(i ? 0.8 : 1.2); g.add(m);
+    });
+    return g;
+  }
+  function renderThumb(job) {
+    const it = job.item, fr = FRAME[job.slot] || FRAME.portrait;
+    let obj, model = null;
+    if (job.slot === 'trail') { obj = makeSwoosh(it); thumbCam.position.set(0, 0, 3.4); thumbCam.lookAt(0, 0.1, 0); }
+    else {
+      model = GD.Character.build(job.look, { g: job.g, parts: fr.parts });
+      model.update(1.3, 0, 0); obj = model.group;
+      thumbCam.position.set(fr.cam[0], fr.cam[1], fr.cam[2]); thumbCam.lookAt(fr.at[0], fr.at[1], fr.at[2]);
+    }
+    thumbScene.add(obj);
+    renderer.setRenderTarget(thumbRT); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(thumbScene, thumbCam);
+    renderer.readRenderTargetPixels(thumbRT, 0, 0, TH, TH, thumbBuf);
+    renderer.setRenderTarget(null);
+    thumbScene.remove(obj);
+    if (model) model.dispose(); else obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    const img = thumbCtx.createImageData(TH, TH);
+    for (let y = 0; y < TH; y++) img.data.set(thumbBuf.subarray((TH - 1 - y) * TH * 4, (TH - y) * TH * 4), y * TH * 4); /* WebGL rows run bottom-up */
+    thumbCtx.putImageData(img, 0, 0);
+    return thumbCv.toDataURL('image/png');
+  }
+  /* G.thumb(slot, item, look, g) -> Promise of an image URL; queued so a page of pictures never stalls a frame */
+  G.thumb = (slot, item, look, g) => {
+    const key = slot + '|' + (item ? item.id : '') + '|' + g + '|' + (slot === 'portrait' || HEADS[slot] ? JSON.stringify(look) : (slot === 'hair' ? look.hairColor : ''));
+    if (thumbCache[key]) return thumbCache[key];
+    const pr = new Promise(res => thumbQ.push({ slot, item, look, g, res }));
+    thumbCache[key] = pr;
+    return pr;
+  };
+  function updThumbs() {
+    const t0 = performance.now();
+    while (thumbQ.length && performance.now() - t0 < 8) {
+      const j = thumbQ.shift();
+      try { j.res(renderThumb(j)); } catch (e) { j.res(null); }
+    }
+  }
+
   function loop() {
     requestAnimationFrame(loop);
     const dtReal = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
@@ -847,11 +1177,16 @@
     if (mode === 'play' || mode === 'over') {
       for (const k of pickups) k.mesh.rotation.y += dtReal;
     }
+    if (decor.length) updDecor(t);
     updPlayerModel(mode === 'paused' ? 0 : dtReal, t);
+    updTrail(mode === 'paused' ? 0 : dtReal, t);
     updParticles(mode === 'paused' ? 0 : dtReal);
     updRings(mode === 'paused' ? 0 : dtReal);
     updCamera(dtReal);
+    if (thumbQ.length) updThumbs();
+    renderer.setClearColor(0x000000, 0);
     renderer.render(scene, camera);
+    if (cutNow) { cutNow = false; dissolve(); shotI = (shotI + 1) % SHOTS.length; shotT = 0; }
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -869,8 +1204,8 @@
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6fc0, 0.65));
     const sun = new THREE.DirectionalLight(0xfff4ea, 0.85); sun.position.set(5, 10, 7); scene.add(sun);
     const rim = new THREE.DirectionalLight(0xffb3e0, 0.45); rim.position.set(-6, 4, -8); scene.add(rim);
-    shared(); buildArena(); initParticles();
-    G.setLook(GD.Save.data.look);
+    shared(); buildArena(); buildRoom(); initParticles(); initTrail(); thumbSetup();
+    G.setLook(GD.Save.data.look, GD.Save.data.gender);
     resize();
     window.addEventListener('resize', resize);
     if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);

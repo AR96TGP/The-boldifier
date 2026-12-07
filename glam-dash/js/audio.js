@@ -4,13 +4,15 @@
 (function () {
   /* per-sound volume; sounds marked in VARY get a small random pitch so repeats don't feel robotic */
   const SFX = { pop: 0.8, coin: 0.5, gem: 0.55, hurt: 0.95, dash: 0.6, whoosh: 0.5, blast: 0.85, boom: 0.7, warn: 0.4,
-    click: 0.5, buy: 0.8, nope: 0.65, ready: 0.75, heart: 0.75, hit: 0.85, banner: 0.55, win: 0.9, ko: 0.85 };
+    click: 0.5, buy: 0.8, nope: 0.65, ready: 0.75, heart: 0.75, hit: 0.85, banner: 0.55, win: 0.9, ko: 0.85, rembe: 0.9 };
+  /* long sounds that should wait for their file rather than fall back to a synth blip */
+  const WAIT = { rembe: 1 };
   const VARY = { pop: 1, coin: 1, gem: 1, hit: 1, dash: 1, boom: 1, click: 1, hurt: 1 };
   /* one track per world plus the menu and boss themes; loop = [start, end] in seconds, bar-aligned */
   const MUSIC = { menu: [4, 125.26617], meadow: [16, 108.89687], boss: [30, 102.0] };
   const MUSIC_VOL = 0.4, SFX_VOL = 0.9;
 
-  const raw = {}, bufs = {}, last = {};
+  const raw = {}, bufs = {}, last = {}, live = {}, cancelled = {};
   let want = null, cur = null, duck = false, voices = 0;
   const fetchFile = f => (raw[f] = raw[f] || fetch('audio/' + f + '.mp3').then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
   /* start downloading straight away so sounds are ready by the first tap */
@@ -61,11 +63,23 @@
         if (VARY[n]) s.playbackRate.value = 0.94 + Math.random() * 0.12;
         g.gain.value = SFX[n];
         s.connect(g); g.connect(A.sfx);
-        voices++; s.onended = () => { voices--; };
+        voices++; s.onended = () => { voices--; if (live[n] && live[n].s === s) delete live[n]; };
+        if (WAIT[n]) live[n] = { s, g };
         s.start(now);
         return;
       }
+      if (WAIT[n]) { load(n).then(() => { if (bufs[n] && !cancelled[n]) { last[n] = 0; A.play(n); } }); return; }
       synth(n);
+    },
+    /* fade out a long sound (the studio theme) over t seconds; also stops it starting if it is still loading */
+    fadeOut(n, t) {
+      cancelled[n] = 1;
+      const v = live[n]; if (!v || !A.ctx) return;
+      const now = A.ctx.currentTime;
+      v.g.gain.cancelScheduledValues(now); v.g.gain.setValueAtTime(v.g.gain.value, now);
+      v.g.gain.linearRampToValueAtTime(0, now + t);
+      try { v.s.stop(now + t + 0.05); } catch (e) { /* already stopped */ }
+      delete live[n];
     },
     tone(f, dur, type, vol, slide, delay) {
       const c = A.ctx; if (!c) return;

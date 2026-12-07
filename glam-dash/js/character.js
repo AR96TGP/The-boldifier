@@ -1,4 +1,6 @@
-/* Glam Dash: her low-poly character, built from the equipped items */
+/* Glam Dash: the low-poly character (girl or boy), built from the equipped items.
+   build(look, { g: 'f'|'m', parts: [...] }) — parts limits what is built, for the shop's 3D item pictures:
+   body, face, top, bottom, shoes, back, hair, head, glasses, piercing */
 (function () {
   const PI = Math.PI, V = THREE.Vector3;
   const OUT = new THREE.MeshBasicMaterial({ color: 0x2a1638, side: THREE.BackSide });
@@ -29,15 +31,22 @@
   }
   GD.starShape = starShape;
 
-  function build(look) {
+  function build(look, opts) {
+    opts = opts || {};
+    const male = opts.g === 'm';
+    const allow = opts.parts ? new Set(opts.parts) : null;
+    let part = 'body';
+    const on = p => !allow || allow.has(p);
     const mats = [];
     const M = (c, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.8, metalness: 0 }, o || {})); mats.push(m); return m; };
     const add = (p, geo, mat, x, y, z, ol) => {
-      const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); p.add(m);
+      const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0);
+      if (!on(part)) return m; /* built but left out of the picture */
+      p.add(m);
       if (ol) { const o = new THREE.Mesh(geo, OUT); o.scale.setScalar(1 + ol); m.add(o); }
       return m;
     };
-    const it = s => GD.itemById[look[s]] || GD.itemById[GD.DEFAULT_LOOK[s]];
+    const it = s => GD.itemById[look[s]] || GD.itemById[GD.defaultLook(opts.g)[s]];
     const top = it('top'), bottom = it('bottom'), shoes = it('shoes'), hair = it('hair');
     const hc = it('hairColor').color, headI = it('head'), face = it('face'), pc = it('piercing'), back = it('back');
     const skinC = it('skin').color;
@@ -51,61 +60,87 @@
     const shoeM = M(shoes.color), sole = M(shoes.sole);
     const skirt = bottom.kind === 'pleats' || bottom.kind === 'mini';
     const rig = { legs: [], arms: [], eyes: [], wings: [] };
+    const W = male ? 1.1 : 1; /* boys: a little broader through the chest and shoulders */
 
     /* legs and shoes */
     for (const s of [-1, 1]) {
-      const g = new THREE.Group(); g.position.set(s * 0.17, 0.98, 0); body.add(g); rig.legs.push(g);
-      if (skirt) add(g, Cyl(0.1, 0.09, 0.8, 6).translate(0, -0.4, 0), skin, 0, 0, 0, 0.08);
-      else if (bottom.kind === 'flares') add(g, Cyl(0.14, 0.22, 0.8, 8).translate(0, -0.4, 0), bot, 0, 0, 0, 0.06);
-      else { add(g, Cyl(0.16, 0.15, 0.8, 7).translate(0, -0.4, 0), bot, 0, 0, 0, 0.06); add(g, Box(0.06, 0.18, 0.16), botD, s * 0.16, -0.36, 0); }
-      if (shoes.kind === 'sneaker') { add(g, Box(0.26, 0.16, 0.42), shoeM, 0, -0.82, 0.06, 0.07); add(g, Box(0.3, 0.07, 0.46), sole, 0, -0.92, 0.06, 0.05); }
+      const g = new THREE.Group(); g.position.set(s * 0.17 * W, 0.98, 0); body.add(g); rig.legs.push(g);
+      const bk = bottom.kind;
+      if (skirt) { part = 'body'; add(g, Cyl(0.1, 0.09, 0.8, 6).translate(0, -0.4, 0), skin, 0, 0, 0, 0.08); }
+      else if (bk === 'shorts') {
+        part = 'bottom'; add(g, Cyl(0.17, 0.16, 0.36, 7).translate(0, -0.18, 0), bot, 0, 0, 0, 0.06);
+        add(g, Cyl(0.165, 0.165, 0.05, 7), botD, 0, -0.36, 0);
+        part = 'body'; add(g, Cyl(0.1, 0.09, 0.48, 6).translate(0, -0.6, 0), skin, 0, 0, 0, 0.08);
+      } else if (bk === 'flares') { part = 'bottom'; add(g, Cyl(0.14, 0.22, 0.8, 8).translate(0, -0.4, 0), bot, 0, 0, 0, 0.06); }
+      else if (bk === 'joggers') {
+        part = 'bottom'; add(g, Cyl(0.16, 0.12, 0.74, 7).translate(0, -0.37, 0), bot, 0, 0, 0, 0.06);
+        add(g, Cyl(0.13, 0.13, 0.09, 7), botD, 0, -0.72, 0);
+        add(g, Box(0.03, 0.62, 0.05), white, s * 0.15, -0.32, 0).rotation.z = s * 0.05;
+      } else { part = 'bottom'; add(g, Cyl(0.16, 0.15, 0.8, 7).translate(0, -0.4, 0), bot, 0, 0, 0, 0.06); add(g, Box(0.06, 0.18, 0.16), botD, s * 0.16, -0.36, 0); }
+      part = 'shoes';
+      if (shoes.kind === 'sneaker') { add(g, Box(0.26, 0.16, 0.42), shoeM, 0, -0.82, 0.06, 0.07); add(g, Box(0.3, 0.07, 0.46), sole, 0, -0.92, 0.06, 0.05); add(g, Box(0.2, 0.03, 0.12), white, 0, -0.73, 0.16); }
       else if (shoes.kind === 'platform') { add(g, Box(0.25, 0.14, 0.4), shoeM, 0, -0.8, 0.06, 0.07); add(g, Box(0.3, 0.16, 0.44), sole, 0, -0.94, 0.06, 0.05); }
       else { add(g, Cyl(0.15, 0.14, 0.38, 7), shoeM, 0, -0.62, 0, 0.06); add(g, Box(0.26, 0.16, 0.42), shoeM, 0, -0.84, 0.06, 0.07); add(g, Box(0.27, 0.06, 0.44), sole, 0, -0.93, 0.06); }
     }
     /* hips / skirt */
+    part = 'bottom';
     if (bottom.kind === 'pleats') add(body, Cyl(0.36, 0.6, 0.44, 14), bot, 0, 0.9, 0, 0.04);
     else if (bottom.kind === 'mini') add(body, Cyl(0.36, 0.47, 0.38, 9), bot, 0, 0.93, 0, 0.04);
-    else add(body, Cyl(0.36, 0.34, 0.26, 8), bot, 0, 1.0, 0, 0.04);
+    else add(body, Cyl(0.36 * W, 0.34 * W, 0.26, 8), bot, 0, 1.0, 0, 0.04);
+    if (bottom.kind === 'joggers' || bottom.kind === 'shorts') add(body, new THREE.TorusGeometry(0.35 * W, 0.04, 4, 10), botD, 0, 1.11, 0).rotation.x = PI / 2;
 
     /* torso */
-    add(body, Cyl(0.32, 0.36, 0.75, 8), skin, 0, 1.45, 0);
+    part = 'body';
+    add(body, Cyl(0.32 * W, 0.36 * W, 0.75, 8), skin, 0, 1.45, 0);
+    part = 'top';
     const k = top.kind;
     if (k === 'hoodie') {
-      add(body, Cyl(0.42, 0.5, 0.82, 8), topM, 0, 1.42, 0, 0.04);
-      add(body, new THREE.TorusGeometry(0.47, 0.05, 4, 8), topD, 0, 1.03, 0).rotation.x = PI / 2;
+      add(body, Cyl(0.42 * W, 0.5 * W, 0.82, 8), topM, 0, 1.42, 0, 0.04);
+      add(body, new THREE.TorusGeometry(0.47 * W, 0.05, 4, 8), topD, 0, 1.03, 0).rotation.x = PI / 2;
       const hood = add(body, new THREE.TorusGeometry(0.3, 0.11, 5, 9), topM, 0, 1.84, -0.12, 0.06); hood.rotation.x = PI / 2 - 0.35;
-      add(body, Box(0.42, 0.2, 0.06), topD, 0, 1.2, 0.47);
-      for (const s of [-1, 1]) add(body, Cyl(0.015, 0.015, 0.25, 4), white, s * 0.08, 1.66, 0.44);
+      add(body, Box(0.42, 0.2, 0.06), topD, 0, 1.2, 0.47 * W);
+      for (const s of [-1, 1]) add(body, Cyl(0.015, 0.015, 0.25, 4), white, s * 0.08, 1.66, 0.44 * W);
     } else if (k === 'blazer') {
-      add(body, Cyl(0.4, 0.46, 0.8, 8), topM, 0, 1.42, 0, 0.04);
-      add(body, Box(0.2, 0.36, 0.05), white, 0, 1.62, 0.41);
-      for (const s of [-1, 1]) add(body, Box(0.07, 0.4, 0.04), M(shade(top.color, 1.4)), s * 0.13, 1.6, 0.43).rotation.z = s * 0.35;
-      add(body, Ico(0.03), gold, 0, 1.3, 0.45); add(body, Ico(0.03), gold, 0, 1.18, 0.46);
+      add(body, Cyl(0.4 * W, 0.46 * W, 0.8, 8), topM, 0, 1.42, 0, 0.04);
+      add(body, Box(0.2, 0.36, 0.05), white, 0, 1.62, 0.41 * W);
+      for (const s of [-1, 1]) add(body, Box(0.07, 0.4, 0.04), M(shade(top.color, 1.4)), s * 0.13, 1.6, 0.43 * W).rotation.z = s * 0.35;
+      add(body, Ico(0.03), gold, 0, 1.3, 0.45 * W); add(body, Ico(0.03), gold, 0, 1.18, 0.46 * W);
+    } else if (k === 'varsity') {
+      add(body, Cyl(0.42 * W, 0.48 * W, 0.82, 8), topM, 0, 1.42, 0, 0.04);
+      add(body, new THREE.TorusGeometry(0.46 * W, 0.05, 4, 8), white, 0, 1.04, 0).rotation.x = PI / 2;
+      add(body, new THREE.TorusGeometry(0.2, 0.05, 4, 10), white, 0, 1.82, 0.02).rotation.x = PI / 2;
+      add(body, Box(0.04, 0.75, 0.04), white, 0, 1.42, 0.47 * W);
+      add(body, Box(0.15, 0.17, 0.04), gold, -0.2 * W, 1.6, 0.45 * W).rotation.y = -0.3;
     } else if (k === 'oversized') {
-      add(body, Cyl(0.44, 0.54, 0.92, 8), topM, 0, 1.38, 0, 0.04);
+      add(body, Cyl(0.44 * W, 0.54 * W, 0.92, 8), topM, 0, 1.38, 0, 0.04);
       add(body, new THREE.TorusGeometry(0.17, 0.035, 4, 10), topD, 0, 1.82, 0.02).rotation.x = PI / 2;
-    } else if (k === 'tee') add(body, Cyl(0.38, 0.42, 0.78, 8), topM, 0, 1.43, 0, 0.04);
+    } else if (k === 'tee') add(body, Cyl(0.38 * W, 0.42 * W, 0.78, 8), topM, 0, 1.43, 0, 0.04);
     else add(body, Cyl(0.37, 0.39, 0.5, 8), topM, 0, 1.57, 0, 0.04);
-    add(body, Cyl(0.11, 0.12, 0.2, 6), skin, 0, 1.88, 0);
+    part = 'body';
+    add(body, Cyl(0.11 * W, 0.12 * W, 0.2, 6), skin, 0, 1.88, 0);
 
     /* arms */
-    const longSleeve = k === 'hoodie' || k === 'blazer';
+    const longSleeve = k === 'hoodie' || k === 'blazer' || k === 'varsity';
     for (const s of [-1, 1]) {
-      const g = new THREE.Group(); g.position.set(s * 0.47, 1.74, 0); g.userData.s = s; body.add(g); rig.arms.push(g);
+      const g = new THREE.Group(); g.position.set(s * 0.47 * W, 1.74, 0); g.userData.s = s; body.add(g); rig.arms.push(g);
+      part = 'top';
       add(g, Ico(k === 'hoodie' || k === 'oversized' ? 0.19 : 0.16, 1), topM);
       if (longSleeve) {
-        const r = k === 'hoodie' ? 0.02 : 0;
-        add(g, Cyl(0.15 + r, 0.18 + r, 0.62, 7).translate(0, -0.31, 0), topM, 0, 0, 0, 0.06);
-        add(g, Cyl(0.14 + r, 0.14 + r, 0.07, 7), topD, 0, -0.64, 0);
+        const r = k === 'hoodie' ? 0.02 : 0, sm = k === 'varsity' ? white : topM;
+        add(g, Cyl(0.15 + r, 0.18 + r, 0.62, 7).translate(0, -0.31, 0), sm, 0, 0, 0, 0.06);
+        add(g, Cyl(0.14 + r, 0.14 + r, 0.07, 7), k === 'varsity' ? topM : topD, 0, -0.64, 0);
       } else {
         const big = k === 'oversized';
         add(g, Cyl(big ? 0.19 : 0.15, big ? 0.22 : 0.16, big ? 0.32 : 0.24, 7).translate(0, big ? -0.16 : -0.12, 0), topM, 0, 0, 0, 0.06);
-        add(g, Cyl(0.09, 0.085, 0.56, 6).translate(0, -0.36, 0), skin, 0, 0, 0, 0.1);
+        part = 'body';
+        add(g, Cyl(0.09 * W, 0.085 * W, 0.56, 6).translate(0, -0.36, 0), skin, 0, 0, 0, 0.1);
       }
+      part = 'body';
       add(g, Ico(0.11), skin, 0, -0.72, 0, 0.08);
     }
 
     /* back accessory */
+    part = 'back';
     if (back.kind === 'backpack') {
       const bm = M(back.color);
       add(body, Box(0.5, 0.55, 0.28), bm, 0, 1.45, -0.55, 0.05);
@@ -131,21 +166,25 @@
 
     /* head and face */
     const head = new THREE.Group(); head.position.set(0, 2.45, 0); body.add(head); rig.head = head;
-    add(head, Ico(0.64, 1), skin, 0, 0, 0, 0.045);
+    part = 'face';
+    /* the face is smooth-shaded with a little warm glow, so the lower half doesn't fall into a dark band that reads as a beard */
+    const faceM = M(skinC, { flatShading: false, emissive: new THREE.Color(skinC).multiplyScalar(0.2) });
+    add(head, Ico(0.64, 3), faceM, 0, 0, 0, 0.045);
     for (const s of [-1, 1]) {
-      add(head, Ico(0.1), skin, s * 0.62, -0.05, 0);
+      add(head, Ico(0.1, 1), faceM, s * 0.62, -0.05, 0);
       const e = new THREE.Group(); e.position.set(s * 0.23, -0.05, 0.56); head.add(e); rig.eyes.push(e);
       add(e, new THREE.SphereGeometry(0.1, 8, 6), M('#3b2314')).scale.set(0.85, 1.15, 0.45);
       add(e, new THREE.SphereGeometry(0.032, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.025, 0.045, 0.04);
-      add(e, Box(0.07, 0.02, 0.02), dark, s * 0.08, 0.1, 0.01).rotation.z = -s * 0.5;
-      add(head, Box(0.15, 0.03, 0.03), M('#1b1420'), s * 0.23, 0.13, 0.585).rotation.z = -s * 0.1;
-      const bl = add(head, new THREE.SphereGeometry(0.08, 8, 6), M('#ff8fb1', { transparent: true, opacity: 0.7 }), s * 0.36, -0.19, 0.485);
+      if (!male) add(e, Box(0.07, 0.02, 0.02), dark, s * 0.08, 0.1, 0.01).rotation.z = -s * 0.5;
+      add(head, Box(male ? 0.17 : 0.15, male ? 0.045 : 0.03, 0.03), M('#1b1420'), s * 0.23, male ? 0.14 : 0.13, 0.585).rotation.z = male ? s * 0.05 : -s * 0.1;
+      const bl = add(head, new THREE.SphereGeometry(0.08, 8, 6), M('#ff8fb1', { transparent: true, opacity: male ? 0.35 : 0.7 }), s * 0.36, -0.19, 0.485);
       bl.scale.set(1, 0.6, 0.25); bl.rotation.y = s * 0.6;
     }
     add(head, Ico(0.045), M(shade(skinC, 0.88)), 0, -0.15, 0.62);
-    add(head, new THREE.TorusGeometry(0.07, 0.018, 4, 10, PI), M('#7a1f3d'), 0, -0.27, 0.575).rotation.z = PI;
+    add(head, new THREE.TorusGeometry(0.07, 0.018, 4, 10, PI), M(male ? shade(skinC, 0.6) : '#7a1f3d'), 0, -0.27, 0.575).rotation.z = PI;
 
     /* piercings */
+    part = 'piercing';
     const pk = pc.kind;
     if (pk === 'hoops' || pk === 'hoops_stud' || pk === 'septum') for (const s of [-1, 1]) add(head, new THREE.TorusGeometry(0.065, 0.014, 5, 10), gold, s * 0.66, -0.18, 0.03).rotation.y = PI / 2;
     if (pk === 'studs') for (const s of [-1, 1]) add(head, Ico(0.03), gold, s * 0.67, -0.12, 0.04);
@@ -154,40 +193,81 @@
     if (pk === 'septum') add(head, new THREE.TorusGeometry(0.03, 0.009, 4, 8), gold, 0, -0.2, 0.615);
 
     /* hair */
+    part = 'hair';
     const hairM = M(hc, { side: THREE.DoubleSide });
-    add(head, new THREE.SphereGeometry(0.675, 12, 7, 0, 2 * PI, 0, PI / 2), hairM).rotation.x = -0.35;
+    const hk2 = hair.kind;
+    const shortHair = hk2 === 'fade' || hk2 === 'twists' || hk2 === 'cornrows' || hk2 === 'locs';
+    if (hk2 === 'fade') {
+      add(head, new THREE.SphereGeometry(0.665, 12, 6, 0, 2 * PI, 0, PI * 0.42), hairM).rotation.x = -0.28;
+      add(head, new THREE.SphereGeometry(0.655, 12, 4, 0.6 * PI, 0.8 * PI, PI * 0.4, PI * 0.18), M(shade(hc, 1.25), { side: THREE.DoubleSide })).rotation.x = -0.1;
+    } else add(head, new THREE.SphereGeometry(0.675, 12, 7, 0, 2 * PI, 0, PI / 2), hairM).rotation.x = shortHair ? -0.25 : -0.35;
     let braids = null;
-    const makeBraids = (defs, seg) => {
-      const segGeo = new THREE.OctahedronGeometry(0.058, 0).scale(1, 1.7, 1);
+    const makeBraids = (defs, seg, thick) => {
+      const segGeo = new THREE.OctahedronGeometry(0.058 * (thick || 1), 0).scale(1, 1.7, 1);
       const n = defs.length * seg;
       const inst = new THREE.InstancedMesh(segGeo, M(hc), n);
       const out = new THREE.InstancedMesh(segGeo.clone().scale(1.2, 1.08, 1.2), OUT, n);
-      const cuffs = new THREE.InstancedMesh(Cyl(0.05, 0.05, 0.07, 6), gold, defs.length);
+      const cuffs = new THREE.InstancedMesh(Cyl(0.05 * (thick || 1), 0.05 * (thick || 1), 0.07, 6), gold, defs.length);
       for (const m of [inst, out, cuffs]) { m.frustumCulled = false; head.add(m); }
       const list = defs.map(d => { const pts = d.base.map(p => p.clone()); return { base: d.base, w: d.w, pts, curve: new THREE.CatmullRomCurve3(pts) }; });
       return { list, inst, out, cuffs, seg };
     };
-    if (hair.kind === 'braids') {
-      const defs = [], NB = 26;
-      for (let i = 0; i < NB; i++) {
-        const a = (65 + i * 230 / (NB - 1)) * PI / 180, sa = Math.sin(a), ca = Math.cos(a), R = 0.675, t = 0.35;
-        const bk = Math.max(0, -ca), o = 0.78 + 0.1 * (1 - bk);
-        defs.push({
-          w: 1, base: [new V(R * sa, R * ca * Math.sin(t), R * ca * Math.cos(t)), new V(sa * 0.76, R * ca * Math.sin(t) - 0.22, ca * 0.74),
-            new V(sa * o, -0.75, ca * o), new V(sa * (o - 0.03), -1.2 - 0.25 * bk, ca * (o - 0.05))]
-        });
+    if (on('hair')) {
+      if (hk2 === 'braids') {
+        const defs = [], NB = 26;
+        for (let i = 0; i < NB; i++) {
+          const a = (65 + i * 230 / (NB - 1)) * PI / 180, sa = Math.sin(a), ca = Math.cos(a), R = 0.675, t = 0.35;
+          const bk = Math.max(0, -ca), o = 0.78 + 0.1 * (1 - bk);
+          defs.push({
+            w: 1, base: [new V(R * sa, R * ca * Math.sin(t), R * ca * Math.cos(t)), new V(sa * 0.76, R * ca * Math.sin(t) - 0.22, ca * 0.74),
+              new V(sa * o, -0.75, ca * o), new V(sa * (o - 0.03), -1.2 - 0.25 * bk, ca * (o - 0.05))]
+          });
+        }
+        braids = makeBraids(defs, 22);
+      } else if (hk2 === 'locs') {
+        const defs = [], NB = 18;
+        for (let i = 0; i < NB; i++) {
+          const a = (80 + i * 200 / (NB - 1)) * PI / 180, sa = Math.sin(a), ca = Math.cos(a), R = 0.66;
+          defs.push({ w: 1, base: [new V(R * sa, 0.28, R * ca * 0.95), new V(sa * 0.78, 0.0, ca * 0.76), new V(sa * 0.8, -0.32, ca * 0.78), new V(sa * 0.78, -0.62, ca * 0.75)] });
+        }
+        braids = makeBraids(defs, 9, 1.35);
+      } else if (hk2 === 'pony') {
+        add(head, new THREE.TorusGeometry(0.11, 0.035, 5, 10), gold, 0, 0.5, -0.44).rotation.x = -0.6;
+        braids = makeBraids([{ w: 2.1, base: [new V(0, 0.5, -0.46), new V(0, 0.36, -0.82), new V(0, -0.3, -0.9), new V(0, -1.05, -0.8)] }], 16);
+      } else if (hk2 === 'buns') {
+        for (const s of [-1, 1]) {
+          add(head, Ico(0.27, 1), M(hc), s * 0.42, 0.55, -0.08, 0.06);
+          add(head, new THREE.TorusGeometry(0.2, 0.03, 4, 10), gold, s * 0.37, 0.43, -0.07).rotation.set(PI / 2, 0, s * 0.6);
+        }
+        braids = makeBraids([-1, 1].map(s => ({ w: 1, base: [new V(s * 0.5, 0.45, -0.1), new V(s * 0.7, 0.1, -0.15), new V(s * 0.74, -0.4, -0.12), new V(s * 0.72, -0.85, -0.1)] })), 14);
+      } else if (hk2 === 'twists') {
+        const n = 46, tw = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075, 0).scale(1, 2.3, 1), M(hc), n);
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new V();
+        for (let i = 0; i < n; i++) {
+          const y = 1 - (i + 0.5) / n * 1.15, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.39996;
+          const dir = new V(Math.cos(th) * rr, y, Math.sin(th) * rr).normalize();
+          dir.applyAxisAngle(new V(1, 0, 0), -0.25);
+          if (dir.z > 0.55 && dir.y < 0.45) dir.y += 0.25;
+          dir.normalize(); p.copy(dir).multiplyScalar(0.7);
+          q.setFromUnitVectors(new V(0, 1, 0), dir); m4.compose(p, q, new V(1, 1, 1)); tw.setMatrixAt(i, m4);
+        }
+        head.add(tw);
+      } else if (hk2 === 'cornrows') {
+        const rm = M(shade(hc, 1.3));
+        for (let i = 0; i < 7; i++) {
+          const rw = add(head, new THREE.TorusGeometry(0.69, 0.04, 4, 18, PI * 0.95), rm, 0, 0, 0);
+          rw.rotation.set(0, PI / 2, (i - 3) * 0.13 - PI * 0.02);
+        }
+        braids = makeBraids([-1, 0, 1].map(s => ({ w: 0.9, base: [new V(s * 0.18, -0.25, -0.62), new V(s * 0.2, -0.45, -0.7), new V(s * 0.22, -0.6, -0.72), new V(s * 0.22, -0.78, -0.7)] })), 7);
+      } else if (hk2 === 'straight') {
+        add(head, new THREE.CylinderGeometry(0.72, 0.6, 1.45, 12, 3, true, 0.33 * PI, 1.34 * PI), hairM, 0, -0.62, 0);
+        for (const s of [-1, 1]) add(head, Box(0.14, 1.05, 0.08), hairM, s * 0.6, -0.5, 0.33).rotation.z = s * 0.06;
+        add(head, new THREE.SphereGeometry(0.69, 10, 4, 0.35 * PI, 0.55 * PI, 0.15 * PI, 0.27 * PI), hairM).rotation.x = -0.1;
       }
-      braids = makeBraids(defs, 22);
-    } else if (hair.kind === 'pony') {
-      add(head, new THREE.TorusGeometry(0.11, 0.035, 5, 10), gold, 0, 0.5, -0.44).rotation.x = -0.6;
-      braids = makeBraids([{ w: 2.1, base: [new V(0, 0.5, -0.46), new V(0, 0.36, -0.82), new V(0, -0.3, -0.9), new V(0, -1.05, -0.8)] }], 16);
-    } else {
-      add(head, new THREE.CylinderGeometry(0.72, 0.6, 1.45, 12, 3, true, 0.33 * PI, 1.34 * PI), hairM, 0, -0.62, 0);
-      for (const s of [-1, 1]) add(head, Box(0.14, 1.05, 0.08), hairM, s * 0.6, -0.5, 0.33).rotation.z = s * 0.06;
-      add(head, new THREE.SphereGeometry(0.69, 10, 4, 0.35 * PI, 0.55 * PI, 0.15 * PI, 0.27 * PI), hairM).rotation.x = -0.1;
     }
 
     /* headwear */
+    part = 'head';
     const hk = headI.kind;
     if (hk === 'cap') {
       const cg = new THREE.Group(); head.add(cg);
@@ -196,6 +276,11 @@
       add(cg, new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12, 1, false, -PI / 2, PI), M(shade(headI.color, 0.8)), 0, 0.2, 0.56).rotation.x = 0.12;
       add(cg, Ico(0.05), cm, 0, 0.9, 0);
       if (look.capBack) cg.rotation.y = PI;
+    } else if (hk === 'durag') {
+      const dm = M(headI.color, { side: THREE.DoubleSide, roughness: 0.45 });
+      add(head, new THREE.SphereGeometry(0.705, 12, 7, 0, 2 * PI, 0, PI * 0.56), dm, 0, 0.02, 0).rotation.x = -0.22;
+      add(head, new THREE.TorusGeometry(0.66, 0.04, 4, 16), M(shade(headI.color, 0.8)), 0, 0.12, 0.06).rotation.x = PI / 2 - 0.22;
+      for (const s of [-1, 1]) { const tl = add(head, Box(0.13, 0.75, 0.03), dm, s * 0.09, -0.45, -0.66); tl.rotation.set(0.2, 0, s * 0.08); }
     } else if (hk === 'beanie') {
       const bm = M(headI.color);
       add(head, new THREE.SphereGeometry(0.72, 12, 6, 0, 2 * PI, 0, PI / 2), M(headI.color, { side: THREE.DoubleSide }), 0, 0.2, 0);
@@ -230,6 +315,7 @@
     }
 
     /* glasses */
+    part = 'glasses';
     const fk = face.kind;
     if (fk === 'shades') {
       for (const s of [-1, 1]) add(head, Box(0.22, 0.13, 0.05), M(face.color, { roughness: 0.3 }), s * 0.23, -0.04, 0.66);
@@ -272,15 +358,21 @@
     }
 
     root.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    updBraids(0, 0);
 
     return {
-      group: root,
-      update(t, dt, run) {
+      group: root, head,
+      update(t, dt, run, dance) {
         const ph = t * 11, idle = 1 - run;
         body.position.y = lift + Math.abs(Math.sin(ph)) * 0.12 * run + Math.sin(t * 2) * 0.015 * idle;
         body.rotation.x = 0.22 * run;
         rig.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + (i ? PI : 0)) * 0.8 * run; });
         rig.arms.forEach((a, i) => { a.rotation.x = Math.sin(ph + (i ? 0 : PI)) * 0.95 * run; a.rotation.z = a.userData.s * (0.12 + 0.03 * Math.sin(t * 2) * idle); });
+        if (dance) { /* a happy little groove for the title screen */
+          const b = Math.sin(t * 6.2);
+          body.position.y = lift + Math.abs(b) * 0.1; body.rotation.z = Math.sin(t * 3.1) * 0.08;
+          rig.arms.forEach((a, i) => { a.rotation.z = a.userData.s * (0.5 + 0.5 * Math.abs(Math.sin(t * 3.1 + i * PI))); a.rotation.x = -0.4 * Math.abs(b); });
+        } else body.rotation.z = 0;
         rig.wings.forEach(w => { w.rotation.y = w.userData.s * (0.35 + 0.25 * Math.sin(t * (3 + run * 6))); });
         rig.head.rotation.y = Math.sin(t * 0.7) * 0.12 * idle;
         blinkT -= dt; const closed = blinkT < 0.12; if (blinkT < 0) blinkT = 2.5 + Math.random() * 3;

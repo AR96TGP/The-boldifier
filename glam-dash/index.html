@@ -20,8 +20,49 @@
 <body>
 <div id="app">
   <canvas id="gl" aria-label="Glam Dash game"></canvas>
+  <canvas id="dissolve" aria-hidden="true"></canvas>
   <div id="floats" aria-hidden="true"></div>
   <div id="flash" aria-hidden="true"></div>
+
+  <!-- OPENING: studio logo, then the title -->
+  <section id="intro" class="screen" hidden>
+    <button id="introTap" class="itap" type="button"><span>Tap to start</span></button>
+    <img class="rembe" id="rembe" src="ui/rembe_white.webp" alt="Rembe Interactive">
+    <p class="presents" id="presents">Rembe Interactive presents...</p>
+  </section>
+
+  <section id="title" class="screen" hidden>
+    <img class="tlogo" src="ui/logo.webp" alt="Glam Dash">
+    <p class="tcont gt">Tap to continue</p>
+  </section>
+
+  <!-- SAVES -->
+  <section id="saves" class="screen" hidden>
+    <div class="ptopl">
+      <button id="svBack" class="iconbtn" type="button" aria-label="Back to the title"><img src="ui/back.webp" alt=""></button>
+      <h1 class="gt">Choose your save</h1>
+    </div>
+    <div class="slots" id="slotList"></div>
+    <p class="small gt svnote" id="svNote"></p>
+  </section>
+
+  <!-- CREATE A CHARACTER: in the dressing room -->
+  <section id="create" class="screen page" hidden>
+    <div class="ptopl">
+      <button id="crBack" class="iconbtn" type="button" aria-label="Back"><img src="ui/back.webp" alt=""></button>
+    </div>
+    <p class="hint gt small">Drag to spin</p>
+    <div class="sheet">
+      <div class="shead">
+        <h2 id="crTitle">Who are you?</h2>
+        <div class="dots" id="crDots"><i></i><i></i><i></i></div>
+      </div>
+      <div class="sbody" id="crBody"></div>
+      <div class="sfoot">
+        <button id="crNext" class="ib pink small" type="button"><span class="gt">NEXT</span></button>
+      </div>
+    </div>
+  </section>
 
   <!-- HOME -->
   <section id="home" class="screen" hidden>
@@ -35,19 +76,16 @@
       </div>
     </div>
     <div class="home-top">
+      <button id="profBtn" class="chip prof" type="button" aria-label="Switch save"><img id="profPic" src="ui/heart.webp" alt=""><span id="profName" class="gt">Player</span></button>
       <div class="chip"><img src="ui/coin.webp" alt="Coins"><span id="hCoins" class="gt">0</span></div>
       <div class="chip"><img src="ui/trophy.webp" alt="Best score"><span id="hBest" class="gt">0</span></div>
       <button id="soundBtn" class="ib purple tiny" type="button"><span class="gt" id="soundTxt">Sound on</span></button>
       <button id="fsBtn" class="iconbtn" type="button" aria-label="Full screen" hidden><img src="ui/fullscreen.webp" alt=""></button>
     </div>
-    <div class="portal panel">
+    <div class="portal" id="portal">
       <img class="pic" src="ui/portal.webp" alt="">
-      <div class="pbody">
-        <b id="pTitle">Meadow Isle portal</b>
-        <div class="bar"><i id="pFill"></i></div>
-        <span id="pTxt" class="small"></span>
-      </div>
-      <button id="bossBtn" class="ib purple boss" type="button" hidden><span class="gt">BOSS</span></button>
+      <div class="pbody"><b id="pTitle">Portal</b><div class="bar" id="pBar"><i id="pFill"></i></div></div>
+      <button id="bossBtn" class="pbtn" type="button" hidden><span class="gt">BOSS</span></button>
     </div>
   </section>
 
@@ -75,27 +113,43 @@
     <p id="tip" class="gt small" hidden></p>
   </section>
 
-  <!-- WARDROBE + SHOP: categories, then items, then try-on with a buy bar -->
-  <section id="wardrobe" class="screen" hidden>
-    <div class="wtop">
+  <!-- WARDROBE and SHOP: one page each, her on the left -->
+  <section id="wardrobe" class="screen page" hidden>
+    <div class="ptopl">
       <button id="wDone" class="iconbtn" type="button" aria-label="Back to home"><img src="ui/back.webp" alt=""></button>
-      <div class="chip"><img src="ui/coin.webp" alt="Coins"><span id="wCoins" class="gt">0</span></div>
     </div>
-    <p class="hint gt small">Drag to spin her</p>
-    <div class="ward panel">
-      <div class="whead">
-        <button id="wBack" class="hbtn" type="button" aria-label="Back to categories" hidden><img src="ui/back.webp" alt=""></button>
+    <p class="hint gt small">Drag to spin</p>
+    <div class="sheet">
+      <div class="shead">
         <h2 id="wTitle">Wardrobe</h2>
         <button id="capBtn" class="pillbtn" type="button" hidden></button>
-        <div class="seg" id="wfilter"><button type="button" data-f="all">All</button><button type="button" data-f="new">Shop</button></div>
+        <div class="chip dark"><img src="ui/coin.webp" alt="Coins"><span id="wCoins">0</span></div>
       </div>
-      <div class="wbody" id="wbody"></div>
+      <div class="split">
+        <div class="rail" id="wRail"></div>
+        <div class="grid" id="wGrid"></div>
+      </div>
       <div class="wbuy" id="wbuy" hidden>
-        <span class="bsw" id="bSw"></span>
+        <span class="bth" id="bTh"></span>
         <div class="binfo"><b id="bName"></b><span id="bNote"></span></div>
         <button id="bCancel" class="pillbtn" type="button">Not now</button>
         <button id="bBuy" class="ib green small" type="button"><img src="ui/coin.webp" alt=""><span class="gt" id="bPrice">0</span></button>
       </div>
+    </div>
+  </section>
+
+  <!-- CHALLENGES: a page of icon cards -->
+  <section id="chal" class="screen page" hidden>
+    <div class="ptopl">
+      <button id="chClose" class="iconbtn" type="button" aria-label="Back to home"><img src="ui/back.webp" alt=""></button>
+    </div>
+    <div class="sheet">
+      <div class="shead">
+        <h2>Challenges</h2>
+        <span class="chcount" id="chCount"></span>
+      </div>
+      <p class="small chsub">Each one gives coins and portal energy the first time you do it.</p>
+      <div class="achs" id="chList"></div>
     </div>
   </section>
 
@@ -125,14 +179,18 @@
     </div>
   </section>
 
-  <section id="chal" class="screen modal" hidden>
-    <div class="panel cbody">
-      <div class="whead"><button id="chClose" class="hbtn" type="button" aria-label="Close"><img src="ui/back.webp" alt=""></button><h2>Meadow Isle challenges</h2></div>
-      <p class="small">Each one gives portal energy and coins the first time you do it.</p>
-      <div id="chList"></div>
+  <div id="confirm" class="modal over" hidden>
+    <div class="panel cbox">
+      <b id="cfTitle">Delete this save?</b>
+      <p id="cfText" class="small">This can't be undone.</p>
+      <div class="mbtns">
+        <button id="cfYes" class="ib pink small" type="button"><span class="gt">DELETE</span></button>
+        <button id="cfNo" class="ib purple small" type="button"><span class="gt">KEEP</span></button>
+      </div>
     </div>
-  </section>
+  </div>
 
+  <div id="veil" aria-hidden="true"></div>
   <div id="confetti" aria-hidden="true"></div>
   <div id="rotate"><img class="rl" src="ui/logo.webp" alt="Glam Dash"><img class="ri" src="ui/rotate.webp" alt=""><span class="gt">Turn your phone sideways to play</span></div>
   <div id="toast" class="gt" role="status" aria-live="polite"></div>
