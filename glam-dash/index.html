@@ -50,7 +50,7 @@
     </div>
     <div class="hud-tc">
       <div id="score" class="gt">0</div>
-      <div id="sub" class="gt"></div>
+      <div id="sub" class="gt"><span id="tm">0:00</span><span id="combo" hidden></span></div>
       <div id="bossbar" hidden><span class="gt">KING JELLY</span><div class="bar boss"><i id="bossFill"></i></div></div>
     </div>
     <div class="hud-tr">
@@ -118,8 +118,9 @@
     </div>
   </section>
 
+  <div id="confetti" aria-hidden="true"></div>
   <div id="toast" class="gt" role="status" aria-live="polite"></div>
-  <div id="loading"><img src="ui/logo.webp" alt="Glam Dash"><span id="loadTxt" class="gt">Loading…</span></div>
+  <div id="loading"><img src="ui/logo.webp" alt="Glam Dash"><span id="loadTxt" class="gt">Loading<i>.</i><i>.</i><i>.</i></span></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="js/data.js"></script>

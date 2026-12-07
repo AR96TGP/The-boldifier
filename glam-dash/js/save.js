@@ -6,7 +6,7 @@
     defaults() {
       return {
         coins: 0, best: 0, owned: [], look: Object.assign({}, GD.DEFAULT_LOOK), energy: 0, bossBeaten: false,
-        done: {}, bestStats: {}, totalPops: 0, totalCoins: 0, rounds: 0, muted: false
+        done: {}, bestStats: {}, totalPops: 0, totalCoins: 0, rounds: 0, muted: false, musicOff: false
       };
     },
     load() {

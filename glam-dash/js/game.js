@@ -743,6 +743,7 @@
   function startEnding(win) {
     if (r.ending > 0) return;
     r.ending = win ? 2.0 : 1.3; r.slow = win ? 0.6 : 0.3;
+    GD.Audio.music(null); /* let the victory or KO jingle play on its own */
     if (win) { sfx('win'); cb.banner('VICTORY!'); } else { sfx('ko'); player.ko = 0.01; }
   }
   function finish() {
