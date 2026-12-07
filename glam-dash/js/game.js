@@ -14,7 +14,7 @@
   G.on = (k, f) => { cb[k] = f; };
 
   let renderer, scene, camera, clock, canvas;
-  let view = 'menu', mode = 'menu', charRot = 0, shake = 0;
+  let view = 'menu', mode = 'menu', charRot = 0, shake = 0, focus = 'body';
   let player = null, r = null, boss = null;
   let enemies = [], pending = [], pickups = [], bombs = [], puddles = [], spikes = [];
   const rocks = [], sweepers = [];
@@ -281,11 +281,22 @@
   };
 
   let god = false;
-  G._dbg = { god(v) { god = !!v; }, skip(t) { if (r) r.t += t; }, info() { return r ? { t: r.t, enemies: enemies.length, hearts: r.hearts, boss: boss ? boss.hp : null, state: boss ? boss.state : null } : null; } };
+  G._dbg = { god(v) { god = !!v; }, hearts(n) { if (r) { r.hearts = n; r.regen = 0; } }, skip(t) { if (r) r.t += t; }, info() { return r ? { t: r.t, enemies: enemies.length, hearts: r.hearts, boss: boss ? boss.hp : null, state: boss ? boss.state : null } : null; } };
+  /* hearts: five at most; one refills after REGEN seconds without getting hit */
+  const MAXH = 5, REGEN = 10;
+  function updRegen(dt) {
+    if (r.ending > 0 || r.hearts >= MAXH) { r.regen = 0; return; }
+    r.regen += dt;
+    if (r.regen >= REGEN) {
+      r.regen = 0; r.hearts++;
+      cb.float('+1 HEART', player.pos.x, 2.4, player.pos.z, 'gold'); sfx('heart');
+      burst(player.pos.x, 1, player.pos.z, 10, ['#ff3366', '#ffffff', '#ff9ab8'], 3, 1, 0.5, 2);
+    }
+  }
   function hurt(fx, fz) {
     const p = player;
     if (!r || r.ending > 0 || p.dashT > 0 || p.invuln > 0 || god) return;
-    r.hearts--; p.invuln = 1.5; r.combo = 0;
+    r.hearts--; r.regen = 0; p.invuln = 1.5; r.combo = 0;
     const dx = p.pos.x - fx, dz = p.pos.z - fz, d = Math.hypot(dx, dz) || 1;
     p.vel.set(dx / d * 10, 0, dz / d * 10);
     burst(p.pos.x, 1, p.pos.z, 16, ['#ff3366', '#ffffff', '#ff9ab8'], 5, 1.3, 0.6, 8);
@@ -571,7 +582,7 @@
     const count = t => pickups.filter(k => k.type === t).length;
     if (r.gemT <= 0) { r.gemT = r.event === 'gems' ? 0.15 : 0.9; if (count('gem') < (r.event === 'gems' ? 30 : 14)) { const s = freeSpot(p.x, p.z, 2.5, 8); spawnPickup('gem', s.x, s.z); } }
     if (r.coinT <= 0) { r.coinT = r.event === 'coins' ? 0.12 : 2.2; if (count('coin') < (r.event === 'coins' ? 30 : 10)) { const s = freeSpot(p.x, p.z, 2, 8); spawnPickup('coin', s.x, s.z); } }
-    if (r.heartT <= 0) { r.heartT = 30; if (r.hearts < 3 && !count('heart')) { const s = freeSpot(p.x, p.z, 4, 9); spawnPickup('heart', s.x, s.z); } }
+    if (r.heartT <= 0) { r.heartT = 30; if (r.hearts < MAXH - 1 && !count('heart')) { const s = freeSpot(p.x, p.z, 4, 9); spawnPickup('heart', s.x, s.z); } }
   }
   function collect(k) {
     const x = k.x, z = k.z;
@@ -582,7 +593,7 @@
     } else if (k.type === 'coin') {
       r.coins++; r.score += 10; burst(x, 0.7, z, 6, ['#ffd23f', '#fff3b0'], 3, 0.8, 0.35, 2); sfx('coin');
     } else {
-      r.hearts = Math.min(3, r.hearts + 1); cb.float('+1 HEART', x, 2, z, 'gold'); burst(x, 0.7, z, 12, ['#ff3366', '#ffffff'], 3, 1, 0.5, 2); sfx('heart');
+      r.hearts = Math.min(MAXH, r.hearts + 1); r.regen = 0; cb.float('+1 HEART', x, 2, z, 'gold'); burst(x, 0.7, z, 12, ['#ff3366', '#ffffff'], 3, 1, 0.5, 2); sfx('heart');
     }
     freePickup(k);
   }
@@ -731,7 +742,7 @@
   G.start = function (isBoss) {
     clearAll();
     r = {
-      t: 0, score: 0, gems: 0, coins: 0, kills: 0, tricks: 0, combo: 0, comboT: 0, maxCombo: 0, specials: 0, glam: 0, hearts: 3,
+      t: 0, score: 0, gems: 0, coins: 0, kills: 0, tricks: 0, combo: 0, comboT: 0, maxCombo: 0, specials: 0, glam: 0, hearts: MAXH, regen: 0, maxHearts: MAXH,
       spawnT: 1.5, bombT: isBoss ? 4 : 8, spikeT: 0, eventT: 25, event: null, eventEnd: 0, gemT: 0.5, coinT: 2, heartT: 30,
       isBoss: !!isBoss, ending: 0, slow: 1, speedMul: 1, baseSpeed: 1, win: false
     };
@@ -756,7 +767,9 @@
   G.pause = () => { if (mode === 'play' && r && !(r.ending > 0)) { mode = 'paused'; return true; } return false; };
   G.resume = () => { if (mode === 'paused') mode = 'play'; };
   G.quit = () => { clearAll(); r = null; mode = 'menu'; view = 'menu'; charRot = 0; resetPlayer(0); };
-  G.setView = v => { view = v; charRot = 0; };
+  G.setView = v => { view = v; charRot = 0; focus = 'body'; };
+  /* wardrobe camera: 'head' zooms in on her face for hats, hair, glasses and piercings; angle turns her (PI shows her back) */
+  G.setFocus = (f, angle) => { focus = f === 'head' ? 'head' : 'body'; if (angle !== undefined) charRot = angle; };
   G.rotateChar = d => { charRot += d; };
   G.isPlaying = () => mode === 'play';
   G.mode = () => mode;
@@ -769,6 +782,7 @@
   function step(dt) {
     r.t += dt;
     updPlayer(dt);
+    updRegen(dt);
     updHazardTimers(dt);
     updSpawning(dt);
     updEnemies(dt);
@@ -781,7 +795,7 @@
   function hud() {
     if (!r) return;
     cb.hud({
-      hearts: r.hearts, score: r.score, coins: r.coins, glam: r.glam, dashCd: clamp(player.dashCd / 1.0, 0, 1), combo: r.combo,
+      hearts: r.hearts, maxHearts: MAXH, regen: r.regen / REGEN, score: r.score, coins: r.coins, glam: r.glam, dashCd: clamp(player.dashCd / 1.0, 0, 1), combo: r.combo,
       time: r.t, isBoss: r.isBoss, bossHp: boss ? boss.hp / boss.max : 0
     });
   }
@@ -805,7 +819,13 @@
       tp.set(p.x, 6.9 * k, p.z + 7.1 * k); tl.set(p.x, 0.7, p.z - 0.4);
     } else if (view === 'wardrobe') {
       if (portrait) { tp.set(p.x, 0.9, p.z + 5.4); tl.set(p.x, -0.15, p.z); }
-      else { const off = 1.55; tp.set(p.x + off, 1.45, p.z + 4.4); tl.set(p.x + off, 1.0, p.z); }
+      else {
+        /* keep her centred in the free space left of the wardrobe panel, whatever the screen shape */
+        const w = canvas.clientWidth || 1, panel = Math.min(566, 0.58 * w + 6) / w;
+        const dist = focus === 'head' ? 2.7 : 4.4, off = panel * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect * dist;
+        if (focus === 'head') { tp.set(p.x + off, 1.5, p.z + dist); tl.set(p.x + off, 1.3, p.z); }
+        else { tp.set(p.x + off, 1.45, p.z + dist); tl.set(p.x + off, 1.0, p.z); }
+      }
     } else {
       if (portrait) { tp.set(p.x, 1.9, p.z + 7.2); tl.set(p.x, 0.35, p.z); }
       else { const off = -0.75; tp.set(p.x + off, 1.45, p.z + 4.3); tl.set(p.x + off, 0.95, p.z); }

@@ -29,6 +29,8 @@
         A.sfx = c.createGain(); A.sfx.gain.value = SFX_VOL; A.sfx.connect(A.out);
         A.mus = c.createGain(); A.mus.connect(A.out);
         applyGains(true);
+        /* iPhone: a silent one-sample sound inside the tap unlocks audio for the rest of the visit */
+        const blip = c.createBufferSource(); blip.buffer = c.createBuffer(1, 1, 22050); blip.connect(c.destination); blip.start(0);
         const len = Math.floor(c.sampleRate * 0.6);
         A.nb = c.createBuffer(1, len, c.sampleRate);
         const d = A.nb.getChannelData(0);
@@ -108,7 +110,14 @@
     });
   }
 
+  /* iPhone (iOS 17+): with sound on, play even when the ring/silent switch is on silent.
+     With music off or all sound off, mix with her own music instead of stopping it. */
+  function audioSession() {
+    const d = GD.Save.data || {};
+    try { if (navigator.audioSession) navigator.audioSession.type = (d.muted || d.musicOff) ? 'ambient' : 'playback'; } catch (e) { /* not supported */ }
+  }
   function applyGains(instant) {
+    audioSession();
     if (!A.ctx) return;
     const d = GD.Save.data || {}, t = A.ctx.currentTime;
     const out = d.muted ? 0 : 1, mus = d.musicOff ? 0 : MUSIC_VOL * (duck ? 0.35 : 1);
@@ -142,6 +151,9 @@
     if (document.hidden) A.ctx.suspend().catch(() => {});
     else A.ctx.resume().catch(() => {});
   });
+  /* iPhone only treats some events as a real tap for audio, and a call or another app can interrupt it:
+     every tap tries to start or resume */
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => A.init(), { passive: true, capture: true }));
 
   function synth(n) {
     const T = A.tone, N = A.noise;

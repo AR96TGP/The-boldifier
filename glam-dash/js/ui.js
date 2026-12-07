@@ -6,7 +6,7 @@
   const sfx = n => GD.Audio.play(n);
   const fmt = n => Math.floor(n).toLocaleString('en-US');
   const UI = GD.UI = {};
-  let screen = 'home', wardMode = 'closet', wardSlot = 'top', lastBoss = false;
+  let screen = 'home', wardFilter = 'all', wardSlot = null, preview = null, lastBoss = false;
   const SCREENS = ['home', 'hud', 'wardrobe', 'over', 'pause', 'chal'];
 
   function show(id) {
@@ -87,35 +87,40 @@
 
   function startGame(isBoss) {
     GD.Audio.init(); sfx('click');
+    if (fsOK && coarse.matches && !isFs()) goFull(); /* phones that allow it: play full screen */
     lastBoss = !!isBoss;
     resetHud();
     show('hud');
     GD.Game.start(isBoss);
     GD.Audio.music(isBoss ? 'boss' : 'meadow'); /* each world has its own theme */
     const tip = $('tip');
-    if (innerHeight > innerWidth) { tip.textContent = 'Tip: turn your phone sideways for the best view'; tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 3500); }
-    else if (D().rounds === 0 && !isBoss) { tip.textContent = 'Drag on the left to move. DASH pops enemies!'; tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 4500); }
+    if (D().rounds === 0 && !isBoss) { tip.textContent = 'Drag on the left to move. DASH pops enemies!'; tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 4500); }
   }
 
   /* ---------- HUD ---------- */
   let last = {};
   function resetHud() {
     last = {};
-    $('hearts').innerHTML = [0, 1, 2].map(i => '<img src="ui/heart.webp" alt="Heart" style="--i:' + i + '">').join('');
+    $('hearts').innerHTML = [0, 1, 2, 3, 4].map(i => '<span class="hrt" style="--i:' + i + '"><img class="e" src="ui/heart.webp" alt=""><img class="f" src="ui/heart.webp" alt="Heart"></span>').join('');
     $('hearts').classList.remove('low');
     $('combo').hidden = true;
     $('banner').hidden = true;
     $('floats').innerHTML = '';
   }
   GD.Game.on('hud', s => {
+    const hs = $('hearts').children;
     if (s.hearts !== last.hearts) {
-      [...$('hearts').children].forEach((h, i) => {
+      [...hs].forEach((h, i) => {
         const lost = i >= s.hearts;
+        h.style.setProperty('--fill', lost ? 0 : 1);
         if (lost !== h.classList.contains('lost')) { h.classList.toggle('lost', lost); if (!lost && last.hearts !== undefined) kick(h, 'gain'); }
       });
       $('hearts').classList.toggle('low', s.hearts === 1);
-      last.hearts = s.hearts;
+      last.hearts = s.hearts; last.rg = -1;
     }
+    /* the next empty heart fills up while she avoids getting hit */
+    const rg = s.hearts < hs.length ? Math.round(s.regen * 40) / 40 : -1;
+    if (rg !== last.rg) { if (s.hearts < hs.length) hs[s.hearts].style.setProperty('--fill', Math.max(0, rg)); last.rg = rg; }
     const sc = fmt(s.score); if (sc !== last.sc) { $('score').textContent = sc; last.sc = sc; }
     if (s.score - (last.scn || 0) >= 20) kick($('score'), 'bump');
     last.scn = s.score;
@@ -144,7 +149,7 @@
   let bannerT = 0;
   GD.Game.on('banner', text => {
     const b = $('banner'); $('bannerText').textContent = text; b.classList.remove('out'); b.hidden = true; void b.offsetWidth; b.hidden = false;
-    clearTimeout(bannerT); bannerT = setTimeout(() => { b.classList.add('out'); bannerT = setTimeout(() => { b.hidden = true; }, 260); }, 1450);
+    clearTimeout(bannerT); bannerT = setTimeout(() => { b.classList.add('out'); bannerT = setTimeout(() => { b.hidden = true; }, 240); }, 1300);
   });
   GD.Game.on('hurt', () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* ignore */ } });
 
@@ -207,6 +212,10 @@
   $('resumeBtn').addEventListener('click', resumeGame);
   $('quitBtn').addEventListener('click', () => { sfx('click'); GD.Game.quit(); show('home'); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'hud') pauseGame(); });
+  /* phones held upright see the rotate screen; a round in progress pauses */
+  const upright = matchMedia('(orientation: portrait) and (pointer: coarse)');
+  const onTurn = () => { if (upright.matches && screen === 'hud') pauseGame(); };
+  if (upright.addEventListener) upright.addEventListener('change', onTurn); else upright.addListener(onTurn);
 
   /* ---------- round end + progression ---------- */
   GD.Game.on('end', res => {
@@ -252,9 +261,16 @@
   $('againBtn').addEventListener('click', () => startGame(lastBoss));
   $('homeBtn').addEventListener('click', () => { sfx('click'); GD.Game.quit(); show('home'); });
 
-  /* ---------- wardrobe and shop ---------- */
+  /* ---------- wardrobe and shop ----------
+     step 1: pick a category; step 2: tap an item. Owned items are put on straight away;
+     anything else is tried on first, and the buy bar asks before spending coins. */
+  const HEAD_SLOTS = { hair: 1, hairColor: 1, head: 1, face: 1, piercing: 1 };
+  const slotName = s => (GD.SLOTS.find(x => x[0] === s) || [s, s])[1];
+  const toBuy = s => GD.ITEMS.filter(i => i.slot === s && i.price && !GD.Save.owns(i.id));
+  const itemsFor = s => GD.ITEMS.filter(i => i.slot === s && (wardFilter === 'all' || (i.price && !GD.Save.owns(i.id))));
+  const lookNow = () => (preview ? Object.assign({}, D().look, { [GD.itemById[preview].slot]: preview }) : D().look);
   function swatch(it) {
-    const look = D().look;
+    const look = lookNow();
     if (it.kind === 'none') return '<span class="sw none"></span>';
     let bg = it.color || '#ccc';
     if (it.slot === 'trail') bg = 'linear-gradient(135deg,' + it.colors.join(',') + ')';
@@ -263,48 +279,89 @@
     else if (it.slot === 'piercing' || it.kind === 'crown') bg = 'radial-gradient(circle at 35% 30%,#fff6c8,#f5c542 55%,#b8860b)';
     return '<span class="sw" style="background:' + bg + '"></span>';
   }
-  const shopHas = slot => GD.ITEMS.some(i => i.slot === slot && i.price && !GD.Save.owns(i.id));
-  function renderWard() {
-    const d = D();
-    $('wmode').innerHTML = '<button type="button" class="ib pink' + (wardMode === 'closet' ? ' on' : '') + '" data-m="closet"><span class="gt">CLOSET</span></button>' +
-      '<button type="button" class="ib purple' + (wardMode === 'shop' ? ' on' : '') + '" data-m="shop"><span class="gt">SHOP</span></button>';
-    let slots = GD.SLOTS.filter(([s]) => wardMode === 'closet' || shopHas(s));
-    if (!slots.length) slots = [];
-    if (!slots.find(x => x[0] === wardSlot) && slots.length) wardSlot = slots[0][0];
-    $('wtabs').innerHTML = slots.map(([s, n]) => '<button type="button" class="tab' + (s === wardSlot ? ' on' : '') + '" data-s="' + s + '">' + n + '</button>').join('');
-    const items = !slots.length ? [] : GD.ITEMS.filter(i => i.slot === wardSlot && (wardMode === 'closet' ? GD.Save.owns(i.id) : (i.price && !GD.Save.owns(i.id))));
-    const listKey = wardMode + '|' + wardSlot, wi = $('witems');
-    wi.classList.toggle('anim', listKey !== renderWard.key); renderWard.key = listKey;
-    let ci = 0;
-    wi.innerHTML = items.length ? items.map(i => {
-      const on = d.look[i.slot] === i.id, shop = wardMode === 'shop';
-      return '<button type="button" class="card' + (on ? ' on' : '') + (shop && d.coins < i.price ? ' locked' : '') + '" data-id="' + i.id + '" style="--i:' + Math.min(ci++, 14) + '">' + swatch(i) +
-        '<span class="nm">' + i.name + '</span>' + (shop ? '<span class="price"><img src="ui/coin.webp" alt="">' + i.price + '</span>' : '') + (on ? '<span class="eq">✓</span>' : '') + '</button>';
-    }).join('') : '<p class="empty">' + (wardMode === 'shop' ? 'You own everything in the shop. Amazing!' : 'Nothing here yet.') + '</p>';
-    countTo($('wCoins'), d.coins, 500);
-    const head = GD.itemById[d.look.head];
-    const cb = $('capBtn'); cb.hidden = !(head && head.kind === 'cap');
+  function setPreview(id) { preview = id; GD.Game.setLook(lookNow()); }
+  function renderWard(animate) {
+    const d = D(), body = $('wbody');
+    [...$('wfilter').children].forEach(b => b.classList.toggle('on', b.dataset.f === wardFilter));
+    $('wBack').hidden = !wardSlot;
+    $('wTitle').textContent = wardSlot ? slotName(wardSlot) : wardFilter === 'new' ? 'Shop' : 'Wardrobe';
+    if (!wardSlot) {
+      const slots = GD.SLOTS.filter(([sl]) => itemsFor(sl).length);
+      body.className = 'wbody cats' + (animate ? ' anim' : '');
+      body.innerHTML = slots.length ? slots.map(([sl, n], i) => {
+        const cur = GD.itemById[d.look[sl]], fresh = toBuy(sl).length;
+        return '<button type="button" class="cat" data-s="' + sl + '" style="--i:' + i + '"><img src="ui/c_' + sl + '.webp" alt="">' +
+          '<span class="nm">' + n + '</span><span class="cur">' + (wardFilter === 'new' ? fresh + ' to buy' : cur.name) + '</span>' +
+          (fresh && wardFilter === 'all' ? '<span class="badge">' + fresh + '</span>' : '') + '</button>';
+      }).join('') : '<p class="empty">You own everything in the shop. Amazing!</p>';
+    } else {
+      const look = lookNow();
+      body.className = 'wbody items' + (animate ? ' anim' : '');
+      body.innerHTML = itemsFor(wardSlot).map((it, i) => {
+        const owned = GD.Save.owns(it.id), on = look[it.slot] === it.id, trying = preview === it.id;
+        const tag = owned ? (on ? '<span class="tag on">Wearing</span>' : '<span class="tag">Owned</span>')
+          : '<span class="price' + (d.coins < it.price ? ' short' : '') + '"><img src="ui/coin.webp" alt="">' + it.price + '</span>';
+        return '<button type="button" class="card' + (on ? ' on' : '') + (trying ? ' try' : '') + (owned ? '' : ' shopitem') + '" data-id="' + it.id + '" style="--i:' + Math.min(i, 14) + '">' +
+          (owned ? '' : '<img class="lk" src="ui/lock.webp" alt="Not owned yet">') + swatch(it) + '<span class="nm">' + it.name + '</span>' + tag +
+          (on && owned ? '<img class="eq" src="ui/check.webp" alt="">' : '') + '</button>';
+      }).join('') || '<p class="empty">Nothing here yet.</p>';
+    }
+    const head = GD.itemById[lookNow().head];
+    const cb = $('capBtn'); cb.hidden = !(wardSlot === 'head' && head && head.kind === 'cap');
     cb.textContent = d.look.capBack ? 'Cap: backwards' : 'Cap: forward';
+    const bar = $('wbuy');
+    if (preview) {
+      const it = GD.itemById[preview], short = it.price - d.coins;
+      if (bar.hidden) { bar.hidden = false; }
+      $('bSw').innerHTML = swatch(it);
+      $('bName').textContent = it.name;
+      $('bNote').textContent = short > 0 ? 'You need ' + fmt(short) + ' more coins' : 'Trying it on. Like it?';
+      $('bPrice').textContent = fmt(it.price);
+      $('bBuy').classList.toggle('off', short > 0);
+    } else bar.hidden = true;
+    countTo($('wCoins'), d.coins, 500);
   }
   function openWard(m) {
     GD.Audio.init(); sfx('click');
-    wardMode = m; if (m === 'shop') wardSlot = (GD.SLOTS.find(([s]) => shopHas(s)) || ['top'])[0];
-    renderWard.key = null;
-    show('wardrobe'); GD.Game.setView('wardrobe'); renderWard();
+    wardFilter = m === 'shop' ? 'new' : 'all'; wardSlot = null; preview = null;
+    show('wardrobe'); GD.Game.setView('wardrobe'); renderWard(true);
   }
-  $('wmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sfx('click'); wardMode = b.dataset.m; renderWard(); });
-  $('wtabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sfx('click'); wardSlot = b.dataset.s; renderWard(); });
-  $('witems').addEventListener('click', e => {
+  function closeCategory() { preview = null; wardSlot = null; GD.Game.setLook(D().look); GD.Game.setFocus('body', 0); }
+  $('wbody').addEventListener('click', e => {
+    const cat = e.target.closest('button.cat');
+    if (cat) {
+      sfx('click'); wardSlot = cat.dataset.s; preview = null;
+      GD.Game.setFocus(HEAD_SLOTS[wardSlot] ? 'head' : 'body', wardSlot === 'back' ? Math.PI : 0);
+      renderWard(true); return;
+    }
     const b = e.target.closest('button.card'); if (!b) return;
     const d = D(), it = GD.itemById[b.dataset.id]; if (!it) return;
-    if (!GD.Save.owns(it.id)) {
-      if (d.coins < it.price) { sfx('nope'); kick(b, 'no'); toast('You need ' + (it.price - d.coins) + ' more coins'); return; }
-      d.coins -= it.price; d.owned.push(it.id); sfx('buy'); toast(it.name + ' unlocked!'); confetti(24);
-    } else sfx('click');
-    d.look[it.slot] = it.id; GD.Save.save(); GD.Game.setLook(d.look); renderWard();
+    if (GD.Save.owns(it.id)) {
+      sfx('click'); preview = null; d.look[it.slot] = it.id; GD.Save.save(); GD.Game.setLook(d.look);
+    } else {
+      if (preview === it.id) return;
+      sfx('whoosh'); setPreview(it.id);
+    }
+    renderWard();
   });
-  $('capBtn').addEventListener('click', () => { const d = D(); d.look.capBack = !d.look.capBack; GD.Save.save(); GD.Game.setLook(d.look); sfx('click'); renderWard(); });
-  $('wDone').addEventListener('click', () => { sfx('click'); GD.Game.setView('menu'); show('home'); });
+  $('wBack').addEventListener('click', () => { sfx('click'); closeCategory(); renderWard(true); });
+  $('wfilter').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.f === wardFilter) return;
+    sfx('click'); wardFilter = b.dataset.f; preview = null; GD.Game.setLook(D().look);
+    if (wardSlot && !itemsFor(wardSlot).length) closeCategory();
+    renderWard(true);
+  });
+  $('bBuy').addEventListener('click', () => {
+    const d = D(), it = preview && GD.itemById[preview]; if (!it) return;
+    if (d.coins < it.price) { sfx('nope'); kick($('wbuy'), 'no'); toast('Play a few more rounds to earn ' + fmt(it.price - d.coins) + ' more coins'); return; }
+    d.coins -= it.price; d.owned.push(it.id); d.look[it.slot] = it.id; preview = null;
+    GD.Save.save(); GD.Game.setLook(d.look); sfx('buy'); confetti(28); toast(it.name + ' is yours!');
+    if (wardFilter === 'new' && !itemsFor(wardSlot).length) closeCategory();
+    renderWard();
+  });
+  $('bCancel').addEventListener('click', () => { sfx('click'); preview = null; GD.Game.setLook(D().look); renderWard(); });
+  $('capBtn').addEventListener('click', () => { const d = D(); d.look.capBack = !d.look.capBack; GD.Save.save(); GD.Game.setLook(lookNow()); sfx('click'); renderWard(); });
+  $('wDone').addEventListener('click', () => { sfx('click'); preview = null; GD.Game.setLook(D().look); GD.Game.setView('menu'); show('home'); });
 
   /* drag to spin her on the menu and wardrobe */
   let dragId = null, dragX = 0;
@@ -328,6 +385,27 @@
   $('chalBtn').addEventListener('click', () => { GD.Audio.init(); sfx('click'); renderChal(); show('chal'); });
   $('chClose').addEventListener('click', () => { sfx('click'); show('home'); });
 
+  /* ---------- full screen (Android, tablets, desktop; iPhone Safari does not allow it) ---------- */
+  const coarse = matchMedia('(pointer: coarse)');
+  const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function goFull() {
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      const pr = req.call(el, { navigationUI: 'hide' });
+      const lock = () => { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); };
+      if (pr && pr.then) pr.then(lock).catch(() => {}); else lock();
+    } catch (e) { /* not allowed here */ }
+  }
+  $('fsBtn').hidden = !fsOK || standalone;
+  $('fsBtn').addEventListener('click', () => {
+    sfx('click');
+    if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else goFull();
+  });
+
   /* ---------- home buttons ---------- */
   $('playBtn').addEventListener('click', () => startGame(false));
   $('bossBtn').addEventListener('click', () => startGame(true));
@@ -339,7 +417,6 @@
     GD.Save.save(); GD.Audio.init(); GD.Audio.settings(); renderHome(); sfx('click');
     toast(d.muted ? 'All sound off' : d.musicOff ? 'Music off, effects on' : 'Music and effects on');
   });
-  document.addEventListener('pointerdown', () => GD.Audio.init(), { passive: true });
 
   UI.init = function () {
     show('home');
