@@ -9,8 +9,13 @@
   const WAIT = { rembe: 1 };
   const VARY = { pop: 1, coin: 1, gem: 1, hit: 1, dash: 1, boom: 1, click: 1, hurt: 1 };
   /* one track per world plus the menu and boss themes; loop = [start, end] in seconds, bar-aligned */
-  const MUSIC = { menu: [4, 125.26617], meadow: [16, 108.89687], boss: [30, 102.0] };
-  const MUSIC_VOL = 0.4, SFX_VOL = 0.9;
+  const MUSIC = {
+    menu: [4, 125.26617], meadow: [16, 108.89687], boss: [30, 102.0],
+    coral: [7.4804, 127.4804], grotto: [13.3680, 114.0823], frost: [42.7119, 132.2034], neon: [6.3660, 112.5955],
+    boss_coral: [10.8527, 116.9397], boss_grotto: [5.5608, 115.2751], boss_frost: [52.0614, 112.0614], boss_neon: [9.8162, 174.8162]
+  };
+  /* full volume for each slider; the settings page scales these */
+  const MUSIC_VOL = 0.5, SFX_VOL = 0.9;
 
   const raw = {}, bufs = {}, last = {}, live = {}, cancelled = {};
   let want = null, cur = null, duck = false, voices = 0;
@@ -38,8 +43,9 @@
         const d = A.nb.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         Object.keys(SFX).forEach(n => load(n));
-        /* music: menu first, then the world and boss themes one after another */
-        load('music_menu').then(() => load('music_meadow')).then(() => load('music_boss'));
+        /* music: the menu first, then the chosen world's two themes; other worlds load when picked */
+        const w = GD.worldById[(GD.Save.data && GD.Save.data.world) || 'meadow'] || GD.WORLDS[0];
+        load('music_menu').then(() => load('music_' + w.music)).then(() => load('music_' + w.bossMusic));
       } catch (e) { A.ctx = null; }
     },
     /* kept for older callers: re-reads the saved settings */
@@ -47,6 +53,8 @@
     settings() { applyGains(); },
     /* name: 'menu', a world id such as 'meadow', 'boss', or null for silence */
     music(name) { want = name || null; if (A.ctx) startMusic(); },
+    /* start fetching a track early (when a world is picked) so it is ready by the time the round starts */
+    prefetch(name) { if (!name) return; if (A.ctx) { if (!bufs['m:' + name]) load('music_' + name); } else fetchFile('music_' + name); },
     duck(on) { duck = !!on; applyGains(); },
     /* for testing: what is loaded and playing */
     _state: () => ({ ctx: A.ctx && A.ctx.state, loaded: Object.keys(bufs), music: cur && cur.name, want, voices }),
@@ -133,11 +141,13 @@
   function applyGains(instant) {
     audioSession();
     if (!A.ctx) return;
-    const d = GD.Save.data || {}, t = A.ctx.currentTime;
-    const out = d.muted ? 0 : 1, mus = d.musicOff ? 0 : MUSIC_VOL * (duck ? 0.35 : 1);
-    if (instant) { A.out.gain.value = out; A.mus.gain.value = mus; return; }
+    const d = GD.Save.data || {}, p = GD.Save.prefs || {}, t = A.ctx.currentTime;
+    const mv = p.musicVol === undefined ? 0.9 : p.musicVol, sv = p.sfxVol === undefined ? 1 : p.sfxVol;
+    const out = d.muted ? 0 : 1, mus = d.musicOff ? 0 : MUSIC_VOL * mv * mv * (duck ? 0.35 : 1), fx = SFX_VOL * sv * sv;
+    if (instant) { A.out.gain.value = out; A.mus.gain.value = mus; A.sfx.gain.value = fx; return; }
     A.out.gain.setTargetAtTime(out, t, 0.04);
     A.mus.gain.setTargetAtTime(mus, t, 0.15);
+    A.sfx.gain.setTargetAtTime(fx, t, 0.04);
   }
 
   function startMusic() {

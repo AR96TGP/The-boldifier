@@ -8,8 +8,10 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const UI = GD.UI = {};
   let screen = '', lastBoss = false;
-  const SCREENS = ['intro', 'title', 'saves', 'create', 'home', 'hud', 'wardrobe', 'chal', 'over', 'pause'];
-  const MENU_MUSIC = { title: 1, saves: 1, create: 1, home: 1, wardrobe: 1, chal: 1 };
+  const SCREENS = ['intro', 'title', 'saves', 'create', 'home', 'hud', 'wardrobe', 'chal', 'worlds', 'settings', 'over', 'pause'];
+  const MENU_MUSIC = { title: 1, saves: 1, create: 1, home: 1, wardrobe: 1, chal: 1, worlds: 1, settings: 1 };
+  const W = () => GD.worldById[D().world] || GD.WORLDS[0];
+  const cleared = d => GD.WORLDS.filter(w => d.worlds && d.worlds[w.id] && d.worlds[w.id].beaten).length;
 
   function show(id) {
     SCREENS.forEach(s => { $(s).hidden = s !== id; });
@@ -130,7 +132,7 @@
         '<button type="button" class="slotpick" data-id="' + d.id + '">' + thumbHTML('portrait', null, d.look, d.gender) +
           '<span class="snm">' + icon(d.gender === 'm' ? 'ui/boy.webp' : 'ui/girl.webp', 'sg') + esc(d.name) + '</span>' +
           '<span class="sst">' + icon('ui/coin.webp') + fmt(d.coins) + '<i></i>' + icon('ui/trophy.webp') + fmt(d.best) + '</span>' +
-          '<span class="sago">' + (d.bossBeaten ? 'Meadow Isle cleared · ' : '') + 'played ' + ago(d.updated) + '</span>' +
+          '<span class="sago">' + (cleared(d) ? cleared(d) + (cleared(d) === 1 ? ' world' : ' worlds') + ' cleared · ' : '') + 'played ' + ago(d.updated) + '</span>' +
           '<span class="splay gt">PLAY</span></button>' +
         '<button type="button" class="sdel" data-id="' + d.id + '" aria-label="Delete ' + esc(d.name) + '">' + icon('ui/trash.webp') + '</button>' +
       '</div>').join('') +
@@ -153,7 +155,7 @@
   });
   $('svBack').addEventListener('click', () => { sfx('click'); show('title'); });
   function enterHome() {
-    veil(() => { GD.Game.quit(); GD.Game.setLook(D().look, D().gender); GD.Game.setView('menu'); show('home'); });
+    veil(() => { GD.Game.quit(); GD.Game.setLook(D().look, D().gender); GD.Game.setWorld(D().world); GD.Game.setView('menu'); show('home'); });
   }
 
   /* ---------- create a character ---------- */
@@ -234,12 +236,12 @@
     countTo($('hBest'), d.best);
     $('profName').textContent = d.name || 'Player';
     GD.Game.thumb('portrait', null, d.look, d.gender).then(u => { if (u) $('profPic').src = u; });
-    $('soundTxt').textContent = d.muted ? 'Sound off' : d.musicOff ? 'Music off' : 'Sound on';
-    const goal = GD.PORTAL_GOAL, e = Math.min(d.energy, goal);
+    const w = W(), wp = d.worlds[w.id], goal = w.goal, e = Math.min(wp.energy, goal);
+    $('pPic').src = 'ui/worlds/' + w.id + '.webp'; $('pName').textContent = w.name;
     $('pFill').style.width = (e / goal * 100) + '%';
     const bb = $('bossBtn'), bar = $('pBar');
-    if (d.bossBeaten) {
-      $('pTitle').textContent = 'Meadow Isle cleared!'; bar.hidden = true;
+    if (wp.beaten) {
+      $('pTitle').textContent = w.name + ' cleared!'; bar.hidden = true;
       bb.hidden = false; bb.querySelector('span').textContent = 'REMATCH';
     } else if (e >= goal) {
       $('pTitle').textContent = 'Portal charged!'; bar.hidden = false;
@@ -255,12 +257,17 @@
     GD.Audio.init(); sfx('click');
     if (fsOK && coarse.matches && !isFs()) goFull();
     lastBoss = !!isBoss;
+    const w = W();
     resetHud();
+    $('bossName').textContent = w.bossName.toUpperCase();
     show('hud');
+    GD.Game.setWorld(w.id);
     GD.Game.start(isBoss);
-    GD.Audio.music(isBoss ? 'boss' : 'meadow');
-    const tip = $('tip');
-    if (D().rounds === 0 && !isBoss) { tip.textContent = 'Drag on the left to move. DASH pops enemies!'; tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 4500); }
+    GD.Audio.music(isBoss ? w.bossMusic : w.music);
+    const tip = $('tip'), wp = D().worlds[w.id];
+    const lefty = GD.Save.prefs.lefty;
+    const text = D().rounds === 0 && !isBoss ? 'Drag on the ' + (lefty ? 'right' : 'left') + ' to move. DASH pops enemies!' : !isBoss && !wp.best && w.tip ? w.tip : '';
+    if (text) { tip.textContent = text; tip.hidden = false; clearTimeout(tip.t); tip.t = setTimeout(() => { tip.hidden = true; }, 5000); }
   }
 
   /* ---------- HUD ---------- */
@@ -305,6 +312,7 @@
     if (s.isBoss) { const b = Math.round(s.bossHp * 100); if (b !== last.b) { $('bossFill').style.width = b + '%'; if (b < last.b) kick($('bossbar'), 'hit'); last.b = b; } }
   });
   GD.Game.on('float', (text, x, y, z, cls) => {
+    if (!GD.Save.prefs.floats && (cls || 'score') === 'score') return;
     const p = GD.Game.project(x, y, z); if (!p.vis) return;
     const box = $('floats'); if (box.children.length > 40) box.firstChild.remove();
     const el = document.createElement('div'); el.className = 'fl ' + (cls || 'score'); el.textContent = text;
@@ -316,7 +324,7 @@
     const b = $('banner'); $('bannerText').textContent = text; b.classList.remove('out'); b.hidden = true; void b.offsetWidth; b.hidden = false;
     clearTimeout(bannerT); bannerT = setTimeout(() => { b.classList.add('out'); bannerT = setTimeout(() => { b.hidden = true; }, 240); }, 1300);
   });
-  GD.Game.on('hurt', () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* ignore */ } });
+  GD.Game.on('hurt', () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); if (navigator.vibrate && GD.Save.prefs.vibrate) try { navigator.vibrate(60); } catch (e) { /* ignore */ } });
 
   /* ---------- controls ---------- */
   const joy = $('joy'), knob = $('knob'), JR = 52;
@@ -326,7 +334,7 @@
   function joyRest() { joy.style.left = ''; joy.style.top = ''; joy.style.bottom = ''; joy.classList.remove('on'); knob.style.transform = ''; }
   $('hud').addEventListener('pointerdown', e => {
     if (e.target.closest('button') || joyId !== null) return;
-    if (e.clientX > innerWidth * 0.6) return;
+    if (GD.Save.prefs.lefty ? e.clientX < innerWidth * 0.4 : e.clientX > innerWidth * 0.6) return;
     e.preventDefault();
     joyId = e.pointerId; ox = e.clientX; oy = e.clientY;
     joy.style.left = (ox - 65) + 'px'; joy.style.top = (oy - 65) + 'px'; joy.style.bottom = 'auto'; joy.classList.add('on');
@@ -381,7 +389,7 @@
   if (upright.addEventListener) upright.addEventListener('change', onTurn); else upright.addListener(onTurn);
 
   /* ---------- challenges ---------- */
-  const totals = d => ({ rounds: d.rounds, totalPops: d.totalPops, totalGems: d.totalGems, totalCoins: d.totalCoins, bought: d.owned.length, bossWins: d.bossBeaten ? 1 : 0 });
+  const totals = d => ({ rounds: d.rounds, totalPops: d.totalPops, totalGems: d.totalGems, totalCoins: d.totalCoins, bought: d.owned.length, bossWins: cleared(d) });
   const chalValue = (c, d) => c.total ? (totals(d)[c.stat] || 0) : (d.bestStats[c.stat] || 0);
   /* marks newly finished challenges and hands out their coins and energy */
   function checkChallenges(round) {
@@ -413,23 +421,26 @@
 
   /* ---------- round end + progression ---------- */
   GD.Game.on('end', res => {
-    const d = D();
+    const d = D(), w = GD.worldById[res.world] || W(), wp = d.worlds[w.id];
     joyId = null; joyRest(); setInput(0, 0);
     const bonus = Math.floor(res.score / 150);
-    let coins = res.coins + bonus, energy = res.boss ? 0 : Math.round(res.time * 0.5 + res.gems * 0.5 + res.kills);
-    if (res.win && !d.bossBeaten) coins += 500;
+    let coins = res.coins + bonus, energy = res.boss ? 0 : Math.round(res.time * 0.5 + res.gems * 0.5 + res.kills + res.elites * 10);
+    const firstWin = res.win && !wp.beaten;
+    if (firstWin) coins += 500 + 250 * w.index;
     d.totalPops += res.kills; d.totalGems += res.gems; d.rounds++;
-    for (const k of ['time', 'gems', 'tricks', 'maxCombo', 'specials', 'score', 'dashKills', 'bombKills', 'noHit']) d.bestStats[k] = Math.max(d.bestStats[k] || 0, res[k] || 0);
-    if (res.win) d.bossBeaten = true;
+    for (const k of ['time', 'gems', 'tricks', 'maxCombo', 'specials', 'score', 'dashKills', 'bombKills', 'noHit', 'elites']) d.bestStats[k] = Math.max(d.bestStats[k] || 0, res[k] || 0);
+    if (res.win) wp.beaten = true;
+    const next = GD.WORLDS[w.index + 1], opened = firstWin && next;
     d.totalCoins += coins;
     const newly = checkChallenges(res);
     newly.forEach(c => { energy += c.energy; coins += c.coins; d.totalCoins += c.coins; });
-    const newBest = res.score > d.best;
-    if (newBest) d.best = res.score;
+    const newBest = res.score > wp.best;
+    if (newBest) wp.best = res.score;
+    d.best = Math.max(d.best, res.score);
     d.coins += coins;
-    const before = d.energy;
-    d.energy = Math.min(GD.PORTAL_GOAL, d.energy + energy);
-    const charged = before < GD.PORTAL_GOAL && d.energy >= GD.PORTAL_GOAL;
+    const before = wp.energy;
+    wp.energy = Math.min(w.goal, wp.energy + energy);
+    const charged = !wp.beaten && before < w.goal && wp.energy >= w.goal;
     GD.Save.save();
 
     $('overTitle').textContent = res.win ? 'VICTORY!' : res.boss ? 'SO CLOSE!' : newBest ? 'NEW BEST!' : 'ROUND OVER';
@@ -438,8 +449,9 @@
     $('stats').innerHTML = st.map(([l, v, big], i) => '<div class="stat' + (big ? ' big' : '') + '" style="--i:' + i + '"><b>' + v + '</b><span>' + l + '</span></div>').join('');
     $('earn').innerHTML = '<div><img src="ui/coin.webp" alt="">+<span id="earnC">0</span></div>' + (energy ? '<div><img src="ui/portal.webp" alt="">+' + energy + ' energy</div>' : '');
     $('newCh').innerHTML = newly.map(c => '<div class="nch">' + icon('ui/ach/' + c.id + '.webp') + 'Challenge done: ' + c.name + '</div>').join('') +
-      (charged ? '<div class="nch"><img src="ui/portal.webp" alt="">The portal is charged! Fight the boss from the home screen.</div>' : '') +
-      (res.win ? '<div class="nch"><img src="ui/crown.webp" alt="">You beat King Jelly! Meadow Isle is cleared.</div>' : '');
+      (charged ? '<div class="nch"><img src="ui/portal.webp" alt="">The portal is charged! Fight ' + esc(w.bossName) + ' from the home screen.</div>' : '') +
+      (res.win ? '<div class="nch"><img src="ui/crown.webp" alt="">You beat ' + esc(w.bossName) + '! ' + esc(w.name) + ' is cleared.</div>' : '') +
+      (opened ? '<div class="nch"><img src="ui/map.webp" alt="">New world unlocked: ' + esc(next.name) + '!</div>' : '');
     $('againBtn').querySelector('span').textContent = res.win ? 'REMATCH' : res.boss ? 'TRY AGAIN' : 'PLAY AGAIN';
     const party = res.win || newBest || newly.length || charged;
     setTimeout(() => {
@@ -539,7 +551,7 @@
     if (d.coins < it.price) { sfx('nope'); kick($('wbuy'), 'no'); toast('Play a few more rounds to earn ' + fmt(it.price - d.coins) + ' more coins'); return; }
     d.coins -= it.price; d.owned.push(it.id); d.look[it.slot] = it.id; preview = null;
     const newly = checkChallenges(null);
-    newly.forEach(c => { d.coins += c.coins; d.totalCoins += c.coins; d.energy = Math.min(GD.PORTAL_GOAL, d.energy + c.energy); });
+    newly.forEach(c => { const wp = d.worlds[W().id]; d.coins += c.coins; d.totalCoins += c.coins; wp.energy = Math.min(W().goal, wp.energy + c.energy); });
     GD.Save.save(); GD.Game.setLook(d.look); sfx('buy'); confetti(28);
     toast(newly.length ? 'Challenge done: ' + newly[0].name + '! +' + newly[0].coins + ' coins' : it.name + ' is in your wardrobe!');
     renderWard(true);
@@ -554,8 +566,8 @@
   /* drag to spin her on the menu, wardrobe, shop, challenges and creation pages */
   let dragId = null, dragX = 0;
   const cv = $('gl');
-  const SPIN = { home: 1, wardrobe: 1, create: 1, chal: 1 };
-  [cv, $('home'), $('wardrobe'), $('create'), $('chal')].forEach(el => el.addEventListener('pointerdown', e => {
+  const SPIN = { home: 1, wardrobe: 1, create: 1, chal: 1, settings: 1 };
+  [cv, $('home'), $('wardrobe'), $('create'), $('chal'), $('settings')].forEach(el => el.addEventListener('pointerdown', e => {
     if (!SPIN[screen] || (e.target !== cv && e.target !== el && !e.target.classList.contains('hint'))) return;
     dragId = e.pointerId; dragX = e.clientX;
   }));
@@ -588,18 +600,113 @@
   $('bossBtn').addEventListener('click', () => startGame(true));
   $('wardBtn').addEventListener('click', () => openWard('closet'));
   $('shopBtn').addEventListener('click', () => openWard('shop'));
-  $('soundBtn').addEventListener('click', () => {
+  $('worldsBtn').addEventListener('click', openWorlds);
+  $('pWorld').addEventListener('click', openWorlds);
+  $('setBtn').addEventListener('click', openSettings);
+
+  /* ---------- worlds ---------- */
+  function renderWorlds() {
     const d = D();
-    if (d.muted) { d.muted = false; d.musicOff = false; } else if (d.musicOff) { d.muted = true; d.musicOff = false; } else d.musicOff = true;
-    GD.Save.save(); GD.Audio.init(); GD.Audio.settings(); renderHome(); sfx('click');
-    toast(d.muted ? 'All sound off' : d.musicOff ? 'Music off, effects on' : 'Music and effects on');
+    $('wlCount').textContent = cleared(d) + ' / ' + GD.WORLDS.length + ' cleared';
+    $('wlList').innerHTML = GD.WORLDS.map((w, i) => {
+      const wp = d.worlds[w.id], open = GD.Save.unlocked(w.id), cur = d.world === w.id, prev = GD.WORLDS[i - 1];
+      const e = Math.min(wp.energy, w.goal), ready = wp.beaten || e >= w.goal;
+      const stars = '<span class="wdiff" aria-label="Difficulty ' + (i + 1) + ' of 5">' + [0, 1, 2, 3, 4].map(k => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</span>';
+      return '<div class="wcard' + (open ? '' : ' locked') + (cur ? ' cur' : '') + (wp.beaten ? ' done' : '') + '" data-id="' + w.id + '" style="--i:' + i + ';--a:' + w.sky[0] + ';--b:' + w.sky[2] + '">' +
+        '<button type="button" class="wart" data-act="play" data-id="' + w.id + '" aria-label="Play ' + esc(w.name) + '"><img src="ui/worlds/' + w.id + '.webp" alt="">' +
+          (open ? '' : '<span class="wlock">' + icon('ui/lock.webp') + '</span>') +
+          (wp.beaten ? '<span class="wclear gt">' + icon('ui/crown.webp') + 'CLEARED</span>' : '') +
+          (w.elite && open ? '<span class="welite" title="Elites appear here">' + icon('ui/elite.webp') + 'Elites</span>' : '') + '</button>' +
+        '<div class="winfo">' +
+          '<b class="wname gt">' + esc(w.name) + '</b>' + stars +
+          '<span class="wsub">' + esc(w.sub) + '</span>' +
+          (open ? '<span class="wboss">' + icon('ui/skull.webp') + 'Boss: ' + esc(w.bossName) + '</span>' +
+            '<span class="wbest">' + icon('ui/trophy.webp') + (wp.best ? fmt(wp.best) : 'Not played yet') + '</span>' +
+            (wp.beaten ? '' : '<div class="wportal">' + icon('ui/portal.webp') + '<div class="bar"><i style="width:' + (e / w.goal * 100) + '%"></i></div><span>' + fmt(e) + '/' + w.goal + '</span></div>')
+            : '<span class="wneed">' + icon('ui/lock.webp') + 'Beat ' + esc(prev.bossName) + ' in ' + esc(prev.name) + ' to unlock</span>') +
+        '</div>' +
+        (open ? '<div class="wbtns"><button type="button" class="ib pink small" data-act="play" data-id="' + w.id + '"><span class="gt">PLAY</span></button>' +
+          (ready ? '<button type="button" class="ib purple small" data-act="boss" data-id="' + w.id + '"><span class="gt">' + (wp.beaten ? 'REMATCH' : 'BOSS') + '</span></button>' : '') + '</div>' : '') +
+      '</div>';
+    }).join('');
+    requestAnimationFrame(() => { const c = $('wlList').querySelector('.cur'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  }
+  function openWorlds() {
+    GD.Audio.init(); sfx('click');
+    W().id && GD.WORLDS.forEach(w => { if (GD.Save.unlocked(w.id)) GD.Audio.prefetch(w.music); });
+    renderWorlds(); show('worlds');
+  }
+  $('wlList').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'), card = e.target.closest('.wcard');
+    if (!card) return;
+    const id = card.dataset.id;
+    if (!GD.Save.unlocked(id)) { sfx('nope'); kick(card, 'no'); const w = GD.worldById[id], p = GD.WORLDS[w.index - 1]; toast('Beat ' + p.bossName + ' to open ' + w.name); return; }
+    const d = D(); d.world = id; GD.Save.save();
+    const w = GD.worldById[id];
+    GD.Audio.prefetch(w.music); GD.Audio.prefetch(w.bossMusic);
+    GD.Game.setWorld(id);
+    startGame(!!b && b.dataset.act === 'boss');
   });
+  $('wlBack').addEventListener('click', () => { sfx('click'); show('home'); });
+
+  /* ---------- settings ---------- */
+  const SETS = [
+    { k: 'musicVol', type: 'range', name: 'Music', ic: 'music' },
+    { k: 'sfxVol', type: 'range', name: 'Sound effects', ic: 'speaker' },
+    { k: 'shake', type: 'toggle', name: 'Screen shake', ic: 'bolt' },
+    { k: 'vibrate', type: 'toggle', name: 'Vibration', ic: 'vibrate', note: 'Phones that support it' },
+    { k: 'floats', type: 'toggle', name: 'Score numbers', ic: 'star', note: 'The +50 pop-ups over enemies' },
+    { k: 'gfx', type: 'seg', name: 'Graphics', ic: 'gfx', opts: [['low', 'Fast'], ['normal', 'Normal'], ['high', 'Sharp']] },
+    { k: 'lefty', type: 'seg', name: 'Controls', ic: 'hand', opts: [[false, 'Stick left'], [true, 'Stick right']] }
+  ];
+  function renderSettings() {
+    const p = GD.Save.prefs;
+    $('stList').innerHTML = SETS.map((s, i) => {
+      let ctl = '';
+      if (s.type === 'range') {
+        const v = Math.round(p[s.k] * 100);
+        ctl = '<input type="range" min="0" max="100" step="5" value="' + v + '" data-k="' + s.k + '" aria-label="' + s.name + ' volume" style="--v:' + v + '%"><span class="sv">' + (v ? v + '%' : 'Off') + '</span>';
+      } else if (s.type === 'toggle') {
+        ctl = '<button type="button" class="tgl' + (p[s.k] ? ' on' : '') + '" data-k="' + s.k + '" role="switch" aria-checked="' + !!p[s.k] + '" aria-label="' + s.name + '"><i></i></button>';
+      } else {
+        ctl = '<div class="seg">' + s.opts.map(([v, l]) => '<button type="button" class="' + (p[s.k] === v ? 'on' : '') + '" data-k="' + s.k + '" data-v="' + v + '">' + l + '</button>').join('') + '</div>';
+      }
+      return '<div class="set" style="--i:' + i + '">' + icon('ui/' + s.ic + '.webp', 'si') + '<span class="sn">' + s.name + (s.note ? '<small>' + s.note + '</small>' : '') + '</span>' + ctl + '</div>';
+    }).join('') + '<p class="small setnote">Settings are shared by every save on this device.</p>';
+  }
+  function applyPrefs() {
+    const p = GD.Save.prefs, d = D();
+    d.musicOff = false; d.muted = false;
+    GD.Save.savePrefs(); GD.Save.save(); GD.Audio.settings();
+    document.getElementById('app').classList.toggle('lefty', !!p.lefty);
+  }
+  UI.applyPrefs = applyPrefs;
+  function openSettings() { GD.Audio.init(); sfx('click'); renderSettings(); GD.Game.setView('side'); show('settings'); }
+  $('stList').addEventListener('input', e => {
+    const r = e.target.closest('input[type=range]'); if (!r) return;
+    const p = GD.Save.prefs, v = +r.value / 100;
+    p[r.dataset.k] = v; p.muted = false; p.musicOff = false;
+    r.style.setProperty('--v', r.value + '%'); r.nextElementSibling.textContent = v ? r.value + '%' : 'Off';
+    applyPrefs();
+  });
+  $('stList').addEventListener('change', e => { if (e.target.matches('input[type=range]') && e.target.dataset.k === 'sfxVol') sfx('coin'); });
+  $('stList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    const p = GD.Save.prefs, k = b.dataset.k;
+    if (b.classList.contains('tgl')) p[k] = !p[k];
+    else p[k] = k === 'lefty' ? b.dataset.v === 'true' : b.dataset.v;
+    if (k === 'gfx') GD.Game.setQuality(p.gfx);
+    if (k === 'vibrate' && p.vibrate && navigator.vibrate) try { navigator.vibrate(40); } catch (err) { /* ignore */ }
+    applyPrefs(); sfx('click'); renderSettings();
+  });
+  $('stBack').addEventListener('click', () => { sfx('click'); GD.Game.setView('menu'); show('home'); });
 
   UI.init = function () {
+    document.getElementById('app').classList.toggle('lefty', !!GD.Save.prefs.lefty);
     GD.Game.setFadeCanvas($('dissolve'));
     GD.Game.setView('title');
     show('intro');
   };
   UI.show = show;
-  UI._dbg = { openCreate, openSaves, openWard, toTitle, enterHome, endIntro };
+  UI._dbg = { openCreate, openSaves, openWard, toTitle, enterHome, endIntro, openWorlds, openSettings };
 })();

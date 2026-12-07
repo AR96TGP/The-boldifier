@@ -7,7 +7,7 @@
     GD.Save.load();
     GD.Game.init(document.getElementById('gl'));
     GD.UI.init();
-    const imgs = ['logo', 'rembe_white', 'btn_pink', 'btn_purple', 'panel', 'ribbon', 'heart', 'joy_base', 'joy_knob', 'round_pink', 'round_purple'];
+    const imgs = ['logo', 'rembe_white', 'btn_pink', 'btn_purple', 'panel', 'ribbon', 'heart', 'joy_base', 'joy_knob', 'round_pink', 'round_purple', 'gear', 'map'];
     let n = 0;
     const done = () => { if (++n >= imgs.length) setTimeout(() => load.remove(), 200); };
     imgs.forEach(s => { const i = new Image(); i.onload = i.onerror = done; i.src = 'ui/' + s + '.webp'; });

@@ -132,6 +132,72 @@ window.GD = window.GD || {};
 
   GD.PORTAL_GOAL = 400;
 
+  /* ---------- worlds ----------
+     shape: the arena floor (circle, ellipse, hex, ring with a hole, rounded square)
+     sky: CSS gradient stops; light: hemisphere sky/ground/intensity, sun colour/intensity/position, rim colour/intensity
+     foes: [type, seconds before it can appear, weight]; hazards: start times in seconds (0 = from the start)
+     elite: chance that a spawn is an elite once the round passes eliteFrom seconds
+     goal: portal energy needed to fight the boss; beating the boss unlocks the next world */
+  GD.WORLDS = [
+    {
+      id: 'meadow', name: 'Meadow Isle', sub: 'Sunny day · Round island', music: 'meadow', bossMusic: 'boss',
+      boss: 'jelly', bossName: 'King Jelly', goal: 400, speed: 1, elite: 0,
+      shape: { type: 'circle', r: 13 },
+      sky: ['#5ec8ff', '#a7b8ff', '#ffc2e2'], fog: '#cfe3ff',
+      light: { hemi: ['#ffffff', '#8a6fc0', 0.65], sun: ['#fff4ea', 0.85, [5, 10, 7]], rim: ['#ffb3e0', 0.45] },
+      floor: ['#7ddc5a', '#69c94b'], bomb: 'bomb', spikes: '#e6e1f0',
+      foes: [['bouncer', 0, 1], ['slimer', 15, 0.6], ['dasher', 30, 0.6]],
+      hazards: { sweepers: 20, spikes: 45 },
+      tip: 'Lure enemies into bombs and the spinning sweepers!'
+    },
+    {
+      id: 'coral', name: 'Coral Cove', sub: 'Golden sunset · Oval beach', music: 'coral', bossMusic: 'boss_coral',
+      boss: 'crab', bossName: 'Captain Clawdia', goal: 450, speed: 1.05, elite: 0.03, eliteFrom: 60,
+      shape: { type: 'ellipse', rx: 17, rz: 10.5 },
+      sky: ['#6a5acd', '#ff8fa3', '#ffc46b'], fog: '#ffb38a',
+      light: { hemi: ['#ffd2a8', '#8a5a7a', 0.72], sun: ['#ffb070', 1.0, [-9, 6, 6]], rim: ['#ff7fb0', 0.6] },
+      floor: ['#f6d58e', '#efc97c'], bomb: 'coconut', spikes: '#3b2a5a',
+      foes: [['bouncer', 0, 1], ['spitter', 8, 0.7], ['bomber', 25, 0.55], ['dasher', 45, 0.4]],
+      hazards: { waves: 18, spikes: 50 },
+      tip: 'Spitters shoot slime. Make them hit their friends!'
+    },
+    {
+      id: 'grotto', name: 'Glitter Grotto', sub: 'Glowing night · Hexagon cave', music: 'grotto', bossMusic: 'boss_grotto',
+      boss: 'golem', bossName: 'Crystal Golem', goal: 500, speed: 1.1, elite: 0.06, eliteFrom: 25,
+      shape: { type: 'hex', r: 12.5 },
+      sky: ['#140b30', '#3b1f6b', '#6a2a7a'], fog: '#2a1650',
+      light: { hemi: ['#a898ff', '#2a1650', 0.6], sun: ['#c9b8ff', 0.5, [4, 10, 6]], rim: ['#4fffe0', 0.7] },
+      floor: ['#55438a', '#4a3a7c'], bomb: 'crystal', spikes: '#ff7ad9', glow: true,
+      foes: [['bouncer', 0, 0.8], ['splitter', 5, 0.7], ['blinker', 20, 0.6], ['dasher', 35, 0.5], ['spitter', 50, 0.4]],
+      hazards: { lasers: 12, spikes: 40 },
+      tip: 'Laser gates switch on and off. Watch the flicker!'
+    },
+    {
+      id: 'frost', name: 'Frosty Peaks', sub: 'Pink dawn · Ring around a frozen fountain', music: 'frost', bossMusic: 'boss_frost',
+      boss: 'snowman', bossName: 'King Blizzo', goal: 550, speed: 1.15, elite: 0.09, eliteFrom: 20,
+      shape: { type: 'ring', r: 14, hole: 4.2 },
+      sky: ['#8fb8ff', '#ffc8e0', '#ffe6c8'], fog: '#f4e6f4',
+      light: { hemi: ['#eef4ff', '#9a8ac0', 0.78], sun: ['#ffd0e0', 0.85, [7, 7, -5]], rim: ['#9ad8ff', 0.55] },
+      floor: ['#f4f8ff', '#e4eefb'], bomb: 'icicle', spikes: '#bfe8ff',
+      foes: [['bouncer', 0, 0.8], ['roller', 6, 0.7], ['buzzer', 15, 0.6], ['blinker', 30, 0.5], ['bomber', 45, 0.4]],
+      hazards: { ice: 0, avalanche: 15 },
+      tip: 'Ice is slippery! Snowballs crush anything in their way.'
+    },
+    {
+      id: 'neon', name: 'Neon Rooftop', sub: 'Midnight party · Square dance floor', music: 'neon', bossMusic: 'boss_neon',
+      boss: 'disco', bossName: 'Disco Duke', goal: 600, speed: 1.2, elite: 0.12, eliteFrom: 15,
+      shape: { type: 'square', h: 12, c: 2.5 },
+      sky: ['#0b0620', '#2a0f4f', '#6a1a6a'], fog: '#1a0b35',
+      light: { hemi: ['#8a7aff', '#220a40', 0.55], sun: ['#c0a0ff', 0.5, [4, 10, 6]], rim: ['#ff3fd0', 0.85] },
+      floor: ['#2c2250', '#251c46'], bomb: 'mirror', spikes: '#4ff0ff', glow: true,
+      foes: [['bouncer', 0, 0.7], ['buzzer', 5, 0.7], ['bomber', 15, 0.5], ['splitter', 25, 0.5], ['spitter', 35, 0.5], ['dasher', 45, 0.5], ['roller', 60, 0.4]],
+      hazards: { tiles: 8, pulses: 30 },
+      tip: 'Floor tiles flash before they zap. Dash through speaker waves!'
+    }
+  ];
+  GD.worldById = {};
+  GD.WORLDS.forEach((w, i) => { w.index = i; GD.worldById[w.id] = w; });
+
   /* stat: a value from one round's result, or a running total (total: true). icon: ui/ach/<id>.webp */
   GD.CHALLENGES = [
     { id: 'surv60', name: 'Survive 60 seconds in one round', goal: 60, stat: 'time', energy: 60, coins: 30 },
@@ -153,6 +219,9 @@ window.GD = window.GD || {};
     { id: 'combo25', name: 'Reach a 25x combo', goal: 25, stat: 'maxCombo', energy: 60, coins: 80 },
     { id: 'score20k', name: 'Score 20,000 points in one round', goal: 20000, stat: 'score', energy: 60, coins: 100 },
     { id: 'surv180', name: 'Survive 3 minutes in one round', goal: 180, stat: 'time', energy: 60, coins: 100 },
-    { id: 'boss', name: 'Beat King Jelly', goal: 1, stat: 'bossWins', energy: 0, coins: 150, total: true }
+    { id: 'boss', name: 'Beat King Jelly', goal: 1, stat: 'bossWins', energy: 0, coins: 150, total: true },
+    { id: 'elite3', name: 'Pop 3 elites in one round', goal: 3, stat: 'elites', energy: 80, coins: 120 },
+    { id: 'boss3', name: 'Beat the bosses of 3 worlds', goal: 3, stat: 'bossWins', energy: 0, coins: 300, total: true },
+    { id: 'boss5', name: 'Beat every world boss', goal: 5, stat: 'bossWins', energy: 0, coins: 600, total: true }
   ];
 })();

@@ -73,16 +73,18 @@
         <button id="wardBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_purple.webp" alt=""><img class="ic" src="ui/hanger.webp" alt=""></span><span class="gt lbl">Wardrobe</span></button>
         <button id="shopBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_pink.webp" alt=""><img class="ic" src="ui/bag.webp" alt=""></span><span class="gt lbl">Shop</span></button>
         <button id="chalBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_gold.webp" alt=""><img class="ic" src="ui/star.webp" alt=""></span><span class="gt lbl">Challenges</span></button>
+        <button id="worldsBtn" class="rb" type="button"><span class="disc"><img class="bg" src="ui/round_purple.webp" alt=""><img class="ic" src="ui/map.webp" alt=""></span><span class="gt lbl">Worlds</span></button>
       </div>
     </div>
     <div class="home-top">
       <button id="profBtn" class="chip prof" type="button" aria-label="Switch save"><img id="profPic" src="ui/heart.webp" alt=""><span id="profName" class="gt">Player</span></button>
       <div class="chip"><img src="ui/coin.webp" alt="Coins"><span id="hCoins" class="gt">0</span></div>
       <div class="chip"><img src="ui/trophy.webp" alt="Best score"><span id="hBest" class="gt">0</span></div>
-      <button id="soundBtn" class="ib purple tiny" type="button"><span class="gt" id="soundTxt">Sound on</span></button>
+      <button id="setBtn" class="iconbtn" type="button" aria-label="Settings"><img src="ui/gear.webp" alt=""></button>
       <button id="fsBtn" class="iconbtn" type="button" aria-label="Full screen" hidden><img src="ui/fullscreen.webp" alt=""></button>
     </div>
     <div class="portal" id="portal">
+      <button type="button" class="pworld" id="pWorld" aria-label="Choose a world"><img id="pPic" src="ui/worlds/meadow.webp" alt=""><span id="pName" class="gt">Meadow Isle</span></button>
       <img class="pic" src="ui/portal.webp" alt="">
       <div class="pbody"><b id="pTitle">Portal</b><div class="bar" id="pBar"><i id="pFill"></i></div></div>
       <button id="bossBtn" class="pbtn" type="button" hidden><span class="gt">BOSS</span></button>
@@ -98,7 +100,7 @@
     <div class="hud-tc">
       <div id="score" class="gt">0</div>
       <div id="sub" class="gt"><span id="tm">0:00</span><span id="combo" hidden></span></div>
-      <div id="bossbar" hidden><span class="gt">KING JELLY</span><div class="bar boss"><i id="bossFill"></i></div></div>
+      <div id="bossbar" hidden><span class="gt" id="bossName">KING JELLY</span><div class="bar boss"><i id="bossFill"></i></div></div>
       <div id="banner" hidden><span id="bannerText" class="gt"></span></div>
     </div>
     <div class="hud-tr">
@@ -153,6 +155,27 @@
     </div>
   </section>
 
+  <!-- WORLDS: a card for each world -->
+  <section id="worlds" class="screen" hidden>
+    <div class="ptopl">
+      <button id="wlBack" class="iconbtn" type="button" aria-label="Back to home"><img src="ui/back.webp" alt=""></button>
+      <h1 class="gt">Worlds</h1>
+      <span class="chcount gt" id="wlCount"></span>
+    </div>
+    <div class="wcards" id="wlList"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="screen page" hidden>
+    <div class="ptopl">
+      <button id="stBack" class="iconbtn" type="button" aria-label="Back to home"><img src="ui/back.webp" alt=""></button>
+    </div>
+    <div class="sheet">
+      <div class="shead"><h2>Settings</h2></div>
+      <div class="sets" id="stList"></div>
+    </div>
+  </section>
+
   <!-- MODALS -->
   <section id="over" class="screen modal" hidden>
     <div class="mbox">
@@ -201,6 +224,7 @@
 <script src="js/save.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/character.js"></script>
+<script src="js/arena.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

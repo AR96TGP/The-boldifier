@@ -7,11 +7,24 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable: play without saving */ } }
   };
   const S = GD.Save = {
-    MAX, data: null, active: null, list: [], prefs: { muted: false, musicOff: false },
+    MAX, data: null, active: null, list: [], prefs: null,
+    /* settings shared by every save */
+    PREF_DEF: { muted: false, musicOff: false, musicVol: 0.9, sfxVol: 1, shake: true, vibrate: true, gfx: 'normal', lefty: false, floats: true },
+    cleanPrefs(p) {
+      const d = Object.assign({}, S.PREF_DEF);
+      if (p && typeof p === 'object') for (const k in d) if (typeof p[k] === typeof d[k]) d[k] = p[k];
+      /* the old sound button's off states become volume 0 on the sliders */
+      if (d.muted) { d.musicVol = 0; d.sfxVol = 0; d.muted = false; }
+      if (d.musicOff) { d.musicVol = 0; d.musicOff = false; }
+      d.musicVol = Math.min(1, Math.max(0, d.musicVol)); d.sfxVol = Math.min(1, Math.max(0, d.sfxVol));
+      if (!['low', 'normal', 'high'].includes(d.gfx)) d.gfx = 'normal';
+      return d;
+    },
+    savePrefs() { store.set(PREFS, S.prefs); },
     defaults(gender) {
       return {
         name: '', gender: gender === 'm' ? 'm' : 'f', created: Date.now(), updated: Date.now(),
-        coins: 0, best: 0, owned: [], look: GD.defaultLook(gender), energy: 0, bossBeaten: false,
+        coins: 0, best: 0, owned: [], look: GD.defaultLook(gender), energy: 0, bossBeaten: false, world: 'meadow', worlds: {},
         done: {}, bestStats: {}, totalPops: 0, totalCoins: 0, totalGems: 0, rounds: 0, muted: false, musicOff: false
       };
     },
@@ -33,10 +46,26 @@
         if (!it || it.slot !== k || !S.ownsIn(d, it.id) || !GD.fits(it, d.gender)) d.look[k] = def[k];
       }
       d.name = String(d.name || '').slice(0, 14);
+      /* progress per world: portal energy, boss beaten, best score. Saves from before worlds keep their Meadow progress. */
+      const raw = d.worlds && typeof d.worlds === 'object' && !Array.isArray(d.worlds) ? d.worlds : {};
+      d.worlds = {};
+      GD.WORLDS.forEach(w => {
+        const o = raw[w.id] && typeof raw[w.id] === 'object' ? raw[w.id] : {};
+        d.worlds[w.id] = { energy: Math.max(0, +o.energy || 0), beaten: !!o.beaten, best: Math.max(0, +o.best || 0) };
+      });
+      if (!raw.meadow) { d.worlds.meadow.energy = d.energy; d.worlds.meadow.beaten = d.bossBeaten; d.worlds.meadow.best = d.best; }
+      if (!GD.worldById[d.world] || !S.unlockedIn(d, d.world)) d.world = 'meadow';
       return d;
     },
+    /* a world opens once the boss of the world before it is beaten */
+    unlockedIn(d, id) {
+      const w = GD.worldById[id]; if (!w) return false;
+      return w.index === 0 || !!(d.worlds && d.worlds[GD.WORLDS[w.index - 1].id] && d.worlds[GD.WORLDS[w.index - 1].id].beaten);
+    },
+    unlocked(id) { return S.unlockedIn(S.data, id); },
+    wp(id) { return S.data.worlds[id || S.data.world]; },
     load() {
-      const p = store.get(PREFS); if (p && typeof p === 'object') S.prefs = { muted: !!p.muted, musicOff: !!p.musicOff };
+      S.prefs = S.cleanPrefs(store.get(PREFS));
       let w = store.get(KEY);
       if (!w || !Array.isArray(w.slots)) {
         w = { slots: [], last: null };
@@ -45,7 +74,7 @@
         if (old && typeof old === 'object') {
           const d = S.clean(Object.assign({}, old, { gender: 'f' }));
           d.name = 'Glam Queen'; d.id = 's' + Date.now();
-          if (typeof old.muted === 'boolean') S.prefs = { muted: old.muted, musicOff: !!old.musicOff };
+          if (typeof old.muted === 'boolean') S.prefs = S.cleanPrefs({ muted: old.muted, musicOff: !!old.musicOff });
           w.slots.push(d); w.last = d.id;
           store.set(KEY, w); store.set(PREFS, S.prefs);
         }
@@ -89,8 +118,10 @@
     owns(id) { return S.ownsIn(S.data, id); },
     save() {
       if (!S.data) return;
-      S.prefs = { muted: !!S.data.muted, musicOff: !!S.data.musicOff };
+      S.prefs.muted = !!S.data.muted; S.prefs.musicOff = !!S.data.musicOff;
       store.set(PREFS, S.prefs);
+      /* keep the old fields in step with Meadow Isle so earlier code and challenges still read them */
+      if (S.data.worlds && S.data.worlds.meadow) { S.data.energy = S.data.worlds.meadow.energy; S.data.bossBeaten = S.data.worlds.meadow.beaten; }
       if (!S.active) return;
       S.data.updated = Date.now();
       S.write();
