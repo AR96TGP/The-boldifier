@@ -96,7 +96,7 @@
     state = 'loading';
     promise = (THREE.GLTFLoader ? Promise.resolve() : script(LOADER))
       .then(() => Promise.all([
-        new Promise((res, rej) => new THREE.GLTFLoader().load('models/girl_base.glb', res, undefined, rej)),
+        new Promise((res, rej) => new THREE.GLTFLoader().load('models/girl_base.json', res, undefined, rej)),
         new Promise((res, rej) => new THREE.TextureLoader().load('models/girl_face.webp', res, undefined, rej))
       ]))
       .then(([gltf, tex]) => {
