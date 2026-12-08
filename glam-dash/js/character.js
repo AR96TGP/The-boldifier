@@ -35,8 +35,11 @@
     opts = opts || {};
     const male = opts.g === 'm';
     const allow = opts.parts ? new Set(opts.parts) : null;
+    /* the 3D girl test swaps the body, face and clothes for the 3D model; hair, hats, glasses, piercings and back items stay */
+    const m3d = !allow && GD.Model3D && GD.Model3D.active(opts.g);
+    const skip = m3d ? new Set(['body', 'face', 'top', 'bottom', 'shoes']) : null;
     let part = 'body';
-    const on = p => !allow || allow.has(p);
+    const on = p => (!allow || allow.has(p)) && !(skip && skip.has(p));
     const mats = [];
     const M = (c, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.8, metalness: 0 }, o || {})); mats.push(m); return m; };
     const add = (p, geo, mat, x, y, z, ol) => {
@@ -357,6 +360,9 @@
       inst.instanceMatrix.needsUpdate = true; out.instanceMatrix.needsUpdate = true; cuffs.instanceMatrix.needsUpdate = true;
     }
 
+    let rig3 = null;
+    if (m3d) { rig3 = GD.Model3D.attach(body, head, M, OUT, skinC); mats.push(rig3.extra[0]); }
+
     root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     updBraids(0, 0);
 
@@ -377,9 +383,12 @@
         rig.head.rotation.y = Math.sin(t * 0.7) * 0.12 * idle;
         blinkT -= dt; const closed = blinkT < 0.12; if (blinkT < 0) blinkT = 2.5 + Math.random() * 3;
         rig.eyes.forEach(e => { e.scale.y = closed ? 0.12 : 1; });
+        if (rig3) GD.Model3D.pose(rig3, t, dt, run, dance, closed);
         updBraids(t, run);
       },
-      dispose() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); }
+      /* face expressions on the 3D girl: 3 hurt, 2 happy, held for a moment */
+      express(i, secs) { if (rig3) rig3.setExpr(i, secs); },
+      dispose() { root.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); if (rig3) rig3.tex.dispose(); }
     };
   }
 

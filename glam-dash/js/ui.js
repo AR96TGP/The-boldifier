@@ -657,7 +657,8 @@
     { k: 'vibrate', type: 'toggle', name: 'Vibration', ic: 'vibrate', note: 'Phones that support it' },
     { k: 'floats', type: 'toggle', name: 'Score numbers', ic: 'star', note: 'The +50 pop-ups over enemies' },
     { k: 'gfx', type: 'seg', name: 'Graphics', ic: 'gfx', opts: [['low', 'Fast'], ['normal', 'Normal'], ['high', 'Sharp']] },
-    { k: 'lefty', type: 'seg', name: 'Controls', ic: 'hand', opts: [[false, 'Stick left'], [true, 'Stick right']] }
+    { k: 'lefty', type: 'seg', name: 'Controls', ic: 'hand', opts: [[false, 'Stick left'], [true, 'Stick right']] },
+    { k: 'm3d', type: 'toggle', name: '3D girl (test)', ic: 'hanger', note: 'Early test of the new 3D model' }
   ];
   function renderSettings() {
     const p = GD.Save.prefs;
@@ -697,6 +698,10 @@
     else p[k] = k === 'lefty' ? b.dataset.v === 'true' : b.dataset.v;
     if (k === 'gfx') GD.Game.setQuality(p.gfx);
     if (k === 'vibrate' && p.vibrate && navigator.vibrate) try { navigator.vibrate(40); } catch (err) { /* ignore */ }
+    if (k === 'm3d') {
+      const re = () => GD.Game.setLook(D().look, D().gender);
+      if (p.m3d) GD.Model3D.load().then(re); else re();
+    }
     applyPrefs(); sfx('click'); renderSettings();
   });
   $('stBack').addEventListener('click', () => { sfx('click'); GD.Game.setView('menu'); show('home'); });

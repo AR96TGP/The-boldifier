@@ -9,7 +9,7 @@
   const S = GD.Save = {
     MAX, data: null, active: null, list: [], prefs: null,
     /* settings shared by every save */
-    PREF_DEF: { muted: false, musicOff: false, musicVol: 0.9, sfxVol: 1, shake: true, vibrate: true, gfx: 'normal', lefty: false, floats: true },
+    PREF_DEF: { muted: false, musicOff: false, musicVol: 0.9, sfxVol: 1, shake: true, vibrate: true, gfx: 'normal', lefty: false, floats: true, m3d: false },
     cleanPrefs(p) {
       const d = Object.assign({}, S.PREF_DEF);
       if (p && typeof p === 'object') for (const k in d) if (typeof p[k] === typeof d[k]) d[k] = p[k];

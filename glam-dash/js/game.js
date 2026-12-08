@@ -391,7 +391,8 @@
     info() { return r ? { t: r.t, enemies: enemies.length, types: enemies.map(e => e.type + (e.elite ? '*' : '')).join(','), hearts: r.hearts, boss: boss ? boss.hp : null, state: boss ? boss.state : null, world: world.id, haz: { bombs: bombs.length, shots: shots.length, pulses: pulses.length, waves: waves.length, rollers: rollers.length, ice: ice.length, lasers: lasers.filter(l => l.state === 'on').length, tiles: tileEv ? tileEv.state : null, sweepers: sweepers.map(s => s.state).join(',') } } : null; },
     spawn(type, elite) { if (r) { const s = freeSpot(player.pos.x, player.pos.z, 3, 6); makeEnemy(type, s.x, s.z, !!elite).born = 1; } },
     stun() { if (boss) { boss.state = 'stunned'; boss.st = 0; boss.y = 0; } },
-    hit(n) { bossHit(n || 1, 'TEST'); }
+    hit(n) { bossHit(n || 1, 'TEST'); },
+    ouch() { const g0 = god; god = false; player.invuln = 0; hurt(player.pos.x + 1, player.pos.z); god = g0; }
   };
   /* hearts: five at most; one refills after REGEN seconds without getting hit */
   const MAXH = 5, REGEN = 10;
@@ -412,6 +413,7 @@
     p.vel.set(dx / d * 10, 0, dz / d * 10);
     burst(p.pos.x, 1, p.pos.z, 16, ['#ff3366', '#ffffff', '#ff9ab8'], 5, 1.3, 0.6, 8);
     addShake(0.55); sfx('hurt'); cb.hurt();
+    if (p.model && p.model.express) p.model.express(3, 0.9);
     if (r.hearts <= 0) startEnding(false);
   }
 
