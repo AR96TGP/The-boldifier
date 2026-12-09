@@ -1872,6 +1872,14 @@
     back: { parts: ['back'], cam: [1.6, 2.0, -3.4], at: [0, 1.55, -0.55] },
     portrait: { parts: null, cam: [0.9, 2.5, 3.6], at: [0, 2.05, 0] }
   };
+  /* the 3D girl is taller in the head and wears the item on her whole body, so her pictures sit a little further back */
+  const FRAME3D = {
+    hair: { cam: [1.3, 2.4, 4.3], at: [0, 2.0, 0] }, hairColor: { cam: [1.3, 2.4, 4.3], at: [0, 2.0, 0] },
+    head: { cam: [1.1, 2.75, 3.9], at: [0, 2.3, 0] }, face: { cam: [0.6, 2.35, 2.5], at: [0, 2.28, 0] },
+    piercing: { cam: [1.9, 2.35, 1.4], at: [0.25, 2.3, 0] }, skin: { cam: [1.2, 2.2, 5.2], at: [0, 1.7, 0] },
+    top: { cam: [1.5, 1.85, 3.7], at: [0, 1.42, 0] }, bottom: { cam: [1.4, 1.1, 3.5], at: [0, 0.72, 0] },
+    shoes: { cam: [1.5, 0.75, 1.9], at: [0, 0.16, 0.05] }
+  };
   function makeSwoosh(it) {
     const g = new THREE.Group(), cols = it.colors, lanes = it.fx === 'rainbow' ? cols.length : 1;
     const curve = new THREE.CatmullRomCurve3([new V(-1.1, -0.5, 0), new V(-0.4, -0.1, 0.1), new V(0.3, 0.05, 0), new V(1.0, 0.5, -0.1)]);
@@ -1894,11 +1902,14 @@
     return g;
   }
   function renderThumb(job) {
-    const it = job.item, fr = FRAME[job.slot] || FRAME.portrait;
+    const it = job.item; let fr = FRAME[job.slot] || FRAME.portrait;
     let obj, model = null;
     if (job.slot === 'trail') { obj = makeSwoosh(it); thumbCam.position.set(0, 0, 3.4); thumbCam.lookAt(0, 0.1, 0); }
     else {
-      model = GD.Character.build(job.look, { g: job.g, parts: fr.parts });
+      /* with the 3D girl on, every item is pictured on her, so the shop shows exactly what she will wear */
+      const on3d = GD.Model3D && GD.Model3D.active(job.g);
+      model = GD.Character.build(job.look, { g: job.g, parts: on3d ? null : fr.parts });
+      if (on3d && FRAME3D[job.slot]) fr = FRAME3D[job.slot];
       model.update(1.3, 0, 0); obj = model.group;
       thumbCam.position.set(fr.cam[0], fr.cam[1], fr.cam[2]); thumbCam.lookAt(fr.at[0], fr.at[1], fr.at[2]);
     }
@@ -1916,7 +1927,7 @@
   }
   /* G.thumb(slot, item, look, g) -> Promise of an image URL; queued so a page of pictures never stalls a frame */
   G.thumb = (slot, item, look, g) => {
-    const key = slot + '|' + (item ? item.id : '') + '|' + g + '|' + (slot === 'portrait' || HEADS[slot] ? JSON.stringify(look) : (slot === 'hair' ? look.hairColor : ''));
+    const key = (GD.Model3D && GD.Model3D.active(g) ? '3d|' + JSON.stringify(look) + '|' : '') + slot + '|' + (item ? item.id : '') + '|' + g + '|' + (slot === 'portrait' || HEADS[slot] ? JSON.stringify(look) : (slot === 'hair' ? look.hairColor : ''));
     if (thumbCache[key]) return thumbCache[key];
     const pr = new Promise(res => thumbQ.push({ slot, item, look, g, res }));
     thumbCache[key] = pr;
