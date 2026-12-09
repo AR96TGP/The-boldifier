@@ -319,14 +319,16 @@
     return rig;
   }
 
-  /* running: thighs swing, knees bend most as a leg comes forward from behind (never past about 0.6 rad, so the
-     foot never flips up), arms swing opposite with a soft elbow */
+  /* running: the knee lifts forward (big forward swing, small back swing); the knee bends while the leg swings
+     forward, peaks with the thigh upright, and is straight again at heel strike and through the push-off, so the
+     lower leg never kicks up behind her. Arms swing opposite with a soft elbow */
   function pose(rig, t, dt, run, dance, closed) {
     const ph = t * 11;
     rig.thigh.forEach((l, i) => {
       const f = ph + (i ? PI : 0);
-      l.rotation.x = Math.sin(f) * 0.6 * run;
-      rig.shin[i].rotation.x = run * (0.08 + 0.5 * Math.max(0, Math.sin(f - PI / 4)));
+      const sw = Math.sin(f);
+      l.rotation.x = (sw > 0 ? sw * 0.3 : sw * 0.75) * run;
+      rig.shin[i].rotation.x = run * (0.06 + 0.75 * Math.max(0, Math.sin(f - PI / 2)));
     });
     rig.uarm.forEach((a, i) => {
       const s = a.userData.s;
