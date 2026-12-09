@@ -361,7 +361,7 @@
     }
 
     let rig3 = null;
-    if (m3d) { rig3 = GD.Model3D.attach(body, head, M, OUT, skinC); mats.push(rig3.extra[0]); }
+    if (m3d) { rig3 = GD.Model3D.attach(body, head, M, OUT, skinC, look); mats.push(rig3.extra[0]); }
 
     root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     updBraids(0, 0);
