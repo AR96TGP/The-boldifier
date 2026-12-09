@@ -45,15 +45,16 @@
 
   /* ---------- geometry helpers ---------- */
   const key = (x, y, z) => Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
-  /* one piece of surface: positions, smoothed normals, triangle indices (plain arrays, part-local) */
+  /* one piece of surface: positions, heavily smoothed normals (nrm: the direction layers and outlines push out),
+     shading normals (sn: true surface normals, shared across every cut so no seams show), triangle indices */
   function piece(geos) {
-    const pos = [], nrm = [], idx = [];
+    const pos = [], nrm = [], sn = [], idx = [];
     for (const g of geos) {
-      const o = pos.length / 3, p = g.attributes.position.array, n = g.attributes.normal.array, ix = g.index.array;
-      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nrm.push(n[i]); }
+      const o = pos.length / 3, p = g.attributes.position.array, n = g.attributes.normal.array, q = g.attributes.snormal.array, ix = g.index.array;
+      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nrm.push(n[i]); sn.push(q[i]); }
       for (let i = 0; i < ix.length; i++) idx.push(ix[i] + o);
     }
-    return { pos, nrm, idx };
+    return { pos, nrm, sn, idx };
   }
   function offset(pc, d) {
     const out = new Float32Array(pc.pos.length);
@@ -97,22 +98,23 @@
       return ny < -0.55 ? sole : main;
     };
     for (let t = 0; t < pc.idx.length; t += 3) tri(t).push(pc.idx[t], pc.idx[t + 1], pc.idx[t + 2]);
-    const verts = Array.from(pos), norms = pc.nrm.slice();
+    const verts = Array.from(pos), norms = pc.sn.slice(), offs = pc.nrm.slice();
     for (const e of openEdges(pc)) {
       if (!isHem(e)) continue;
       const base = verts.length / 3;
       for (const i of [e.a, e.b]) {
-        verts.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); norms.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]);
+        verts.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        norms.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]); offs.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]);
       }
       for (const i of [e.a, e.b]) {
         verts.push(pos[i * 3] + pc.nrm[i * 3] * RIM, pos[i * 3 + 1] + pc.nrm[i * 3 + 1] * RIM, pos[i * 3 + 2] + pc.nrm[i * 3 + 2] * RIM);
-        norms.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]);
+        norms.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]); offs.push(pc.nrm[i * 3], pc.nrm[i * 3 + 1], pc.nrm[i * 3 + 2]);
       }
       /* both windings, so the rim shows from either side */
       rim.push(base, base + 1, base + 3, base, base + 3, base + 2, base, base + 3, base + 1, base, base + 2, base + 3);
       rp.push(base);
     }
-    const res = { verts, norms, main, sole, rim, d };
+    const res = { verts, norms, offs, main, sole, rim, d };
     cache.set(ck, res); return res;
   }
 
@@ -147,6 +149,36 @@
       }
     }
     parts.near = near;
+    /* shading normals: face normals summed per body-space point over every region of every part, so the surface
+       shades as one smooth body across the cuts */
+    const acc = new Map(), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3(), fn = new THREE.Vector3();
+    const keysOf = (pt, a) => { const ks = new Array(a.count); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).add(pt.pivot); ks[i] = key(v.x, v.y, v.z); } return ks; };
+    const allKeys = {};
+    for (const pn in parts) {
+      if (pn === 'near') continue;
+      const pt = parts[pn];
+      for (const rn in pt.regions) {
+        const g = pt.regions[rn], a = g.attributes.position, ix = g.index.array, ks = allKeys[pn + '.' + rn] = keysOf(pt, a);
+        for (let t = 0; t < ix.length; t += 3) {
+          a3.fromBufferAttribute(a, ix[t]); b3.fromBufferAttribute(a, ix[t + 1]); c3.fromBufferAttribute(a, ix[t + 2]);
+          fn.subVectors(c3, b3).cross(a3.sub(b3));
+          for (let k = 0; k < 3; k++) { const kk = ks[ix[t + k]]; const s = acc.get(kk); if (s) s.add(fn); else acc.set(kk, fn.clone()); }
+        }
+      }
+    }
+    for (const pn in parts) {
+      if (pn === 'near') continue;
+      const pt = parts[pn];
+      for (const rn in pt.regions) {
+        const g = pt.regions[rn], ks = allKeys[pn + '.' + rn], out = new Float32Array(ks.length * 3), n = g.attributes.normal;
+        for (let i = 0; i < ks.length; i++) {
+          const s = acc.get(ks[i]); fn.copy(s).normalize();
+          if (!(fn.lengthSq() > 0.5)) fn.fromBufferAttribute(n, i);
+          out[i * 3] = fn.x; out[i * 3 + 1] = fn.y; out[i * 3 + 2] = fn.z;
+        }
+        g.setAttribute('snormal', new THREE.BufferAttribute(out, 3));
+      }
+    }
     return parts;
   }
 
@@ -206,7 +238,7 @@
     const pt = P[part];
     const pos = [], nrm = [], groups = [], spos = [], sidx = [];
     let idx = [];
-    const add = (verts, norms, tris, mat, shellD) => {
+    const add = (verts, norms, offs, tris, mat, shellD) => {
       if (!tris.length) return;
       const o = pos.length / 3;
       for (let i = 0; i < verts.length; i++) { pos.push(verts[i]); nrm.push(norms[i]); }
@@ -214,22 +246,22 @@
       for (const t of tris) idx.push(t + o);
       if (shellD != null) {
         const so = spos.length / 3;
-        for (let i = 0; i < verts.length; i++) spos.push(verts[i] + norms[i] * shellD);
+        for (let i = 0; i < verts.length; i++) spos.push(verts[i] + offs[i] * shellD);
         for (const t of tris) sidx.push(t + so);
       }
     };
     /* skin: regions nobody covers */
     const skin = Object.keys(pt.regions).filter(r => !covered.has(part + '.' + r)).map(r => pt.regions[r]);
-    if (skin.length) { const pc = piece(skin); add(pc.pos, pc.nrm, pc.idx, 'skin', OUTW); }
+    if (skin.length) { const pc = piece(skin); add(pc.pos, pc.sn, pc.nrm, pc.idx, 'skin', OUTW); }
     /* garments, innermost first; a garment hidden completely under a higher one on this part is skipped */
     wear.forEach((w, wi) => {
       const regs = w.g.regions[part]; if (!regs) return;
       const hidden = regs.every(r => wear.some((o, oi) => oi !== wi && o.g.level > w.g.level && (o.g.regions[part] || []).includes(r)));
       if (hidden) return;
       const gp = garmentPiece(w.id, w.g, part);
-      add(gp.verts, gp.norms, gp.main, wi + ':main', OUTW);
-      add(gp.verts, gp.norms, gp.sole, wi + ':sole', OUTW);
-      add(gp.verts, gp.norms, gp.rim, wi + ':trim', null);
+      add(gp.verts, gp.norms, gp.offs, gp.main, wi + ':main', OUTW);
+      add(gp.verts, gp.norms, gp.offs, gp.sole, wi + ':sole', OUTW);
+      add(gp.verts, gp.norms, gp.offs, gp.rim, wi + ':trim', null);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -251,13 +283,14 @@
     const wear = outfit(look || GD.defaultLook('f'));
     const covered = new Set();
     wear.forEach(w => { for (const p in w.g.regions) w.g.regions[p].forEach(r => covered.add(p + '.' + r)); });
-    const skinM = M(skinC);
+    const SM = c => M(c, { flatShading: false }); /* smooth shading: the body is dense enough now */
+    const skinM = SM(skinC);
     const matFor = name => {
       if (name === 'skin') return skinM;
       const [wi, kind] = name.split(':'), w = wear[+wi];
-      if (kind === 'sole') return M(w.sole || GD.shade(w.color, 0.8));
-      if (kind === 'trim') return M(GD.shade(w.color, w.color.toLowerCase() === '#ffffff' ? 0.86 : 0.78));
-      return M(w.color);
+      if (kind === 'sole') return SM(w.sole || GD.shade(w.color, 0.8));
+      if (kind === 'trim') return SM(GD.shade(w.color, w.color.toLowerCase() === '#ffffff' ? 0.86 : 0.78));
+      return SM(w.color);
     };
     const matCache = {};
     const groups = {}, rig = { thigh: [], shin: [], uarm: [], farm: [] };
@@ -280,7 +313,7 @@
         const top = both.sort((x, y) => y.g.level - x.g.level)[0];
         const rr = pt.r * 0.95 + (top ? top.g.level * GAP + top.g.extra : 0);
         const ck = 'ball|' + Math.round(rr * 1000);
-        let bg = cache.get(ck); if (!bg) { bg = new THREE.IcosahedronGeometry(rr, 1); bg.userData.shared = true; cache.set(ck, bg); }
+        let bg = cache.get(ck); if (!bg) { bg = new THREE.IcosahedronGeometry(rr, 4); bg.userData.shared = true; cache.set(ck, bg); }
         const ballMat = top ? (matCache[wear.indexOf(top) + ':main'] || (matCache[wear.indexOf(top) + ':main'] = matFor(wear.indexOf(top) + ':main'))) : skinM;
         const ball = new THREE.Mesh(bg, ballMat); ball.position.copy(pt.bc); g.add(ball);
       }
@@ -293,11 +326,11 @@
       const tm = matCache[wear.indexOf(hw) + ':main'] || matFor(wear.indexOf(hw) + ':main');
       const dm = matCache[wear.indexOf(hw) + ':trim'] || matFor(wear.indexOf(hw) + ':trim');
       const T = groups.torso, tp = P.torso.pivot;
-      const hood = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.1, 6, 12, PI * 1.25), tm);
+      const hood = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.1, 14, 28, PI * 1.25), tm);
       hood.rotation.set(PI / 2 - 0.25, 0, -1.125 * PI); /* the open part of the ring faces the front */ hood.position.set(0, 1.79 - tp.y, -0.08); T.add(hood);
       const ho = new THREE.Mesh(hood.geometry, OUT3); ho.scale.setScalar(1.1); hood.add(ho);
       const pk = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.15, 0.04), dm); pk.position.set(0, 1.12 - tp.y, 0.33); pk.rotation.x = -0.18; T.add(pk);
-      for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 4), M('#ffffff')); st.position.set(s * 0.07, 1.6 - tp.y, 0.36); st.rotation.x = -0.25; T.add(st); }
+      for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 8), SM('#ffffff')); st.position.set(s * 0.07, 1.6 - tp.y, 0.36); st.rotation.x = -0.25; T.add(st); }
     }
     /* cargo side pockets */
     const cw = wear.find(w => w.g.pockets);
