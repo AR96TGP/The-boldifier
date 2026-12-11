@@ -1,0 +1,195 @@
+"""Slice the 2x3 animation sheets and UI sheets into game assets.
+
+Usage: python3 -I tools/slice_anims.py <raw_dir> <out_dir>
+
+Animation sheets: 6 frames in 2 rows x 3 columns. Each sheet is scaled so the
+median "body height" of its reference frames hits a target, which keeps the
+character the same size across sheets. Body height ignores thin protrusions
+(raised pipes, fists) by only counting rows with real body width.
+Writes <out_dir>/anims.json (frame size + anchor) and <out_dir>/ui.json.
+"""
+import json, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+RAW, OUT = sys.argv[1], sys.argv[2]
+os.makedirs(OUT, exist_ok=True)
+
+# sheet: (frame names, target body height, reference frame indices or None = all)
+SHEETS = {
+    'hero_idle':      (['hero_idle0', 'hero_idle1', 'hero_idle2', 'hero_idle3', 'hero_idle4', 'hero_idle5'], 108, None),
+    'hero_walk':      (['hero_walk0', 'hero_walk1', 'hero_walk2', 'hero_walk3', 'hero_walk4', 'hero_walk5'], 107, None),
+    'hero_punch':     (['hero_jab0', 'hero_jab1', 'hero_cross0', 'hero_cross1', 'hero_upper0', 'hero_upper1'], 100, [0, 1, 2, 3]),
+    'hero_kickthrow': (['hero_kick0', 'hero_kick1', 'hero_kick2', 'hero_throw0', 'hero_throw1', 'hero_throw2'], 102, [3, 4, 5]),
+    'hero_blockhurt': (['hero_block0', 'hero_block1', 'hero_hurt0', 'hero_hurt1', 'hero_fall', 'hero_ko'], 88, [0, 1, 3]),
+    'hero_spin':      (['hero_spin0', 'hero_spin1', 'hero_spin2', 'hero_spin3', 'hero_spin4', 'hero_spin5'], 104, None),
+    'pipe_move':      (['hero_pipe_idle0', 'hero_pipe_idle1', 'hero_pipe_walk0', 'hero_pipe_walk1', 'hero_pipe_walk2', 'hero_pipe_walk3'], 107, None),
+    'pipe_atk':       (['hero_pipe_atk0', 'hero_pipe_atk1', 'hero_pipe_atk2', 'hero_pipe_atk3', 'hero_pipe_atk4', 'hero_pipe_atk5'], 100, [4, 5]),
+    'machete_move':   (['hero_machete_idle0', 'hero_machete_idle1', 'hero_machete_walk0', 'hero_machete_walk1', 'hero_machete_walk2', 'hero_machete_walk3'], 107, None),
+    'machete_atk':    (['hero_machete_atk0', 'hero_machete_atk1', 'hero_machete_atk2', 'hero_machete_atk3', 'hero_machete_atk4', 'hero_machete_atk5'], 103, None),
+    'shotgun_move':   (['hero_shotgun_idle0', 'hero_shotgun_idle1', 'hero_shotgun_walk0', 'hero_shotgun_walk1', 'hero_shotgun_walk2', 'hero_shotgun_walk3'], 107, None),
+    'shotgun_atk':    (['hero_shotgun_atk0', 'hero_shotgun_atk1', 'hero_shotgun_atk2', 'hero_shotgun_atk3', 'hero_shotgun_atk4', 'hero_shotgun_atk5'], 105, None),
+    'gorilla_idlewalk': (['gorilla_idle0', 'gorilla_idle1', 'gorilla_idle2', 'gorilla_walk0', 'gorilla_walk1', 'gorilla_walk2'], 124, None),
+    'gorilla_walkatk':  (['gorilla_walk3', 'gorilla_walk4', 'gorilla_walk5', 'gorilla_atk0', 'gorilla_atk1', 'gorilla_atk2'], 122, [0, 1, 2]),
+    'gorilla_dmg':      (['gorilla_hurt0', 'gorilla_hurt1', 'gorilla_fly0', 'gorilla_fly1', 'gorilla_dead', 'gorilla_getup'], 118, [0]),
+    'monkey_run':     (['monkey_run0', 'monkey_run1', 'monkey_run2', 'monkey_run3', 'monkey_run4', 'monkey_run5'], 50, None),
+    'monkey_leap':    (['monkey_crouch', 'monkey_leap0', 'monkey_leap1', 'monkey_tumble', 'monkey_dazed', 'monkey_panic'], 54, [0, 4, 5]),
+}
+# frames whose detached pieces (a lid in flight, flying teeth) are dropped
+MAIN_ONLY = {'hero_throw0', 'hero_throw1', 'hero_hurt0', 'hero_fall'}
+# frames anchored on their box centre instead of their feet
+NO_FEET = {'hero_fall', 'hero_ko', 'gorilla_fly0', 'gorilla_fly1', 'gorilla_dead', 'monkey_leap0', 'monkey_leap1', 'monkey_tumble'}
+
+
+def alpha_mask(im):
+    return np.array(im.getchannel('A')) > 100
+
+
+def spans(profile, min_gap):
+    """Runs of non-empty entries separated by gaps of at least min_gap."""
+    out, start, gap = [], None, 0
+    for i, v in enumerate(list(profile) + [0] * (min_gap + 1)):
+        if v:
+            if start is None:
+                start = i
+            gap, end = 0, i
+        elif start is not None:
+            gap += 1
+            if gap >= min_gap:
+                out.append((start, end + 1)); start = None
+    return out
+
+
+def grid_cells(im, rows, cols):
+    """Split by empty bands; fall back to equal cells if the count is off."""
+    m = alpha_mask(im)
+    H, W = m.shape
+    rs = [r for r in spans(m.sum(1) > 0, 8) if r[1] - r[0] > H * 0.08]
+    if len(rs) != rows:
+        rs = [(int(H * i / rows), int(H * (i + 1) / rows)) for i in range(rows)]
+    cells = []
+    for r0, r1 in rs:
+        cs = [c for c in spans(m[r0:r1].sum(0) > 0, 8) if c[1] - c[0] > W * 0.03]
+        if len(cs) != cols:
+            cs = [(int(W * i / cols), int(W * (i + 1) / cols)) for i in range(cols)]
+        cells += [(c0, r0, c1, r1) for c0, c1 in cs]
+    return cells
+
+
+def clean(crop, main_only):
+    """Drop specks; optionally drop pieces not touching the main body."""
+    a = np.array(crop)
+    m = a[:, :, 3] > 100
+    lab, n = ndimage.label(m, structure=np.ones((3, 3)))
+    if n == 0:
+        return crop
+    sizes = ndimage.sum(m, lab, range(1, n + 1))
+    big = int(np.argmax(sizes)) + 1
+    keep = np.zeros(n + 1, bool)
+    if main_only:
+        keep[big] = True
+    else:
+        keep[1:] = sizes >= max(40, sizes.max() * 0.01)
+    a[~keep[lab]] = 0
+    return Image.fromarray(a)
+
+
+def body_height(im):
+    m = alpha_mask(im)
+    rows = m.sum(1)
+    if rows.max() == 0:
+        return im.height
+    thr = np.median(rows[rows > 0]) * 0.35
+    ys = np.where(rows >= thr)[0]
+    return ys[-1] - ys[0] + 1
+
+
+def finish(f):
+    r, g, b, a = f.split()
+    f = Image.merge('RGBA', (r, g, b, a.point(lambda v: 255 if v > 110 else 0)))
+    return f.crop(f.getbbox())
+
+
+manifest = {}
+for sheet, (names, target, ref) in SHEETS.items():
+    im = Image.open(os.path.join(RAW, sheet + '.png')).convert('RGBA')
+    crops = []
+    for name, box in zip(names, grid_cells(im, 2, 3)):
+        c = clean(im.crop(box), name in MAIN_ONLY)
+        crops.append(c.crop(c.getbbox()))
+    refs = [crops[i] for i in (ref if ref is not None else range(len(crops)))]
+    scale = target / float(np.median([body_height(c) for c in refs]))
+    for name, c in zip(names, crops):
+        f = finish(c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.BOX))
+        w, h = f.size
+        ax = w / 2
+        if name not in NO_FEET:
+            m = alpha_mask(f)
+            rows = max(2, h // 12)
+            xs = np.where(m[h - rows:].any(0))[0]
+            if len(xs):
+                ax = (xs.min() + xs.max()) / 2
+        f.save(os.path.join(OUT, name + '.png'))
+        manifest[name] = {'w': w, 'h': h, 'ax': round(float(ax), 1)}
+    print(f'{sheet}: scale {scale:.3f}')
+
+# ---------------------------------------------------------------- UI
+ui = {}
+def save_ui(name, img, width):
+    img = img.crop(img.getbbox())
+    h = round(img.height * width / img.width)
+    img = img.resize((width, h), Image.LANCZOS)
+    img.save(os.path.join(OUT, name + '.png'))
+    ui[name] = {'w': width, 'h': h}
+    return img
+
+im = Image.open(os.path.join(RAW, 'ui_buttons.png')).convert('RGBA')
+for name, box in zip(['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause'], grid_cells(im, 2, 3)):
+    save_ui(name, clean(im.crop(box), True), 160)
+
+
+def components(path):
+    im = Image.open(os.path.join(RAW, path)).convert('RGBA')
+    m = alpha_mask(im)
+    lab, n = ndimage.label(m, structure=np.ones((3, 3)))
+    objs = ndimage.find_objects(lab)
+    sizes = ndimage.sum(m, lab, range(1, n + 1))
+    order = np.argsort(-sizes)
+    out = []
+    for i in order[:6]:
+        sl = objs[i]
+        if sizes[i] < sizes.max() * 0.05:
+            continue
+        a = np.array(im)[sl].copy()
+        a[lab[sl] != i + 1] = 0
+        out.append(((sl[1].start, sl[0].start), Image.fromarray(a)))
+    return out
+
+# HUD sheet: portrait (squarish), bar frame (wide, upper), bottle (wide, lower)
+parts = components('ui_hud.png')
+square = min(parts, key=lambda p: abs(p[1].width / p[1].height - 1))
+wide = sorted([p for p in parts if p is not square][:2], key=lambda p: p[0][1])
+save_ui('hud_portrait', square[1], 128)
+bar = save_ui('hud_bar', wide[0][1], 480)
+save_ui('hud_bottle', wide[1][1], 480)
+# hollow interior of the bar frame, as fractions, for the CSS fill
+m = alpha_mask(bar)
+mid = m[m.shape[0] // 2]
+xs = np.where(~mid)[0]
+xs = xs[(xs > 10) & (xs < m.shape[1] - 10)]
+col = m[:, (xs.min() + xs.max()) // 2]
+ys = np.where(~col)[0]
+ys = ys[(ys > 2) & (ys < m.shape[0] - 2)]
+ui['hud_bar']['inner'] = [round(xs.min() / m.shape[1], 4), round(ys.min() / m.shape[0], 4), round((xs.max() + 1) / m.shape[1], 4), round((ys.max() + 1) / m.shape[0], 4)]
+
+parts = sorted(components('ui_plates.png'), key=lambda p: p[0][0])
+save_ui('plate_red', parts[0][1], 360)
+save_ui('plate_dark', parts[1][1], 360)
+save_ui('cap', parts[2][1], 64)
+save_ui('panel', Image.open(os.path.join(RAW, 'ui_panel.png')).convert('RGBA'), 640)
+save_ui('card', Image.open(os.path.join(RAW, 'ui_card.png')).convert('RGBA'), 320)
+
+json.dump(manifest, open(os.path.join(OUT, 'anims.json'), 'w'), indent=0)
+json.dump(ui, open(os.path.join(OUT, 'ui.json'), 'w'), indent=1)
+print(len(manifest), 'frames;', json.dumps(ui))

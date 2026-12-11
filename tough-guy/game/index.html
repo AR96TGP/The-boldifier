@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tough Guy</title>
+<meta name="claude:search" content="Tough Guy is a mobile side-scrolling beat 'em up roguelite in rich 16-bit pixel art with music and sound. You play a filthy, overpowered hobo who punches, kicks, throws a trash can lid, swings pipes and machetes and fires a shotgun through jungle temple corridors full of gorilla mercenaries and dynamite monkeys. Over-the-top cartoon gore, ragdoll physics, cardboard-sign perks after every corridor and permanent upgrades between runs. A brawler in the vein of classic arcade belt-scrollers, played with touch controls.">
+<meta name="theme-color" content="#0c0907">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--blood:#c1121f;--gold:#f2c230;--ink:#f4ead8;--shade:rgba(14,10,8,.88)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0c0907;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{font:13px/1.5 'Press Start 2P',ui-monospace,monospace;position:fixed;inset:0}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:none}
+img{-webkit-user-drag:none}
+.hide{display:none!important}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;font-size:14px;color:#fff;white-space:nowrap;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,3px 3px 0 #000;animation:pop .9s ease-out forwards}
+.pop.big{font-size:20px;color:var(--gold)}
+.pop.red{color:#ff4d4d}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.3)}18%{transform:translate(-50%,-90%) scale(1.3)}100%{transform:translate(-50%,-210%) scale(1);opacity:0}}
+.splat{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 40%,#b3141c 0 45%,#7a0a0f 70%,transparent 72%);animation:drip 2.6s ease-in forwards}
+@keyframes drip{0%{transform:scale(.2);opacity:.95}10%{transform:scale(1);opacity:.9}100%{transform:translateY(60px) scale(1,1.4);opacity:0}}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
+#hurtfx{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(190,0,0,.75);opacity:0}
+#bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#111;padding:8px 12px;border:3px solid #111;font:15px/1.3 'Permanent Marker',cursive;max-width:240px;white-space:normal;text-align:center}
+#bubble:after{content:'';position:absolute;left:50%;bottom:-11px;margin-left:-6px;border:6px solid transparent;border-top-color:#111}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+#bars{display:flex;gap:8px;align-items:center}
+#portrait{width:clamp(48px,8vw,66px);filter:drop-shadow(2px 3px 0 rgba(0,0,0,.6))}
+#meters{display:grid;gap:2px;width:clamp(130px,21vw,190px)}
+#hp{position:relative;aspect-ratio:480/95}
+#hp img,#rage img{position:absolute;inset:0;width:100%;height:100%}
+#hp img{z-index:2}
+#hp .fill{position:absolute;left:12.5%;right:7.6%;top:26%;bottom:26%;background:#1b0e0a;z-index:1;overflow:hidden}
+#hp .fill i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ff6a5c,#c1121f 55%,#6d0910)}
+#rage{position:relative;aspect-ratio:480/97}
+#rage .base{filter:grayscale(1) brightness(.4)}
+#rage .full{filter:sepia(1) saturate(4.5) hue-rotate(-12deg) brightness(1.1);clip-path:inset(0 calc(100% - var(--r,0%)) 0 0)}
+#rage.full .full{animation:rage .3s steps(2) infinite}
+@keyframes rage{50%{filter:sepia(1) saturate(6) hue-rotate(-30deg) brightness(1.6)}}
+#weapon{display:flex;align-items:center;gap:8px;font-size:13px;text-shadow:2px 2px #000;margin:4px 0 0 4px}
+#weapon img{height:24px;image-rendering:pixelated}
+#top{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;text-shadow:2px 2px #000;font-size:13px;white-space:nowrap}
+#topR{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:10px;align-items:center;text-shadow:2px 2px #000}
+#topR .cap{width:24px}
+#pauseBtn{pointer-events:auto;width:46px;height:46px;border:0;background:var(--i-pause) center/contain no-repeat}
+#go{position:absolute;right:max(24px,env(safe-area-inset-right));top:24%;font-size:24px;color:var(--gold);text-shadow:3px 3px #000;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#banner{position:absolute;left:0;right:0;top:24%;text-align:center;text-shadow:4px 4px #000;animation:ban 2.6s forwards}
+#banner b{display:block;font-size:clamp(20px,5vw,40px);color:var(--gold);font-weight:400}
+#banner span{font-size:14px}
+@keyframes ban{0%{opacity:0;transform:scale(2)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#bossbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 26px);width:min(42vw,360px);text-align:center;font-size:13px;color:#ff8b7a;text-shadow:2px 2px #000}
+#bossbar .bar{height:12px;background:#1b0e0a;border:2px solid #000;box-shadow:0 0 0 2px #6b5a45;position:relative;margin-top:4px}
+#bossbar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ffb07a,#d4561c 55%,#7a2a08)}
+#tip{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);padding:6px 10px;font:16px/1.5 'Permanent Marker',cursive;text-align:center;width:min(60vw,500px);color:#1a120c}
+
+/* controls */
+#pad{position:fixed;left:0;top:0;bottom:0;width:46%;touch-action:none}
+#stick{opacity:.55;position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);pointer-events:none;left:calc(90px + env(safe-area-inset-left));top:calc(100% - 100px)}
+#pad:active~#stick,#stick.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--i-lid) center/contain no-repeat;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
+#btns{position:fixed;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:300px;height:220px}
+.b{position:absolute;border:0;padding:0;background:var(--img) center/contain no-repeat;width:76px;height:76px;opacity:.82;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45))}
+.b.on{transform:scale(.9);opacity:1;filter:brightness(1.3) drop-shadow(0 1px 0 rgba(0,0,0,.45))}
+#bPunch{--img:var(--i-punch);right:14px;bottom:12px;width:94px;height:94px}
+#bKick{--img:var(--i-kick);right:116px;bottom:8px}
+#bLid{--img:var(--i-lid);right:26px;bottom:116px}
+#bBlock{--img:var(--i-block);right:114px;bottom:96px}
+#bRage{--img:var(--i-rage);right:204px;bottom:46px;filter:grayscale(1) brightness(.5);opacity:.6}
+#bRage.ready{filter:none;opacity:1;animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.12);filter:brightness(1.3)}}
+#bLid.gone{opacity:.3}
+
+/* screens */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:rgba(8,5,4,.6);text-align:center}
+.panel{border:22px solid transparent;border-image:var(--i-panel) 52 fill / 22px stretch;padding:2px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:min(94vw,760px);max-height:94vh}
+.screen h2{margin:0;color:var(--gold);font-size:clamp(17px,3.6vw,28px);font-weight:400;text-shadow:3px 3px #000}
+.screen p{margin:0;max-width:640px;line-height:1.8;text-shadow:2px 2px #000}
+.btn{min-height:50px;min-width:150px;padding:6px 14px;border:12px solid transparent;border-image:var(--i-plate-red) 34 fill / 12px stretch;background:none;font-size:14px;color:#fff;text-shadow:2px 2px #000}
+.btn.alt{border-image-source:var(--i-plate-dark)}
+.btn:active{filter:brightness(1.3)}
+.btn:disabled{filter:grayscale(1);opacity:.5}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#title{background:linear-gradient(rgba(8,5,4,.1),rgba(8,5,4,.55))}
+#logo{height:min(48vh,330px);filter:drop-shadow(6px 8px 0 rgba(0,0,0,.6));animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-1deg)}}
+.small{font-size:13px;color:#e8dcc6}
+.caps{display:inline-flex;align-items:center;gap:6px}
+.caps img{width:20px}
+.cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.card{width:min(25vw,180px);aspect-ratio:320/422;padding:clamp(38px,7vw,56px) 16px 12px;border:0;background:var(--i-card) center/100% 100% no-repeat;display:flex;flex-direction:column;gap:8px;text-align:center;color:#1d140d;font-family:'Permanent Marker',cursive;filter:drop-shadow(3px 5px 0 rgba(0,0,0,.5));transition:transform .15s}
+.card:nth-child(1){transform:rotate(-3deg)}.card:nth-child(3){transform:rotate(3deg)}
+.card:active{transform:scale(1.05)}
+.card b{font-weight:400;font-size:clamp(14px,2vw,18px);line-height:1.15;color:#7a0c0c}
+.card span{font-size:13px;line-height:1.25}
+.shop{display:grid;gap:6px;width:min(88vw,680px);max-height:50vh;overflow:auto;padding-right:4px}
+.shop div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(0,0,0,.45);border:2px solid #000;padding:4px 8px;text-align:left}
+.shop i{font-style:normal;color:#cdbb9f;display:block;margin-top:4px}
+.shop .btn{min-height:44px;min-width:0;font-size:13px}
+#loading .bar{width:min(60vw,360px);height:14px;background:#1b0e0a;border:2px solid #000;box-shadow:0 0 0 2px #6b5a45;position:relative}
+#loading .bar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ffe27a,#e0a21a)}
+#rotate{z-index:10;background:#0c0907}
+@media (orientation:portrait){#rotate{display:flex!important}}
+@media (prefers-reduced-motion:reduce){#logo,.pop,#banner,#bRage.ready{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fx"></div>
+<div id="flash"></div>
+<div id="hurtfx"></div>
+
+<div id="hud" class="hide">
+  <div id="bars">
+    <img id="portrait" alt="">
+    <div id="meters">
+      <div id="hp"><div class="fill"><i></i></div><img class="frame" alt=""></div>
+      <div id="rage"><img class="base" alt=""><img class="full" alt=""></div>
+    </div>
+  </div>
+  <div id="weapon"><img alt=""><span></span></div>
+  <div id="top"><span id="cor"></span></div>
+  <div id="bossbar" class="hide"><span id="bossName"></span><div class="bar"><i></i></div></div>
+  <div id="topR"><span class="caps"><img class="cap" alt=""><span id="caps"></span></span><button id="pauseBtn" aria-label="Pause"></button></div>
+  <div id="go" class="hide">GO &#10140;</div>
+  <div id="tip" class="hide card" style="aspect-ratio:auto;width:min(60vw,480px);padding:26px 30px 22px">Left thumb walks. Fist x3 launches.<br>Lid = frisbee. Hold shield, time it to PARRY.<br>Fill the bottle, then GO BERSERK.</div>
+</div>
+
+<div id="controls" class="hide">
+  <div id="pad"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns">
+    <button class="b" id="bRage" data-a="rage" aria-label="Rage"></button>
+    <button class="b" id="bBlock" data-a="block" aria-label="Block"></button>
+    <button class="b" id="bLid" data-a="lid" aria-label="Throw lid"></button>
+    <button class="b" id="bKick" data-a="kick" aria-label="Kick"></button>
+    <button class="b" id="bPunch" data-a="punch" aria-label="Punch"></button>
+  </div>
+</div>
+
+<div id="loading" class="screen"><h2>TOUGH GUY</h2><div class="bar"><i style="transform:scaleX(0)"></i></div><p class="small" id="loadTxt">Waking him up...</p></div>
+
+<div id="title" class="screen hide">
+  <img id="logo" alt="Tough Guy">
+  <div class="row"><button class="btn" id="playBtn">FIGHT</button><button class="btn alt" id="shopBtn">UPGRADES</button></div>
+  <p class="small"><span class="caps"><img class="cap" alt=""><span id="titleCaps"></span></span> &nbsp; <span id="titleBest"></span></p>
+</div>
+
+<div id="shopScr" class="screen hide"><div class="panel">
+  <h2>DUMPSTER SHOP</h2>
+  <p class="small caps"><img class="cap" alt=""><span id="shopCaps"></span></p>
+  <div class="shop" id="shopList"></div>
+  <button class="btn alt" id="shopBack">BACK</button>
+</div></div>
+
+<div id="perkScr" class="screen hide">
+  <h2 id="perkTitle">CORRIDOR CLEARED</h2>
+  <p class="small">Pick a sign. He'll pretend he doesn't care.</p>
+  <div class="cards" id="perkCards"></div>
+</div>
+
+<div id="overScr" class="screen hide"><div class="panel">
+  <h2>YOU DIED. AGAIN.</h2>
+  <p id="overTxt"></p>
+  <div class="row"><button class="btn" id="againBtn">TRY AGAIN</button><button class="btn alt" id="overShop">UPGRADES</button></div>
+</div></div>
+
+<div id="pauseScr" class="screen hide"><div class="panel">
+  <h2>NAP TIME</h2>
+  <div class="row"><button class="btn alt" id="musicBtn">MUSIC ON</button><button class="btn alt" id="sfxBtn">SFX ON</button></div>
+  <div class="row"><button class="btn" id="resumeBtn">RESUME</button><button class="btn alt" id="quitBtn">QUIT RUN</button></div>
+</div></div>
+
+<div id="rotate" class="screen hide"><h2>TURN YOUR PHONE</h2><p>Sideways. He's lying down anyway.</p></div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

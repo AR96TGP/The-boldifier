@@ -1,0 +1,512 @@
+{
+"hero_idle0": {
+"w": 66,
+"h": 116,
+"ax": 41.0
+},
+"hero_idle1": {
+"w": 64,
+"h": 115,
+"ax": 39.5
+},
+"hero_idle2": {
+"w": 69,
+"h": 113,
+"ax": 38.0
+},
+"hero_idle3": {
+"w": 62,
+"h": 114,
+"ax": 38.0
+},
+"hero_idle4": {
+"w": 63,
+"h": 109,
+"ax": 38.5
+},
+"hero_idle5": {
+"w": 69,
+"h": 118,
+"ax": 43.0
+},
+"hero_walk0": {
+"w": 75,
+"h": 111,
+"ax": 38.0
+},
+"hero_walk1": {
+"w": 67,
+"h": 112,
+"ax": 37.0
+},
+"hero_walk2": {
+"w": 74,
+"h": 111,
+"ax": 40.0
+},
+"hero_walk3": {
+"w": 72,
+"h": 111,
+"ax": 39.5
+},
+"hero_walk4": {
+"w": 71,
+"h": 109,
+"ax": 40.0
+},
+"hero_walk5": {
+"w": 70,
+"h": 109,
+"ax": 40.0
+},
+"hero_jab0": {
+"w": 92,
+"h": 106,
+"ax": 39.0
+},
+"hero_jab1": {
+"w": 109,
+"h": 105,
+"ax": 40.5
+},
+"hero_cross0": {
+"w": 90,
+"h": 108,
+"ax": 40.5
+},
+"hero_cross1": {
+"w": 113,
+"h": 107,
+"ax": 42.0
+},
+"hero_upper0": {
+"w": 95,
+"h": 95,
+"ax": 43.0
+},
+"hero_upper1": {
+"w": 71,
+"h": 135,
+"ax": 37.5
+},
+"hero_kick0": {
+"w": 82,
+"h": 114,
+"ax": 39.0
+},
+"hero_kick1": {
+"w": 114,
+"h": 116,
+"ax": 40.5
+},
+"hero_kick2": {
+"w": 83,
+"h": 117,
+"ax": 28.5
+},
+"hero_throw0": {
+"w": 122,
+"h": 106,
+"ax": 75.0
+},
+"hero_throw1": {
+"w": 107,
+"h": 107,
+"ax": 42.0
+},
+"hero_throw2": {
+"w": 149,
+"h": 107,
+"ax": 87.5
+},
+"hero_block0": {
+"w": 100,
+"h": 106,
+"ax": 38.0
+},
+"hero_block1": {
+"w": 107,
+"h": 95,
+"ax": 42.0
+},
+"hero_hurt0": {
+"w": 122,
+"h": 101,
+"ax": 41.5
+},
+"hero_hurt1": {
+"w": 99,
+"h": 95,
+"ax": 36.5
+},
+"hero_fall": {
+"w": 108,
+"h": 70,
+"ax": 54.0
+},
+"hero_ko": {
+"w": 151,
+"h": 51,
+"ax": 75.5
+},
+"hero_spin0": {
+"w": 134,
+"h": 121,
+"ax": 70.5
+},
+"hero_spin1": {
+"w": 115,
+"h": 110,
+"ax": 58.0
+},
+"hero_spin2": {
+"w": 137,
+"h": 119,
+"ax": 67.0
+},
+"hero_spin3": {
+"w": 138,
+"h": 115,
+"ax": 74.0
+},
+"hero_spin4": {
+"w": 136,
+"h": 120,
+"ax": 63.0
+},
+"hero_spin5": {
+"w": 121,
+"h": 113,
+"ax": 57.5
+},
+"hero_pipe_idle0": {
+"w": 79,
+"h": 111,
+"ax": 39.0
+},
+"hero_pipe_idle1": {
+"w": 79,
+"h": 112,
+"ax": 37.5
+},
+"hero_pipe_walk0": {
+"w": 79,
+"h": 110,
+"ax": 40.0
+},
+"hero_pipe_walk1": {
+"w": 80,
+"h": 111,
+"ax": 39.0
+},
+"hero_pipe_walk2": {
+"w": 79,
+"h": 111,
+"ax": 41.5
+},
+"hero_pipe_walk3": {
+"w": 80,
+"h": 111,
+"ax": 39.5
+},
+"hero_pipe_atk0": {
+"w": 79,
+"h": 112,
+"ax": 40.0
+},
+"hero_pipe_atk1": {
+"w": 93,
+"h": 111,
+"ax": 54.0
+},
+"hero_pipe_atk2": {
+"w": 123,
+"h": 95,
+"ax": 61.0
+},
+"hero_pipe_atk3": {
+"w": 127,
+"h": 97,
+"ax": 47.5
+},
+"hero_pipe_atk4": {
+"w": 122,
+"h": 105,
+"ax": 40.0
+},
+"hero_pipe_atk5": {
+"w": 71,
+"h": 108,
+"ax": 35.0
+},
+"hero_machete_idle0": {
+"w": 74,
+"h": 115,
+"ax": 47.5
+},
+"hero_machete_idle1": {
+"w": 104,
+"h": 110,
+"ax": 46.5
+},
+"hero_machete_walk0": {
+"w": 104,
+"h": 110,
+"ax": 40.0
+},
+"hero_machete_walk1": {
+"w": 101,
+"h": 112,
+"ax": 39.5
+},
+"hero_machete_walk2": {
+"w": 102,
+"h": 112,
+"ax": 41.0
+},
+"hero_machete_walk3": {
+"w": 101,
+"h": 112,
+"ax": 39.0
+},
+"hero_machete_atk0": {
+"w": 88,
+"h": 129,
+"ax": 40.0
+},
+"hero_machete_atk1": {
+"w": 140,
+"h": 102,
+"ax": 38.5
+},
+"hero_machete_atk2": {
+"w": 131,
+"h": 108,
+"ax": 39.5
+},
+"hero_machete_atk3": {
+"w": 120,
+"h": 110,
+"ax": 39.5
+},
+"hero_machete_atk4": {
+"w": 158,
+"h": 110,
+"ax": 39.5
+},
+"hero_machete_atk5": {
+"w": 110,
+"h": 113,
+"ax": 38.5
+},
+"hero_shotgun_idle0": {
+"w": 100,
+"h": 112,
+"ax": 41.5
+},
+"hero_shotgun_idle1": {
+"w": 90,
+"h": 111,
+"ax": 41.0
+},
+"hero_shotgun_walk0": {
+"w": 89,
+"h": 113,
+"ax": 46.5
+},
+"hero_shotgun_walk1": {
+"w": 89,
+"h": 112,
+"ax": 44.0
+},
+"hero_shotgun_walk2": {
+"w": 88,
+"h": 112,
+"ax": 43.0
+},
+"hero_shotgun_walk3": {
+"w": 88,
+"h": 112,
+"ax": 42.0
+},
+"hero_shotgun_atk0": {
+"w": 127,
+"h": 107,
+"ax": 40.0
+},
+"hero_shotgun_atk1": {
+"w": 121,
+"h": 110,
+"ax": 54.0
+},
+"hero_shotgun_atk2": {
+"w": 107,
+"h": 118,
+"ax": 52.5
+},
+"hero_shotgun_atk3": {
+"w": 126,
+"h": 107,
+"ax": 41.0
+},
+"hero_shotgun_atk4": {
+"w": 126,
+"h": 112,
+"ax": 43.0
+},
+"hero_shotgun_atk5": {
+"w": 129,
+"h": 112,
+"ax": 44.0
+},
+"gorilla_idle0": {
+"w": 130,
+"h": 132,
+"ax": 71.0
+},
+"gorilla_idle1": {
+"w": 130,
+"h": 132,
+"ax": 72.0
+},
+"gorilla_idle2": {
+"w": 131,
+"h": 134,
+"ax": 73.0
+},
+"gorilla_walk0": {
+"w": 154,
+"h": 128,
+"ax": 91.5
+},
+"gorilla_walk1": {
+"w": 160,
+"h": 128,
+"ax": 94.5
+},
+"gorilla_walk2": {
+"w": 171,
+"h": 126,
+"ax": 97.5
+},
+"gorilla_walk3": {
+"w": 113,
+"h": 132,
+"ax": 60.0
+},
+"gorilla_walk4": {
+"w": 106,
+"h": 125,
+"ax": 49.0
+},
+"gorilla_walk5": {
+"w": 99,
+"h": 125,
+"ax": 49.0
+},
+"gorilla_atk0": {
+"w": 121,
+"h": 152,
+"ax": 66.5
+},
+"gorilla_atk1": {
+"w": 165,
+"h": 125,
+"ax": 115.5
+},
+"gorilla_atk2": {
+"w": 156,
+"h": 119,
+"ax": 101.0
+},
+"gorilla_hurt0": {
+"w": 103,
+"h": 121,
+"ax": 48.0
+},
+"gorilla_hurt1": {
+"w": 89,
+"h": 114,
+"ax": 45.5
+},
+"gorilla_fly0": {
+"w": 136,
+"h": 108,
+"ax": 68.0
+},
+"gorilla_fly1": {
+"w": 123,
+"h": 115,
+"ax": 61.5
+},
+"gorilla_dead": {
+"w": 169,
+"h": 51,
+"ax": 84.5
+},
+"gorilla_getup": {
+"w": 126,
+"h": 106,
+"ax": 62.0
+},
+"monkey_run0": {
+"w": 83,
+"h": 44,
+"ax": 42.5
+},
+"monkey_run1": {
+"w": 71,
+"h": 56,
+"ax": 37.0
+},
+"monkey_run2": {
+"w": 80,
+"h": 49,
+"ax": 43.0
+},
+"monkey_run3": {
+"w": 72,
+"h": 62,
+"ax": 36.0
+},
+"monkey_run4": {
+"w": 79,
+"h": 50,
+"ax": 33.5
+},
+"monkey_run5": {
+"w": 72,
+"h": 55,
+"ax": 38.5
+},
+"monkey_crouch": {
+"w": 64,
+"h": 54,
+"ax": 36.0
+},
+"monkey_leap0": {
+"w": 74,
+"h": 52,
+"ax": 37.0
+},
+"monkey_leap1": {
+"w": 66,
+"h": 56,
+"ax": 33.0
+},
+"monkey_tumble": {
+"w": 76,
+"h": 54,
+"ax": 38.0
+},
+"monkey_dazed": {
+"w": 62,
+"h": 59,
+"ax": 18.0
+},
+"monkey_panic": {
+"w": 68,
+"h": 62,
+"ax": 33.0
+}
+}
