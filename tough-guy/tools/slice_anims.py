@@ -195,3 +195,64 @@ save_ui('card', Image.open(os.path.join(RAW, 'ui_card.png')).convert('RGBA'), 32
 json.dump(manifest, open(os.path.join(OUT, 'anims.json'), 'w'), indent=0)
 json.dump(ui, open(os.path.join(OUT, 'ui.json'), 'w'), indent=1)
 print(len(manifest), 'frames;', json.dumps(ui))
+
+# ---------------------------------------------------------------- third batch: weapons, shop, Neon Subway
+RAW3 = sys.argv[3] if len(sys.argv) > 3 else None
+if RAW3:
+    more = {
+        'nailbat_move':  (['hero_nailbat_idle0', 'hero_nailbat_idle1', 'hero_nailbat_walk0', 'hero_nailbat_walk1', 'hero_nailbat_walk2', 'hero_nailbat_walk3'], 107, None),
+        'nailbat_atk':   (['hero_nailbat_atk0', 'hero_nailbat_atk1', 'hero_nailbat_atk2', 'hero_nailbat_atk3', 'hero_nailbat_atk4', 'hero_nailbat_atk5'], 101, None),
+        'chainsaw_move': (['hero_chainsaw_idle0', 'hero_chainsaw_idle1', 'hero_chainsaw_walk0', 'hero_chainsaw_walk1', 'hero_chainsaw_walk2', 'hero_chainsaw_walk3'], 107, None),
+        'chainsaw_atk':  (['hero_chainsaw_atk0', 'hero_chainsaw_atk1', 'hero_chainsaw_atk2', 'hero_chainsaw_atk3', 'hero_chainsaw_atk4', 'hero_chainsaw_atk5'], 92, None),
+    }
+    for sheet, (names, target, ref) in more.items():
+        im = Image.open(os.path.join(RAW3, sheet + '.png')).convert('RGBA')
+        crops = []
+        for name, box in zip(names, grid_cells(im, 2, 3)):
+            c = clean(im.crop(box), False)
+            crops.append(c.crop(c.getbbox()))
+        scale = target / float(np.median([body_height(c) for c in crops]))
+        for name, c in zip(names, crops):
+            f = finish(c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.BOX))
+            w, h = f.size
+            m = alpha_mask(f); xs = np.where(m[h - max(2, h // 12):].any(0))[0]
+            ax = (xs.min() + xs.max()) / 2 if len(xs) else w / 2
+            f.save(os.path.join(OUT, name + '.png'))
+            manifest[name] = {'w': w, 'h': h, 'ax': round(float(ax), 1)}
+        print(f'{sheet}: scale {scale:.3f}')
+
+    # pickup icons, one row
+    im = Image.open(os.path.join(RAW3, 'items2.png')).convert('RGBA')
+    m = alpha_mask(im)
+    cols = [c for c in spans(m.sum(0) > 0, 12) if c[1] - c[0] > 20]
+    widths = {'brick': 30, 'molotov': 18, 'nailbat': 46, 'chainsaw': 48, 'ammo': 28, 'fists': 26}
+    for name, (c0, c1) in zip(widths, cols):
+        c = clean(im.crop((c0, 0, c1, im.height)), True); c = c.crop(c.getbbox())
+        sc = widths[name] / c.width
+        f = finish(c.resize((widths[name], max(1, round(c.height * sc))), Image.BOX))
+        f.save(os.path.join(OUT, 'items_' + name + '.png'))
+        manifest['items_' + name] = {'w': f.width, 'h': f.height, 'ax': f.width / 2}
+        # a crisp large copy for menus and the weapon button
+        big = c.copy(); big.thumbnail((128, 128), Image.LANCZOS); big.save(os.path.join(OUT, 'icon_' + name + '.png'))
+
+    # big icons for the first-batch items too (lid, pipe, machete, shotgun, beer, burger)
+    old = Image.open(os.path.join(os.path.dirname(RAW3.rstrip('/')), 'raw', 'items.png')).convert('RGBA')
+    m = alpha_mask(old)
+    cols = [c for c in spans(m.sum(0) > 0, 12) if c[1] - c[0] > 20]
+    for name, (c0, c1) in zip(['lid', 'pipe', 'machete', 'shotgun', 'beer', 'burger'], cols):
+        c = clean(old.crop((c0, 0, c1, old.height)), True); c = c.crop(c.getbbox())
+        c.thumbnail((128, 128), Image.LANCZOS); c.save(os.path.join(OUT, 'icon_' + name + '.png'))
+    im = Image.open(os.path.join(RAW3, 'ui_shop.png')).convert('RGBA')
+    for name, box, wdt in zip(['btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack'], grid_cells(im, 2, 3), [160, 72, 96, 72, 200, 72]):
+        save_ui(name, clean(im.crop(box), True), wdt)
+    kp = Image.open(os.path.join(RAW3, 'keeper.png')).convert('RGBA'); kp = kp.crop(kp.getbbox())
+    kp.thumbnail((400, 400), Image.LANCZOS); kp.save(os.path.join(OUT, 'keeper.png')); ui['keeper'] = {'w': kp.width, 'h': kp.height}
+    sb = Image.open(os.path.join(RAW3, 'shop_bg.png')).convert('RGB')
+    sb.save(os.path.join(OUT, 'shop_bg.jpg'), quality=86)
+    bg = Image.open(os.path.join(RAW3, 'bg_subway.png')).convert('RGB')
+    bg.resize((round(bg.width * 280 / bg.height), 280), Image.BOX).save(os.path.join(OUT, 'bg_subway.png'))
+    fl = Image.open(os.path.join(RAW3, 'floor_subway.png')).convert('RGB')
+    fl.resize((round(fl.width * 120 / fl.height), 120), Image.BOX).save(os.path.join(OUT, 'floor_subway.png'))
+    json.dump(manifest, open(os.path.join(OUT, 'anims.json'), 'w'), indent=0)
+    json.dump(ui, open(os.path.join(OUT, 'ui.json'), 'w'), indent=1)
+    print(len(manifest), 'frames after third batch')

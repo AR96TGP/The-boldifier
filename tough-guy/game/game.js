@@ -23,6 +23,8 @@ const LOOPS = {
     spin: [['spin0', 'spin1', 'spin2', 'spin3', 'spin4', 'spin5'], 18],
     pipe_idle: [['pipe_idle0', 'pipe_idle1'], 1.5], pipe_walk: [['pipe_walk0', 'pipe_walk1', 'pipe_walk2', 'pipe_walk3'], 8],
     machete_idle: [['machete_idle0', 'machete_idle1'], 1.2], machete_walk: [['machete_walk0', 'machete_walk1', 'machete_walk2', 'machete_walk3'], 8],
+    nailbat_idle: [['nailbat_idle0', 'nailbat_idle1'], 1.2], nailbat_walk: [['nailbat_walk0', 'nailbat_walk1', 'nailbat_walk2', 'nailbat_walk3'], 8],
+    chainsaw_idle: [['chainsaw_idle0', 'chainsaw_idle1'], 1.2], chainsaw_walk: [['chainsaw_walk0', 'chainsaw_walk1', 'chainsaw_walk2', 'chainsaw_walk3'], 8],
     shotgun_idle: [['shotgun_idle0', 'shotgun_idle1'], 1.2], shotgun_walk: [['shotgun_walk0', 'shotgun_walk1', 'shotgun_walk2', 'shotgun_walk3'], 8],
   },
   gorilla: {
@@ -52,18 +54,41 @@ const MOVES = {
   machete_a: { f: [['machete_atk0', 0.08], ['machete_atk1', 0.07], ['machete_atk2', 0.15]], hit: 0.08, dmg: 33, range: 70, kx: 240, ky: 220, gib: 0.3, weapon: true },
   machete_b: { f: [['machete_atk3', 0.07], ['machete_atk4', 0.15], ['machete_atk5', 0.1]], hit: 0.07, dmg: 30, range: 80, kx: 280, ky: 160, gib: 0.3, weapon: true },
   shotgun: { f: [['shotgun_atk0', 0.05], ['shotgun_atk1', 0.08], ['shotgun_atk2', 0.12], ['shotgun_atk3', 0.12], ['shotgun_atk4', 0.1], ['shotgun_atk5', 0.08]], hit: 0.05, shot: true },
+  nailbat_a: { f: [['nailbat_atk0', 0.1], ['nailbat_atk1', 0.16], ['nailbat_atk2', 0.1]], hit: 0.1, dmg: 30, range: 80, kx: 430, ky: 300, teeth: true, weapon: true },
+  nailbat_b: { f: [['nailbat_atk3', 0.12], ['nailbat_atk4', 0.16], ['nailbat_atk5', 0.1]], hit: 0.12, dmg: 34, range: 72, kx: 200, ky: 380, weapon: true },
+  chainsaw_a: { f: [['chainsaw_atk0', 0.06], ['chainsaw_atk1', 0.12], ['chainsaw_atk2', 0.16]], hits: [0.08, 0.14, 0.2, 0.26], dmg: 12, range: 90, kx: 70, gib: 0.25, weapon: true, saw: true },
+  chainsaw_b: { f: [['chainsaw_atk3', 0.12], ['chainsaw_atk4', 0.16], ['chainsaw_atk5', 0.08]], hits: [0.13, 0.2], dmg: 26, range: 84, kx: 180, ky: 140, gib: 0.45, weapon: true, saw: true },
   hurt: { f: [['hurt0', 0.12], ['hurt1', 0.2]] },
   g_slash: { f: [['atk1', 0.12], ['atk2', 0.26]], hit: 0.02 },
 };
-for (const m of Object.values(MOVES)) m.dur = m.f.reduce((s, x) => s + x[1], 0);
+for (const m of Object.values(MOVES)) { m.dur = m.f.reduce((s, x) => s + x[1], 0); m.hits = m.hits || (m.hit !== undefined ? [m.hit] : []); }
+
+// everything the WEAPON button can hold. ammo: per corridor for your own weapon (0 = never runs out); temp: uses when picked up off the floor
+const WEAPONS = {
+  lid: { name: 'Trash Lid', kind: 'THROW', cost: 0, power: 2, speed: 3, ammo: 0, temp: 0, desc: 'Frisbee of justice. Slices through a whole line of goons and flies back to you. Never runs out.' },
+  brick: { name: 'Brick', kind: 'THROW', cost: 30, power: 3, speed: 3, ammo: 0, temp: 6, desc: 'Hits one guy very, very hard. There is always another brick.' },
+  pipe: { name: 'Lead Pipe', kind: 'MELEE', cost: 40, power: 3, speed: 3, ammo: 0, temp: 12, desc: 'Overhead smash and a backhand. Launches people.' },
+  nailbat: { name: 'Nail Bat', kind: 'MELEE', cost: 70, power: 4, speed: 3, ammo: 0, temp: 12, desc: 'Home-run swings. Knocks teeth out and people into orbit.' },
+  machete: { name: 'Machete', kind: 'MELEE', cost: 90, power: 4, speed: 4, ammo: 0, temp: 12, desc: 'Quick slashes that chop enemies into bits.' },
+  molotov: { name: 'Molotov', kind: 'THROW', cost: 110, power: 4, speed: 2, ammo: 4, temp: 3, desc: 'Sets the floor on fire. Anyone standing in it has a very bad time. 4 per corridor.' },
+  shotgun: { name: 'Sawed-off', kind: 'GUN', cost: 150, power: 5, speed: 2, ammo: 8, temp: 6, desc: 'Blows enemies apart up close. 8 shells per corridor.' },
+  chainsaw: { name: 'Chainsaw', kind: 'MELEE', cost: 250, power: 5, speed: 4, ammo: 0, temp: 10, req: 'boss', desc: "General Gator's own. Shreds everything in front of you. Beat him once to unlock it." },
+};
+const ARMED = ['pipe', 'machete', 'shotgun', 'nailbat', 'chainsaw']; // these have their own idle and walk frames
+const WORLDS = [
+  { name: 'JUNGLE TEMPLE', bg: 'bg_jungle', floor: 'floor_jungle', music: 'music_level' },
+  { name: 'NEON SUBWAY', bg: 'bg_subway', floor: 'floor_subway', music: 'music_subway' },
+];
+const worldFor = level => WORLDS[Math.floor((level - 1) / 2) % WORLDS.length];
 function moveFrame(m, t) { for (const [n, d] of m.f) { if (t < d) return n; t -= d; } return m.f[m.f.length - 1][0]; }
 
 // ---------------------------------------------------------------- assets
 let SPR = {};
 const tex = {}, urls = {}, SND = {};
-const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card'];
+const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
+  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
 const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear'];
-const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss'];
+const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway'];
 
 async function fetchBytes(path, onBytes) {
   const r = await fetch(path);
@@ -81,8 +106,9 @@ async function loadAssets() {
   Object.assign(SPR, anims);
   const imgs = [
     ...Object.keys(anims).map(n => ['assets2/' + n, n]),
-    ...Object.keys(SPR).filter(k => k.startsWith('items_')).map(n => ['assets/' + n, n]),
+    ...Object.keys(items).filter(k => k.startsWith('items_') && !anims[k]).map(n => ['assets/' + n, n]),
     ['assets/bg_jungle', 'bg_jungle'], ['assets/floor_jungle', 'floor_jungle'], ['assets/logo', 'logo'],
+    ['assets2/bg_subway', 'bg_subway'], ['assets2/floor_subway', 'floor_subway'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
     ...UI_NAMES.map(n => ['assets2/' + n, n]),
   ];
   const audio = [...SFX_NAMES, ...MUSIC_NAMES];
@@ -91,12 +117,12 @@ async function loadAssets() {
   const bar = $('#loading .bar i'), txt = $('#loadTxt');
   const tick = () => { bar.style.transform = `scaleX(${++done / total})`; };
   const onBytes = b => { bytes += b; txt.textContent = `Finding his shoes... ${(bytes / 1048576).toFixed(1)} MB`; };
-  const jobs = imgs.map(async ([path, n]) => {
-    const buf = await fetchBytes(path + '.png', onBytes);
-    const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+  const jobs = imgs.map(async ([path, n, ext = 'png']) => {
+    const buf = await fetchBytes(path + '.' + ext, onBytes);
+    const url = URL.createObjectURL(new Blob([buf], { type: ext === 'jpg' ? 'image/jpeg' : 'image/png' }));
     const img = new Image(); img.src = url; await img.decode();
     urls[n] = url;
-    if (!UI_NAMES.includes(n) && n !== 'logo') {
+    if (!UI_NAMES.includes(n) && n !== 'logo' && n !== 'shop_bg') {
       const t = new THREE.Texture(img);
       t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
       t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
@@ -115,8 +141,10 @@ async function loadAssets() {
 
 // ---------------------------------------------------------------- save data (meta progression)
 const SAVE_KEY = 'toughguy.save.v1';
-let save = { caps: 0, best: 0, runs: 0, music: true, sfx: true, up: { hp: 0, dmg: 0, lid: 0, rage: 0 }, unlock: { machete: false, shotgun: false } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock } }; } catch (e) { /* storage unavailable */ }
+let save = { caps: 0, best: 0, runs: 0, music: true, sfx: true, bossKills: 0, equip: 'lid', owned: { lid: true }, up: { hp: 0, dmg: 0, lid: 0, rage: 0 }, unlock: { machete: false, shotgun: false } };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock }, owned: { ...save.owned, ...s.owned } }; } catch (e) { /* storage unavailable */ }
+for (const k of ['machete', 'shotgun']) if (save.unlock[k]) save.owned[k] = true; // older saves bought drops
+if (!save.owned[save.equip]) save.equip = 'lid';
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
 
 const UPGRADES = [
@@ -124,10 +152,6 @@ const UPGRADES = [
   { id: 'dmg', name: 'Dirty Knuckles', desc: '+12% damage. Never washed.', base: 25, max: 5 },
   { id: 'lid', name: 'Lid Mastery', desc: '+20% trash lid damage.', base: 20, max: 5 },
   { id: 'rage', name: 'Hangover', desc: 'Start each corridor with +15% rage.', base: 30, max: 4 },
-];
-const UNLOCKS = [
-  { id: 'machete', name: 'Machete drops', desc: 'Gorillas start dropping machetes. Messy.', cost: 40 },
-  { id: 'shotgun', name: 'Shotgun drops', desc: 'Sawed-off shotguns in the loot. Very messy.', cost: 80 },
 ];
 
 const PERKS = [
@@ -172,6 +196,13 @@ addEventListener('resize', resize);
 
 const spriteGeo = new THREE.PlaneGeometry(1, 1);
 
+function setWorld(w) {
+  for (const [mesh, key] of [[bg, w.bg], [floor, w.floor]]) {
+    const t = tex[key]; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true;
+    mesh.material.map = t; mesh.userData.w = t.image.width;
+  }
+  layoutBackdrop();
+}
 function layoutBackdrop() {
   bg.scale.set(VW, 280, 1); bg.material.map.repeat.set(VW / bg.userData.w, 1);
   const fh = GROUND + 124, t = floor.material.map;
@@ -465,7 +496,7 @@ for (const b of document.querySelectorAll('#btns .b')) {
   const up = () => { input.held[a] = false; b.classList.remove('on'); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 }
-const KEYS = { KeyJ: 'punch', KeyK: 'kick', KeyL: 'lid', Space: 'block', KeyR: 'rage' };
+const KEYS = { KeyJ: 'punch', KeyK: 'kick', KeyL: 'weapon', Space: 'block', KeyR: 'rage' };
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; const a = KEYS[e.code]; if (a && !e.repeat) { input.pressed[a] = true; input.held[a] = true; } });
 addEventListener('keyup', e => { keys[e.code] = false; const a = KEYS[e.code]; if (a) input.held[a] = false; });
@@ -495,16 +526,18 @@ function stats() {
 }
 const diff = () => 1 + 0.16 * (run.level - 1);
 
+function loadout() { const w = WEAPONS[save.equip]; return { type: save.equip, temp: false, uses: w.ammo || Infinity }; }
 function makePlayer() {
   const p = makeSprite('hero', 1);
-  Object.assign(p, { kind: 'hero', hp: 100, rage: 0, state: 'idle', t: 0, inv: 0, hasLid: true, weapon: null, combo: 0, lastPunch: 9, wcombo: 0, buf: null, bufT: 0, blockT: 0, revived: false, shw: 40, auraT: 0 });
+  Object.assign(p, { kind: 'hero', hp: 100, rage: 0, state: 'idle', t: 0, inv: 0, hasLid: true, slot: loadout(), combo: 0, lastPunch: 9, wcombo: 0, buf: null, bufT: 0, blockT: 0, revived: false, shw: 40, auraT: 0 });
   setFrame(p, 'idle0');
   return p;
 }
 
 function clearActors() {
   for (const e of enemies) removeSprite(e); for (const i of items) removeSprite(i); for (const l of lids) removeSprite(l);
-  enemies = []; items = []; lids = [];
+  enemies = []; items = []; lids = []; fires = [];
+  if (player) player.hasLid = true;
 }
 function newRun() {
   clearActors();
@@ -527,9 +560,11 @@ function nextCorridor() {
   for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
   camX = 0;
   Object.assign(player, { x: VW * 0.3, z: 48, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, hasLid: true, face: 1, inv: 1 });
+  if (!player.slot.temp) player.slot = loadout(); // your own weapon is restocked every corridor
+  setWorld(worldFor(run.level));
   player.rage = clamp(player.rage + 15 * save.up.rage, 0, 100);
-  banner(`CORRIDOR ${run.level}`, cor.boss ? 'JUNGLE TEMPLE - BOSS' : 'JUNGLE TEMPLE');
-  music('music_level');
+  banner(`CORRIDOR ${run.level}`, worldFor(run.level).name + (cor.boss ? ' - BOSS' : ''));
+  music(worldFor(run.level).music);
   setTimeout(() => say(pick(QUIPS.start)), 900);
 }
 
@@ -596,7 +631,8 @@ function damageEnemy(e, dmg, o = {}) {
 
 function killEnemy(e, o) {
   e.dead = true; run.kills++; run.caps += e.k.caps;
-  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music('music_level'); }
+  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music(worldFor(run.level).music);
+    if (!save.bossKills++) setTimeout(() => popup('CHAINSAW UNLOCKED IN THE SHOP!', player.x, 190, 'big'), 900); persist(); }
   if (Math.random() < 0.18) setTimeout(() => say(pick(QUIPS.kill)), 250);
   dropLoot(e);
   if (e.kind === 'monkey') { if (e.state !== 'fly') launch(e, (o.kx || player.face * 200) * 0.8, 260); e.fuse = Math.min(e.fuse > 0 ? e.fuse : 0.6, 0.6); return; }
@@ -636,9 +672,8 @@ function dropLoot(e) {
   let ch = (e.kind === 'monkey' ? 0.08 : 0.22) * (1 + perk('diver'));
   if (e.kind === 'boss') { spawnItem('shotgun', e.x - 24, e.z); spawnItem('burger', e.x + 24, e.z); return; }
   if (Math.random() > ch) return;
-  const pool = ['burger', 'burger', 'beer', 'beer', 'pipe', 'pipe'];
-  if (save.unlock.machete) pool.push('machete', 'machete');
-  if (save.unlock.shotgun) pool.push('shotgun');
+  const pool = ['burger', 'burger', 'beer', 'beer', 'pipe', 'ammo'];
+  for (const k in save.owned) if (k !== 'lid' && save.owned[k]) pool.push(k);
   spawnItem(pick(pool), e.x, e.z);
 }
 function spawnItem(type, x, z) {
@@ -678,20 +713,24 @@ function die() {
 
 function startAction(a) {
   const p = player;
-  if (a === 'punch') {
-    const w = p.weapon;
-    if (w && w.type === 'shotgun') return begin('shotgun');
-    if (w) { p.wcombo = (p.wcombo + 1) % 2; return begin(w.type + (p.wcombo ? '_a' : '_b')); }
+  if (a === 'punch') { // always your fists
     p.combo = p.lastPunch < 0.6 ? (p.combo % 3) + 1 : 1; p.lastPunch = 0;
     return begin(['jab', 'cross', 'upper'][p.combo - 1]);
   }
   if (a === 'kick') return begin('kick');
-  if (a === 'lid' && p.hasLid) return begin('throw');
+  if (a === 'weapon') {
+    const s = p.slot, w = WEAPONS[s.type];
+    if (s.type === 'lid') { if (p.hasLid) begin('throw', 'lid'); return; }
+    if (s.uses <= 0) { popup('EMPTY!', p.x, 150, 'red'); sfx.click(); return; }
+    if (w.kind === 'THROW') return begin('throw', s.type);
+    if (s.type === 'shotgun') return begin('shotgun');
+    p.wcombo = (p.wcombo + 1) % 2; return begin(s.type + (p.wcombo ? '_a' : '_b'));
+  }
   if (a === 'rage' && p.rage >= 100) {
     p.rage = 0; p.state = 'spin'; p.t = 0; p.spinHit = 0; say(pick(QUIPS.rage), 1.6); sfx.burp(); shake(5); flash(0.3);
   }
 }
-function begin(name) { const p = player; p.state = 'atk'; p.move = MOVES[name]; p.moveName = name; p.t = 0; p.hitDone = false; sfx.whoosh(); }
+function begin(name, proj) { const p = player; p.state = 'atk'; p.move = MOVES[name]; p.moveName = name; p.proj = proj; p.t = 0; p.hitIdx = 0; p.worn = false; sfx.whoosh(); }
 
 function inFront(e, range, dz = 18) {
   const p = player; const dx = (e.x - p.x) * p.face;
@@ -706,10 +745,15 @@ function melee(range, dmg, o) {
 function doHit() {
   const p = player, st = stats(), m = p.move;
   if (m.lid) {
-    p.hasLid = false;
-    const l = makeSprite('items', 1, 1.4); setFrame(l, 'lid');
-    Object.assign(l, { kind: 'lid', x: p.x + p.face * 34, z: p.z, y: 60, vx: p.face * 440, dist: 0, back: false, hits: new Set(), range: 290 * (1 + 0.4 * perk('lid')), shw: 22, ro: 30 });
+    if (p.hitIdx > 1) return;
+    const kind = p.proj || 'lid';
+    const l = makeSprite('items', 1, kind === 'lid' ? 1.4 : 1.5); setFrame(l, kind);
+    Object.assign(l, { kind, x: p.x + p.face * 34, z: p.z, y: 62, vx: p.face * 440, vy: 0, dist: 0, back: false, hits: new Set(), range: 290 * (1 + 0.4 * perk('lid')), shw: 22, ro: 30 });
+    if (kind === 'lid') p.hasLid = false;
+    if (kind === 'brick') { l.vx = p.face * 560; l.vy = 70; }
+    if (kind === 'molotov') { l.vx = p.face * 340; l.vy = 260; }
     lids.push(l); sfx.whoosh();
+    if (kind !== 'lid') wearWeapon();
   } else if (m.shot) {
     sfx.shot(); shake(6); flash(0.2);
     fxBurst(p.x + p.face * 70, p.z, 70, PAL.fire, 26, 140, 2, 0.18);
@@ -722,9 +766,10 @@ function doHit() {
     }
     p.x -= p.face * 10; wearWeapon();
   } else if (m.weapon) {
-    const n = melee(m.range, m.dmg * st.dmg * (1 + 0.3 * perk('tetanus')), { kx: p.face * m.kx, ky: m.ky, src: p.weapon.type, gib: m.gib && Math.random() < m.gib });
-    if (p.weapon.type === 'machete') sfx.slash();
-    if (n) wearWeapon();
+    const n = melee(m.range, m.dmg * st.dmg * (1 + 0.3 * perk('tetanus')), { kx: p.face * m.kx, ky: m.ky || 0, src: p.slot.type, gib: m.gib && Math.random() < m.gib, teeth: m.teeth });
+    if (p.slot.type === 'machete') sfx.slash();
+    if (m.saw) { sfx.slash(); fxBurst(p.x + p.face * 70, p.z, 56, PAL.spark, 5, 140, 2, 0.2); if (n) blood(p.x + p.face * 70, p.z, 60, 14, p.face, 1.3); }
+    if (n && !p.worn) { p.worn = true; wearWeapon(); }
   } else {
     const k = m.kick ? 1 + 0.5 * perk('toes') : 1;
     melee(m.range, m.dmg * st.dmg * k, { kx: p.face * m.kx * k, ky: m.ky ? m.ky + (m.kick ? 80 * perk('toes') : 0) : 0, src: m.kick ? 'kick' : 'punch', teeth: m.teeth });
@@ -732,15 +777,19 @@ function doHit() {
 }
 
 function wearWeapon() {
-  const w = player.weapon; w.uses--;
-  if (w.uses <= 0) { popup(w.type === 'shotgun' ? 'CLICK.' : 'SNAP!', player.x, 150); player.weapon = null; }
+  const s = player.slot;
+  if (s.uses === Infinity) return;
+  s.uses--;
+  if (s.uses > 0) return;
+  if (s.temp) { popup(s.type === 'shotgun' ? 'CLICK.' : 'SNAP!', player.x, 150); player.slot = loadout(); }
+  else popup('OUT OF AMMO', player.x, 150, 'red');
 }
 
 // ---------------------------------------------------------------- update: player
 function updatePlayer(dt) {
   const p = player, st = stats();
   p.inv = Math.max(0, p.inv - dt); p.lastPunch += dt; p.flash -= dt;
-  for (const a of ['punch', 'kick', 'lid', 'rage']) if (input.pressed[a]) { p.buf = a; p.bufT = 0.28; }
+  for (const a of ['punch', 'kick', 'weapon', 'rage']) if (input.pressed[a]) { p.buf = a; p.bufT = 0.28; }
   p.bufT -= dt; if (p.bufT <= 0) p.buf = null;
   p.t += dt; p.anim += dt;
 
@@ -749,8 +798,8 @@ function updatePlayer(dt) {
 
   if (p.state === 'atk') {
     const m = p.move;
-    if (!p.hitDone && p.t >= m.hit) { p.hitDone = true; doHit(); }
-    if (!m.shot && !m.lid && p.t < m.hit + 0.08) p.x += p.face * 30 * dt;
+    while (p.hitIdx < m.hits.length && p.t >= m.hits[p.hitIdx]) { p.hitIdx++; doHit(); }
+    if (!m.shot && !m.lid && m.hits.length && p.t < m.hits[0] + 0.08) p.x += p.face * 30 * dt;
     if (p.t >= m.dur) p.state = 'idle';
   }
   if (p.state === 'spin') {
@@ -768,7 +817,7 @@ function updatePlayer(dt) {
   const free = p.state === 'idle' || p.state === 'walk' || p.state === 'block';
   if (free) {
     if (p.buf) { if (p.state === 'block') p.state = 'idle'; const b = p.buf; p.buf = null; startAction(b); }
-    else if (input.held.block && p.hasLid) { if (p.state !== 'block') { p.state = 'block'; p.blockT = 0; } p.blockT += dt; }
+    else if (input.held.block) { if (p.state !== 'block') { p.state = 'block'; p.blockT = 0; } p.blockT += dt; }
     else {
       const mv = Math.hypot(input.mx, input.mz) > 0;
       p.x += input.mx * 155 * dt; p.z += input.mz * 100 * dt;
@@ -791,7 +840,7 @@ function updatePlayer(dt) {
   }
 
   // animation
-  const w = p.weapon && p.weapon.type;
+  const w = ARMED.includes(p.slot.type) ? p.slot.type : null;
   if (p.state === 'atk') setFrame(p, moveFrame(p.move, p.t));
   else if (p.state === 'hurt') setFrame(p, moveFrame(MOVES.hurt, p.t));
   else if (p.state === 'block') setFrame(p, p.blockT < 0.08 ? 'block0' : 'block1');
@@ -966,10 +1015,56 @@ function updateMonkey(e, dt) {
   place(e);
 }
 
-// ---------------------------------------------------------------- update: lids & items
+// ---------------------------------------------------------------- update: projectiles, fire & items
+let fires = [];
+function igniteAt(x, z) {
+  play('boom', 0.5, 1.4); sfx.splat(); shake(4);
+  fxBurst(x, z, 20, PAL.fire, 40, 200, 2, 0.5);
+  stamp(x, z, 22, ['#1b1411', '#241a16', '#2c201b']);
+  fires.push({ x, z, t: 3.2, tick: 0 });
+  popup('WHOOSH!', x, 60, 'big');
+}
+function updateFires(dt) {
+  const st = stats();
+  for (const f of fires) {
+    f.t -= dt; f.tick -= dt;
+    for (let i = 0; i < 4; i++) fine.add(f.x + rnd(-58, 58), f.z + rnd(-14, 14), rnd(0, 8), rnd(-10, 10), 0, rnd(60, 160), rnd(0.2, 0.5), 2, pick(PAL.fire));
+    if (Math.random() < 0.2) fine.add(f.x + rnd(-40, 40), f.z, 30, rnd(-10, 10), 0, 0, 1.2, 3, pick(PAL.smoke));
+    if (f.tick <= 0) {
+      f.tick = 0.25;
+      for (const e of enemies) if (!e.gone && Math.abs(e.x - f.x) < 62 && Math.abs(e.z - f.z) < 22 && e.y < 40) { e.burnT = 2; if (e.kind === 'monkey' && e.fuse < 0) e.fuse = 0.8; }
+    }
+  }
+  fires = fires.filter(f => f.t > 0);
+  for (const e of enemies) {
+    if (e.gone || !(e.burnT > 0)) continue;
+    e.burnT -= dt; e.redden = Math.floor(e.burnT * 14) % 2 === 0;
+    if (Math.random() < 0.6) fine.add(e.x + rnd(-14, 14), e.z, e.y + rnd(20, e.h * e.scale), rnd(-20, 20), 0, rnd(40, 120), 0.35, 2, pick(PAL.fire));
+    if (!e.dead) { e.hp -= 14 * st.dmg * dt; if (e.hp <= 0) { popup(pick(['BBQ!', 'WELL DONE!', 'CRISPY!']), e.x, 120, 'big red'); killEnemy(e, { kx: rnd(-200, 200), ky: 260, gib: Math.random() < 0.3 }); } }
+  }
+}
 function updateLids(dt) {
   const p = player, st = stats();
   for (const l of lids) {
+    if (l.kind !== 'lid') { // bricks and molotovs fly in an arc and break on the first thing they meet
+      l.vy -= (l.kind === 'brick' ? G * 0.35 : G) * dt; l.x += l.vx * dt; l.y += l.vy * dt;
+      l.mesh.rotation.z -= 14 * dt * sgn(l.vx);
+      let hit = l.y <= 0 || l.x < camX - 20 || l.x > camX + VW + 20;
+      for (const e of enemies) {
+        if (hit || e.gone || e.dead) continue;
+        if (Math.abs(e.x - l.x) < 26 * e.scale && Math.abs(e.z - l.z) < 18 * e.scale && l.y > e.y && l.y < e.y + e.h * e.scale) {
+          hit = true;
+          if (l.kind === 'brick') { damageEnemy(e, 28 * st.dmg, { kx: sgn(l.vx) * 300, ky: 220, src: 'brick', teeth: true }); popup('BRICKED!', e.x, 120, 'big'); }
+        }
+      }
+      if (hit) {
+        l.caught = true;
+        if (l.kind === 'molotov') igniteAt(l.x, l.z);
+        else { gibBurst(l.x, l.z, Math.max(l.y, 4), [C(0xa0442c), C(0x7a2e1c), C(0xc45a3a)], 8); play('punch3', 0.8, 0.7); }
+        continue;
+      }
+      place(l); continue;
+    }
     l.mesh.rotation.z -= 22 * dt * sgn(l.vx || 1);
     if (!l.back) {
       l.x += l.vx * dt; l.dist += Math.abs(l.vx) * dt;
@@ -992,6 +1087,7 @@ function updateLids(dt) {
   }
   for (const l of lids.filter(l => l.caught)) removeSprite(l);
   lids = lids.filter(l => !l.caught);
+  updateFires(dt);
 }
 
 function updateItems(dt) {
@@ -1007,7 +1103,16 @@ function updateItems(dt) {
       it.taken = true; sfx.pick();
       if (it.type === 'burger') { p.hp = Math.min(st.maxHp, p.hp + 30); popup('+30 HEALTH', p.x, 150, 'big'); say(pick(QUIPS.burger), 1.8); }
       else if (it.type === 'beer') { p.rage = Math.min(100, p.rage + 40); if (perk('liver')) p.hp = Math.min(st.maxHp, p.hp + 25); popup('+40 RAGE  *BURP*', p.x, 150, 'big'); sfx.burp(); }
-      else { p.weapon = { type: it.type, uses: (it.type === 'shotgun' ? 6 : 12) * (1 + perk('tetanus')) }; p.wcombo = 0; popup(`${it.type.toUpperCase()}! ${p.weapon.uses} ${it.type === 'shotgun' ? 'SHOTS' : 'HITS'}`, p.x, 150, 'big'); if (Math.random() < 0.4) say(pick(QUIPS.weapon), 1.5); }
+      else if (it.type === 'ammo') {
+        const s = p.slot, w = WEAPONS[s.type];
+        if (s.uses !== Infinity && (w.ammo || s.temp)) { s.uses += Math.ceil((w.ammo || w.temp) / 2); popup(`+AMMO (${s.uses})`, p.x, 150, 'big'); }
+        else { p.rage = Math.min(100, p.rage + 25); popup('NO GUN. +25 RAGE', p.x, 150, 'big'); }
+      } else {
+        const w = WEAPONS[it.type];
+        p.slot = { type: it.type, temp: true, uses: w.temp * (1 + perk('tetanus')) }; p.wcombo = 0;
+        popup(`${w.name.toUpperCase()}! ${p.slot.uses} ${w.kind === 'GUN' ? 'SHOTS' : w.kind === 'THROW' ? 'THROWS' : 'HITS'}`, p.x, 150, 'big');
+        if (Math.random() < 0.4) say(pick(QUIPS.weapon), 1.5);
+      }
     }
     place(it);
   }
@@ -1075,28 +1180,90 @@ function show(id) {
 }
 function titleScreen() {
   mode = 'title';
+  setWorld(WORLDS[0]);
   $('#titleCaps').textContent = save.caps;
   $('#titleBest').textContent = `Best: corridor ${save.best}`;
   show('#title');
   music('music_title');
 }
+// ---------------------------------------------------------------- the black-market shop
+const KEEPER = {
+  hi: ['Psst. Bottle caps only, pal.', 'Everything here fell off a truck.', 'No refunds. No questions.', "You look like you've had a rough day. Buy something."],
+  buy: ['Pleasure doing business.', "Don't tell anyone where you got it.", 'Sold! No take-backs.'],
+  poor: ["Come back when you're richer.", 'Caps first, chief.', "This ain't a charity."],
+  equip: ['Good choice. Mostly.', 'Looks good on you. Sort of.', 'Go break something with it.'],
+  locked: ['That belonged to the General. Bring me his tail first.'],
+  skins: ['New outfits are on the truck. Tell the boss which ones you want.'],
+};
+const shopState = { tab: 'weapons', sel: 'lid' };
+const keeperSay = t => { $('#keeperSay').textContent = t; };
+const lockedW = id => WEAPONS[id].req === 'boss' && !save.bossKills;
+function openShop(from) {
+  shopReturn = from; shopState.sel = save.equip; keeperSay(pick(KEEPER.hi)); renderShop(); show('#shopScr');
+}
 function renderShop() {
-  $('#shopCaps').textContent = `${save.caps} bottle caps`;
-  const list = $('#shopList'); list.textContent = '';
-  const row = (name, desc, label, can, buy) => {
-    const d = document.createElement('div');
-    const t = document.createElement('span'); t.textContent = name; const i = document.createElement('i'); i.textContent = desc; t.appendChild(i);
-    const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.disabled = !can;
-    b.onclick = () => { buy(); persist(); sfx.pick(); renderShop(); };
-    d.append(t, b); list.appendChild(d);
-  };
-  for (const u of UPGRADES) {
-    const lvl = save.up[u.id], cost = u.base * (lvl + 1), maxed = lvl >= u.max;
-    row(`${u.name}  ${lvl}/${u.max}`, u.desc, maxed ? 'MAX' : `${cost}`, !maxed && save.caps >= cost, () => { save.caps -= cost; save.up[u.id]++; });
+  $('#shopCaps').textContent = save.caps;
+  const tabs = $('#shopTabs'); tabs.textContent = '';
+  for (const [id, label] of [['weapons', 'WEAPONS'], ['upgrades', 'UPGRADES'], ['skins', 'SKINS']]) {
+    const b = document.createElement('button'); b.className = 'tab' + (shopState.tab === id ? ' on' : ''); b.textContent = label;
+    b.onclick = () => { sfx.click(); shopState.tab = id; if (id === 'skins') keeperSay(pick(KEEPER.skins)); renderShop(); };
+    tabs.appendChild(b);
   }
-  for (const u of UNLOCKS) {
-    const has = save.unlock[u.id];
-    row(u.name, u.desc, has ? 'OWNED' : `${u.cost}`, !has && save.caps >= u.cost, () => { save.caps -= u.cost; save.unlock[u.id] = true; });
+  const list = $('#shopList'); list.textContent = ''; list.className = 'shoplist ' + shopState.tab;
+  requestAnimationFrame(() => { list.scrollTop = 0; });
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  if (shopState.tab === 'weapons') {
+    const id = shopState.sel, w = WEAPONS[id], owned = save.owned[id], locked = lockedW(id);
+    // the selected weapon, held by the hobo, standing on a crate
+    const det = el('div', 'wdetail');
+    const pv = el('div', 'pv');
+    const crate = el('img', 'crate'); crate.src = urls.crate; crate.alt = '';
+    const hero = el('img', 'hero'); hero.src = urls['hero_' + (ARMED.includes(id) ? id + '_idle0' : 'idle0')]; hero.alt = '';
+    if (locked) hero.style.filter = 'brightness(0)';
+    pv.append(crate, hero);
+    const wd = el('div', 'wd');
+    wd.append(el('b', '', w.name), el('i', '', w.kind));
+    wd.appendChild(el('p', '', w.desc));
+    for (const [label, v] of [['POWER', w.power], ['SPEED', w.speed]]) {
+      const r = el('div', 'stat', label); const bar = el('span');
+      for (let k = 0; k < 5; k++) bar.appendChild(el('i', k < v ? 'on' : ''));
+      r.appendChild(bar); wd.appendChild(r);
+    }
+    let label, can = true, act;
+    if (locked) { label = 'BEAT THE BOSS'; can = false; }
+    else if (!owned) { label = `BUY ${w.cost}`; act = () => { if (save.caps < w.cost) { keeperSay(pick(KEEPER.poor)); return false; } save.caps -= w.cost; save.owned[id] = true; save.equip = id; keeperSay(pick(KEEPER.buy)); return true; }; }
+    else if (save.equip === id) { label = 'EQUIPPED'; can = false; }
+    else { label = 'EQUIP'; act = () => { save.equip = id; keeperSay(pick(KEEPER.equip)); return true; }; }
+    const btn = el('button', 'btn' + (owned ? ' alt' : ''), label); btn.disabled = !can;
+    btn.onclick = () => { if (act && act()) { persist(); sfx.pick(); } else sfx.click(); renderShop(); };
+    wd.appendChild(btn);
+    det.append(pv, wd); list.appendChild(det);
+    // every weapon as a tile
+    const tiles = el('div', 'wtiles');
+    for (const k of Object.keys(WEAPONS)) {
+      const t = el('button', 'wt' + (k === id ? ' on' : '')); t.setAttribute('aria-label', WEAPONS[k].name);
+      const ic = el('img', 'ic'); ic.src = urls['icon_' + k]; ic.alt = ''; t.appendChild(ic);
+      if (lockedW(k)) { t.classList.add('locked'); const lk = el('img', 'lk'); lk.src = urls.lock; lk.alt = ''; t.appendChild(lk); }
+      else if (save.equip === k) { const st = el('img', 'badge'); st.src = urls.star; st.alt = ''; t.appendChild(st); }
+      else if (!save.owned[k]) { const pr = el('span', 'pr'); const c = el('img'); c.src = urls.cap; c.alt = ''; pr.append(c, document.createTextNode(WEAPONS[k].cost)); t.appendChild(pr); }
+      t.onclick = () => { sfx.click(); shopState.sel = k; if (lockedW(k)) keeperSay(pick(KEEPER.locked)); renderShop(); };
+      tiles.appendChild(t);
+    }
+    list.appendChild(tiles);
+  } else if (shopState.tab === 'upgrades') {
+    for (const u of UPGRADES) {
+      const lvl = save.up[u.id], cost = u.base * (lvl + 1), maxed = lvl >= u.max;
+      const d = el('div', 'urow');
+      const t = el('span', '', `${u.name}  ${lvl}/${u.max}`); t.appendChild(el('i', '', u.desc));
+      const b = el('button', 'btn sm', maxed ? 'MAX' : `${cost}`); b.disabled = maxed;
+      b.onclick = () => { if (save.caps < cost) { keeperSay(pick(KEEPER.poor)); sfx.click(); return; } save.caps -= cost; save.up[u.id]++; persist(); sfx.pick(); keeperSay(pick(KEEPER.buy)); renderShop(); };
+      d.append(t, b); list.appendChild(d);
+    }
+  } else {
+    const d = el('div', 'soon');
+    const im = el('img'); im.src = urls.hero_idle0; im.alt = ''; d.appendChild(im);
+    d.appendChild(el('p', '', 'New outfits for the hobo are on the way. Check back soon.'));
+    list.appendChild(d);
   }
 }
 function startRun() {
@@ -1110,8 +1277,8 @@ onTap('#pauseGuide', () => showGuide('#pauseScr'));
 onTap('#gClose', closeGuide);
 onTap('#gNext', () => { if (guide.page < GUIDE.length - 1) { guide.page++; renderGuide(); } else closeGuide(); });
 onTap('#againBtn', startRun);
-onTap('#shopBtn', () => { shopReturn = '#title'; renderShop(); show('#shopScr'); });
-onTap('#overShop', () => { shopReturn = '#overScr'; renderShop(); show('#shopScr'); });
+onTap('#shopBtn', () => openShop('#title'));
+onTap('#overShop', () => openShop('#overScr'));
 onTap('#shopBack', () => { if (shopReturn === '#title') titleScreen(); else show(shopReturn); });
 onTap('#pauseBtn', () => { if (mode === 'play') { mode = 'paused'; show('#pauseScr'); } });
 onTap('#resumeBtn', () => { mode = 'play'; show(null); });
@@ -1132,18 +1299,18 @@ document.addEventListener('visibilitychange', () => {
 const GUIDE = [
   { tab: 'CONTROLS', title: 'Thumbs of fury', rows: [
     ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen. Push up or down to walk deeper or closer.'],
-    ['btn_punch', 'PUNCH', 'Tap for jab, cross, uppercut. The third hit launches them into orbit. With a weapon in hand it swings or fires instead.'],
+    ['btn_punch', 'PUNCH', 'Always your fists: jab, cross, uppercut. The third hit launches them into orbit.'],
     ['btn_kick', 'KICK', 'Slower but harder. Sends people flying into walls and into their friends.'],
-    ['btn_lid', 'LID', 'Throws your trash can lid like a frisbee. It cuts through everyone in a line and flies back to you.'],
+    ['btn_blank', 'WEAPON', 'Uses whatever you hold, shown on the button: throws the lid, a brick or a Molotov, swings a bat, revs the chainsaw, fires the shotgun. Pick your weapon in the shop.'],
     ['btn_block', 'BLOCK', 'Hold to hide behind the lid. Tap it just before a hit lands to PARRY and stun the attacker.'],
     ['btn_rage', 'RAGE', 'Hitting and getting hit fills the beer bottle. When the button glows, tap it and spin into a berserk tornado.'],
   ] },
   { tab: 'PICKUPS', title: 'Stuff on the floor', note: 'Enemies drop these when they die. Walk over one to grab it.', rows: [
     ['items_burger', 'BURGER', 'Heals 30 health. Found in a bin. Still warm.'],
     ['items_beer', 'BEER', 'Fills 40% of the rage bottle.'],
-    ['items_pipe', 'LEAD PIPE', '12 heavy swings that launch people. Replaces your fists until it snaps.'],
-    ['items_machete', 'MACHETE', '12 slashes that chop enemies to bits. Unlock its drops in the shop.'],
-    ['items_shotgun', 'SHOTGUN', '6 shots that blow enemies apart up close. The boss always drops one, or unlock its drops in the shop.'],
+    ['icon_ammo', 'AMMO BOX', 'Refills Molotovs and shotgun shells. Without a gun it gives rage instead.'],
+    ['icon_nailbat', 'FLOOR WEAPONS', 'Pipes, and every weapon you own in the shop, drop from enemies. One takes over your WEAPON button until it breaks.'],
+    ['icon_shotgun', 'BOSS LOOT', 'General Gator always drops a shotgun. Beat him once to unlock his chainsaw in the shop.'],
     ['cap', 'BOTTLE CAPS', 'Money. Earned for kills and cleared corridors, and you keep them when you die.'],
   ] },
   { tab: 'ENEMIES', title: 'Who wants a piece', rows: [
@@ -1153,9 +1320,9 @@ const GUIDE = [
     ['boss_idle0', 'GENERAL GATOR', 'The boss, every 4th corridor. Chainsaw swings and a charge. Dodge, then punish him.'],
   ] },
   { tab: 'A RUN', title: 'How a run works', rows: [
-    ['hud_portrait', 'CORRIDORS', 'Walk right. A wave of enemies closes the area until the last one drops, then follow GO to the exit.'],
+    ['hud_portrait', 'CORRIDORS', 'Walk right. A wave of enemies closes the area until the last one drops, then follow GO. You switch between the Jungle Temple and the Neon Subway every 2 corridors.'],
     ['card', 'PERK SIGNS', 'At the end of each corridor, pick 1 of 3 perks. They last for the whole run.'],
-    ['plate_red', 'DUMPSTER SHOP', 'When you die, spend your bottle caps on permanent upgrades and weapon unlocks.'],
+    ['keeper', 'THE RAT SHOP', 'Spend bottle caps on weapons and permanent upgrades. Your equipped weapon is restocked at the start of every corridor.'],
     ['hud_bottle', 'PRO TIPS', 'Knock bodies into walls and into each other for bonus damage. Parries fill rage fast.'],
   ] },
 ];
@@ -1193,31 +1360,33 @@ function closeGuide() {
 }
 
 // ---------------------------------------------------------------- HUD
-const hud = { hp: $('#hp i'), rage: $('#rage'), cor: $('#cor'), caps: $('#caps'), wImg: $('#weapon img'), wTxt: $('#weapon span'), boss: $('#bossbar i'), bRage: $('#bRage'), bLid: $('#bLid') };
+const hud = { hp: $('#hp i'), rage: $('#rage'), cor: $('#cor'), caps: $('#caps'), wImg: $('#weapon img'), wTxt: $('#weapon span'), boss: $('#bossbar i'), bRage: $('#bRage'), bW: $('#bWeapon'), bWImg: $('#bWeapon img'), bWTxt: $('#bWeapon span') };
 let hudCache = '';
 function updateHud() {
   const p = player, st = stats();
-  const key = [Math.ceil(p.hp), Math.floor(p.rage), run.level, run.kills, run.caps, p.weapon && p.weapon.type, p.weapon && p.weapon.uses, p.hasLid, cor.bossEnt && Math.ceil(cor.bossEnt.hp)].join();
+  const key = [Math.ceil(p.hp), Math.floor(p.rage), run.level, run.kills, run.caps, p.slot.type, p.slot.uses, p.hasLid, cor.bossEnt && Math.ceil(cor.bossEnt.hp)].join();
   if (key === hudCache) return; hudCache = key;
   hud.hp.style.transform = `scaleX(${clamp(p.hp / st.maxHp, 0, 1)})`;
   hud.rage.style.setProperty('--r', `${16 + p.rage * 0.84}%`);
   hud.rage.classList.toggle('full', p.rage >= 100); hud.bRage.classList.toggle('ready', p.rage >= 100);
-  hud.bLid.classList.toggle('gone', !p.hasLid);
+  const s = p.slot, n = s.uses === Infinity ? '' : String(s.uses);
+  hud.bWImg.src = urls['icon_' + s.type]; hud.bWTxt.textContent = n;
+  hud.bW.classList.toggle('gone', (s.type === 'lid' && !p.hasLid) || s.uses <= 0);
+  hud.bW.classList.toggle('temp', s.temp);
   hud.cor.textContent = `CORRIDOR ${run.level}  KILLS ${run.kills}`;
   hud.caps.textContent = run.caps;
-  if (p.weapon) { hud.wImg.src = urls['items_' + p.weapon.type]; hud.wImg.style.display = ''; hud.wTxt.textContent = `x${p.weapon.uses}`; }
-  else { hud.wImg.style.display = 'none'; hud.wTxt.textContent = ''; }
+  hud.wImg.src = urls['icon_' + s.type]; hud.wTxt.textContent = (WEAPONS[s.type].name + (n ? ' x' + n : '')).toUpperCase();
   if (cor.bossEnt) hud.boss.style.transform = `scaleX(${clamp(cor.bossEnt.hp / cor.bossEnt.maxHp, 0, 1)})`;
 }
 function skinUi() {
   const r = document.documentElement.style;
   const v = (n, k) => r.setProperty(n, `url(${urls[k]})`);
   v('--i-punch', 'btn_punch'); v('--i-kick', 'btn_kick'); v('--i-lid', 'btn_lid'); v('--i-block', 'btn_block'); v('--i-rage', 'btn_rage'); v('--i-pause', 'btn_pause');
-  v('--i-panel', 'panel'); v('--i-card', 'card'); v('--i-plate-red', 'plate_red'); v('--i-plate-dark', 'plate_dark');
+  v('--i-panel', 'panel'); v('--i-blank', 'btn_blank'); v('--i-shopbg', 'shop_bg'); v('--i-card', 'card'); v('--i-plate-red', 'plate_red'); v('--i-plate-dark', 'plate_dark');
   $('#portrait').src = urls.hud_portrait; $('#hp img').src = urls.hud_bar;
   for (const im of document.querySelectorAll('#rage img')) im.src = urls.hud_bottle;
   for (const im of document.querySelectorAll('img.cap')) im.src = urls.cap;
-  $('#logo').src = urls.logo;
+  $('#logo').src = urls.logo; $('#keeper').src = urls.keeper;
   syncAudioButtons();
 }
 
@@ -1263,7 +1432,7 @@ function frame(now) {
 }
 
 // test hook (used by the automated playtest)
-window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem };
+window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem, WEAPONS, nextCorridor, get save() { return save; } };
 
 // ---------------------------------------------------------------- boot
 (async () => {

@@ -568,5 +568,155 @@
 "w": 68,
 "h": 62,
 "ax": 33.0
+},
+"hero_nailbat_idle0": {
+"w": 82,
+"h": 112,
+"ax": 40.5
+},
+"hero_nailbat_idle1": {
+"w": 82,
+"h": 111,
+"ax": 46.5
+},
+"hero_nailbat_walk0": {
+"w": 81,
+"h": 111,
+"ax": 40.5
+},
+"hero_nailbat_walk1": {
+"w": 81,
+"h": 110,
+"ax": 39.0
+},
+"hero_nailbat_walk2": {
+"w": 78,
+"h": 110,
+"ax": 37.5
+},
+"hero_nailbat_walk3": {
+"w": 79,
+"h": 110,
+"ax": 39.0
+},
+"hero_nailbat_atk0": {
+"w": 76,
+"h": 113,
+"ax": 37.5
+},
+"hero_nailbat_atk1": {
+"w": 121,
+"h": 103,
+"ax": 36.5
+},
+"hero_nailbat_atk2": {
+"w": 81,
+"h": 104,
+"ax": 39.0
+},
+"hero_nailbat_atk3": {
+"w": 77,
+"h": 115,
+"ax": 39.0
+},
+"hero_nailbat_atk4": {
+"w": 117,
+"h": 93,
+"ax": 40.5
+},
+"hero_nailbat_atk5": {
+"w": 72,
+"h": 113,
+"ax": 35.5
+},
+"hero_chainsaw_idle0": {
+"w": 106,
+"h": 113,
+"ax": 37.5
+},
+"hero_chainsaw_idle1": {
+"w": 104,
+"h": 115,
+"ax": 38.0
+},
+"hero_chainsaw_walk0": {
+"w": 108,
+"h": 114,
+"ax": 38.0
+},
+"hero_chainsaw_walk1": {
+"w": 107,
+"h": 110,
+"ax": 37.0
+},
+"hero_chainsaw_walk2": {
+"w": 108,
+"h": 111,
+"ax": 38.0
+},
+"hero_chainsaw_walk3": {
+"w": 108,
+"h": 112,
+"ax": 35.0
+},
+"hero_chainsaw_atk0": {
+"w": 98,
+"h": 92,
+"ax": 39.0
+},
+"hero_chainsaw_atk1": {
+"w": 140,
+"h": 101,
+"ax": 38.5
+},
+"hero_chainsaw_atk2": {
+"w": 126,
+"h": 90,
+"ax": 40.0
+},
+"hero_chainsaw_atk3": {
+"w": 93,
+"h": 122,
+"ax": 56.5
+},
+"hero_chainsaw_atk4": {
+"w": 118,
+"h": 97,
+"ax": 59.5
+},
+"hero_chainsaw_atk5": {
+"w": 122,
+"h": 96,
+"ax": 40.5
+},
+"items_brick": {
+"w": 30,
+"h": 23,
+"ax": 15.0
+},
+"items_molotov": {
+"w": 17,
+"h": 25,
+"ax": 8.5
+},
+"items_nailbat": {
+"w": 46,
+"h": 38,
+"ax": 23.0
+},
+"items_chainsaw": {
+"w": 48,
+"h": 34,
+"ax": 24.0
+},
+"items_ammo": {
+"w": 28,
+"h": 27,
+"ax": 14.0
+},
+"items_fists": {
+"w": 26,
+"h": 28,
+"ax": 13.0
 }
 }
