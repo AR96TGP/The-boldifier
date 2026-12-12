@@ -8,9 +8,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sgn = v => (v < 0 ? -1 : 1);
 
 // ---------------------------------------------------------------- world constants
-const VH = 360;            // logical screen height in world units (1 unit = 1 art pixel)
+const VH = 400;            // logical screen height in world units (1 unit = 1 art pixel)
 let VW = 640;              // logical screen width (follows the phone's aspect)
-const LANE_MIN = 24, LANE_MAX = 102;  // walkable depth band (screen y of the feet)
+const LANE_MIN = 16, LANE_MAX = 104;
+const GROUND = 60;          // the floor starts this high: the strip below is foreground where the thumb buttons sit  // walkable depth band (screen y of the feet)
 const G = 950;             // gravity
 
 // ---------------------------------------------------------------- animation data
@@ -28,6 +29,11 @@ const LOOPS = {
     idle: [['idle0', 'idle1', 'idle2', 'idle1'], 4],
     walk: [['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5'], 8],
     fly: [['fly0', 'fly1'], 7],
+  },
+  boss: {
+    idle: [['idle0', 'idle1'], 1.4],
+    walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6],
+    fly: [['hurt'], 1],
   },
   monkey: {
     run: [['run0', 'run1', 'run2', 'run3', 'run4', 'run5'], 15],
@@ -120,8 +126,8 @@ const UPGRADES = [
   { id: 'rage', name: 'Hangover', desc: 'Start each corridor with +15% rage.', base: 30, max: 4 },
 ];
 const UNLOCKS = [
-  { id: 'machete', name: 'Machete drops', desc: 'Gorillas start dropping machetes. Messy.', cost: 60 },
-  { id: 'shotgun', name: 'Shotgun drops', desc: 'Sawed-off shotguns in the loot. Very messy.', cost: 150 },
+  { id: 'machete', name: 'Machete drops', desc: 'Gorillas start dropping machetes. Messy.', cost: 40 },
+  { id: 'shotgun', name: 'Shotgun drops', desc: 'Sawed-off shotguns in the loot. Very messy.', cost: 80 },
 ];
 
 const PERKS = [
@@ -154,7 +160,7 @@ scene.background = new THREE.Color(0x0c0907);
 const camera = new THREE.OrthographicCamera(0, VW, VH, 0, -10, 10);
 camera.position.z = 5;
 
-let bg, floor, decal, dctx, dtex, decalDirty = false;
+let bg, floor, shade, decal, dctx, dtex, decalDirty = false;
 function resize() {
   const a = innerWidth / innerHeight;
   VW = Math.round(clamp(VH * a, 500, 900));
@@ -168,7 +174,9 @@ const spriteGeo = new THREE.PlaneGeometry(1, 1);
 
 function layoutBackdrop() {
   bg.scale.set(VW, 280, 1); bg.material.map.repeat.set(VW / bg.userData.w, 1);
-  floor.scale.set(VW, 124, 1); floor.material.map.repeat.set(VW / floor.userData.w, 1);
+  const fh = GROUND + 124, t = floor.material.map;
+  floor.scale.set(VW, fh, 1); t.repeat.set(VW / floor.userData.w, fh / 124); t.offset.y = 1 - fh / 124;
+  shade.scale.set(VW, GROUND + 30, 1);
 }
 function buildBackdrop() {
   const mk = (t, ro) => {
@@ -177,6 +185,13 @@ function buildBackdrop() {
     m.renderOrder = ro; m.userData.w = t.image.width; scene.add(m); return m;
   };
   bg = mk(tex.bg_jungle, 0); floor = mk(tex.floor_jungle, 1);
+  tex.floor_jungle.wrapT = THREE.MirroredRepeatWrapping;
+  // darker foreground strip under the play lane
+  const c = document.createElement('canvas'); c.width = 1; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(8,5,4,0)'); gr.addColorStop(1, 'rgba(8,5,4,.72)');
+  g.fillStyle = gr; g.fillRect(0, 0, 1, 64);
+  shade = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
+  shade.renderOrder = 2.5; scene.add(shade);
   layoutBackdrop();
 }
 
@@ -187,7 +202,7 @@ function resetDecals(len) {
   dctx = c.getContext('2d');
   dtex = new THREE.CanvasTexture(c); dtex.magFilter = dtex.minFilter = THREE.NearestFilter; dtex.generateMipmaps = false; dtex.colorSpace = THREE.SRGBColorSpace;
   decal = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: dtex, transparent: true, depthTest: false, depthWrite: false }));
-  decal.scale.set(c.width, 124, 1); decal.position.set(c.width / 2, 62, 0); decal.renderOrder = 2;
+  decal.scale.set(c.width, 124, 1); decal.position.set(c.width / 2, 62 + GROUND, 0); decal.renderOrder = 2;
   scene.add(decal);
 }
 const BLOODS = ['#5e0909', '#7a0c0c', '#951414', '#a91b1b'];
@@ -261,7 +276,7 @@ class Parts {
       }
       if (this.life[i] <= 0) { if (t === 1) stamp(this.x[i], this.z[i], 2.2, BLOODS, 4); this.kill(i); i--; }
     }
-    for (let i = 0; i < this.n; i++) { this.pos[i * 3] = this.x[i]; this.pos[i * 3 + 1] = this.z[i] + this.y[i]; this.pos[i * 3 + 2] = 0; }
+    for (let i = 0; i < this.n; i++) { this.pos[i * 3] = this.x[i]; this.pos[i * 3 + 1] = GROUND + this.z[i] + this.y[i]; this.pos[i * 3 + 2] = 0; }
     this.pa.needsUpdate = true; this.ca.needsUpdate = true; this.g.setDrawRange(0, this.n);
   }
   clear() { this.n = 0; }
@@ -287,7 +302,10 @@ function makeSprite(prefix, nat, scale = 1, tint = 0xffffff) {
   scene.add(sh); scene.add(mesh);
   return { mesh, mat, sh, prefix, nat, scale, tint: new THREE.Color(tint), x: 0, z: 50, y: 0, vx: 0, vz: 0, vy: 0, face: 1, flash: 0, key: null, anim: 0 };
 }
+// frames a character does not have, mapped to the closest one it does
+const ALIAS = { boss: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' } };
 function setFrame(e, name) {
+  name = (ALIAS[e.prefix] && ALIAS[e.prefix][name]) || name;
   const key = e.prefix + '_' + name;
   if (e.key === key) return;
   const m = SPR[key];
@@ -301,10 +319,10 @@ function loopFrame(e, name, speed = 1) {
 function place(e) {
   const s = e.scale, flip = e.face * e.nat, sx = sgn(flip);
   e.mesh.scale.set(e.w * s * sx, e.h * s, 1);
-  e.mesh.position.set(e.x + (e.w / 2 - e.ax) * s * sx, e.z + e.y + (e.h * s) / 2 + (e.yo || 0), 0);
+  e.mesh.position.set(e.x + (e.w / 2 - e.ax) * s * sx, GROUND + e.z + e.y + (e.h * s) / 2 + (e.yo || 0), 0);
   e.mesh.renderOrder = 1000 - e.z * 4 + (e.ro || 0);
   const sw = (e.shw || 46) * s * clamp(1 - e.y / 260, 0.4, 1);
-  e.sh.scale.set(sw, sw * 0.22, 1); e.sh.position.set(e.x, e.z, 0);
+  e.sh.scale.set(sw, sw * 0.22, 1); e.sh.position.set(e.x, GROUND + e.z, 0);
   if (e.flash > 0) e.mat.color.setRGB(5, 5, 5);
   else if (e.redden) e.mat.color.setRGB(2.2, 0.55, 0.5);
   else e.mat.color.copy(e.tint);
@@ -382,7 +400,7 @@ const fx = $('#fx');
 const toScreen = (x, y) => [((x - camX) / VW) * innerWidth, (1 - y / VH) * innerHeight];
 function popup(text, x, y, cls = '') {
   if (fx.childElementCount > 18) return;
-  const [sx, sy] = toScreen(x, y);
+  const [sx, sy] = toScreen(x, GROUND + 40 + y);
   const d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text;
   d.style.left = sx + 'px'; d.style.top = sy + 'px'; fx.appendChild(d);
   setTimeout(() => d.remove(), 900);
@@ -415,7 +433,7 @@ const QUIPS = {
   hurt: ['Ow. Rude.', 'That tickled my scabs.', 'I bruise like a peach.'],
   burger: ['Found it in the bin. Still warm.', 'Five-second rule. Five days.'],
   weapon: ['Mine now.', 'Finders keepers.', 'Ooh, shiny.'],
-  boss: ['Big monkey. Big nap.', 'You the manager?'],
+  boss: ['See you later, alligator.', 'Nice handbag.', 'You the manager?'],
   monkey: ['Fireworks.', 'Not again.', 'Who arms the monkeys?'],
   rage: ["NOW I'M AWAKE!", 'NOBODY TOUCHES MY CART!', 'AAAAAAAAH!'],
 };
@@ -508,20 +526,19 @@ function nextCorridor() {
   resetDecals(L + 1000);
   for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
   camX = 0;
-  Object.assign(player, { x: 70, z: 48, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, hasLid: true, face: 1, inv: 1 });
+  Object.assign(player, { x: VW * 0.3, z: 48, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, hasLid: true, face: 1, inv: 1 });
   player.rage = clamp(player.rage + 15 * save.up.rage, 0, 100);
   banner(`CORRIDOR ${run.level}`, cor.boss ? 'JUNGLE TEMPLE - BOSS' : 'JUNGLE TEMPLE');
   music('music_level');
   setTimeout(() => say(pick(QUIPS.start)), 900);
-  if (run.level === 1 && save.runs <= 2) { $('#tip').classList.remove('hide'); setTimeout(() => $('#tip').classList.add('hide'), 7000); }
 }
 
 // ---------------------------------------------------------------- enemies
 const KINDS = {
-  gorilla: { prefix: 'gorilla', hp: 55, dmg: 11, spd: 52, scale: 1, tint: 0xffffff, caps: 1, reach: 56 },
-  silver: { prefix: 'gorilla', hp: 130, dmg: 16, spd: 46, scale: 1.16, tint: 0xb9bccb, caps: 3, reach: 62 },
-  boss: { prefix: 'gorilla', hp: 560, dmg: 24, spd: 44, scale: 1.55, tint: 0xffb59a, caps: 25, reach: 80, name: 'THE SILVERBACK GENERAL' },
-  monkey: { prefix: 'monkey', hp: 14, dmg: 22, spd: 128, scale: 1, tint: 0xffffff, caps: 1, reach: 0 },
+  gorilla: { prefix: 'gorilla', hp: 55, dmg: 11, spd: 68, scale: 1, tint: 0xffffff, caps: 1, reach: 56 },
+  silver: { prefix: 'gorilla', hp: 130, dmg: 16, spd: 60, scale: 1.16, tint: 0xb9bccb, caps: 3, reach: 62 },
+  boss: { prefix: 'boss', hp: 640, dmg: 24, spd: 60, scale: 1, tint: 0xffffff, caps: 25, reach: 92, name: 'GENERAL GATOR' },
+  monkey: { prefix: 'monkey', hp: 14, dmg: 22, spd: 165, scale: 1, tint: 0xffffff, caps: 1, reach: 0 },
 };
 function spawnEnemy(kind) {
   const k = KINDS[kind];
@@ -529,8 +546,8 @@ function spawnEnemy(kind) {
   const side = Math.random() < 0.68 ? 1 : -1;
   Object.assign(e, {
     kind, k, hp: k.hp * diff(), maxHp: k.hp * diff(), dmg: k.dmg * (1 + 0.1 * (run.level - 1)), spd: k.spd * (1 + 0.03 * run.level),
-    x: side > 0 ? camX + VW + 50 : camX - 50, z: rnd(LANE_MIN + 4, LANE_MAX - 4), state: kind === 'monkey' ? 'run' : 'walk', t: 0, cd: rnd(0.6, 1.4),
-    zoff: rnd(-6, 6), dead: false, anim: rnd(1), shw: kind === 'monkey' ? 34 : 56, hitCount: 0, fuse: -1,
+    x: side > 0 ? Math.min(camX + VW + 50, cor.aR + 30) : Math.max(camX - 50, cor.aL - 30), z: rnd(LANE_MIN + 4, LANE_MAX - 4), state: kind === 'monkey' ? 'run' : 'walk', t: 0, cd: rnd(0.6, 1.4),
+    zoff: rnd(-6, 6), dead: false, anim: rnd(1), shw: kind === 'monkey' ? 34 : kind === 'boss' ? 120 : 56, hitCount: 0, fuse: -1,
   });
   e.face = side > 0 ? -1 : 1;
   setFrame(e, kind === 'monkey' ? 'run0' : 'walk0');
@@ -579,7 +596,7 @@ function damageEnemy(e, dmg, o = {}) {
 
 function killEnemy(e, o) {
   e.dead = true; run.kills++; run.caps += e.k.caps;
-  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 220, 'big'); cor.bossEnt = null; music('music_level'); }
+  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music('music_level'); }
   if (Math.random() < 0.18) setTimeout(() => say(pick(QUIPS.kill)), 250);
   dropLoot(e);
   if (e.kind === 'monkey') { if (e.state !== 'fly') launch(e, (o.kx || player.face * 200) * 0.8, 260); e.fuse = Math.min(e.fuse > 0 ? e.fuse : 0.6, 0.6); return; }
@@ -617,7 +634,7 @@ function explode(x, z, y, src) {
 
 function dropLoot(e) {
   let ch = (e.kind === 'monkey' ? 0.08 : 0.22) * (1 + perk('diver'));
-  if (e.kind === 'boss') ch = 1;
+  if (e.kind === 'boss') { spawnItem('shotgun', e.x - 24, e.z); spawnItem('burger', e.x + 24, e.z); return; }
   if (Math.random() > ch) return;
   const pool = ['burger', 'burger', 'beer', 'beer', 'pipe', 'pipe'];
   if (save.unlock.machete) pool.push('machete', 'machete');
@@ -625,7 +642,7 @@ function dropLoot(e) {
   spawnItem(pick(pool), e.x, e.z);
 }
 function spawnItem(type, x, z) {
-  const it = makeSprite('items', 1); Object.assign(it, { type, x, z, y: 30, vy: 160, vx: rnd(-40, 40), shw: 24, t: 0 });
+  const it = makeSprite('items', 1, 1.8); Object.assign(it, { type, x, z, y: 30, vy: 160, vx: rnd(-40, 40), shw: 26, t: 0 });
   setFrame(it, type); items.push(it);
 }
 
@@ -690,8 +707,8 @@ function doHit() {
   const p = player, st = stats(), m = p.move;
   if (m.lid) {
     p.hasLid = false;
-    const l = makeSprite('items', 1); setFrame(l, 'lid');
-    Object.assign(l, { kind: 'lid', x: p.x + p.face * 34, z: p.z, y: 60, vx: p.face * 340, dist: 0, back: false, hits: new Set(), range: 230 * (1 + 0.4 * perk('lid')), shw: 22, ro: 30 });
+    const l = makeSprite('items', 1, 1.4); setFrame(l, 'lid');
+    Object.assign(l, { kind: 'lid', x: p.x + p.face * 34, z: p.z, y: 60, vx: p.face * 440, dist: 0, back: false, hits: new Set(), range: 290 * (1 + 0.4 * perk('lid')), shw: 22, ro: 30 });
     lids.push(l); sfx.whoosh();
   } else if (m.shot) {
     sfx.shot(); shake(6); flash(0.2);
@@ -739,7 +756,7 @@ function updatePlayer(dt) {
   if (p.state === 'spin') {
     p.spinHit -= dt;
     fine.add(p.x + rnd(-20, 20), p.z, 70, rnd(-200, 200), rnd(-20, 20), rnd(50, 200), 1, 0, pick(PAL.beer));
-    p.x += input.mx * 120 * dt; p.z += input.mz * 70 * dt;
+    p.x += input.mx * 175 * dt; p.z += input.mz * 105 * dt;
     if (Math.abs(input.mx) > 0.2) p.face = sgn(input.mx);
     if (p.spinHit <= 0) {
       p.spinHit = 0.12;
@@ -754,15 +771,15 @@ function updatePlayer(dt) {
     else if (input.held.block && p.hasLid) { if (p.state !== 'block') { p.state = 'block'; p.blockT = 0; } p.blockT += dt; }
     else {
       const mv = Math.hypot(input.mx, input.mz) > 0;
-      p.x += input.mx * 96 * dt; p.z += input.mz * 62 * dt;
+      p.x += input.mx * 155 * dt; p.z += input.mz * 100 * dt;
       if (Math.abs(input.mx) > 0.2) p.face = sgn(input.mx);
       if (mv !== (p.state === 'walk')) p.anim = 0;
       p.state = mv ? 'walk' : 'idle';
     }
   }
   p.z = clamp(p.z, LANE_MIN, LANE_MAX);
-  const maxX = cor.locked ? camX + VW * 0.62 : cor.L - 20;
-  p.x = clamp(p.x, camX + 24, maxX);
+  // keep him well inside the view at the arena ends, never pinned to the screen edge
+  p.x = cor.locked ? clamp(p.x, cor.aL + VW * 0.25, cor.aR - VW * 0.32) : clamp(p.x, VW * 0.2, cor.L - 20);
 
   if (perk('stench')) {
     p.auraT -= dt;
@@ -874,7 +891,7 @@ function updateGorilla(e, dt) {
         e.state = 'walk';
         const v = e.spd * (p.state === 'dead' ? 0.3 : 1);
         e.x += (dx / d) * v * dt; e.z += (dz / d) * v * 0.7 * dt;
-        loopFrame(e, 'walk', e.spd / 52);
+        loopFrame(e, 'walk', e.spd / 68);
       }
       e.cd -= dt * 0.25;
       break;
@@ -888,7 +905,7 @@ function updateGorilla(e, dt) {
       if (!e.hitDone && e.t > MOVES.g_slash.hit) {
         e.hitDone = true;
         const dx = (p.x - e.x) * e.face;
-        if (dx > -10 && dx < 84 * s && Math.abs(p.z - e.z) < 17 * s) {
+        if (dx > -10 && dx < (e.k.reach + 28) * s && Math.abs(p.z - e.z) < 17 * Math.max(s, e.kind === 'boss' ? 1.4 : 1)) {
           const r = hurtPlayer(e.dmg, e.x, 'slash');
           if (r === 'parry') { damageEnemy(e, 6, { kx: e.face * -60 }); if (!e.dead) { e.state = 'stunned'; e.t = 0; } break; }
         }
@@ -896,7 +913,8 @@ function updateGorilla(e, dt) {
       if (e.t > MOVES.g_slash.dur) { e.state = 'walk'; e.cd = rnd(0.9, 2) / Math.min(diff(), 1.8); }
       break;
     case 'charge':
-      loopFrame(e, 'walk', 2.5); e.redden = true;
+      if (e.prefix === 'boss') setFrame(e, 'charge'); else loopFrame(e, 'walk', 2.5);
+      e.redden = true;
       e.x += e.vx * dt;
       if (Math.abs(p.x - e.x) < 40 * s && Math.abs(p.z - e.z) < 20 * s) hurtPlayer(e.dmg * 0.8, e.x, 'charge');
       if (e.t > 1.1 || e.x < camX + 20 || e.x > camX + VW - 20) { e.state = 'stunned'; e.t = 0.6; e.vx = 0; shake(4); }
@@ -915,10 +933,7 @@ function updateGorilla(e, dt) {
       if (e.t > 0.9) { e.state = 'walk'; e.cd = 0.6; }
       break;
   }
-  e.x = clamp(e.x, camX - 80, camX + VW + 80);
-  // once on screen, keep brawlers out from under the thumb buttons
-  if (e.x < camX + VW * 0.86) e.entered = true;
-  if (e.entered && e.state !== 'charge') e.x = Math.min(e.x, camX + VW * 0.86);
+  e.x = clamp(e.x, (cor.locked ? cor.aL : camX) - 80, (cor.locked ? cor.aR : camX + VW) + 80);
   e.z = clamp(e.z, LANE_MIN, LANE_MAX);
   place(e);
 }
@@ -961,7 +976,7 @@ function updateLids(dt) {
       if (l.dist > l.range || l.x < camX + 8 || l.x > camX + VW - 8) { l.back = true; l.hits.clear(); }
     } else {
       const dx = p.x - l.x, dz = p.z - l.z, dy = 60 - l.y, d = Math.hypot(dx, dz, dy) || 1;
-      const v = 380 * dt; l.x += (dx / d) * v; l.z += (dz / d) * v; l.y += (dy / d) * v;
+      const v = 500 * dt; l.x += (dx / d) * v; l.z += (dz / d) * v; l.y += (dy / d) * v;
       if (d < 22) { l.caught = true; p.hasLid = true; sfx.clang(); continue; }
     }
     for (const e of enemies) {
@@ -985,11 +1000,14 @@ function updateItems(dt) {
     it.t += dt;
     if (it.y > 0 || it.vy > 0) { it.vy -= G * dt; it.y = Math.max(0, it.y + it.vy * dt); it.x += it.vx * dt; if (it.y === 0) { it.vy = 0; it.vx = 0; } }
     it.yo = it.y === 0 ? Math.round(Math.sin(it.t * 4) * 2) + 3 : 0;
-    if (it.y === 0 && Math.abs(it.x - p.x) < 24 && Math.abs(it.z - p.z) < 13 && p.state !== 'dead') {
+    if (it.y === 0 && Math.random() < dt * 3) fine.add(it.x + rnd(-16, 16), it.z, rnd(10, 40), 0, 0, rnd(20, 50), 0.5, 3, pick(PAL.spark));
+    // grabbed when any part of his body overlaps it, not just his feet
+    const dz = it.z - p.z;
+    if (it.y === 0 && Math.abs(it.x - p.x) < 36 && dz > -20 && dz < 70 && p.state !== 'dead') {
       it.taken = true; sfx.pick();
-      if (it.type === 'burger') { p.hp = Math.min(st.maxHp, p.hp + 30); popup('OM NOM', p.x, 150); say(pick(QUIPS.burger), 1.8); }
-      else if (it.type === 'beer') { p.rage = Math.min(100, p.rage + 40); if (perk('liver')) p.hp = Math.min(st.maxHp, p.hp + 25); popup('*BURP*', p.x, 150, 'big'); sfx.burp(); }
-      else { p.weapon = { type: it.type, uses: (it.type === 'shotgun' ? 6 : 12) * (1 + perk('tetanus')) }; p.wcombo = 0; popup(it.type.toUpperCase() + '!', p.x, 150, 'big'); if (Math.random() < 0.4) say(pick(QUIPS.weapon), 1.5); }
+      if (it.type === 'burger') { p.hp = Math.min(st.maxHp, p.hp + 30); popup('+30 HEALTH', p.x, 150, 'big'); say(pick(QUIPS.burger), 1.8); }
+      else if (it.type === 'beer') { p.rage = Math.min(100, p.rage + 40); if (perk('liver')) p.hp = Math.min(st.maxHp, p.hp + 25); popup('+40 RAGE  *BURP*', p.x, 150, 'big'); sfx.burp(); }
+      else { p.weapon = { type: it.type, uses: (it.type === 'shotgun' ? 6 : 12) * (1 + perk('tetanus')) }; p.wcombo = 0; popup(`${it.type.toUpperCase()}! ${p.weapon.uses} ${it.type === 'shotgun' ? 'SHOTS' : 'HITS'}`, p.x, 150, 'big'); if (Math.random() < 0.4) say(pick(QUIPS.weapon), 1.5); }
     }
     place(it);
   }
@@ -1002,6 +1020,7 @@ function updateCorridor(dt) {
   const p = player;
   if (!cor.locked && cor.wi < cor.waves.length && p.x > cor.waves[cor.wi].x) {
     cor.locked = true; cor.queue = buildWave(cor.wi); cor.spawnT = 0;
+    cor.aL = Math.max(0, camX - 20); cor.aR = Math.min(cor.aL + VW * 1.7, cor.L + 60);
   }
   if (cor.locked) {
     const alive = enemies.filter(e => !e.dead && !e.gone).length;
@@ -1046,7 +1065,7 @@ function gameOver() {
 }
 
 // ---------------------------------------------------------------- screens
-const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr'];
+const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr', '#guideScr'];
 let shopReturn = '#title';
 function show(id) {
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
@@ -1085,7 +1104,11 @@ function startRun() {
   newRun(); mode = 'play'; show(null);
 }
 const onTap = (id, fn) => $(id).addEventListener('click', () => { sfx.click(); fn(); });
-onTap('#playBtn', startRun);
+onTap('#playBtn', () => (save.seenGuide ? startRun() : showGuide('#title', startRun)));
+onTap('#guideBtn', () => showGuide('#title'));
+onTap('#pauseGuide', () => showGuide('#pauseScr'));
+onTap('#gClose', closeGuide);
+onTap('#gNext', () => { if (guide.page < GUIDE.length - 1) { guide.page++; renderGuide(); } else closeGuide(); });
 onTap('#againBtn', startRun);
 onTap('#shopBtn', () => { shopReturn = '#title'; renderShop(); show('#shopScr'); });
 onTap('#overShop', () => { shopReturn = '#overScr'; renderShop(); show('#shopScr'); });
@@ -1104,6 +1127,70 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play') { mode = 'paused'; show('#pauseScr'); }
   if (AU.ctx) { if (document.hidden) AU.ctx.suspend(); else AU.ctx.resume().catch(() => {}); }
 });
+
+// ---------------------------------------------------------------- how to play
+const GUIDE = [
+  { tab: 'CONTROLS', title: 'Thumbs of fury', rows: [
+    ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen. Push up or down to walk deeper or closer.'],
+    ['btn_punch', 'PUNCH', 'Tap for jab, cross, uppercut. The third hit launches them into orbit. With a weapon in hand it swings or fires instead.'],
+    ['btn_kick', 'KICK', 'Slower but harder. Sends people flying into walls and into their friends.'],
+    ['btn_lid', 'LID', 'Throws your trash can lid like a frisbee. It cuts through everyone in a line and flies back to you.'],
+    ['btn_block', 'BLOCK', 'Hold to hide behind the lid. Tap it just before a hit lands to PARRY and stun the attacker.'],
+    ['btn_rage', 'RAGE', 'Hitting and getting hit fills the beer bottle. When the button glows, tap it and spin into a berserk tornado.'],
+  ] },
+  { tab: 'PICKUPS', title: 'Stuff on the floor', note: 'Enemies drop these when they die. Walk over one to grab it.', rows: [
+    ['items_burger', 'BURGER', 'Heals 30 health. Found in a bin. Still warm.'],
+    ['items_beer', 'BEER', 'Fills 40% of the rage bottle.'],
+    ['items_pipe', 'LEAD PIPE', '12 heavy swings that launch people. Replaces your fists until it snaps.'],
+    ['items_machete', 'MACHETE', '12 slashes that chop enemies to bits. Unlock its drops in the shop.'],
+    ['items_shotgun', 'SHOTGUN', '6 shots that blow enemies apart up close. The boss always drops one, or unlock its drops in the shop.'],
+    ['cap', 'BOTTLE CAPS', 'Money. Earned for kills and cleared corridors, and you keep them when you die.'],
+  ] },
+  { tab: 'ENEMIES', title: 'Who wants a piece', rows: [
+    ['gorilla_idle0', 'GORILLA MERC', 'Flashes red, then slashes with a machete. Block it, parry it, or hit him first.'],
+    ['gorilla_idle1', 'SILVERBACK', 'Bigger, greyer and much tougher. Shows up from corridor 3.', 'grey'],
+    ['monkey_run0', 'DYNAMITE MONKEY', 'Runs at you and lights its fuse. Punch it away and it blows up whoever it lands near.'],
+    ['boss_idle0', 'GENERAL GATOR', 'The boss, every 4th corridor. Chainsaw swings and a charge. Dodge, then punish him.'],
+  ] },
+  { tab: 'A RUN', title: 'How a run works', rows: [
+    ['hud_portrait', 'CORRIDORS', 'Walk right. A wave of enemies closes the area until the last one drops, then follow GO to the exit.'],
+    ['card', 'PERK SIGNS', 'At the end of each corridor, pick 1 of 3 perks. They last for the whole run.'],
+    ['plate_red', 'DUMPSTER SHOP', 'When you die, spend your bottle caps on permanent upgrades and weapon unlocks.'],
+    ['hud_bottle', 'PRO TIPS', 'Knock bodies into walls and into each other for bonus damage. Parries fill rage fast.'],
+  ] },
+];
+const guide = { page: 0, from: '#title', done: null };
+function renderGuide() {
+  const g = GUIDE[guide.page];
+  const tabs = $('#guideTabs'); tabs.textContent = '';
+  GUIDE.forEach((pg, i) => {
+    const b = document.createElement('button'); b.className = 'tab' + (i === guide.page ? ' on' : ''); b.textContent = pg.tab;
+    b.onclick = () => { sfx.click(); guide.page = i; renderGuide(); };
+    tabs.appendChild(b);
+  });
+  const box = $('#guidePage'); box.textContent = ''; box.scrollTop = 0;
+  if (g.note) { const n = document.createElement('p'); n.className = 'gnote'; n.textContent = g.note; box.appendChild(n); }
+  const grid = document.createElement('div'); grid.className = 'grows';
+  for (const [img, name, text, cls] of g.rows) {
+    const r = document.createElement('div'); r.className = 'grow';
+    const im = document.createElement('img'); im.src = urls[img]; im.alt = ''; if (cls) im.className = cls;
+    const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = name; const sp = document.createElement('span'); sp.textContent = text;
+    t.append(b, sp); r.append(im, t); grid.appendChild(r);
+  }
+  box.appendChild(grid);
+  const last = guide.page === GUIDE.length - 1;
+  $('#gNext').textContent = last ? (guide.done ? "LET'S FIGHT" : 'DONE') : 'NEXT';
+}
+function showGuide(from, done = null) {
+  guide.page = 0; guide.from = from; guide.done = done;
+  renderGuide(); show('#guideScr');
+}
+function closeGuide() {
+  save.seenGuide = true; persist();
+  if (guide.done) { const d = guide.done; guide.done = null; d(); }
+  else if (guide.from === '#title') titleScreen();
+  else show(guide.from);
+}
 
 // ---------------------------------------------------------------- HUD
 const hud = { hp: $('#hp i'), rage: $('#rage'), cor: $('#cor'), caps: $('#caps'), wImg: $('#weapon img'), wTxt: $('#weapon span'), boss: $('#bossbar i'), bRage: $('#bRage'), bLid: $('#bLid') };
@@ -1150,10 +1237,9 @@ function frame(now) {
     enemies = enemies.filter(e => !e.gone);
     updateLids(dt); updateItems(dt);
     if (mode === 'play') updateCorridor(dt);
-    if (!cor.locked) {
-      const target = clamp(player.x - VW * 0.36, 0, cor.L - VW + 40);
-      camX = Math.max(camX, camX + (target - camX) * Math.min(1, dt * 5));
-    }
+    // the camera always follows the hero; during a wave it stays inside the arena
+    const lo = cor.locked ? cor.aL : 0, hi = Math.max(lo, cor.locked ? cor.aR - VW : cor.L - VW + 40);
+    camX += (clamp(player.x - VW * 0.45, lo, hi) - camX) * Math.min(1, dt * 8);
     updateHud();
   } else if (mode === 'title' && player) {
     player.anim += dt; loopFrame(player, 'idle'); place(player);
@@ -1163,20 +1249,21 @@ function frame(now) {
 
   if (bubble.el && bubble.t > 0) {
     bubble.t -= dt;
-    const [sx, sy] = toScreen(player.x, player.z + player.h + 18); bubble.el.style.left = sx + 'px'; bubble.el.style.top = sy + 'px';
+    const [sx, sy] = toScreen(player.x, GROUND + player.z + player.h + 18); bubble.el.style.left = sx + 'px'; bubble.el.style.top = sy + 'px';
     if (bubble.t <= 0) bubble.el.style.display = 'none';
   }
 
   shakeT -= dt; const sh = shakeT > 0 ? shakeA : 0; if (shakeT <= 0) shakeA = 0;
   camera.position.x = Math.round(camX + rnd(-sh, sh)); camera.position.y = Math.round(rnd(-sh, sh));
-  bg.position.set(camera.position.x + VW / 2, 90 + 140, 0); bg.material.map.offset.x = (camX * 0.55) / bg.userData.w;
-  floor.position.set(camera.position.x + VW / 2, 62, 0); floor.material.map.offset.x = camX / floor.userData.w;
+  bg.position.set(camera.position.x + VW / 2, GROUND + 84 + 140, 0); bg.material.map.offset.x = (camX * 0.55) / bg.userData.w;
+  floor.position.set(camera.position.x + VW / 2, (GROUND + 124) / 2, 0);
+  shade.position.set(camera.position.x + VW / 2, (GROUND + 30) / 2, 0); floor.material.map.offset.x = camX / floor.userData.w;
   if (decalDirty) { dtex.needsUpdate = true; decalDirty = false; }
   renderer.render(scene, camera);
 }
 
 // test hook (used by the automated playtest)
-window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND };
+window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem };
 
 // ---------------------------------------------------------------- boot
 (async () => {

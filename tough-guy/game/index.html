@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tough Guy</title>
-<meta name="claude:search" content="Tough Guy is a mobile side-scrolling beat 'em up roguelite in rich 16-bit pixel art with music and sound. You play a filthy, overpowered hobo who punches, kicks, throws a trash can lid, swings pipes and machetes and fires a shotgun through jungle temple corridors full of gorilla mercenaries and dynamite monkeys. Over-the-top cartoon gore, ragdoll physics, cardboard-sign perks after every corridor and permanent upgrades between runs. A brawler in the vein of classic arcade belt-scrollers, played with touch controls.">
+<meta name="claude:search" content="Tough Guy is a mobile side-scrolling beat 'em up roguelite in rich 16-bit pixel art with music and sound. You play a filthy, overpowered hobo who punches, kicks, throws a trash can lid, swings pipes and machetes and fires a shotgun through jungle temple corridors full of gorilla mercenaries and dynamite monkeys. Over-the-top cartoon gore, ragdoll physics, cardboard-sign perks after every corridor, a crocodile warlord boss, a how-to-play guide and permanent upgrades between runs. A brawler in the vein of classic arcade belt-scrollers, played with touch controls.">
 <meta name="theme-color" content="#0c0907">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Permanent+Marker&display=swap" rel="stylesheet">
@@ -59,21 +59,20 @@ img{-webkit-user-drag:none}
 #bossbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 26px);width:min(42vw,360px);text-align:center;font-size:13px;color:#ff8b7a;text-shadow:2px 2px #000}
 #bossbar .bar{height:12px;background:#1b0e0a;border:2px solid #000;box-shadow:0 0 0 2px #6b5a45;position:relative;margin-top:4px}
 #bossbar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ffb07a,#d4561c 55%,#7a2a08)}
-#tip{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);padding:6px 10px;font:16px/1.5 'Permanent Marker',cursive;text-align:center;width:min(60vw,500px);color:#1a120c}
 
 /* controls */
 #pad{position:fixed;left:0;top:0;bottom:0;width:46%;touch-action:none}
-#stick{opacity:.55;position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);pointer-events:none;left:calc(90px + env(safe-area-inset-left));top:calc(100% - 100px)}
+#stick{opacity:.55;position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:3px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);pointer-events:none;left:calc(76px + env(safe-area-inset-left));top:calc(100% - 74px)}
 #pad:active~#stick,#stick.on{opacity:1}
-#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--i-lid) center/contain no-repeat;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
-#btns{position:fixed;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:300px;height:220px}
-.b{position:absolute;border:0;padding:0;background:var(--img) center/contain no-repeat;width:76px;height:76px;opacity:.82;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45))}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--i-lid) center/contain no-repeat;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
+#btns{position:fixed;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:230px;height:170px}
+.b{position:absolute;border:0;padding:0;background:var(--img) center/contain no-repeat;width:60px;height:60px;opacity:.78;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45))}
 .b.on{transform:scale(.9);opacity:1;filter:brightness(1.3) drop-shadow(0 1px 0 rgba(0,0,0,.45))}
-#bPunch{--img:var(--i-punch);right:14px;bottom:12px;width:94px;height:94px}
-#bKick{--img:var(--i-kick);right:116px;bottom:8px}
-#bLid{--img:var(--i-lid);right:26px;bottom:116px}
-#bBlock{--img:var(--i-block);right:114px;bottom:96px}
-#bRage{--img:var(--i-rage);right:204px;bottom:46px;filter:grayscale(1) brightness(.5);opacity:.6}
+#bPunch{--img:var(--i-punch);right:10px;bottom:10px;width:76px;height:76px}
+#bKick{--img:var(--i-kick);right:92px;bottom:6px}
+#bLid{--img:var(--i-lid);right:18px;bottom:92px}
+#bBlock{--img:var(--i-block);right:86px;bottom:74px}
+#bRage{--img:var(--i-rage);right:158px;bottom:30px;filter:grayscale(1) brightness(.5);opacity:.6}
 #bRage.ready{filter:none;opacity:1;animation:pulse .5s ease-in-out infinite alternate}
 @keyframes pulse{to{transform:scale(1.12);filter:brightness(1.3)}}
 #bLid.gone{opacity:.3}
@@ -95,15 +94,33 @@ img{-webkit-user-drag:none}
 .caps{display:inline-flex;align-items:center;gap:6px}
 .caps img{width:20px}
 .cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-.card{width:min(25vw,180px);aspect-ratio:320/422;padding:clamp(38px,7vw,56px) 16px 12px;border:0;background:var(--i-card) center/100% 100% no-repeat;display:flex;flex-direction:column;gap:8px;text-align:center;color:#1d140d;font-family:'Permanent Marker',cursive;filter:drop-shadow(3px 5px 0 rgba(0,0,0,.5));transition:transform .15s}
+.card{width:min(30vw,240px);height:min(72vh,300px);padding:clamp(40px,8vh,58px) 18px 14px;border:0;background:var(--i-card) center/100% 100% no-repeat;display:flex;flex-direction:column;gap:8px;text-align:center;color:#1d140d;font-family:'Permanent Marker',cursive;filter:drop-shadow(3px 5px 0 rgba(0,0,0,.5));transition:transform .15s}
 .card:nth-child(1){transform:rotate(-3deg)}.card:nth-child(3){transform:rotate(3deg)}
 .card:active{transform:scale(1.05)}
-.card b{font-weight:400;font-size:clamp(14px,2vw,18px);line-height:1.15;color:#7a0c0c}
-.card span{font-size:13px;line-height:1.25}
+.card b{font-weight:400;font-size:clamp(19px,2.8vw,25px);line-height:1.1;color:#7a0c0c}
+.card span{font-size:clamp(16px,2.2vw,19px);line-height:1.28}
 .shop{display:grid;gap:6px;width:min(88vw,680px);max-height:50vh;overflow:auto;padding-right:4px}
 .shop div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(0,0,0,.45);border:2px solid #000;padding:4px 8px;text-align:left}
 .shop i{font-style:normal;color:#cdbb9f;display:block;margin-top:4px}
 .shop .btn{min-height:44px;min-width:0;font-size:13px}
+.guide{width:min(96vw,820px)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tab{min-height:40px;padding:4px 7px;border:2px solid #000;background:rgba(0,0,0,.55);color:#cdbb9f;font-size:13px}
+.tab.on{background:var(--blood);color:#fff}
+.guide{border-width:16px;border-image-width:16px;max-height:98vh;gap:8px}
+.gtop{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;width:100%}
+.btn.sm{min-height:40px;min-width:0;padding:0 6px;border-width:9px;border-image-width:9px;font-size:13px}
+.gpage{width:100%;max-height:calc(98vh - 96px);overflow:auto;text-align:left;padding-right:4px}
+.guide h2{font-size:clamp(15px,2.6vw,22px)}
+.gpage h3{margin:0 0 6px;color:var(--gold);font-weight:400;font-size:15px;text-shadow:2px 2px #000}
+.gnote{font:16px/1.3 'Permanent Marker',cursive!important;margin:0 0 8px!important}
+.grows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+@media (max-width:620px){.grows{grid-template-columns:minmax(0,1fr)}}
+.grow{display:grid;grid-template-columns:50px minmax(0,1fr);gap:8px;align-items:center;background:rgba(0,0,0,.5);border:2px solid #000;padding:4px 8px}
+.grow img{width:50px;height:50px;object-fit:contain;image-rendering:pixelated}
+.grow img.grey{filter:grayscale(.8) brightness(1.25)}
+.grow b{display:block;color:var(--gold);font-weight:400;font-size:13px;margin-bottom:3px}
+.grow span{font:15px/1.25 'Permanent Marker',cursive;color:#efe3cc}
 #loading .bar{width:min(60vw,360px);height:14px;background:#1b0e0a;border:2px solid #000;box-shadow:0 0 0 2px #6b5a45;position:relative}
 #loading .bar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ffe27a,#e0a21a)}
 #rotate{z-index:10;background:#0c0907}
@@ -130,7 +147,6 @@ img{-webkit-user-drag:none}
   <div id="bossbar" class="hide"><span id="bossName"></span><div class="bar"><i></i></div></div>
   <div id="topR"><span class="caps"><img class="cap" alt=""><span id="caps"></span></span><button id="pauseBtn" aria-label="Pause"></button></div>
   <div id="go" class="hide">GO &#10140;</div>
-  <div id="tip" class="hide card" style="aspect-ratio:auto;width:min(60vw,480px);padding:26px 30px 22px">Left thumb walks. Fist x3 launches.<br>Lid = frisbee. Hold shield, time it to PARRY.<br>Fill the bottle, then GO BERSERK.</div>
 </div>
 
 <div id="controls" class="hide">
@@ -149,7 +165,7 @@ img{-webkit-user-drag:none}
 
 <div id="title" class="screen hide">
   <img id="logo" alt="Tough Guy">
-  <div class="row"><button class="btn" id="playBtn">FIGHT</button><button class="btn alt" id="shopBtn">UPGRADES</button></div>
+  <div class="row"><button class="btn" id="playBtn">FIGHT</button><button class="btn alt" id="guideBtn">HOW TO PLAY</button><button class="btn alt" id="shopBtn">UPGRADES</button></div>
   <p class="small"><span class="caps"><img class="cap" alt=""><span id="titleCaps"></span></span> &nbsp; <span id="titleBest"></span></p>
 </div>
 
@@ -162,8 +178,7 @@ img{-webkit-user-drag:none}
 
 <div id="perkScr" class="screen hide">
   <h2 id="perkTitle">CORRIDOR CLEARED</h2>
-  <p class="small">Pick a sign. He'll pretend he doesn't care.</p>
-  <div class="cards" id="perkCards"></div>
+    <div class="cards" id="perkCards"></div>
 </div>
 
 <div id="overScr" class="screen hide"><div class="panel">
@@ -175,7 +190,12 @@ img{-webkit-user-drag:none}
 <div id="pauseScr" class="screen hide"><div class="panel">
   <h2>NAP TIME</h2>
   <div class="row"><button class="btn alt" id="musicBtn">MUSIC ON</button><button class="btn alt" id="sfxBtn">SFX ON</button></div>
-  <div class="row"><button class="btn" id="resumeBtn">RESUME</button><button class="btn alt" id="quitBtn">QUIT RUN</button></div>
+  <div class="row"><button class="btn" id="resumeBtn">RESUME</button><button class="btn alt" id="pauseGuide">HOW TO PLAY</button><button class="btn alt" id="quitBtn">QUIT RUN</button></div>
+</div></div>
+
+<div id="guideScr" class="screen hide"><div class="panel guide">
+  <div class="gtop"><div class="tabs" id="guideTabs"></div><button class="btn alt sm" id="gClose">CLOSE</button><button class="btn sm" id="gNext">NEXT</button></div>
+  <div class="gpage" id="guidePage"></div>
 </div></div>
 
 <div id="rotate" class="screen hide"><h2>TURN YOUR PHONE</h2><p>Sideways. He's lying down anyway.</p></div>

@@ -33,13 +33,15 @@ SHEETS = {
     'gorilla_idlewalk': (['gorilla_idle0', 'gorilla_idle1', 'gorilla_idle2', 'gorilla_walk0', 'gorilla_walk1', 'gorilla_walk2'], 124, None),
     'gorilla_walkatk':  (['gorilla_walk3', 'gorilla_walk4', 'gorilla_walk5', 'gorilla_atk0', 'gorilla_atk1', 'gorilla_atk2'], 122, [0, 1, 2]),
     'gorilla_dmg':      (['gorilla_hurt0', 'gorilla_hurt1', 'gorilla_fly0', 'gorilla_fly1', 'gorilla_dead', 'gorilla_getup'], 118, [0]),
+    'boss_a':         (['boss_idle0', 'boss_idle1', 'boss_walk0', 'boss_walk1', 'boss_walk2', 'boss_walk3'], 168, None),
+    'boss_b':         (['boss_atk0', 'boss_atk1', 'boss_atk2', 'boss_charge', 'boss_hurt', 'boss_dead'], 164, [1, 2, 3]),
     'monkey_run':     (['monkey_run0', 'monkey_run1', 'monkey_run2', 'monkey_run3', 'monkey_run4', 'monkey_run5'], 50, None),
     'monkey_leap':    (['monkey_crouch', 'monkey_leap0', 'monkey_leap1', 'monkey_tumble', 'monkey_dazed', 'monkey_panic'], 54, [0, 4, 5]),
 }
 # frames whose detached pieces (a lid in flight, flying teeth) are dropped
-MAIN_ONLY = {'hero_throw0', 'hero_throw1', 'hero_hurt0', 'hero_fall'}
+MAIN_ONLY = {'hero_throw0', 'hero_throw1', 'hero_hurt0', 'hero_fall', 'boss_hurt'}
 # frames anchored on their box centre instead of their feet
-NO_FEET = {'hero_fall', 'hero_ko', 'gorilla_fly0', 'gorilla_fly1', 'gorilla_dead', 'monkey_leap0', 'monkey_leap1', 'monkey_tumble'}
+NO_FEET = {'hero_fall', 'hero_ko', 'gorilla_fly0', 'gorilla_fly1', 'gorilla_dead', 'monkey_leap0', 'monkey_leap1', 'monkey_tumble', 'boss_dead'}
 
 
 def alpha_mask(im):
