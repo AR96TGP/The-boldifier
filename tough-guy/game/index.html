@@ -123,6 +123,8 @@ img{-webkit-user-drag:none}
 @media (max-width:620px){.grows{grid-template-columns:minmax(0,1fr)}}
 .grow{display:grid;grid-template-columns:50px minmax(0,1fr);gap:8px;align-items:center;background:rgba(0,0,0,.5);border:2px solid #000;padding:4px 8px}
 .grow img{width:50px;height:50px;object-fit:contain;image-rendering:pixelated}
+.grows.dense{gap:4px}.grows.dense .grow{padding:2px 6px;grid-template-columns:40px minmax(0,1fr)}.grows.dense .grow img{width:40px;height:40px}
+.grows.dense .grow b{font-size:11px;margin-bottom:1px}.grows.dense .grow span{font-size:11px;line-height:1.2;display:block}
 .grow img.grey{filter:grayscale(.8) brightness(1.25)}
 .grow b{display:block;color:var(--gold);font-weight:400;font-size:13px;margin-bottom:3px}
 .grow span{font:15px/1.25 'Permanent Marker',cursive;color:#efe3cc}
@@ -156,6 +158,8 @@ img{-webkit-user-drag:none}
 .wt .badge{position:absolute;top:-8px;right:-6px;width:26px}
 .wt .pr{position:absolute;right:2px;bottom:1px;display:flex;align-items:center;gap:2px;font-size:13px;text-shadow:2px 2px #000,-1px -1px #000}
 .wt .pr img{width:12px}
+.wtiles.skins .pr{font-size:10px;gap:1px}.wtiles.skins .pr img{width:9px}
+.wtiles.skins .ic{object-fit:contain;object-position:bottom}
 .urow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(0,0,0,.5);border:2px solid #000;padding:6px 8px;margin-bottom:6px;text-align:left}
 .urow i{font-style:normal;color:#cdbb9f;display:block;margin-top:4px}
 .soon{display:grid;justify-items:center;gap:8px;padding:12px}.soon img{height:110px;filter:brightness(0) drop-shadow(0 0 6px var(--gold));image-rendering:pixelated}.soon p{font:16px/1.3 'Permanent Marker',cursive!important}
@@ -204,7 +208,7 @@ img{-webkit-user-drag:none}
 
 <div id="title" class="screen hide">
   <img id="logo" alt="Tough Guy">
-  <div class="row"><button class="btn" id="playBtn">FIGHT</button><button class="btn alt" id="guideBtn">HOW TO PLAY</button><button class="btn alt" id="shopBtn">SHOP</button></div>
+  <div class="row"><button class="btn hide" id="contBtn">CONTINUE</button><button class="btn" id="playBtn">FIGHT</button><button class="btn alt" id="guideBtn">HOW TO PLAY</button><button class="btn alt" id="shopBtn">SHOP</button></div>
   <p class="small"><span class="caps"><img class="cap" alt=""><span id="titleCaps"></span></span> &nbsp; <span id="titleBest"></span></p>
 </div>
 
@@ -230,7 +234,9 @@ img{-webkit-user-drag:none}
 <div id="pauseScr" class="screen hide"><div class="panel">
   <h2>NAP TIME</h2>
   <div class="row"><button class="btn alt" id="musicBtn">MUSIC ON</button><button class="btn alt" id="sfxBtn">SFX ON</button></div>
-  <div class="row"><button class="btn" id="resumeBtn">RESUME</button><button class="btn alt" id="pauseGuide">HOW TO PLAY</button><button class="btn alt" id="quitBtn">QUIT RUN</button></div>
+  <div class="row"><button class="btn" id="resumeBtn">RESUME</button><button class="btn alt" id="pauseShop">SHOP</button><button class="btn alt" id="homeBtn">HOME</button></div>
+  <div class="row"><button class="btn alt sm" id="pauseGuide">HOW TO PLAY</button><button class="btn alt sm" id="quitBtn">QUIT RUN</button></div>
+  <p class="small">Your run is saved at the start of every corridor.</p>
 </div></div>
 
 <div id="guideScr" class="screen hide"><div class="panel guide">

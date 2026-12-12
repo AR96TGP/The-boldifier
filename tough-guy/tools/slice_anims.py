@@ -256,3 +256,47 @@ if RAW3:
     json.dump(manifest, open(os.path.join(OUT, 'anims.json'), 'w'), indent=0)
     json.dump(ui, open(os.path.join(OUT, 'ui.json'), 'w'), indent=1)
     print(len(manifest), 'frames after third batch')
+
+# ---------------------------------------------------------------- fourth batch: Neon Subway and jungle enemies
+RAW4 = sys.argv[4] if len(sys.argv) > 4 else None
+if RAW4:
+    def unwhite(im):
+        """Remove a solid white backdrop that touches the border (keeps whites inside sprites)."""
+        a = np.array(im); rgb = a[:, :, :3].astype(int)
+        cand = ((rgb.min(2) > 200) & (a[:, :, 3] > 0)) | (a[:, :, 3] < 60)
+        lab, n = ndimage.label(cand)
+        edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        a[np.isin(lab, list(edge))] = 0
+        return Image.fromarray(a)
+    enemy = {
+        'punk_a': (['punk_idle0', 'punk_idle1', 'punk_walk0', 'punk_walk1', 'punk_walk2', 'punk_walk3'], 114, None),
+        'punk_b': (['punk_atk0', 'punk_atk1', 'punk_atk2', 'punk_hurt', 'punk_fly', 'punk_dead'], 112, [0, 2]),
+        'mime_a': (['mime_idle0', 'mime_idle1', 'mime_walk0', 'mime_walk1', 'mime_walk2', 'mime_walk3'], 116, None),
+        'mime_b': (['mime_block', 'mime_atk0', 'mime_atk1', 'mime_hurt', 'mime_fly', 'mime_dead'], 112, [0, 1, 2]),
+        'toucan_a': (['toucan_idle0', 'toucan_idle1', 'toucan_walk0', 'toucan_walk1', 'toucan_walk2', 'toucan_walk3'], 100, None),
+        'toucan_b': (['toucan_aim', 'toucan_shoot', 'toucan_reload', 'toucan_hurt', 'toucan_fly', 'toucan_dead'], 98, [0, 2]),
+        'roach_a': (['roach_idle0', 'roach_idle1', 'roach_walk0', 'roach_walk1', 'roach_walk2', 'roach_walk3'], 176, None),
+        'roach_b': (['roach_atk0', 'roach_atk1', 'roach_atk2', 'roach_charge', 'roach_hurt', 'roach_dead'], 160, [1, 2]),
+    }
+    lying = {'punk_fly', 'punk_dead', 'mime_fly', 'mime_dead', 'toucan_fly', 'toucan_dead', 'roach_dead'}
+    for sheet, (names, target, ref) in enemy.items():
+        im = Image.open(os.path.join(RAW4, sheet + '.png')).convert('RGBA')
+        if sheet == 'toucan_b':
+            im = unwhite(im)
+        crops = []
+        for name, box in zip(names, grid_cells(im, 2, 3)):
+            c = clean(im.crop(box), name in ('mime_hurt',) and False)
+            crops.append(c.crop(c.getbbox()))
+        refs = [crops[i] for i in (ref if ref is not None else range(len(crops)))]
+        scale = target / float(np.median([body_height(c) for c in refs]))
+        for name, c in zip(names, crops):
+            f = finish(c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.BOX))
+            w, h = f.size; ax = w / 2
+            if name not in lying:
+                xs = np.where(alpha_mask(f)[h - max(2, h // 12):].any(0))[0]
+                if len(xs): ax = (xs.min() + xs.max()) / 2
+            f.save(os.path.join(OUT, name + '.png'))
+            manifest[name] = {'w': w, 'h': h, 'ax': round(float(ax), 1)}
+        print(f'{sheet}: scale {scale:.3f}')
+    json.dump(manifest, open(os.path.join(OUT, 'anims.json'), 'w'), indent=0)
+    print(len(manifest), 'frames after enemies')

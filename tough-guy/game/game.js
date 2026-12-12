@@ -37,6 +37,10 @@ const LOOPS = {
     walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6],
     fly: [['hurt'], 1],
   },
+  punk: { idle: [['idle0', 'idle1'], 2.5], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 9], fly: [['fly'], 1] },
+  mime: { idle: [['idle0', 'idle1'], 1.5], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 9], fly: [['fly'], 1] },
+  toucan: { idle: [['idle0', 'idle1'], 1.2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 8], fly: [['fly'], 1] },
+  roach: { idle: [['idle0', 'idle1'], 2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6], fly: [['hurt'], 1] },
   monkey: {
     run: [['run0', 'run1', 'run2', 'run3', 'run4', 'run5'], 15],
     leap: [['leap0', 'leap1'], 10],
@@ -44,10 +48,10 @@ const LOOPS = {
 };
 // timed moves: frames with durations, the moment the hit lands, and its stats
 const MOVES = {
-  jab: { f: [['jab0', 0.06], ['jab1', 0.14]], hit: 0.06, dmg: 14, range: 54, kx: 90 },
-  cross: { f: [['cross0', 0.06], ['cross1', 0.15]], hit: 0.06, dmg: 16, range: 56, kx: 120 },
-  upper: { f: [['upper0', 0.09], ['upper1', 0.25]], hit: 0.09, dmg: 24, range: 50, kx: 300, ky: 340, teeth: true },
-  kick: { f: [['kick0', 0.09], ['kick1', 0.18], ['kick2', 0.1]], hit: 0.09, dmg: 24, range: 64, kx: 300, ky: 230, kick: true },
+  jab: { f: [['jab0', 0.06], ['jab1', 0.14]], hit: 0.06, dmg: 14, range: 62, kx: 90 },
+  cross: { f: [['cross0', 0.06], ['cross1', 0.15]], hit: 0.06, dmg: 16, range: 64, kx: 120 },
+  upper: { f: [['upper0', 0.09], ['upper1', 0.25]], hit: 0.09, dmg: 24, range: 58, kx: 300, ky: 340, teeth: true },
+  kick: { f: [['kick0', 0.09], ['kick1', 0.18], ['kick2', 0.1]], hit: 0.09, dmg: 24, range: 70, kx: 300, ky: 230, kick: true },
   throw: { f: [['throw0', 0.08], ['throw1', 0.08], ['throw2', 0.14]], hit: 0.08, lid: true },
   pipe_a: { f: [['pipe_atk0', 0.1], ['pipe_atk1', 0.05], ['pipe_atk2', 0.15], ['pipe_atk3', 0.07]], hit: 0.15, dmg: 27, range: 70, kx: 260, ky: 280, weapon: true },
   pipe_b: { f: [['pipe_atk3', 0.05], ['pipe_atk4', 0.15], ['pipe_atk5', 0.12]], hit: 0.05, dmg: 22, range: 76, kx: 340, ky: 140, weapon: true },
@@ -75,20 +79,21 @@ const WEAPONS = {
   chainsaw: { name: 'Chainsaw', kind: 'MELEE', cost: 250, power: 5, speed: 4, ammo: 0, temp: 10, req: 'boss', desc: "General Gator's own. Shreds everything in front of you. Beat him once to unlock it." },
 };
 const ARMED = ['pipe', 'machete', 'shotgun', 'nailbat', 'chainsaw']; // these have their own idle and walk frames
+// each world lasts 3 corridors and ends with its boss. mix: [enemy, weight, first corridor it appears]
 const WORLDS = [
-  { name: 'JUNGLE TEMPLE', bg: 'bg_jungle', floor: 'floor_jungle', music: 'music_level' },
-  { name: 'NEON SUBWAY', bg: 'bg_subway', floor: 'floor_subway', music: 'music_subway' },
+  { name: 'JUNGLE TEMPLE', bg: 'bg_jungle', floor: 'floor_jungle', music: 'music_level', boss: 'boss', mix: [['gorilla', 50], ['monkey', 25], ['toucan', 16, 2], ['silver', 10, 2]] },
+  { name: 'NEON SUBWAY', bg: 'bg_subway', floor: 'floor_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]] },
 ];
-const worldFor = level => WORLDS[Math.floor((level - 1) / 2) % WORLDS.length];
+const worldFor = level => WORLDS[Math.floor((level - 1) / 3) % WORLDS.length];
 function moveFrame(m, t) { for (const [n, d] of m.f) { if (t < d) return n; t -= d; } return m.f[m.f.length - 1][0]; }
 
 // ---------------------------------------------------------------- assets
 let SPR = {};
 const tex = {}, urls = {}, SND = {};
 const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
-  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
+  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
 const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear'];
-const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway'];
+const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway', 'music_shop'];
 
 async function fetchBytes(path, onBytes) {
   const r = await fetch(path);
@@ -109,7 +114,8 @@ async function loadAssets() {
     ...Object.keys(items).filter(k => k.startsWith('items_') && !anims[k]).map(n => ['assets/' + n, n]),
     ['assets/bg_jungle', 'bg_jungle'], ['assets/floor_jungle', 'floor_jungle'], ['assets/logo', 'logo'],
     ['assets2/bg_subway', 'bg_subway'], ['assets2/floor_subway', 'floor_subway'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
-    ...UI_NAMES.map(n => ['assets2/' + n, n]),
+    ...UI_NAMES.filter(n => !n.startsWith('skin_')).map(n => ['assets2/' + n, n]),
+    ...UI_NAMES.filter(n => n.startsWith('skin_') && n !== 'skin_hero').map(n => ['skins/' + n.slice(5) + '_preview', n]),
   ];
   const audio = [...SFX_NAMES, ...MUSIC_NAMES];
   const total = imgs.length + audio.length;
@@ -141,8 +147,8 @@ async function loadAssets() {
 
 // ---------------------------------------------------------------- save data (meta progression)
 const SAVE_KEY = 'toughguy.save.v1';
-let save = { caps: 0, best: 0, runs: 0, music: true, sfx: true, bossKills: 0, equip: 'lid', owned: { lid: true }, up: { hp: 0, dmg: 0, lid: 0, rage: 0 }, unlock: { machete: false, shotgun: false } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock }, owned: { ...save.owned, ...s.owned } }; } catch (e) { /* storage unavailable */ }
+let save = { caps: 0, best: 0, runs: 0, music: true, sfx: true, bossKills: 0, equip: 'lid', owned: { lid: true }, skin: 'hero', skins: { hero: true }, up: { hp: 0, dmg: 0, lid: 0, rage: 0 }, unlock: { machete: false, shotgun: false } };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock }, owned: { ...save.owned, ...s.owned }, skins: { ...save.skins, ...s.skins } }; } catch (e) { /* storage unavailable */ }
 for (const k of ['machete', 'shotgun']) if (save.unlock[k]) save.owned[k] = true; // older saves bought drops
 if (!save.owned[save.equip]) save.equip = 'lid';
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
@@ -334,7 +340,11 @@ function makeSprite(prefix, nat, scale = 1, tint = 0xffffff) {
   return { mesh, mat, sh, prefix, nat, scale, tint: new THREE.Color(tint), x: 0, z: 50, y: 0, vx: 0, vz: 0, vy: 0, face: 1, flash: 0, key: null, anim: 0 };
 }
 // frames a character does not have, mapped to the closest one it does
-const ALIAS = { boss: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' } };
+const ALIAS = {
+  boss: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' }, roach: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' },
+  punk: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' }, mime: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0', atk2: 'atk1' },
+  toucan: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' },
+};
 function setFrame(e, name) {
   name = (ALIAS[e.prefix] && ALIAS[e.prefix][name]) || name;
   const key = e.prefix + '_' + name;
@@ -344,7 +354,7 @@ function setFrame(e, name) {
   e.key = key; e.mat.map = tex[key]; e.w = m.w; e.h = m.h; e.ax = m.ax;
 }
 function loopFrame(e, name, speed = 1) {
-  const [fr, fps] = LOOPS[e.prefix][name];
+  const [fr, fps] = LOOPS[e.loops || e.prefix][name];
   setFrame(e, fr[Math.floor(e.anim * fps * speed) % fr.length]);
 }
 function place(e) {
@@ -358,7 +368,7 @@ function place(e) {
   else if (e.redden) e.mat.color.setRGB(2.2, 0.55, 0.5);
   else e.mat.color.copy(e.tint);
 }
-function removeSprite(e) { scene.remove(e.mesh); scene.remove(e.sh); e.mat.dispose(); }
+function removeSprite(e) { scene.remove(e.mesh); scene.remove(e.sh); if (e.laser) scene.remove(e.laser); e.mat.dispose(); }
 
 // ---------------------------------------------------------------- audio
 const AU = { ctx: null, sfx: null, music: null, track: null, trackName: '' };
@@ -371,9 +381,23 @@ function makeAudio() {
     AU.music = AU.ctx.createGain(); AU.music.gain.value = save.music ? 0.42 : 0; AU.music.connect(comp);
   } catch (e) { AU.ctx = null; }
 }
+// a moment of silence played through an <audio> element switches iPhones to media playback,
+// so the game is heard even with the ring/silent switch on
+function silentWav() {
+  const n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, str) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
 function ensureAudio() {
+  if (!AU.unlocked) {
+    AU.unlocked = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
+    try { const a = new Audio(silentWav()); a.play().catch(() => {}); } catch (e) { /* ignore */ }
+  }
   makeAudio();
-  if (AU.ctx && AU.ctx.state !== 'running') AU.ctx.resume().catch(() => {});
+  if (AU.ctx && AU.ctx.state !== 'running') AU.ctx.resume().then(() => { if (AU.want && !AU.track) { AU.trackName = ''; music(AU.want); } }).catch(() => {});
 }
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, ensureAudio, { passive: true });
 
@@ -396,11 +420,12 @@ function loopPoints(b) {
   return [s / sr, Math.max(s / sr + 1, e / sr - 0.05)];
 }
 function music(name) {
+  AU.want = name;
   if (!AU.ctx || AU.trackName === name) return;
   const t = AU.ctx.currentTime;
   if (AU.track) { const old = AU.track; old.g.gain.setTargetAtTime(0, t, 0.35); setTimeout(() => { try { old.s.stop(); } catch (e) { /* stopped */ } }, 1500); }
   AU.track = null; AU.trackName = name;
-  const b = SND[name]; if (!b) return;
+  const b = SND[name]; if (!b) { AU.trackName = ''; return; }
   const s = AU.ctx.createBufferSource(); s.buffer = b; s.loop = true;
   const [ls, le] = loopPoints(b); s.loopStart = ls; s.loopEnd = le;
   const g = AU.ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, t, 0.5);
@@ -527,8 +552,39 @@ function stats() {
 const diff = () => 1 + 0.16 * (run.level - 1);
 
 function loadout() { const w = WEAPONS[save.equip]; return { type: save.equip, temp: false, uses: w.ammo || Infinity }; }
+const SKINS = [
+  { id: 'hero', name: 'The Original', cost: 0, desc: 'Beanie, beard, bad attitude. Smells like home.' },
+  { id: 'santa', name: 'Fired Mall Santa', cost: 150, desc: 'Fired for drinking the eggnog. All of it.' },
+  { id: 'foil', name: 'Tin Foil Prophet', cost: 150, desc: 'The end is nigh. Mostly for whoever stands in front of him.' },
+  { id: 'luchador', name: 'Washed-Up Luchador', cost: 200, desc: 'Champion of 1987. Still sleeps in the belt.' },
+  { id: 'mascot', name: 'Ex-Mascot', cost: 200, desc: 'Fired from the chicken shack. Kept the suit.' },
+  { id: 'suit', name: 'Business Hobo', cost: 250, desc: 'Lost it all in crypto. Still networking.' },
+  { id: 'astro', name: 'Cardboard Astronaut', cost: 300, desc: 'One small step for man. One giant punch for hobo-kind.' },
+  { id: 'gold', name: 'Golden Hobo', cost: 1000, desc: 'Gold-plated everything. Still sleeps in a dumpster.' },
+];
+const skinLoaded = { hero: true };
+// a skin is one texture atlas; every frame is a texture sharing that single image
+async function loadSkin(id) {
+  if (skinLoaded[id]) return;
+  const meta = await (await fetch(`skins/${id}.json`)).json();
+  const buf = await fetchBytes(`skins/${id}.png`, () => {});
+  const img = new Image(); img.src = URL.createObjectURL(new Blob([buf], { type: 'image/png' })); await img.decode();
+  const base = new THREE.Texture(img);
+  base.magFilter = base.minFilter = THREE.NearestFilter; base.generateMipmaps = false; base.colorSpace = THREE.SRGBColorSpace; base.needsUpdate = true;
+  for (const [n, [x, y, w, h, ax]] of Object.entries(meta.frames)) {
+    const t = base.clone();
+    t.repeat.set(w / meta.w, h / meta.h); t.offset.set(x / meta.w, 1 - (y + h) / meta.h);
+    tex[`${id}_${n}`] = t; SPR[`${id}_${n}`] = { w, h, ax };
+  }
+  skinLoaded[id] = true;
+}
+async function applySkin() {
+  const id = save.skin || 'hero';
+  try { await loadSkin(id); } catch (e) { console.warn('skin', id, e); return; }
+  if (player) { player.prefix = id; player.key = null; }
+}
 function makePlayer() {
-  const p = makeSprite('hero', 1);
+  const p = makeSprite(skinLoaded[save.skin] ? save.skin : 'hero', 1); p.loops = 'hero';
   Object.assign(p, { kind: 'hero', hp: 100, rage: 0, state: 'idle', t: 0, inv: 0, hasLid: true, slot: loadout(), combo: 0, lastPunch: 9, wcombo: 0, buf: null, bufT: 0, blockT: 0, revived: false, shw: 40, auraT: 0 });
   setFrame(p, 'idle0');
   return p;
@@ -548,13 +604,28 @@ function newRun() {
   save.runs++; persist();
   nextCorridor();
 }
+function continueRun() {
+  const r = save.run;
+  clearActors();
+  if (player) removeSprite(player);
+  run = { level: r.level, kills: r.kills || 0, caps: r.caps || 0, perks: r.perks || {} };
+  player = makePlayer();
+  player.hp = Math.min(r.hp || 1e9, stats().maxHp); player.rage = r.rage || 0; player.revived = !!r.revived;
+  if (r.slot) player.slot = r.slot;
+  startCorridor();
+}
+function checkpoint() {
+  const p = player;
+  save.run = { level: run.level, kills: run.kills, caps: run.caps, perks: run.perks, hp: Math.ceil(p.hp), rage: Math.floor(p.rage), revived: p.revived, slot: p.slot.temp ? p.slot : null };
+  persist();
+}
 
-function nextCorridor() {
+function nextCorridor() { run.level++; startCorridor(); }
+function startCorridor() {
   clearActors(); fine.clear(); chunk.clear();
-  run.level++;
   const L = Math.min(1500 + 170 * run.level, 3400);
   const n = Math.min(2 + Math.floor(run.level / 2), 5);
-  cor = { L, waves: [], wi: 0, locked: false, queue: [], spawnT: 0, boss: run.level % 4 === 0, bossEnt: null };
+  cor = { L, waves: [], wi: 0, locked: false, queue: [], spawnT: 0, boss: run.level % 3 === 0, bossEnt: null };
   for (let i = 0; i < n; i++) cor.waves.push({ x: 320 + (i * (L - 760)) / Math.max(1, n - 1) });
   resetDecals(L + 1000);
   for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
@@ -566,14 +637,19 @@ function nextCorridor() {
   banner(`CORRIDOR ${run.level}`, worldFor(run.level).name + (cor.boss ? ' - BOSS' : ''));
   music(worldFor(run.level).music);
   setTimeout(() => say(pick(QUIPS.start)), 900);
+  checkpoint();
 }
 
 // ---------------------------------------------------------------- enemies
 const KINDS = {
   gorilla: { prefix: 'gorilla', hp: 55, dmg: 11, spd: 68, scale: 1, tint: 0xffffff, caps: 1, reach: 56 },
   silver: { prefix: 'gorilla', hp: 130, dmg: 16, spd: 60, scale: 1.16, tint: 0xb9bccb, caps: 3, reach: 62 },
-  boss: { prefix: 'boss', hp: 640, dmg: 24, spd: 60, scale: 1, tint: 0xffffff, caps: 25, reach: 92, name: 'GENERAL GATOR' },
+  boss: { prefix: 'boss', hp: 640, dmg: 24, spd: 60, scale: 1, tint: 0xffffff, caps: 25, reach: 92, name: 'GENERAL GATOR', boss: true, quips: ['See you later, alligator.', 'Nice handbag.', 'You the manager?'] },
+  roach: { prefix: 'roach', hp: 760, dmg: 26, spd: 62, scale: 1, tint: 0xffffff, caps: 30, reach: 100, name: 'KING ROACH', boss: true, quips: ["Where's my slipper.", 'You pay rent down here?', "I've eaten bigger."] },
   monkey: { prefix: 'monkey', hp: 14, dmg: 22, spd: 165, scale: 1, tint: 0xffffff, caps: 1, reach: 0 },
+  punk: { prefix: 'punk', hp: 45, dmg: 10, spd: 88, scale: 1, tint: 0xffffff, caps: 1, reach: 66 },
+  mime: { prefix: 'mime', hp: 40, dmg: 9, spd: 96, scale: 1, tint: 0xffffff, caps: 2, reach: 52 },
+  toucan: { prefix: 'toucan', hp: 32, dmg: 16, spd: 62, scale: 1, tint: 0xffffff, caps: 2, reach: 0 },
 };
 function spawnEnemy(kind) {
   const k = KINDS[kind];
@@ -582,29 +658,35 @@ function spawnEnemy(kind) {
   Object.assign(e, {
     kind, k, hp: k.hp * diff(), maxHp: k.hp * diff(), dmg: k.dmg * (1 + 0.1 * (run.level - 1)), spd: k.spd * (1 + 0.03 * run.level),
     x: side > 0 ? Math.min(camX + VW + 50, cor.aR + 30) : Math.max(camX - 50, cor.aL - 30), z: rnd(LANE_MIN + 4, LANE_MAX - 4), state: kind === 'monkey' ? 'run' : 'walk', t: 0, cd: rnd(0.6, 1.4),
-    zoff: rnd(-6, 6), dead: false, anim: rnd(1), shw: kind === 'monkey' ? 34 : kind === 'boss' ? 120 : 56, hitCount: 0, fuse: -1,
+    zoff: rnd(-6, 6), dead: false, anim: rnd(1), shw: kind === 'monkey' ? 34 : k.boss ? 120 : 56, hitCount: 0, fuse: -1,
   });
   e.face = side > 0 ? -1 : 1;
   setFrame(e, kind === 'monkey' ? 'run0' : 'walk0');
   enemies.push(e);
-  if (kind === 'boss') { cor.bossEnt = e; $('#bossName').textContent = k.name; $('#bossbar').classList.remove('hide'); music('music_boss'); sfx.roar(); setTimeout(() => say(pick(QUIPS.boss)), 600); }
+  if (k.boss) { cor.bossEnt = e; $('#bossName').textContent = k.name; $('#bossbar').classList.remove('hide'); music('music_boss'); sfx.roar(); setTimeout(() => say(pick(k.quips)), 600); }
   return e;
 }
 
 function buildWave(i) {
   const q = [], last = i === cor.waves.length - 1;
   const count = Math.min(3 + run.level + i, 13);
+  const w = worldFor(run.level), mix = w.mix.filter(m => run.level >= (m[2] || 1));
+  const total = mix.reduce((a, m) => a + m[1], 0);
   for (let j = 0; j < count; j++) {
-    const r = Math.random();
-    q.push(r < 0.28 + Math.min(run.level * 0.02, 0.12) ? 'monkey' : run.level >= 3 && r > 0.86 - run.level * 0.01 ? 'silver' : 'gorilla');
+    let r = rnd(total);
+    for (const m of mix) { r -= m[1]; if (r <= 0) { q.push(m[0]); break; } }
   }
-  if (last && cor.boss) q.splice(1, 0, 'boss');
+  if (last && cor.boss) q.splice(1, 0, w.boss);
   return q;
 }
 
 function launch(e, kx, ky) { e.ro = 0; e.state = 'fly'; e.vx = kx; e.vy = ky; e.vz = rnd(-15, 15); e.y = Math.max(e.y, 2); e.redden = false; }
 
 function damageEnemy(e, dmg, o = {}) {
+  if (e.kind === 'mime' && !e.dead && ['walk', 'idle', 'mblock'].includes(e.state) && o.src === 'punch' && !o.ky && sgn(player.x - e.x) === e.face && Math.random() < 0.55) {
+    e.state = 'mblock'; e.t = 0; play('clang', 0.4, 1.6); popup('INVISIBLE WALL!', e.x, 120, 'red');
+    fxBurst(e.x + e.face * 26, e.z, 70, PAL.spark, 6, 90, 2, 0.25); return;
+  }
   const st = stats();
   const wasDead = e.dead;
   const kx = o.kx || 0;
@@ -621,7 +703,7 @@ function damageEnemy(e, dmg, o = {}) {
   if (!wasDead && e.hp <= 0) return killEnemy(e, o);
   popup(dmg > 25 ? pick(BIG) : pick(HITS), e.x, hy + 14, dmg > 25 ? 'big' : '');
   if (wasDead) { if (o.gib) return gib(e); launch(e, kx * 1.2 || player.face * 260, Math.max(o.ky || 0, 200)); return; }
-  if (e.kind === 'boss') {
+  if (e.k.boss) {
     if (dmg >= 22 || e.hitCount % 4 === 0) { e.state = 'hurt'; e.t = 0; e.hurtF = pick(['hurt0', 'hurt1']); }
     return;
   }
@@ -644,7 +726,7 @@ function killEnemy(e, o) {
 
 function gib(e) {
   const pal = e.kind === 'monkey' ? PAL.monkey : PAL.gorilla;
-  gibBurst(e.x, e.z, e.y + e.h * e.scale * 0.5, pal, e.kind === 'boss' ? 70 : 36);
+  gibBurst(e.x, e.z, e.y + e.h * e.scale * 0.5, pal, e.k.boss ? 70 : 36);
   stamp(e.x, e.z, 16 * e.scale); stamp(e.x + rnd(-20, 20), e.z, 9);
   popup(pick(['GIBBED!', 'CHUNKY SALSA!', 'MEAT RAIN!', 'OOPS!']), e.x, e.y + 100, 'big red');
   sfx.splat(); sfx.heavy(); shake(6);
@@ -663,14 +745,14 @@ function explode(x, z, y, src) {
   for (const e of enemies) {
     if (e.gone || e === src) continue;
     const d = Math.hypot(e.x - x, (e.z - z) * 1.6);
-    if (d < 92) damageEnemy(e, 75, { kx: sgn(e.x - x) * rnd(380, 520), ky: rnd(360, 480), gib: d < 42 && e.kind !== 'boss', src: 'boom' });
+    if (d < 92) damageEnemy(e, 75, { kx: sgn(e.x - x) * rnd(380, 520), ky: rnd(360, 480), gib: d < 42 && !e.k.boss, src: 'boom' });
   }
   if (Math.random() < 0.3) setTimeout(() => say(pick(QUIPS.monkey)), 300);
 }
 
 function dropLoot(e) {
   let ch = (e.kind === 'monkey' ? 0.08 : 0.22) * (1 + perk('diver'));
-  if (e.kind === 'boss') { spawnItem('shotgun', e.x - 24, e.z); spawnItem('burger', e.x + 24, e.z); return; }
+  if (e.k.boss) { spawnItem('shotgun', e.x - 24, e.z); spawnItem('burger', e.x + 24, e.z); return; }
   if (Math.random() > ch) return;
   const pool = ['burger', 'burger', 'beer', 'beer', 'pipe', 'ammo'];
   for (const k in save.owned) if (k !== 'lid' && save.owned[k]) pool.push(k);
@@ -711,8 +793,20 @@ function die() {
   setTimeout(gameOver, 2200);
 }
 
+function aimAt() {
+  const p = player;
+  if (Math.abs(input.mx) > 0.2) { p.face = sgn(input.mx); return; }
+  let best = null, bd = 1e9;
+  for (const e of enemies) {
+    if (e.dead || e.gone || e.state === 'fly') continue;
+    const dx = e.x - p.x;
+    if (Math.abs(e.z - p.z) < 36 && Math.abs(dx) < 140 && Math.abs(dx) < bd) { bd = Math.abs(dx); best = e; }
+  }
+  if (best) p.face = sgn(best.x - p.x);
+}
 function startAction(a) {
   const p = player;
+  if (a !== 'rage') aimAt();
   if (a === 'punch') { // always your fists
     p.combo = p.lastPunch < 0.6 ? (p.combo % 3) + 1 : 1; p.lastPunch = 0;
     return begin(['jab', 'cross', 'upper'][p.combo - 1]);
@@ -732,9 +826,9 @@ function startAction(a) {
 }
 function begin(name, proj) { const p = player; p.state = 'atk'; p.move = MOVES[name]; p.moveName = name; p.proj = proj; p.t = 0; p.hitIdx = 0; p.worn = false; sfx.whoosh(); }
 
-function inFront(e, range, dz = 18) {
+function inFront(e, range, dz = 22) {
   const p = player; const dx = (e.x - p.x) * p.face;
-  return dx > -14 && dx < range + 10 * e.scale && Math.abs(e.z - p.z) < dz * Math.max(1, e.scale * 0.85) && e.y < 90;
+  return dx > -20 && dx < range + 10 * e.scale && Math.abs(e.z - p.z) < dz * Math.max(1, e.scale * 0.85) && e.y < 90;
 }
 function melee(range, dmg, o) {
   let hit = 0;
@@ -761,7 +855,7 @@ function doHit() {
     for (const e of enemies) {
       if (e.gone) continue; const dx = (e.x - p.x) * p.face;
       if (dx > 0 && dx < 300 && Math.abs(e.z - p.z) < 24 * e.scale && e.y < 100) {
-        damageEnemy(e, 55 * (1 - dx / 420) * st.dmg * (1 + 0.3 * perk('tetanus')), { kx: p.face * 520, ky: 260, src: 'shot', gib: dx < 110 && e.kind !== 'boss' });
+        damageEnemy(e, 55 * (1 - dx / 420) * st.dmg * (1 + 0.3 * perk('tetanus')), { kx: p.face * 520, ky: 260, src: 'shot', gib: dx < 110 && !e.k.boss });
       }
     }
     p.x -= p.face * 10; wearWeapon();
@@ -800,7 +894,9 @@ function updatePlayer(dt) {
     const m = p.move;
     while (p.hitIdx < m.hits.length && p.t >= m.hits[p.hitIdx]) { p.hitIdx++; doHit(); }
     if (!m.shot && !m.lid && m.hits.length && p.t < m.hits[0] + 0.08) p.x += p.face * 30 * dt;
-    if (p.t >= m.dur) p.state = 'idle';
+    // once the blow has landed, moving or a new attack cuts the follow-through short
+    const recovered = p.hitIdx >= m.hits.length && p.t > (m.hits[m.hits.length - 1] || 0) + 0.05;
+    if (p.t >= m.dur || (recovered && (p.buf || Math.hypot(input.mx, input.mz) > 0.3))) p.state = 'idle';
   }
   if (p.state === 'spin') {
     p.spinHit -= dt;
@@ -809,7 +905,7 @@ function updatePlayer(dt) {
     if (Math.abs(input.mx) > 0.2) p.face = sgn(input.mx);
     if (p.spinHit <= 0) {
       p.spinHit = 0.12;
-      for (const e of enemies) if (!e.gone && Math.abs(e.x - p.x) < 84 * Math.max(1, e.scale * 0.8) && Math.abs(e.z - p.z) < 30) damageEnemy(e, 24 * st.dmg, { kx: sgn(e.x - p.x) * 420, ky: 340, gib: Math.random() < 0.4 && e.kind !== 'boss', src: 'rage', melee: true });
+      for (const e of enemies) if (!e.gone && Math.abs(e.x - p.x) < 84 * Math.max(1, e.scale * 0.8) && Math.abs(e.z - p.z) < 30) damageEnemy(e, 24 * st.dmg, { kx: sgn(e.x - p.x) * 420, ky: 340, gib: Math.random() < 0.4 && !e.k.boss, src: 'rage', melee: true });
     }
     if (p.t > 2) { p.state = 'idle'; p.inv = 0.4; }
   }
@@ -914,7 +1010,68 @@ function updateEnemy(e, dt) {
     place(e); return;
   }
   if (e.kind === 'monkey') return updateMonkey(e, dt);
+  if (e.kind === 'toucan') return updateSniper(e, dt);
   updateGorilla(e, dt);
+}
+
+const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false });
+function updateSniper(e, dt) {
+  const p = player;
+  if (!e.laser) { e.laser = new THREE.Mesh(spriteGeo, laserMat); e.laser.renderOrder = 2990; scene.add(e.laser); }
+  e.laser.visible = false;
+  switch (e.state) {
+    case 'walk': case 'idle': {
+      const side = e.x < p.x ? -1 : 1;
+      e.face = -side;
+      const tx = p.x + side * 230, dx = tx - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
+      if (Math.abs(dx) < 30 && Math.abs(dz) < 10) {
+        if (e.state !== 'idle') e.anim = 0;
+        e.state = 'idle'; loopFrame(e, 'idle');
+        e.cd -= dt;
+        if (e.cd <= 0 && p.state !== 'dead') { e.state = 'aim'; e.t = 0; }
+      } else {
+        e.state = 'walk'; e.x += (dx / d) * e.spd * dt; e.z += (dz / d) * e.spd * 0.8 * dt; loopFrame(e, 'walk'); e.cd -= dt * 0.4;
+      }
+      break;
+    }
+    case 'aim':
+      setFrame(e, 'aim'); e.face = sgn(p.x - e.x);
+      e.z += clamp(p.z - e.z, -28 * dt, 28 * dt);
+      e.laser.visible = e.t > 0.75 || Math.floor(e.t * 10) % 2 === 0;
+      e.laser.scale.set(VW, e.t > 0.9 ? 3 : 1.5, 1);
+      e.laser.position.set(e.x + e.face * (60 + VW / 2), GROUND + e.z + e.h * 0.56, 0);
+      if (e.t > 1.15) { e.state = 'shoot'; e.t = 0; e.hitDone = false; }
+      break;
+    case 'shoot':
+      setFrame(e, 'shoot');
+      if (!e.hitDone) {
+        e.hitDone = true; play('shot', 0.8, 1.3); shake(3);
+        fxBurst(e.x + e.face * 66, e.z, e.h * 0.56, PAL.fire, 14, 120, 2, 0.15);
+        for (let i = 0; i < 8; i++) fine.add(e.x + e.face * 66, e.z, e.h * 0.56, e.face * rnd(800, 1100), 0, rnd(-20, 20), 0.4, 2, pick(PAL.spark));
+        if (Math.abs(p.z - e.z) < 12 && sgn(p.x - e.x) === e.face) hurtPlayer(e.dmg, e.x, 'shot');
+      }
+      if (e.t > 0.35) { e.state = 'reload'; e.t = 0; }
+      break;
+    case 'reload':
+      setFrame(e, 'reload');
+      if (e.t > 0.6) { e.state = 'walk'; e.cd = rnd(1.4, 2.4); }
+      break;
+    case 'hurt':
+      setFrame(e, 'hurt'); e.x += e.vx * dt; e.vx *= 0.85;
+      if (e.t > 0.3) { e.state = 'walk'; e.cd = Math.max(e.cd, 0.6); }
+      break;
+    case 'stunned':
+      setFrame(e, 'hurt');
+      if (e.t > 1.3) { e.state = 'walk'; e.cd = 1; }
+      break;
+    case 'down':
+      setFrame(e, e.t < 0.55 ? 'dead' : 'idle0');
+      if (e.t > 0.9) { e.state = 'walk'; e.cd = 1; }
+      break;
+  }
+  e.x = clamp(e.x, (cor.locked ? cor.aL : camX) - 80, (cor.locked ? cor.aR : camX + VW) + 80);
+  e.z = clamp(e.z, LANE_MIN, LANE_MAX);
+  place(e);
 }
 
 function updateGorilla(e, dt) {
@@ -933,7 +1090,7 @@ function updateGorilla(e, dt) {
         e.state = 'idle'; loopFrame(e, 'idle');
         e.cd -= dt;
         if (e.cd <= 0 && p.state !== 'dead') {
-          if (e.kind === 'boss' && Math.random() < 0.35) { e.state = 'charge'; e.t = 0; e.vx = sgn(toP) * 230; sfx.roar(); }
+          if (e.k.boss && Math.random() < 0.35) { e.state = 'charge'; e.t = 0; e.vx = sgn(toP) * 230; sfx.roar(); }
           else { e.state = 'windup'; e.t = 0; if (Math.random() < 0.25) sfx.roar(); }
         }
       } else {
@@ -947,14 +1104,14 @@ function updateGorilla(e, dt) {
     }
     case 'windup':
       setFrame(e, 'atk0'); e.redden = Math.floor(e.t * 16) % 2 === 0;
-      if (e.t > (e.kind === 'boss' ? 0.38 : 0.45)) { e.state = 'slash'; e.t = 0; e.hitDone = false; sfx.whoosh(); }
+      if (e.t > (e.k.boss ? 0.38 : 0.45)) { e.state = 'slash'; e.t = 0; e.hitDone = false; sfx.whoosh(); }
       break;
     case 'slash':
       setFrame(e, moveFrame(MOVES.g_slash, e.t));
       if (!e.hitDone && e.t > MOVES.g_slash.hit) {
         e.hitDone = true;
         const dx = (p.x - e.x) * e.face;
-        if (dx > -10 && dx < (e.k.reach + 28) * s && Math.abs(p.z - e.z) < 17 * Math.max(s, e.kind === 'boss' ? 1.4 : 1)) {
+        if (dx > -10 && dx < (e.k.reach + 20) * s && Math.abs(p.z - e.z) < 17 * Math.max(s, e.k.boss ? 1.4 : 1)) {
           const r = hurtPlayer(e.dmg, e.x, 'slash');
           if (r === 'parry') { damageEnemy(e, 6, { kx: e.face * -60 }); if (!e.dead) { e.state = 'stunned'; e.t = 0; } break; }
         }
@@ -962,7 +1119,7 @@ function updateGorilla(e, dt) {
       if (e.t > MOVES.g_slash.dur) { e.state = 'walk'; e.cd = rnd(0.9, 2) / Math.min(diff(), 1.8); }
       break;
     case 'charge':
-      if (e.prefix === 'boss') setFrame(e, 'charge'); else loopFrame(e, 'walk', 2.5);
+      if (e.k.boss) setFrame(e, 'charge'); else loopFrame(e, 'walk', 2.5);
       e.redden = true;
       e.x += e.vx * dt;
       if (Math.abs(p.x - e.x) < 40 * s && Math.abs(p.z - e.z) < 20 * s) hurtPlayer(e.dmg * 0.8, e.x, 'charge');
@@ -980,6 +1137,10 @@ function updateGorilla(e, dt) {
     case 'down':
       setFrame(e, e.t < 0.55 ? 'dead' : 'getup');
       if (e.t > 0.9) { e.state = 'walk'; e.cd = 0.6; }
+      break;
+    case 'mblock': // the mime's invisible wall
+      setFrame(e, 'block');
+      if (e.t > 0.5) { e.state = 'walk'; e.cd = Math.min(e.cd, 0.3); }
       break;
   }
   e.x = clamp(e.x, (cor.locked ? cor.aL : camX) - 80, (cor.locked ? cor.aR : camX + VW) + 80);
@@ -1079,7 +1240,7 @@ function updateLids(dt) {
       if (Math.abs(e.x - l.x) < 24 * e.scale && Math.abs(e.z - l.z) < 18 * e.scale && l.y > e.y && l.y < e.y + e.h * e.scale) {
         l.hits.add(e); sfx.clang();
         const killing = e.hp <= 14 * st.dmg * st.lid;
-        damageEnemy(e, 14 * st.dmg * st.lid, { kx: sgn(e.x - p.x) * 150, src: 'lid', gib: killing && Math.random() < 0.35 && e.kind !== 'boss' });
+        damageEnemy(e, 14 * st.dmg * st.lid, { kx: sgn(e.x - p.x) * 150, src: 'lid', gib: killing && Math.random() < 0.35 && !e.k.boss });
         if (killing && !e.gone && Math.random() < 0.3) popup('DECAPITATED!', e.x, 130, 'red');
       }
     }
@@ -1164,7 +1325,7 @@ function corridorDone() {
 function gameOver() {
   mode = 'over';
   play('gameover', 1);
-  save.caps += run.caps; save.best = Math.max(save.best, run.level); persist();
+  save.caps += run.caps; save.best = Math.max(save.best, run.level); delete save.run; persist();
   $('#overTxt').textContent = `Corridor ${run.level}. ${run.kills} kills. +${run.caps} bottle caps (you have ${save.caps}).`;
   show('#overScr');
 }
@@ -1172,19 +1333,38 @@ function gameOver() {
 // ---------------------------------------------------------------- screens
 const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr', '#guideScr'];
 let shopReturn = '#title';
+const gameMusic = () => (cor && cor.bossEnt ? 'music_boss' : worldFor(run.level).music);
+function screenMusic(id) {
+  if (id === '#title') music('music_title');
+  else if (id === '#shopScr') music('music_shop');
+  else if (id === '#overScr') setTimeout(() => { if (mode === 'over') music('music_title'); }, 2300);
+  else if ((id === null || id === '#pauseScr') && run && mode !== 'over') music(gameMusic());
+  if (AU.ctx) AU.music.gain.setTargetAtTime(save.music ? (id === '#pauseScr' ? 0.14 : 0.42) : 0, AU.ctx.currentTime, 0.2);
+}
 function show(id) {
+  screenMusic(id);
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
   const playing = id === null;
   $('#hud').classList.toggle('hide', !playing);
   $('#controls').classList.toggle('hide', !playing);
 }
+function goHome() {
+  clearActors(); fine.clear(); chunk.clear(); resetDecals(1600); camX = 0;
+  $('#bossbar').classList.add('hide');
+  Object.assign(player, { x: VW * 0.17, z: 44, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, face: 1, inv: 0 });
+  player.mesh.visible = true;
+  titleScreen();
+}
 function titleScreen() {
   mode = 'title';
   setWorld(WORLDS[0]);
+  const r = save.run;
+  $('#contBtn').classList.toggle('hide', !r);
+  if (r) $('#contBtn').textContent = `CONTINUE ${r.level}`;
+  $('#playBtn').textContent = r ? 'NEW RUN' : 'FIGHT';
   $('#titleCaps').textContent = save.caps;
   $('#titleBest').textContent = `Best: corridor ${save.best}`;
   show('#title');
-  music('music_title');
 }
 // ---------------------------------------------------------------- the black-market shop
 const KEEPER = {
@@ -1193,7 +1373,8 @@ const KEEPER = {
   poor: ["Come back when you're richer.", 'Caps first, chief.', "This ain't a charity."],
   equip: ['Good choice. Mostly.', 'Looks good on you. Sort of.', 'Go break something with it.'],
   locked: ['That belonged to the General. Bring me his tail first.'],
-  skins: ['New outfits are on the truck. Tell the boss which ones you want.'],
+  skins: ['Fresh threads. Mostly fresh.', 'Pulled these out of a dumpster this morning.', 'Dress for the job you want. The job is punching.'],
+  dress: ['Looking sharp. Smelling the same.', 'A whole new hobo.', 'Fits like a glove. A used glove.'],
 };
 const shopState = { tab: 'weapons', sel: 'lid' };
 const keeperSay = t => { $('#keeperSay').textContent = t; };
@@ -1235,7 +1416,10 @@ function renderShop() {
     else if (save.equip === id) { label = 'EQUIPPED'; can = false; }
     else { label = 'EQUIP'; act = () => { save.equip = id; keeperSay(pick(KEEPER.equip)); return true; }; }
     const btn = el('button', 'btn' + (owned ? ' alt' : ''), label); btn.disabled = !can;
-    btn.onclick = () => { if (act && act()) { persist(); sfx.pick(); } else sfx.click(); renderShop(); };
+    btn.onclick = () => {
+      if (act && act()) { persist(); sfx.pick(); if (run && player && !player.slot.temp) { player.slot = loadout(); updateHud(); } } else sfx.click();
+      renderShop();
+    };
     wd.appendChild(btn);
     det.append(pv, wd); list.appendChild(det);
     // every weapon as a tile
@@ -1260,10 +1444,36 @@ function renderShop() {
       d.append(t, b); list.appendChild(d);
     }
   } else {
-    const d = el('div', 'soon');
-    const im = el('img'); im.src = urls.hero_idle0; im.alt = ''; d.appendChild(im);
-    d.appendChild(el('p', '', 'New outfits for the hobo are on the way. Check back soon.'));
-    list.appendChild(d);
+    const sk = SKINS.find(k => k.id === shopState.skin) || SKINS.find(k => k.id === save.skin) || SKINS[0];
+    const owned = save.skins[sk.id];
+    const det = el('div', 'wdetail');
+    const pv = el('div', 'pv');
+    const crate = el('img', 'crate'); crate.src = urls.crate; crate.alt = '';
+    const hero = el('img', 'hero skinpv'); hero.src = urls['skin_' + sk.id] || urls.hero_idle0; hero.alt = '';
+    pv.append(crate, hero);
+    const wd = el('div', 'wd');
+    wd.append(el('b', '', sk.name), el('i', '', 'OUTFIT'), el('p', '', sk.desc));
+    let label, can = true, act;
+    if (!owned) { label = `BUY ${sk.cost}`; act = () => { if (save.caps < sk.cost) { keeperSay(pick(KEEPER.poor)); return false; } save.caps -= sk.cost; save.skins[sk.id] = true; save.skin = sk.id; keeperSay(pick(KEEPER.dress)); return true; }; }
+    else if (save.skin === sk.id) { label = 'WEARING'; can = false; }
+    else { label = 'WEAR'; act = () => { save.skin = sk.id; keeperSay(pick(KEEPER.dress)); return true; }; }
+    const btn = el('button', 'btn' + (owned ? ' alt' : ''), label); btn.disabled = !can;
+    btn.onclick = async () => {
+      if (act && act()) { persist(); sfx.pick(); btn.disabled = true; btn.textContent = '...'; await applySkin(); } else sfx.click();
+      renderShop();
+    };
+    wd.appendChild(btn);
+    det.append(pv, wd); list.appendChild(det);
+    const tiles = el('div', 'wtiles skins');
+    for (const k of SKINS) {
+      const t = el('button', 'wt' + (k.id === sk.id ? ' on' : '')); t.setAttribute('aria-label', k.name);
+      const ic = el('img', 'ic'); ic.src = urls['skin_' + k.id] || urls.hero_idle0; ic.alt = ''; t.appendChild(ic);
+      if (save.skin === k.id) { const st = el('img', 'badge'); st.src = urls.star; st.alt = ''; t.appendChild(st); }
+      else if (!save.skins[k.id]) { const pr = el('span', 'pr'); const c = el('img'); c.src = urls.cap; c.alt = ''; pr.append(c, document.createTextNode(k.cost)); t.appendChild(pr); }
+      t.onclick = () => { sfx.click(); shopState.skin = k.id; renderShop(); };
+      tiles.appendChild(t);
+    }
+    list.appendChild(tiles);
   }
 }
 function startRun() {
@@ -1277,6 +1487,9 @@ onTap('#pauseGuide', () => showGuide('#pauseScr'));
 onTap('#gClose', closeGuide);
 onTap('#gNext', () => { if (guide.page < GUIDE.length - 1) { guide.page++; renderGuide(); } else closeGuide(); });
 onTap('#againBtn', startRun);
+onTap('#contBtn', () => { if (!save.run) return; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ignore */ } continueRun(); mode = 'play'; show(null); });
+onTap('#pauseShop', () => openShop('#pauseScr'));
+onTap('#homeBtn', () => { mode = 'title'; goHome(); });
 onTap('#shopBtn', () => openShop('#title'));
 onTap('#overShop', () => openShop('#overScr'));
 onTap('#shopBack', () => { if (shopReturn === '#title') titleScreen(); else show(shopReturn); });
@@ -1315,14 +1528,19 @@ const GUIDE = [
   ] },
   { tab: 'ENEMIES', title: 'Who wants a piece', rows: [
     ['gorilla_idle0', 'GORILLA MERC', 'Flashes red, then slashes with a machete. Block it, parry it, or hit him first.'],
-    ['gorilla_idle1', 'SILVERBACK', 'Bigger, greyer and much tougher. Shows up from corridor 3.', 'grey'],
-    ['monkey_run0', 'DYNAMITE MONKEY', 'Runs at you and lights its fuse. Punch it away and it blows up whoever it lands near.'],
-    ['boss_idle0', 'GENERAL GATOR', 'The boss, every 4th corridor. Chainsaw swings and a charge. Dodge, then punish him.'],
+    ['gorilla_idle1', 'SILVERBACK', 'Bigger, greyer and much tougher. Jungle only.', 'grey'],
+    ['monkey_run0', 'DYNAMITE MONKEY', 'Lights its fuse and runs at you. Punch it away and it blows up whoever it lands near.'],
+    ['toucan_idle0', 'TOUCAN SNIPER', 'Keeps his distance and aims a red laser. Step off the line or block before he fires.'],
+    ['punk_idle0', 'SUBWAY PUNK', 'Swings a bike chain. Comes in packs in the Neon Subway.'],
+    ['mime_idle0', 'THE MIME', 'Stops punches with an invisible wall. Kick him, uppercut him or use a weapon.'],
+    ['boss_idle0', 'GENERAL GATOR', 'Jungle boss. Chainsaw swings and a charge. Dodge, then punish him.'],
+    ['roach_idle0', 'KING ROACH', 'Subway boss. Huge reach and a nasty charge. Bring a slipper.'],
   ] },
   { tab: 'A RUN', title: 'How a run works', rows: [
-    ['hud_portrait', 'CORRIDORS', 'Walk right. A wave of enemies closes the area until the last one drops, then follow GO. You switch between the Jungle Temple and the Neon Subway every 2 corridors.'],
+    ['hud_portrait', 'CORRIDORS', 'Walk right and clear each wave, then follow GO. Each world lasts 3 corridors, and the 3rd one ends with its boss.'],
     ['card', 'PERK SIGNS', 'At the end of each corridor, pick 1 of 3 perks. They last for the whole run.'],
-    ['keeper', 'THE RAT SHOP', 'Spend bottle caps on weapons and permanent upgrades. Your equipped weapon is restocked at the start of every corridor.'],
+    ['tag', 'SAVED RUNS', 'Your run is saved at the start of every corridor. Go HOME from the pause menu and CONTINUE later.'],
+    ['keeper', 'THE RAT SHOP', 'Spend bottle caps on weapons, outfits and permanent upgrades. Your equipped weapon is restocked at the start of every corridor.'],
     ['hud_bottle', 'PRO TIPS', 'Knock bodies into walls and into each other for bonus damage. Parries fill rage fast.'],
   ] },
 ];
@@ -1337,7 +1555,7 @@ function renderGuide() {
   });
   const box = $('#guidePage'); box.textContent = ''; box.scrollTop = 0;
   if (g.note) { const n = document.createElement('p'); n.className = 'gnote'; n.textContent = g.note; box.appendChild(n); }
-  const grid = document.createElement('div'); grid.className = 'grows';
+  const grid = document.createElement('div'); grid.className = 'grows' + (g.rows.length > 4 ? ' dense' : '');
   for (const [img, name, text, cls] of g.rows) {
     const r = document.createElement('div'); r.className = 'grow';
     const im = document.createElement('img'); im.src = urls[img]; im.alt = ''; if (cls) im.className = cls;
@@ -1442,6 +1660,7 @@ window.TG = { keys, input, get mode() { return mode; }, get player() { return pl
   fine = new Parts(2, 3500); chunk = new Parts(4, 700);
   buildBackdrop();
   resetDecals(1600);
+  await applySkin();
   player = makePlayer(); Object.assign(player, { x: VW * 0.17, z: 44 }); place(player);
   for (let i = 0; i < 30; i++) stamp(rnd(1200), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512']);
   titleScreen();
