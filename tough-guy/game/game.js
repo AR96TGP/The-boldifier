@@ -10,9 +10,13 @@ const sgn = v => (v < 0 ? -1 : 1);
 // ---------------------------------------------------------------- world constants
 const VH = 400;            // logical screen height in world units (1 unit = 1 art pixel)
 let VW = 640;              // logical screen width (follows the phone's aspect)
-const LANE_MIN = 16, LANE_MAX = 104;
-const GROUND = 60;          // the floor starts this high: the strip below is foreground where the thumb buttons sit  // walkable depth band (screen y of the feet)
+// pure side view: everyone stands on one ground line. z only keeps a few pixels of jitter for gore on the ground edge
+const LANE_MIN = 0, LANE_MAX = 0;
+const GROUND = 104;        // screen y of the ground line; the ground strip below it is where the thumb buttons sit
+const GO = 14;             // the ground art pokes this far above the line (grass tufts, platform lip)
+const BG_H = VH - GROUND + 8; // the background fills everything above the ground
 const G = 950;             // gravity
+const JUMP_V = 560, JUMP_G = 1450; // a hop about 108 px high that lasts ~0.77 s
 
 // ---------------------------------------------------------------- animation data
 // looping animations: [frames, fps]
@@ -81,8 +85,8 @@ const WEAPONS = {
 const ARMED = ['pipe', 'machete', 'shotgun', 'nailbat', 'chainsaw']; // these have their own idle and walk frames
 // each world lasts 3 corridors and ends with its boss. mix: [enemy, weight, first corridor it appears]
 const WORLDS = [
-  { name: 'JUNGLE TEMPLE', bg: 'bg_jungle', floor: 'floor_jungle', music: 'music_level', boss: 'boss', mix: [['gorilla', 50], ['monkey', 25], ['toucan', 16, 2], ['silver', 10, 2]] },
-  { name: 'NEON SUBWAY', bg: 'bg_subway', floor: 'floor_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]] },
+  { name: 'JUNGLE TEMPLE', bg: 'bg2_jungle', floor: 'ground_jungle', music: 'music_level', boss: 'boss', mix: [['gorilla', 50], ['monkey', 25], ['toucan', 16, 2], ['silver', 10, 2]] },
+  { name: 'NEON SUBWAY', bg: 'bg2_subway', floor: 'ground_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]] },
 ];
 const worldFor = level => WORLDS[Math.floor((level - 1) / 3) % WORLDS.length];
 function moveFrame(m, t) { for (const [n, d] of m.f) { if (t < d) return n; t -= d; } return m.f[m.f.length - 1][0]; }
@@ -91,7 +95,7 @@ function moveFrame(m, t) { for (const [n, d] of m.f) { if (t < d) return n; t -=
 let SPR = {};
 const tex = {}, urls = {}, SND = {};
 const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
-  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
+  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', 'keeper0', 'keeper1', 'keeper2', 'keeper3', 'keeper4', 'keeper5', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
 const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear'];
 const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway', 'music_shop'];
 
@@ -112,8 +116,8 @@ async function loadAssets() {
   const imgs = [
     ...Object.keys(anims).map(n => ['assets2/' + n, n]),
     ...Object.keys(items).filter(k => k.startsWith('items_') && !anims[k]).map(n => ['assets/' + n, n]),
-    ['assets/bg_jungle', 'bg_jungle'], ['assets/floor_jungle', 'floor_jungle'], ['assets/logo', 'logo'],
-    ['assets2/bg_subway', 'bg_subway'], ['assets2/floor_subway', 'floor_subway'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
+    ['assets/logo', 'logo'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
+    ...['bg2_jungle', 'ground_jungle', 'bg2_subway', 'ground_subway'].map(n => ['assets2/' + n, n]),
     ...UI_NAMES.filter(n => !n.startsWith('skin_')).map(n => ['assets2/' + n, n]),
     ...UI_NAMES.filter(n => n.startsWith('skin_') && n !== 'skin_hero').map(n => ['skins/' + n.slice(5) + '_preview', n]),
   ];
@@ -148,7 +152,7 @@ async function loadAssets() {
 // ---------------------------------------------------------------- save data (meta progression)
 const SAVE_KEY = 'toughguy.save.v1';
 let save = { caps: 0, best: 0, runs: 0, music: true, sfx: true, bossKills: 0, equip: 'lid', owned: { lid: true }, skin: 'hero', skins: { hero: true }, up: { hp: 0, dmg: 0, lid: 0, rage: 0 }, unlock: { machete: false, shotgun: false } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock }, owned: { ...save.owned, ...s.owned }, skins: { ...save.skins, ...s.skins } }; } catch (e) { /* storage unavailable */ }
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.run && !s.run.banked) { s.caps = (s.caps || 0) + (s.run.caps || 0); s.run.banked = true; } if (s) save = { ...save, ...s, up: { ...save.up, ...s.up }, unlock: { ...save.unlock, ...s.unlock }, owned: { ...save.owned, ...s.owned }, skins: { ...save.skins, ...s.skins } }; } catch (e) { /* storage unavailable */ }
 for (const k of ['machete', 'shotgun']) if (save.unlock[k]) save.owned[k] = true; // older saves bought drops
 if (!save.owned[save.equip]) save.equip = 'lid';
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
@@ -204,25 +208,24 @@ const spriteGeo = new THREE.PlaneGeometry(1, 1);
 
 function setWorld(w) {
   for (const [mesh, key] of [[bg, w.bg], [floor, w.floor]]) {
-    const t = tex[key]; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true;
+    const t = tex[key]; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
     mesh.material.map = t; mesh.userData.w = t.image.width;
   }
   layoutBackdrop();
 }
 function layoutBackdrop() {
-  bg.scale.set(VW, 280, 1); bg.material.map.repeat.set(VW / bg.userData.w, 1);
-  const fh = GROUND + 124, t = floor.material.map;
-  floor.scale.set(VW, fh, 1); t.repeat.set(VW / floor.userData.w, fh / 124); t.offset.y = 1 - fh / 124;
-  shade.scale.set(VW, GROUND + 30, 1);
+  bg.scale.set(VW, BG_H, 1); bg.material.map.repeat.set(VW / bg.userData.w, 1);
+  const t = floor.material.map;
+  floor.scale.set(VW, GROUND + GO, 1); t.repeat.set(VW / floor.userData.w, 1); t.offset.y = 0;
+  shade.scale.set(VW, GROUND * 0.85, 1);
 }
 function buildBackdrop() {
   const mk = (t, ro) => {
     t.wrapS = THREE.MirroredRepeatWrapping;
-    const m = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: t, depthTest: false, depthWrite: false }));
+    const m = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5, depthTest: false, depthWrite: false }));
     m.renderOrder = ro; m.userData.w = t.image.width; scene.add(m); return m;
   };
-  bg = mk(tex.bg_jungle, 0); floor = mk(tex.floor_jungle, 1);
-  tex.floor_jungle.wrapT = THREE.MirroredRepeatWrapping;
+  bg = mk(tex.bg2_jungle, 0); floor = mk(tex.ground_jungle, 1);
   // darker foreground strip under the play lane
   const c = document.createElement('canvas'); c.width = 1; c.height = 64; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(8,5,4,0)'); gr.addColorStop(1, 'rgba(8,5,4,.72)');
@@ -235,17 +238,17 @@ function buildBackdrop() {
 // persistent gore painted on the floor
 function resetDecals(len) {
   if (decal) { scene.remove(decal); dtex.dispose(); }
-  const c = document.createElement('canvas'); c.width = Math.ceil(len); c.height = 124;
+  const c = document.createElement('canvas'); c.width = Math.ceil(len); c.height = 32;
   dctx = c.getContext('2d');
   dtex = new THREE.CanvasTexture(c); dtex.magFilter = dtex.minFilter = THREE.NearestFilter; dtex.generateMipmaps = false; dtex.colorSpace = THREE.SRGBColorSpace;
   decal = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: dtex, transparent: true, depthTest: false, depthWrite: false }));
-  decal.scale.set(c.width, 124, 1); decal.position.set(c.width / 2, 62 + GROUND, 0); decal.renderOrder = 2;
+  decal.scale.set(c.width, 32, 1); decal.position.set(c.width / 2, GROUND - 10, 0); decal.renderOrder = 2;
   scene.add(decal);
 }
 const BLOODS = ['#5e0909', '#7a0c0c', '#951414', '#a91b1b'];
 function stamp(x, z, r, cols = BLOODS, n) {
   if (!dctx) return;
-  const cy = 124 - z; n = n || Math.ceil(r * r * 0.5 + 2);
+  const cy = 8 - z + rnd(-2, 4); n = n || Math.ceil(r * r * 0.5 + 2);
   for (let i = 0; i < n; i++) {
     const a = rnd(Math.PI * 2), d = Math.sqrt(Math.random()) * r, s = 1 + ((Math.random() * 3) | 0);
     dctx.fillStyle = pick(cols);
@@ -273,6 +276,7 @@ const PAL = {
   beer: [0xe3a82b, 0xf6d36b, 0xfff6d0].map(C),
   stink: [0x8fbf3a, 0x6f9a2a, 0xb6d85a].map(C),
   spark: [0xffffff, 0xfff1a8].map(C),
+  dust: [0x8a7d6a, 0xa89a82, 0x6e6455].map(C),
 };
 class Parts {
   constructor(size, max) {
@@ -304,7 +308,7 @@ class Parts {
       this.life[i] -= dt;
       if (t === 3) { this.vy[i] = 26; this.vx[i] *= 0.96; }
       else this.vy[i] -= (t === 2 ? 380 : G) * dt;
-      this.x[i] += this.vx[i] * dt; this.z[i] += this.vz[i] * dt; this.y[i] += this.vy[i] * dt;
+      this.x[i] += this.vx[i] * dt; this.z[i] = clamp(this.z[i] + this.vz[i] * dt, -8, 3); this.y[i] += this.vy[i] * dt;
       if (this.y[i] <= 0 && t < 2) {
         this.y[i] = 0;
         if (t === 0) { stamp(this.x[i], this.z[i], 1.6, BLOODS, 2); this.kill(i); i--; continue; }
@@ -390,16 +394,44 @@ function silentWav() {
   v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
+// iOS: pick the media session before any audio exists, so it is never switched under a running context
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
+// a context that was cut off (app switch, phone call, another app's audio) can refuse to resume:
+// replace it with a fresh one, inside a tap, and pick the music back up
+function rebuildAudio() {
+  const old = AU.ctx;
+  AU.ctx = null; AU.track = null; AU.trackName = ''; AU.broken = false;
+  try { if (old && old.state !== 'closed') old.close().catch(() => {}); } catch (e) { /* ignore */ }
+  makeAudio();
+}
+function restartMusic() { if (AU.want) { AU.trackName = ''; AU.track = null; music(AU.want); } }
 function ensureAudio() {
   if (!AU.unlocked) {
     AU.unlocked = true;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
-    try { const a = new Audio(silentWav()); a.play().catch(() => {}); } catch (e) { /* ignore */ }
+    if (!navigator.audioSession) try { const a = new Audio(silentWav()); a.play().catch(() => {}); } catch (e) { /* ignore */ }
   }
+  if (AU.ctx && (AU.broken || AU.ctx.state === 'interrupted' || AU.ctx.state === 'closed')) { rebuildAudio(); restartMusic(); }
   makeAudio();
-  if (AU.ctx && AU.ctx.state !== 'running') AU.ctx.resume().then(() => { if (AU.want && !AU.track) { AU.trackName = ''; music(AU.want); } }).catch(() => {});
+  const c = AU.ctx;
+  if (c && c.state !== 'running') {
+    c.resume().then(() => { if (!AU.track) restartMusic(); }).catch(() => { AU.broken = true; });
+    clearTimeout(AU.checkT);
+    AU.checkT = setTimeout(() => { if (AU.ctx === c && c.state !== 'running') AU.broken = true; }, 500);
+  }
 }
-for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, ensureAudio, { passive: true });
+for (const ev of ['touchend', 'click', 'keydown', 'pointerup']) addEventListener(ev, ensureAudio, { passive: true });
+// leaving the app: pause the audio and save; coming back: wake it up (or rebuild it on the next tap)
+function wakeAudio() {
+  const c = AU.ctx; if (!c || document.hidden) return;
+  if (c.state !== 'running') c.resume().then(() => { if (!AU.track) restartMusic(); }).catch(() => { AU.broken = true; });
+  setTimeout(() => { if (AU.ctx === c && c.state !== 'running') AU.broken = true; }, 700);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { persist(); if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => {}); }
+  else wakeAudio();
+});
+addEventListener('pageshow', wakeAudio);
+addEventListener('focus', wakeAudio);
 
 const lastPlay = {};
 function play(name, vol = 1, rate = 1) {
@@ -530,9 +562,12 @@ addEventListener('contextmenu', e => e.preventDefault());
 function readMove() {
   let mx = joy.dx, mz = -joy.dy;
   if (keys.ArrowLeft || keys.KeyA) mx = -1; if (keys.ArrowRight || keys.KeyD) mx = 1;
-  if (keys.ArrowUp || keys.KeyW) mz = 1; if (keys.ArrowDown || keys.KeyS) mz = -1;
-  if (Math.hypot(mx, mz) < 0.18) mx = mz = 0;
-  input.mx = mx; input.mz = mz;
+  if (keys.ArrowUp || keys.KeyW) mz = 1;
+  const up = mz > 0.62;
+  if (up && !input.upHeld) input.pressed.jump = true;
+  input.upHeld = up;
+  if (Math.abs(mx) < 0.18) mx = 0;
+  input.mx = mx; input.mz = 0;
 }
 
 // ---------------------------------------------------------------- game state
@@ -584,7 +619,7 @@ async function applySkin() {
   if (player) { player.prefix = id; player.key = null; }
 }
 function makePlayer() {
-  const p = makeSprite(skinLoaded[save.skin] ? save.skin : 'hero', 1); p.loops = 'hero';
+  const p = makeSprite(skinLoaded[save.skin] ? save.skin : 'hero', 1); p.loops = 'hero'; p.ro = 2.5;
   Object.assign(p, { kind: 'hero', hp: 100, rage: 0, state: 'idle', t: 0, inv: 0, hasLid: true, slot: loadout(), combo: 0, lastPunch: 9, wcombo: 0, buf: null, bufT: 0, blockT: 0, revived: false, shw: 40, auraT: 0 });
   setFrame(p, 'idle0');
   return p;
@@ -604,6 +639,11 @@ function newRun() {
   save.runs++; persist();
   nextCorridor();
 }
+let saveT = 0;
+function earn(n) {
+  run.caps += n; save.caps += n;
+  clearTimeout(saveT); saveT = setTimeout(persist, 800);
+}
 function continueRun() {
   const r = save.run;
   clearActors();
@@ -616,7 +656,7 @@ function continueRun() {
 }
 function checkpoint() {
   const p = player;
-  save.run = { level: run.level, kills: run.kills, caps: run.caps, perks: run.perks, hp: Math.ceil(p.hp), rage: Math.floor(p.rage), revived: p.revived, slot: p.slot.temp ? p.slot : null };
+  save.run = { banked: true, level: run.level, kills: run.kills, caps: run.caps, perks: run.perks, hp: Math.ceil(p.hp), rage: Math.floor(p.rage), revived: p.revived, slot: p.slot.temp ? p.slot : null };
   persist();
 }
 
@@ -628,7 +668,7 @@ function startCorridor() {
   cor = { L, waves: [], wi: 0, locked: false, queue: [], spawnT: 0, boss: run.level % 3 === 0, bossEnt: null };
   for (let i = 0; i < n; i++) cor.waves.push({ x: 320 + (i * (L - 760)) / Math.max(1, n - 1) });
   resetDecals(L + 1000);
-  for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
+  for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(-8, 3), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
   camX = 0;
   Object.assign(player, { x: VW * 0.3, z: 48, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, hasLid: true, face: 1, inv: 1 });
   if (!player.slot.temp) player.slot = loadout(); // your own weapon is restocked every corridor
@@ -712,7 +752,7 @@ function damageEnemy(e, dmg, o = {}) {
 }
 
 function killEnemy(e, o) {
-  e.dead = true; run.kills++; run.caps += e.k.caps;
+  e.dead = true; run.kills++; earn(e.k.caps);
   if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music(worldFor(run.level).music);
     if (!save.bossKills++) setTimeout(() => popup('CHAINSAW UNLOCKED IN THE SHOP!', player.x, 190, 'big'), 900); persist(); }
   if (Math.random() < 0.18) setTimeout(() => say(pick(QUIPS.kill)), 250);
@@ -769,6 +809,7 @@ function shake(a) { shakeA = Math.max(shakeA, a); shakeT = 0.25; }
 function hurtPlayer(dmg, fromX, src) {
   const p = player;
   if (p.inv > 0 || p.state === 'spin' || p.state === 'dead' || mode !== 'play') return null;
+  if (p.y > 42 && src !== 'boom') { if (Math.random() < 0.3) popup('MISSED!', p.x, p.y + 130); return null; }
   const front = sgn(fromX - p.x) === p.face;
   if (p.state === 'block' && front && src !== 'boom') {
     if (p.blockT < 0.22) { sfx.clang(); popup('PARRY!', p.x, 150, 'big'); hitstop = 0.12; p.rage = Math.min(100, p.rage + 12); fxBurst(p.x + p.face * 20, p.z, 60, PAL.spark, 14, 160); return 'parry'; }
@@ -887,7 +928,9 @@ function updatePlayer(dt) {
   p.bufT -= dt; if (p.bufT <= 0) p.buf = null;
   p.t += dt; p.anim += dt;
 
-  if (p.state === 'dead') { setFrame(p, p.t < 0.35 ? 'fall' : 'ko'); p.yo = 0; p.mesh.visible = true; place(p); return; }
+  if (p.state === 'dead') { p.y = Math.max(0, p.y - 500 * dt); setFrame(p, p.t < 0.35 ? 'fall' : 'ko'); p.yo = 0; p.mesh.visible = true; place(p); return; }
+  if (input.pressed.jump) p.jumpBuf = 0.18;
+  p.jumpBuf = (p.jumpBuf || 0) - dt;
   if (p.state === 'hurt') { p.x += p.vx * dt; p.vx *= 0.88; if (p.t > MOVES.hurt.dur) p.state = 'idle'; }
 
   if (p.state === 'atk') {
@@ -922,6 +965,17 @@ function updatePlayer(dt) {
       p.state = mv ? 'walk' : 'idle';
     }
   }
+  // jumping: from the ground while free; attacks keep working in the air (flying kicks!)
+  if (p.jumpBuf > 0 && p.y <= 0 && (free || p.state === 'walk' || p.state === 'idle')) {
+    if (p.state === 'block') p.state = 'idle';
+    p.vy = JUMP_V; p.y = 0.5; p.jumpBuf = 0; play('whoosh1', 0.45, 1.35);
+    fxBurst(p.x, 0, 4, PAL.dust, 8, 90, 2, 0.35);
+  }
+  if (p.y > 0) {
+    p.vy -= JUMP_G * dt; p.y += p.vy * dt;
+    if (p.state === 'atk' || p.state === 'hurt') p.x += input.mx * 120 * dt;
+    if (p.y <= 0) { p.y = 0; p.vy = 0; fxBurst(p.x, 0, 4, PAL.dust, 10, 110, 2, 0.35); }
+  }
   p.z = clamp(p.z, LANE_MIN, LANE_MAX);
   // keep him well inside the view at the arena ends, never pinned to the screen edge
   p.x = cor.locked ? clamp(p.x, cor.aL + VW * 0.25, cor.aR - VW * 0.32) : clamp(p.x, VW * 0.2, cor.L - 20);
@@ -941,6 +995,7 @@ function updatePlayer(dt) {
   else if (p.state === 'hurt') setFrame(p, moveFrame(MOVES.hurt, p.t));
   else if (p.state === 'block') setFrame(p, p.blockT < 0.08 ? 'block0' : 'block1');
   else if (p.state === 'spin') loopFrame(p, 'spin');
+  else if (p.y > 2) setFrame(p, w ? w + '_walk1' : p.vy > 0 ? 'upper1' : 'walk1');
   else if (p.state === 'walk') loopFrame(p, w ? w + '_walk' : 'walk');
   else loopFrame(p, w ? w + '_idle' : 'idle');
   p.yo = 0;
@@ -949,6 +1004,17 @@ function updatePlayer(dt) {
 }
 
 // ---------------------------------------------------------------- update: enemies
+function separate(dt) {
+  const live = enemies.filter(e => !e.dead && !e.gone && e.y < 6 && e.state !== 'fly' && e.state !== 'charge');
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], dx = b.x - a.x;
+    const min = 36 * ((a.k.boss ? 2 : a.scale) + (b.k.boss ? 2 : b.scale)) / 2;
+    if (Math.abs(dx) < min) {
+      const push = (min - Math.abs(dx)) * Math.min(1, dt * 25) / 2, d = dx === 0 ? (i % 2 ? 1 : -1) : sgn(dx);
+      a.x -= d * push; b.x += d * push;
+    }
+  }
+}
 function physics(e, dt) {
   e.vy -= G * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, LANE_MIN, LANE_MAX);
   const L = camX + 14, R = camX + VW - 14;
@@ -987,7 +1053,7 @@ function updateEnemy(e, dt) {
     if (Math.random() < 0.5) fine.add(e.x - e.face * 10, e.z, e.y + 40, rnd(-40, 40), 0, rnd(40, 120), 0.3, 2, pick(PAL.spark));
     if (Math.floor(before * 2) !== Math.floor(e.fuse * 2)) sfx.fuse();
     if (e.fuse <= 0) {
-      if (!e.dead) { e.dead = true; run.kills++; run.caps += 1; }
+      if (!e.dead) { e.dead = true; run.kills++; earn(1); }
       explode(e.x, e.z, e.y, e); gib(e); return;
     }
   }
@@ -1301,7 +1367,7 @@ function updateCorridor(dt) {
 function corridorDone() {
   mode = 'perk';
   play('clear', 0.9);
-  run.caps += 10 * run.level;
+  earn(10 * run.level);
   const st = stats(); player.hp = Math.min(st.maxHp, player.hp + st.maxHp * 0.2);
   const choices = PERKS.filter(pk => perk(pk.id) < pk.max).sort(() => Math.random() - 0.5).slice(0, 3);
   $('#perkTitle').textContent = `CORRIDOR ${run.level} CLEARED`;
@@ -1325,7 +1391,7 @@ function corridorDone() {
 function gameOver() {
   mode = 'over';
   play('gameover', 1);
-  save.caps += run.caps; save.best = Math.max(save.best, run.level); delete save.run; persist();
+  save.best = Math.max(save.best, run.level); delete save.run; persist();
   $('#overTxt').textContent = `Corridor ${run.level}. ${run.kills} kills. +${run.caps} bottle caps (you have ${save.caps}).`;
   show('#overScr');
 }
@@ -1351,7 +1417,7 @@ function show(id) {
 function goHome() {
   clearActors(); fine.clear(); chunk.clear(); resetDecals(1600); camX = 0;
   $('#bossbar').classList.add('hide');
-  Object.assign(player, { x: VW * 0.17, z: 44, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, face: 1, inv: 0 });
+  Object.assign(player, { x: VW * 0.17, z: 0, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, face: 1, inv: 0 });
   player.mesh.visible = true;
   titleScreen();
 }
@@ -1377,6 +1443,15 @@ const KEEPER = {
   dress: ['Looking sharp. Smelling the same.', 'A whole new hobo.', 'Fits like a glove. A used glove.'],
 };
 const shopState = { tab: 'weapons', sel: 'lid' };
+const KEEPER_LOOP = [[0, 1.4], [1, 0.14], [0, 1.1], [2, 0.18], [3, 0.4], [4, 0.9], [0, 0.9], [5, 0.28], [0, 0.12], [5, 0.28], [0, 0.12], [5, 0.3], [0, 1.2], [1, 0.14], [0, 0.6]];
+const keeperAnim = { i: 0, t: 0, last: -1 };
+function animKeeper(dt) {
+  if ($('#shopScr').classList.contains('hide')) return;
+  keeperAnim.t += dt;
+  while (keeperAnim.t > KEEPER_LOOP[keeperAnim.i][1]) { keeperAnim.t -= KEEPER_LOOP[keeperAnim.i][1]; keeperAnim.i = (keeperAnim.i + 1) % KEEPER_LOOP.length; }
+  const f = KEEPER_LOOP[keeperAnim.i][0];
+  if (f !== keeperAnim.last) { keeperAnim.last = f; $('#keeper').src = urls['keeper' + f]; }
+}
 const keeperSay = t => { $('#keeperSay').textContent = t; };
 const lockedW = id => WEAPONS[id].req === 'boss' && !save.bossKills;
 function openShop(from) {
@@ -1511,7 +1586,8 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------- how to play
 const GUIDE = [
   { tab: 'CONTROLS', title: 'Thumbs of fury', rows: [
-    ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen. Push up or down to walk deeper or closer.'],
+    ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen to walk left and right.'],
+    ['hero_upper1', 'JUMP', 'Push the stick up, or tap JUMP. Hop over swings, charges and sniper shots. Kick in the air for a flying kick.'],
     ['btn_punch', 'PUNCH', 'Always your fists: jab, cross, uppercut. The third hit launches them into orbit.'],
     ['btn_kick', 'KICK', 'Slower but harder. Sends people flying into walls and into their friends.'],
     ['btn_blank', 'WEAPON', 'Uses whatever you hold, shown on the button: throws the lid, a brick or a Molotov, swings a bat, revs the chainsaw, fires the shotgun. Pick your weapon in the shop.'],
@@ -1582,7 +1658,7 @@ const hud = { hp: $('#hp i'), rage: $('#rage'), cor: $('#cor'), caps: $('#caps')
 let hudCache = '';
 function updateHud() {
   const p = player, st = stats();
-  const key = [Math.ceil(p.hp), Math.floor(p.rage), run.level, run.kills, run.caps, p.slot.type, p.slot.uses, p.hasLid, cor.bossEnt && Math.ceil(cor.bossEnt.hp)].join();
+  const key = [Math.ceil(p.hp), Math.floor(p.rage), run.level, run.kills, save.caps, p.slot.type, p.slot.uses, p.hasLid, cor.bossEnt && Math.ceil(cor.bossEnt.hp)].join();
   if (key === hudCache) return; hudCache = key;
   hud.hp.style.transform = `scaleX(${clamp(p.hp / st.maxHp, 0, 1)})`;
   hud.rage.style.setProperty('--r', `${16 + p.rage * 0.84}%`);
@@ -1592,7 +1668,7 @@ function updateHud() {
   hud.bW.classList.toggle('gone', (s.type === 'lid' && !p.hasLid) || s.uses <= 0);
   hud.bW.classList.toggle('temp', s.temp);
   hud.cor.textContent = `CORRIDOR ${run.level}  KILLS ${run.kills}`;
-  hud.caps.textContent = run.caps;
+  hud.caps.textContent = save.caps;
   hud.wImg.src = urls['icon_' + s.type]; hud.wTxt.textContent = (WEAPONS[s.type].name + (n ? ' x' + n : '')).toUpperCase();
   if (cor.bossEnt) hud.boss.style.transform = `scaleX(${clamp(cor.bossEnt.hp / cor.bossEnt.maxHp, 0, 1)})`;
 }
@@ -1604,7 +1680,7 @@ function skinUi() {
   $('#portrait').src = urls.hud_portrait; $('#hp img').src = urls.hud_bar;
   for (const im of document.querySelectorAll('#rage img')) im.src = urls.hud_bottle;
   for (const im of document.querySelectorAll('img.cap')) im.src = urls.cap;
-  $('#logo').src = urls.logo; $('#keeper').src = urls.keeper;
+  $('#logo').src = urls.logo; $('#keeper').src = urls.keeper0;
   syncAudioButtons();
 }
 
@@ -1619,6 +1695,7 @@ function frame(now) {
     if (hitstop > 0) { hitstop -= dt; dt *= 0.05; }
     updatePlayer(dt);
     for (const e of enemies) if (!e.gone) updateEnemy(e, dt);
+    separate(dt);
     const corpses = enemies.filter(e => e.state === 'corpse' && !e.gone);
     if (corpses.length > 9) { removeSprite(corpses[0]); corpses[0].gone = true; }
     enemies = enemies.filter(e => !e.gone);
@@ -1632,6 +1709,9 @@ function frame(now) {
     player.anim += dt; loopFrame(player, 'idle'); place(player);
   }
   if (mode !== 'paused') { fine.update(dt); chunk.update(dt); }
+  animKeeper(dt);
+  // watchdog: the music should always be playing once audio runs
+  if (AU.ctx && AU.ctx.state === 'running' && AU.want && !AU.track && SND[AU.want]) restartMusic();
   input.pressed = {};
 
   if (bubble.el && bubble.t > 0) {
@@ -1642,9 +1722,9 @@ function frame(now) {
 
   shakeT -= dt; const sh = shakeT > 0 ? shakeA : 0; if (shakeT <= 0) shakeA = 0;
   camera.position.x = Math.round(camX + rnd(-sh, sh)); camera.position.y = Math.round(rnd(-sh, sh));
-  bg.position.set(camera.position.x + VW / 2, GROUND + 84 + 140, 0); bg.material.map.offset.x = (camX * 0.55) / bg.userData.w;
-  floor.position.set(camera.position.x + VW / 2, (GROUND + 124) / 2, 0);
-  shade.position.set(camera.position.x + VW / 2, (GROUND + 30) / 2, 0); floor.material.map.offset.x = camX / floor.userData.w;
+  bg.position.set(camera.position.x + VW / 2, GROUND - 8 + BG_H / 2, 0); bg.material.map.offset.x = (camX * 0.55) / bg.userData.w;
+  floor.position.set(camera.position.x + VW / 2, (GROUND + GO) / 2, 0);
+  shade.position.set(camera.position.x + VW / 2, GROUND * 0.425, 0); floor.material.map.offset.x = camX / floor.userData.w;
   if (decalDirty) { dtex.needsUpdate = true; decalDirty = false; }
   renderer.render(scene, camera);
 }
@@ -1661,8 +1741,8 @@ window.TG = { keys, input, get mode() { return mode; }, get player() { return pl
   buildBackdrop();
   resetDecals(1600);
   await applySkin();
-  player = makePlayer(); Object.assign(player, { x: VW * 0.17, z: 44 }); place(player);
-  for (let i = 0; i < 30; i++) stamp(rnd(1200), rnd(LANE_MIN, LANE_MAX), rnd(2, 7), ['#3c1210', '#4a1512']);
+  player = makePlayer(); Object.assign(player, { x: VW * 0.17, z: 0 }); place(player);
+  for (let i = 0; i < 30; i++) stamp(rnd(1200), rnd(-8, 3), rnd(2, 7), ['#3c1210', '#4a1512']);
   titleScreen();
   requestAnimationFrame(t => { last = t; frame(t); });
 })();
