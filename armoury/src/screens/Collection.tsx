@@ -41,7 +41,7 @@ export const Collection = () => {
           <div className="empty">
             <div className="badge"><Swords size={60} strokeWidth={1.6} aria-hidden="true" /></div>
             <h2 className="title-sm">Коллекция пока пуста</h2>
-            <p>Добавьте первый предмет: сфотографируйте его и напишите название. Остальное ИИ найдёт сам.</p>
+            <p>Добавьте первый предмет: сфотографируйте его и напишите название. Остальное подскажет ИИ.</p>
             <a href="#/add" className="btn" style={{ width: 'auto', textDecoration: 'none' }}>
               <Plus size={20} aria-hidden="true" />Добавить предмет
             </a>

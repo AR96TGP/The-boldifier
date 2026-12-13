@@ -2,29 +2,49 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, LayoutGrid, Mic, Plus, ScanLine, Send, Settings, Sparkles, X } from 'lucide-react';
 import type { ChatMsg, Source } from './types';
 import { fileToJpeg } from './image';
+import { getDictation } from './claude';
 
-/* ---------- tiny hash router ---------- */
+/* ---------- tiny in-memory router ----------
+   A Claude page cannot use #/paths in its address, so screens are kept in a
+   small stack here. Links written as href="#/..." are caught in main.tsx. */
+
+let stack: string[] = ['/'];
+const listeners = new Set<() => void>();
+const notify = () => {
+  listeners.forEach((f) => f());
+  window.scrollTo(0, 0);
+};
+const top = () => stack[stack.length - 1];
 
 export const useRoute = () => {
-  const [hash, setHash] = useState(() => window.location.hash.slice(1) || '/');
+  const [route, setRoute] = useState(top);
   useEffect(() => {
-    const on = () => {
-      setHash(window.location.hash.slice(1) || '/');
-      window.scrollTo(0, 0);
+    const on = () => setRoute(top());
+    listeners.add(on);
+    return () => {
+      listeners.delete(on);
     };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
   }, []);
-  return hash;
+  return route;
 };
 
-export const go = (path: string) => {
-  window.location.hash = path;
+/** Open a screen. `reset` starts a fresh history (used by the tab bar). */
+export const go = (path: string, reset = false) => {
+  if (reset) stack = [path];
+  else if (top() !== path) stack.push(path);
+  notify();
+};
+
+/** Swap the current screen for another, without adding a step to "back". */
+export const replace = (path: string) => {
+  stack[stack.length - 1] = path;
+  notify();
 };
 
 export const back = (fallback = '/') => {
-  if (window.history.length > 1) window.history.back();
-  else go(fallback);
+  if (stack.length > 1) stack.pop();
+  else stack = [fallback];
+  notify();
 };
 
 /* ---------- tab bar ---------- */
@@ -123,33 +143,45 @@ export const PhotoPicker = ({
   );
 };
 
-/* ---------- voice dictation (where the phone's browser supports it) ---------- */
+/* ---------- voice dictation (Claude's dictation, where this view offers it) ---------- */
 
-const SR: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-export const canDictate = Boolean(SR);
+/** Claude's dictation, or null where it is not offered (then the mic is hidden). */
+export const useDictation = () => {
+  const [d, setD] = useState<any>(null);
+  useEffect(() => {
+    let live = true;
+    getDictation().then((x) => live && setD(x));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return d;
+};
 
 export const MicButton = ({ onText, className = 'round ghost' }: { onText: (t: string) => void; className?: string }) => {
+  const d = useDictation();
   const [on, setOn] = useState(false);
-  const recRef = useRef<any>(null);
-  if (!SR) return null;
+  const [off, setOff] = useState(false);
+  if (!d || off) return null;
   const toggle = () => {
     if (on) {
-      recRef.current?.stop();
+      d.stop().catch(() => {});
       return;
     }
-    const rec = new SR();
-    rec.lang = 'ru-RU';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (e: any) => {
-      const t = Array.from(e.results).map((r: any) => r[0].transcript).join(' ');
-      if (t) onText(t);
-    };
-    rec.onend = () => setOn(false);
-    rec.onerror = () => setOn(false);
-    recRef.current = rec;
-    setOn(true);
-    rec.start();
+    let text = '';
+    const unFinal = d.onFinal((e: { text: string }) => { text += e.text; });
+    const unState = d.onState((e: { state: string }) => {
+      setOn(e.state !== 'idle');
+      if (e.state === 'idle') {
+        unFinal();
+        unState();
+        if (text.trim()) onText(text.trim());
+      }
+    });
+    // Must be called straight from the click, before anything is awaited.
+    d.start({ language: 'ru' }).catch((e: any) => {
+      if (e?.code === 'not_granted' || e?.code === 'unavailable') setOff(true);
+    });
   };
   return (
     <button type="button" className={`${className} ${on ? 'listening' : ''}`} onClick={toggle}
@@ -184,6 +216,7 @@ export const ChatBox = ({
   error: string;
 }) => {
   const [q, setQ] = useState('');
+  const canDictate = Boolean(useDictation());
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (messages.length || busy) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

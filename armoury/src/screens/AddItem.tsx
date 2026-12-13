@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, Globe, PenLine, Swords } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, PenLine, Sparkles, Swords } from 'lucide-react';
 import type { IdentifyResult, Item, ItemFields } from '../types';
 import { identifyItem, errorText } from '../ai';
 import { saveItem } from '../db';
 import { blankItem, takeDraft } from '../draft';
-import { back, go, MicButton, PhotoPicker, SourceLinks } from '../ui';
+import { back, MicButton, PhotoPicker, replace, SourceLinks } from '../ui';
 import { ItemForm } from './ItemForm';
 
 type Step = 'start' | 'searching' | 'suggest' | 'manual';
@@ -65,8 +65,12 @@ export const AddItem = () => {
   };
 
   const saveAndOpen = async (it: Item) => {
-    await saveItem(it);
-    go(`/item/${it.id}`);
+    try {
+      await saveItem(it);
+      replace(`/item/${it.id}`);
+    } catch {
+      setError('Не удалось сохранить предмет на этом устройстве. Попробуйте ещё раз.');
+    }
   };
 
   const addSuggested = () => {
@@ -84,11 +88,11 @@ export const AddItem = () => {
   if (step === 'searching') {
     return (
       <div className="screen">
-        {header('Ищу информацию', () => setStep('start'))}
+        {header('Изучаю предмет', () => setStep('start'))}
         <div className="center-block">
           <div className="spinner" aria-hidden="true" />
-          <div>Ищу «{name || 'предмет по фото'}» в интернете<span className="dots" /></div>
-          <div className="small muted">Обычно это занимает 10–30 секунд</div>
+          <div>ИИ изучает «{name || 'предмет по фото'}»<span className="dots" /></div>
+          <div className="small muted">Обычно это занимает 10–40 секунд</div>
         </div>
       </div>
     );
@@ -98,7 +102,7 @@ export const AddItem = () => {
     const set = (k: keyof ItemFields) => (e: { target: { value: string } }) => setFields({ ...fields, [k]: e.target.value });
     return (
       <div className="screen">
-        {header('Вот что я нашёл', () => setStep('start'))}
+        {header('Вот что я думаю', () => setStep('start'))}
         <div className="match-card">
           {photos[0] ? <img className="thumb" src={photos[0]} alt="" /> : <div className="thumb"><Swords size={26} aria-hidden="true" /></div>}
           <div className="grow">
@@ -133,6 +137,7 @@ export const AddItem = () => {
             ))}
           </div>
         )}
+        {error && <div className="notice bad">{error}</div>}
         <button type="button" className="btn" onClick={addSuggested}><Check size={20} aria-hidden="true" />Добавить в коллекцию</button>
         <button type="button" className="btn ghost" onClick={() => toManual('', fields)}><PenLine size={20} aria-hidden="true" />Добавить и дописать подробности</button>
         <button type="button" className="btn link" onClick={() => toManual('Заполните то, что знаете.')}>Ничего не подошло, ввести вручную</button>
@@ -145,6 +150,7 @@ export const AddItem = () => {
       <div className="screen">
         {header(initial.fromLot ? 'В коллекцию' : 'Ввести вручную', () => (initial.fromLot ? back('/scan') : setStep('start')))}
         {manualNote && <div className="notice warn"><AlertTriangle size={20} color="var(--brass)" aria-hidden="true" />{manualNote}</div>}
+        {error && <div className="notice bad">{error}</div>}
         <ItemForm initial={manualBase} saveLabel="Сохранить в коллекцию" onSave={saveAndOpen} />
       </div>
     );
@@ -161,10 +167,10 @@ export const AddItem = () => {
             placeholder="Например: шашка казачья 1881 года" onKeyDown={(e) => e.key === 'Enter' && search()} />
           <MicButton onText={(t) => setName(t)} className="icon-btn brass" />
         </div>
-        <span className="small muted">Можно коротко. ИИ найдёт подробности в интернете.</span>
+        <span className="small muted">Можно коротко. ИИ подскажет подробности.</span>
       </div>
       {error && <div className="notice bad">{error}</div>}
-      <button type="button" className="btn" onClick={search}><Globe size={20} aria-hidden="true" />Найти информацию в интернете</button>
+      <button type="button" className="btn" onClick={search}><Sparkles size={20} aria-hidden="true" />Узнать о предмете у ИИ</button>
       <button type="button" className="btn ghost" onClick={() => toManual()}><PenLine size={20} aria-hidden="true" />Заполнить вручную</button>
     </div>
   );
