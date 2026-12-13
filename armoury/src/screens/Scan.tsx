@@ -79,8 +79,8 @@ export const Scan = () => {
     body = (
       <div className="center-block">
         <div className="spinner" aria-hidden="true" />
-        <div>Определяю предмет и сравниваю с похожими продажами<span className="dots" /></div>
-        <div className="small muted">Обычно 20–60 секунд</div>
+        <div>Определяю предмет и ищу похожие продажи<span className="dots" /></div>
+        <div className="small muted">Обычно 20–40 секунд</div>
       </div>
     );
   } else if (lot) {
@@ -121,7 +121,7 @@ export const Scan = () => {
   } else {
     body = (
       <>
-        <p className="desc" style={{ margin: 0 }}>Сфотографируйте лот (лучше несколько фото: целиком, клеймо, рукоять) и укажите цену. ИИ определит предмет и сравнит цену с тем, за сколько обычно продаются похожие.</p>
+        <p className="desc" style={{ margin: 0 }}>Сфотографируйте лот (лучше несколько фото: целиком, клеймо, рукоять) и укажите цену. ИИ определит предмет и сравнит цену с похожими продажами.</p>
         <PhotoPicker photos={photos} onChange={setPhotos} max={6} emptyLabel="Сфотографировать лот" />
         <label className="field"><span>Цена лота, ₪</span>
           <input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Например: 4500" />

@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { aiAvailable } from './claude';
+import { KeyRound } from 'lucide-react';
+import { getApiKey } from './db';
 import { useRoute } from './ui';
 import { Collection } from './screens/Collection';
 import { AddItem } from './screens/AddItem';
@@ -8,23 +7,13 @@ import { ItemView } from './screens/ItemView';
 import { Scan } from './screens/Scan';
 import { Settings } from './screens/Settings';
 
-/** Shown only when this copy of the app cannot reach Claude's AI. */
-const AiNotice = () => {
-  const [ok, setOk] = useState(true);
-  useEffect(() => {
-    let live = true;
-    aiAvailable().then((v) => live && setOk(v));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return ok ? null : (
-    <div className="notice warn" style={{ margin: '12px 16px 0' }}>
-      <Sparkles size={20} color="var(--brass)" aria-hidden="true" />
-      <span>ИИ работает, когда приложение открыто по ссылке в Claude и вы вошли в свой аккаунт. Коллекцией можно пользоваться и без него.</span>
-    </div>
+const KeyNotice = () =>
+  getApiKey() ? null : (
+    <a href="#/settings" className="notice warn" style={{ margin: '12px 16px 0', textDecoration: 'none', color: 'inherit' }}>
+      <KeyRound size={20} color="var(--brass)" aria-hidden="true" />
+      <span>Чтобы ИИ заработал, добавьте ключ в настройках. Это бесплатно и занимает пару минут.</span>
+    </a>
   );
-};
 
 export const App = () => {
   const route = useRoute();
@@ -39,7 +28,7 @@ export const App = () => {
 
   return (
     <div className="app">
-      <AiNotice />
+      {parts[0] !== 'settings' && <KeyNotice />}
       {screen}
     </div>
   );

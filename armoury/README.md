@@ -7,21 +7,21 @@ A phone app for keeping a collection of antique blades, in Russian.
 - **Auction:** photograph a lot, type its price, and the AI identifies it, compares the price with similar sales and lists what to check in person.
 - **Data stays on the phone** (IndexedDB). Settings has a backup to a JSON file and a restore.
 
-## Where it lives
+## AI key
 
-It is published as a Claude page (artifact): open the link, sign in to Claude, and it works. Share it from the page's Share menu.
+The app calls Google Gemini directly from the phone, with Google Search grounding. Nothing secret is in this repo: the key is typed into **Настройки** once and kept on that phone only.
 
-- **AI** runs on the viewer's own Claude account through the page's `sample` capability, with photos. No key is needed. Claude answers from its own knowledge (no web search), so prices are a guide.
-- **Collection** is kept in the viewer's browser (IndexedDB), per device.
-- **Voice input** and **saving a backup file** use Claude's `dictation` and `downloads` capabilities, which Claude offers only to people in the owner's organization. Restoring from a backup file works for everyone.
+Get a free key at https://aistudio.google.com/apikey (Create API key). The free tier is enough for one collector.
 
-## Build and publish
+## Run and build
 
 ```
 cd armoury
 npm install
-npm run build    # dist/index.html: one self-contained page (JS and CSS inlined)
+npm run dev      # http://localhost:3001
+npm run build    # static site in armoury/dist
 ```
 
-Publish `dist/index.html` as the artifact's `index.html`, with capabilities `{"sample": {"images": true}, "dictation": {}, "downloads": true}`.
-Opened outside Claude (`npm run dev`), the app works without AI, voice or backup download.
+## Put it online
+
+It's a static site. On Vercel: New Project → this repo → Root Directory `armoury` → Framework Vite → Deploy. Open the link on the phone and use "Add to Home Screen".

@@ -1,4 +1,4 @@
-// The collection lives only on this device, in the browser's IndexedDB.
+// The collection lives only on this phone, in the browser's IndexedDB.
 import { createStore, get, set, del, values, clear } from 'idb-keyval';
 import type { Item } from './types';
 
@@ -29,3 +29,13 @@ export const importBackup = async (file: File, replace: boolean): Promise<number
   for (const it of items) if (it && it.id) await set(it.id, it, store);
   return items.length;
 };
+
+// Settings are small, so they live in localStorage.
+const KEY = 'armoury.geminiKey';
+const MODEL = 'armoury.model';
+export const DEFAULT_MODEL = 'gemini-flash-latest';
+export const getApiKey = () => localStorage.getItem(KEY) || '';
+export const setApiKey = (k: string) => localStorage.setItem(KEY, k.trim());
+export const getModel = () => localStorage.getItem(MODEL) || DEFAULT_MODEL;
+export const setModel = (m: string) =>
+  m.trim() ? localStorage.setItem(MODEL, m.trim()) : localStorage.removeItem(MODEL);

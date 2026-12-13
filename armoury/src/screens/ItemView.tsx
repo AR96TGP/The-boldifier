@@ -42,7 +42,8 @@ export const ItemView = ({ id, edit }: { id: string; edit: boolean }) => {
         </div>
         <ItemForm initial={item} saveLabel="Сохранить" onSave={async (it) => {
           await saveItem(it);
-          back(`/item/${id}`);
+          setItem(it);
+          go(`/item/${id}`);
         }} />
       </div>
     );
@@ -69,7 +70,7 @@ export const ItemView = ({ id, edit }: { id: string; edit: boolean }) => {
 
   const remove = async () => {
     await deleteItem(item.id);
-    go('/', true);
+    go('/');
   };
 
   const val = (k: keyof Item) => {
