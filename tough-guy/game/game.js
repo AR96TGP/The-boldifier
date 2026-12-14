@@ -12,7 +12,7 @@ const VH = 400;            // logical screen height in world units (1 unit = 1 a
 let VW = 640;              // logical screen width (follows the phone's aspect)
 // pure side view: everyone stands on one ground line. z only keeps a few pixels of jitter for gore on the ground edge
 const LANE_MIN = 0, LANE_MAX = 0;
-const GROUND = 104;        // screen y of the ground line; the ground strip below it is where the thumb buttons sit
+const GROUND = 128;        // screen y of the ground line; the ground strip below it is where the thumb buttons sit
 const GO = 14;             // the ground art pokes this far above the line (grass tufts, platform lip)
 const BG_H = VH - GROUND + 8; // the background fills everything above the ground
 const G = 950;             // gravity
@@ -85,17 +85,23 @@ const WEAPONS = {
 const ARMED = ['pipe', 'machete', 'shotgun', 'nailbat', 'chainsaw']; // these have their own idle and walk frames
 // each world lasts 3 corridors and ends with its boss. mix: [enemy, weight, first corridor it appears]
 const WORLDS = [
-  { name: 'JUNGLE TEMPLE', bg: 'bg2_jungle', floor: 'ground_jungle', music: 'music_level', boss: 'boss', mix: [['gorilla', 50], ['monkey', 25], ['toucan', 16, 2], ['silver', 10, 2]] },
-  { name: 'NEON SUBWAY', bg: 'bg2_subway', floor: 'ground_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]] },
+  { id: 'jungle', name: 'JUNGLE TEMPLE', short: 'JUNGLE', floor: 'ground_jungle', music: 'music_level', boss: 'boss', mix: [['gorilla', 50], ['monkey', 25], ['toucan', 16, 1], ['silver', 10, 2]],
+    strips: [['jungle_sky', 0.03, -8], ['jungle_far', 0.15, -6], ['jungle_mid', 0.38, -4]] },
+  { id: 'subway', name: 'NEON SUBWAY', short: 'SUBWAY', floor: 'ground_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]],
+    strips: [['subway_sky', 0.05, -8], ['subway_far', 0.2, -6], ['subway_mid', 0.42, -4]] },
 ];
-const worldFor = level => WORLDS[Math.floor((level - 1) / 3) % WORLDS.length];
+// THE JOURNEY: follow the cart thief through the worlds in order. Each world has STOPS stops, then its boss.
+const JOURNEY = ['subway', 'jungle']; // round 2 adds the lab and the castle
+const STOPS = 4;
+const WORLD = Object.fromEntries(WORLDS.map(w => [w.id, w]));
+const curWorld = () => WORLD[JOURNEY[Math.min(run.wi, JOURNEY.length - 1)]];
 function moveFrame(m, t) { for (const [n, d] of m.f) { if (t < d) return n; t -= d; } return m.f[m.f.length - 1][0]; }
 
 // ---------------------------------------------------------------- assets
 let SPR = {};
 const tex = {}, urls = {}, SND = {};
 const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
-  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'keeper', 'keeper0', 'keeper1', 'keeper2', 'keeper3', 'keeper4', 'keeper5', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
+  'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'rb_punch', 'rb_kick', 'rb_block', 'rb_jump', 'rb_rage', 'rb_blank', 'door_fight', 'door_elite', 'door_shop', 'door_stash', 'door_event', 'keeper', 'keeper0', 'keeper1', 'keeper2', 'keeper3', 'keeper4', 'keeper5', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
 const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear'];
 const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway', 'music_shop'];
 
@@ -110,14 +116,16 @@ async function fetchBytes(path, onBytes) {
 }
 
 async function loadAssets() {
-  const [anims, items] = await Promise.all(['assets2/anims.json', 'assets/sprites.json'].map(u => fetch(u).then(r => r.json())));
+  const [anims, items, world] = await Promise.all(['assets2/anims.json', 'assets/sprites.json', 'assets2/world.json'].map(u => fetch(u).then(r => r.json())));
+  Object.assign(WMETA, world);
   for (const k in items) if (k.startsWith('items_')) SPR[k] = items[k];
   Object.assign(SPR, anims);
   const imgs = [
     ...Object.keys(anims).map(n => ['assets2/' + n, n]),
     ...Object.keys(items).filter(k => k.startsWith('items_') && !anims[k]).map(n => ['assets/' + n, n]),
     ['assets/logo', 'logo'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
-    ...['bg2_jungle', 'ground_jungle', 'bg2_subway', 'ground_subway'].map(n => ['assets2/' + n, n]),
+    ...['ground_jungle', 'ground_subway', ...Object.keys(world)].map(n => ['assets2/' + n, n]),
+    ...[1, 2, 3, 4, 5].map(i => ['assets2/story_' + i, 'story_' + i, 'jpg']),
     ...UI_NAMES.filter(n => !n.startsWith('skin_')).map(n => ['assets2/' + n, n]),
     ...UI_NAMES.filter(n => n.startsWith('skin_') && n !== 'skin_hero').map(n => ['skins/' + n.slice(5) + '_preview', n]),
   ];
@@ -132,7 +140,7 @@ async function loadAssets() {
     const url = URL.createObjectURL(new Blob([buf], { type: ext === 'jpg' ? 'image/jpeg' : 'image/png' }));
     const img = new Image(); img.src = url; await img.decode();
     urls[n] = url;
-    if (!UI_NAMES.includes(n) && n !== 'logo' && n !== 'shop_bg') {
+    if (!UI_NAMES.includes(n) && n !== 'logo' && n !== 'shop_bg' && !n.startsWith('story_')) {
       const t = new THREE.Texture(img);
       t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
       t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
@@ -194,27 +202,37 @@ scene.background = new THREE.Color(0x0c0907);
 const camera = new THREE.OrthographicCamera(0, VW, VH, 0, -10, 10);
 camera.position.z = 5;
 
-let bg, floor, shade, decal, dctx, dtex, decalDirty = false;
+let floor, shade, decal, dctx, dtex, decalDirty = false, curW = null;
+let strips = [], scenery = [];
+const WMETA = {}; // world art: name -> [w, h, kind]
 function resize() {
   const a = innerWidth / innerHeight;
   VW = Math.round(clamp(VH * a, 500, 900));
   camera.right = VW; camera.updateProjectionMatrix();
   renderer.setSize(VW, VH, false);
-  if (bg) layoutBackdrop();
+  document.documentElement.style.setProperty('--deck', Math.round(innerHeight * (GROUND - 6) / VH) + 'px');
+  if (floor) layoutBackdrop();
 }
 addEventListener('resize', resize);
 
 const spriteGeo = new THREE.PlaneGeometry(1, 1);
 
 function setWorld(w) {
-  for (const [mesh, key] of [[bg, w.bg], [floor, w.floor]]) {
-    const t = tex[key]; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
-    mesh.material.map = t; mesh.userData.w = t.image.width;
-  }
+  curW = w;
+  const t = tex[w.floor]; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+  floor.material.map = t; floor.userData.w = t.image.width;
+  for (const s of strips) scene.remove(s.mesh);
+  strips = w.strips.map(([key, speed, dy], i) => {
+    const tx = tex[key]; tx.wrapS = THREE.MirroredRepeatWrapping; tx.wrapT = THREE.ClampToEdgeWrapping; tx.needsUpdate = true;
+    const mesh = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.5, depthTest: false, depthWrite: false }));
+    mesh.renderOrder = i * 0.2; scene.add(mesh);
+    return { mesh, speed, dy, w: tx.image.width, h: tx.image.height };
+  });
   layoutBackdrop();
+  ambient.reset(w);
 }
 function layoutBackdrop() {
-  bg.scale.set(VW, BG_H, 1); bg.material.map.repeat.set(VW / bg.userData.w, 1);
+  for (const s of strips) { s.mesh.scale.set(VW, s.h, 1); s.mesh.material.map.repeat.set(VW / s.w, 1); }
   const t = floor.material.map;
   floor.scale.set(VW, GROUND + GO, 1); t.repeat.set(VW / floor.userData.w, 1); t.offset.y = 0;
   shade.scale.set(VW, GROUND * 0.85, 1);
@@ -225,7 +243,7 @@ function buildBackdrop() {
     const m = new THREE.Mesh(spriteGeo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5, depthTest: false, depthWrite: false }));
     m.renderOrder = ro; m.userData.w = t.image.width; scene.add(m); return m;
   };
-  bg = mk(tex.bg2_jungle, 0); floor = mk(tex.ground_jungle, 1);
+  floor = mk(tex.ground_jungle, 1);
   // darker foreground strip under the play lane
   const c = document.createElement('canvas'); c.width = 1; c.height = 64; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(8,5,4,0)'); gr.addColorStop(1, 'rgba(8,5,4,.72)');
@@ -234,6 +252,152 @@ function buildBackdrop() {
   shade.renderOrder = 2.5; scene.add(shade);
   layoutBackdrop();
 }
+
+function propList(w, kinds) { return Object.keys(WMETA).filter(n => n.startsWith(w.id + '_p') && kinds.includes(WMETA[n][2])); }
+function addProp(name, x, speed, fg) {
+  const [w, h, kind] = WMETA[name];
+  const sc = fg ? 1.05 : 1;
+  const mat = new THREE.MeshBasicMaterial({ map: tex[name], transparent: true, alphaTest: 0.5, depthTest: false, depthWrite: false });
+  if (fg) mat.color.setRGB(0.42, 0.4, 0.46); // out-of-focus silhouettes in front of the fight
+  const mesh = new THREE.Mesh(spriteGeo, mat);
+  const flip = Math.random() < 0.5 ? -1 : 1;
+  mesh.scale.set(w * sc * flip, h * sc, 1);
+  let y;
+  if (kind === 'hang') y = VH - (h * sc) / 2 + rnd(0, 18);
+  else if (fg) y = GROUND - 26 + (h * sc) / 2;
+  else y = GROUND + 6 + (h * sc) / 2;
+  mesh.position.y = y;
+  mesh.renderOrder = fg ? 2900 : 0.7;
+  scene.add(mesh);
+  const s = { mesh, x, speed, kind, ph: rnd(7), sway: kind === 'hang' ? rnd(2, 5) : 0 };
+  scenery.push(s);
+  if (kind === 'torch') ambient.torch(s, w, h);
+  return s;
+}
+function buildScenery(w, L) {
+  for (const s of scenery) { scene.remove(s.mesh); s.mesh.material.dispose(); }
+  scenery = []; ambient.clearTorches();
+  const near = propList(w, ['ground', 'torch']), hang = propList(w, ['hang']), low = propList(w, ['low']);
+  let lastProp = '';
+  const fresh = list => { const opts = list.length > 1 ? list.filter(n => n !== lastProp) : list; lastProp = pick(opts); return lastProp; };
+  // near layer: big props behind the fight, slower than the ground
+  for (let x = rnd(-80, 60), sp = 0.72; x < L * sp + VW + 200; x += rnd(150, 300)) {
+    if (Math.random() < 0.18 && hang.length) addProp(fresh(hang), x, sp);
+    else if (near.length) addProp(fresh(near), x, sp);
+  }
+  // foreground: sparse, fast, dark shapes passing in front of you
+  for (let x = rnd(200, 500), sp = 1.32; x < L * sp + VW + 300; x += rnd(420, 820)) {
+    const pool = Math.random() < 0.5 ? hang : low;
+    if (pool.length) addProp(fresh(pool), x, sp, true);
+  }
+}
+
+// ---------------------------------------------------------------- ambient life: torches, fireflies, bats, rats, steam, drips, trains
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,.75)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+function fxSprite(name, w, h, ro, additive) {
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: additive ? 0 : 0.5, depthTest: false, depthWrite: false });
+  if (name) mat.map = tex[name];
+  if (additive) { mat.blending = THREE.AdditiveBlending; mat.alphaTest = 0; }
+  const m = new THREE.Mesh(spriteGeo, mat); m.scale.set(w, h, 1); m.renderOrder = ro; scene.add(m); return m;
+}
+const ambient = {
+  w: null, torches: [], critters: [], flies: null, flyData: [], batT: 4, ratT: 5, trainT: 9, train: null, flickT: 3, steamT: 0, dripT: 0,
+  reset(w) {
+    this.w = w;
+    for (const c of this.critters) scene.remove(c.mesh);
+    this.critters = [];
+    if (this.train) { scene.remove(this.train.mesh); this.train = null; }
+    if (this.flies) { scene.remove(this.flies); this.flies = null; }
+    if (w.id === 'jungle' && fine) {
+      const n = 34, g = new THREE.BufferGeometry();
+      this.flyPos = new Float32Array(n * 3); this.flyCol = new Float32Array(n * 3);
+      g.setAttribute('position', new THREE.BufferAttribute(this.flyPos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.flyCol, 3));
+      this.flies = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, vertexColors: true, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+      this.flies.frustumCulled = false; this.flies.renderOrder = 0.65; scene.add(this.flies);
+      this.flyData = Array.from({ length: n }, () => ({ x: rnd(VW + 200), y: rnd(GROUND + 10, GROUND + 190), ph: rnd(7), sp: rnd(0.4, 1.1) }));
+    }
+  },
+  clearTorches() { for (const t of this.torches) { scene.remove(t.flame); scene.remove(t.glow); } this.torches = []; },
+  torch(s, w, h) {
+    const flame = fxSprite('fx_flame0', 22, 30, 0.75), glow = fxSprite(null, 90, 90, 0.74, true);
+    glow.material.map = glowTex;
+    this.torches.push({ s, flame, glow, top: s.mesh.position.y + h / 2 - 6, ph: rnd(1) });
+  },
+  critter(frames, fps, w, h, x, y, vx, ro, speed = 0) {
+    const mesh = fxSprite(frames[0], w, h, ro);
+    this.critters.push({ mesh, frames, fps, x, y, vx, t: rnd(1), speed, w });
+  },
+  update(dt, now) {
+    const w = this.w; if (!w) return;
+    const cx = camera.position.x;
+    for (const t of this.torches) {
+      const x = t.s.mesh.position.x, f = Math.floor((now / 90 + t.ph * 4)) % 4;
+      t.flame.material.map = tex['fx_flame' + f]; t.flame.position.set(x, t.top + 12, 0);
+      t.glow.position.set(x, t.top + 10, 0); t.glow.material.opacity = 0.75 + Math.sin(now / 70 + t.ph * 9) * 0.15;
+    }
+    if (this.flies) {
+      this.flyData.forEach((f, i) => {
+        f.x += Math.sin(now / 1300 + f.ph) * 8 * dt * f.sp; f.y += Math.cos(now / 1100 + f.ph * 2) * 10 * dt;
+        const sx = (((f.x - camX * 0.6) % (VW + 200)) + VW + 200) % (VW + 200) - 100;
+        this.flyPos[i * 3] = cx + sx; this.flyPos[i * 3 + 1] = f.y; this.flyPos[i * 3 + 2] = 0;
+        const b = Math.max(0, Math.sin(now / 400 * f.sp + f.ph)) ** 2;
+        this.flyCol[i * 3] = 0.85 * b; this.flyCol[i * 3 + 1] = 1 * b; this.flyCol[i * 3 + 2] = 0.35 * b;
+      });
+      this.flies.geometry.attributes.position.needsUpdate = true; this.flies.geometry.attributes.color.needsUpdate = true;
+    }
+    // critters move in screen space so they cross the view whatever the camera does
+    for (const c of this.critters) {
+      c.t += dt; c.x += c.vx * dt;
+      c.mesh.material.map = tex[c.frames[Math.floor(c.t * c.fps) % c.frames.length]];
+      c.mesh.position.set(cx + c.x, c.y + (c.bob ? Math.sin(c.t * 9) * 4 : 0), 0);
+      c.mesh.scale.x = Math.abs(c.mesh.scale.x) * sgn(c.vx);
+    }
+    this.critters = this.critters.filter(c => { const keep = c.x > -260 && c.x < VW + 260; if (!keep) scene.remove(c.mesh); return keep; });
+    if (w.id === 'jungle') {
+      if ((this.batT -= dt) <= 0) {
+        this.batT = rnd(5, 11);
+        const dir = Math.random() < 0.5 ? 1 : -1, y = rnd(GROUND + 170, VH - 30), n = 1 + Math.floor(rnd(3));
+        for (let i = 0; i < n; i++) { this.critter(['fx_bat0', 'fx_bat1', 'fx_bat2', 'fx_bat3'], 12, 30, 20, dir > 0 ? -60 - i * 40 : VW + 60 + i * 40, y + rnd(-20, 20), dir * rnd(140, 200), 0.1); this.critters[this.critters.length - 1].bob = true; }
+      }
+    } else if (w.id === 'subway') {
+      if ((this.ratT -= dt) <= 0 && mode !== 'title') {
+        this.ratT = rnd(6, 14);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.critter(['fx_rat0', 'fx_rat1', 'fx_rat2', 'fx_rat3'], 16, 34, 18, dir > 0 ? -40 : VW + 40, GROUND + 9, dir * rnd(240, 320), 990);
+      }
+      // a train thunders past on the far tracks now and then
+      if (!this.train && (this.trainT -= dt) <= 0) {
+        this.trainT = rnd(14, 26);
+        const [tw, th] = WMETA.fx_train, dir = Math.random() < 0.5 ? 1 : -1;
+        const mesh = fxSprite('fx_train', tw, th, 0.3);
+        this.train = { mesh, x: dir > 0 ? -tw / 2 - 40 : VW + tw / 2 + 40, vx: dir * 1150, tw, th };
+        play('whoosh2', 0.5, 0.45); play('boom', 0.25, 0.5);
+      }
+      if (this.train) {
+        const t = this.train; t.x += t.vx * dt;
+        t.mesh.position.set(cx + t.x, GROUND + 14 + t.th / 2 + Math.sin(now / 30) * 0.6, 0);
+        t.mesh.scale.x = t.tw * sgn(t.vx);
+        if (mode === 'play') shake(1.2);
+        if (t.x < -t.tw && t.vx < 0 || t.x > VW + t.tw && t.vx > 0) { scene.remove(t.mesh); this.train = null; }
+      }
+      // neon buzz: the whole back wall dips for a blink
+      if ((this.flickT -= dt) <= 0) this.flickT = rnd(2, 6);
+      const dim = this.flickT < 0.12 || (this.flickT > 0.2 && this.flickT < 0.26) ? 0.55 : 1;
+      if (strips[0]) strips[0].mesh.material.color.setScalar(dim);
+      if ((this.steamT -= dt) <= 0 && amb) {
+        this.steamT = rnd(0.05, 0.12);
+        const vx = ((Math.floor(now / 4000) * 37) % 5) * (VW / 5) + 60;
+        for (const sx of [vx, (vx + VW * 0.55) % VW]) amb.add(cx + sx + rnd(-6, 6), 0, rnd(150, 170), rnd(-10, 10), 0, 0, rnd(1.8, 2.8), 3, pick(PAL.steam));
+      }
+      if ((this.dripT -= dt) <= 0 && amb) { this.dripT = rnd(0.15, 0.4); amb.add(cx + rnd(VW), 0, VH - GROUND - rnd(10, 40), 0, 0, 0, 0.9, 2, pick(PAL.drip)); }
+    }
+  },
+};
+let amb;
 
 // persistent gore painted on the floor
 function resetDecals(len) {
@@ -277,9 +441,11 @@ const PAL = {
   stink: [0x8fbf3a, 0x6f9a2a, 0xb6d85a].map(C),
   spark: [0xffffff, 0xfff1a8].map(C),
   dust: [0x8a7d6a, 0xa89a82, 0x6e6455].map(C),
+  steam: [0x8d8f99, 0xa7a9b3, 0x777985].map(C),
+  drip: [0x6fa0c8, 0x9cc4e4].map(C),
 };
 class Parts {
-  constructor(size, max) {
+  constructor(size, max, ro = 3000) {
     this.max = max; this.n = 0;
     const f = () => new Float32Array(max);
     Object.assign(this, { x: f(), z: f(), y: f(), vx: f(), vz: f(), vy: f(), life: f(), type: new Uint8Array(max) });
@@ -289,7 +455,7 @@ class Parts {
     this.ca = new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pa); g.setAttribute('color', this.ca); this.g = g;
     this.pts = new THREE.Points(g, new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true }));
-    this.pts.frustumCulled = false; this.pts.renderOrder = 3000; scene.add(this.pts);
+    this.pts.frustumCulled = false; this.pts.renderOrder = ro; scene.add(this.pts);
   }
   add(x, z, y, vx, vz, vy, life, type, c) {
     if (this.n >= this.max) return;
@@ -536,7 +702,8 @@ pad.addEventListener('pointerdown', e => {
   if (joy.id !== null) return;
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.dx = joy.dy = 0;
   try { pad.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  stick.style.left = joy.ox + 'px'; stick.style.top = joy.oy + 'px'; knob.style.transform = ''; stick.classList.add('on');
+  const deck = innerHeight * (GROUND - 6) / VH;
+  stick.style.left = joy.ox + 'px'; stick.style.top = Math.max(joy.oy, innerHeight - deck + 40) + 'px'; knob.style.transform = ''; stick.classList.add('on');
 });
 pad.addEventListener('pointermove', e => {
   if (e.pointerId !== joy.id) return;
@@ -584,7 +751,7 @@ function stats() {
     rage: 1 + 0.5 * perk('road'),
   };
 }
-const diff = () => 1 + 0.16 * (run.level - 1);
+const diff = () => (1 + 0.16 * (run.level - 1)) * (1 + 0.45 * (run.loop || 0)) * (cor && cor.elite ? 1.35 : 1);
 
 function loadout() { const w = WEAPONS[save.equip]; return { type: save.equip, temp: false, uses: w.ammo || Infinity }; }
 const SKINS = [
@@ -633,11 +800,12 @@ function clearActors() {
 function newRun() {
   clearActors();
   if (player) removeSprite(player);
-  run = { level: 0, kills: 0, caps: 0, perks: {} };
+  run = { level: 1, kills: 0, caps: 0, perks: {}, wi: 0, stop: 0, trail: [], loop: Math.min(save.loopSel || 0, save.maxLoop || 0) };
   player = makePlayer();
   player.hp = stats().maxHp;
   save.runs++; persist();
-  nextCorridor();
+  const go = () => { mode = 'play'; show(null); startCorridor('fight'); };
+  if (!save.seenIntro) { save.seenIntro = true; persist(); story('intro', go); } else go();
 }
 let saveT = 0;
 function earn(n) {
@@ -648,34 +816,35 @@ function continueRun() {
   const r = save.run;
   clearActors();
   if (player) removeSprite(player);
-  run = { level: r.level, kills: r.kills || 0, caps: r.caps || 0, perks: r.perks || {} };
+  run = { level: r.level || 1, kills: r.kills || 0, caps: r.caps || 0, perks: r.perks || {}, wi: r.wi || 0, stop: r.stop || 0, trail: r.trail || [], loop: r.loop || 0 };
   player = makePlayer();
   player.hp = Math.min(r.hp || 1e9, stats().maxHp); player.rage = r.rage || 0; player.revived = !!r.revived;
   if (r.slot) player.slot = r.slot;
-  startCorridor();
+  if (r.at === 'doors' && r.doors) { setWorld(curWorld()); camX = 0; showDoors(r.doors); }
+  else { mode = 'play'; show(null); startCorridor(r.kind || 'fight'); }
 }
-function checkpoint() {
+function checkpoint(at = 'corridor') {
   const p = player;
-  save.run = { banked: true, level: run.level, kills: run.kills, caps: run.caps, perks: run.perks, hp: Math.ceil(p.hp), rage: Math.floor(p.rage), revived: p.revived, slot: p.slot.temp ? p.slot : null };
+  save.run = { banked: true, at, kind: cor && cor.kind, doors: at === 'doors' ? run.doors : null, wi: run.wi, stop: run.stop, trail: run.trail, loop: run.loop, level: run.level, kills: run.kills, caps: run.caps, perks: run.perks, hp: Math.ceil(p.hp), rage: Math.floor(p.rage), revived: p.revived, slot: p.slot.temp ? p.slot : null };
   persist();
 }
 
-function nextCorridor() { run.level++; startCorridor(); }
-function startCorridor() {
-  clearActors(); fine.clear(); chunk.clear();
+function nextCorridor() { run.level++; startCorridor('fight'); }
+function startCorridor(kind = 'fight') {
+  clearActors(); fine.clear(); chunk.clear(); amb.clear();
   const L = Math.min(1500 + 170 * run.level, 3400);
-  const n = Math.min(2 + Math.floor(run.level / 2), 5);
-  cor = { L, waves: [], wi: 0, locked: false, queue: [], spawnT: 0, boss: run.level % 3 === 0, bossEnt: null };
+  const n = kind === 'boss' ? 2 : Math.min(2 + Math.floor(run.level / 2), 5) + (kind === 'elite' ? 1 : 0);
+  cor = { L, waves: [], wi: 0, locked: false, queue: [], spawnT: 0, kind, boss: kind === 'boss', elite: kind === 'elite', bossEnt: null };
   for (let i = 0; i < n; i++) cor.waves.push({ x: 320 + (i * (L - 760)) / Math.max(1, n - 1) });
   resetDecals(L + 1000);
   for (let i = 0; i < 18 + run.level * 4; i++) stamp(rnd(L), rnd(-8, 3), rnd(2, 7), ['#3c1210', '#4a1512', '#2e100d']);
   camX = 0;
   Object.assign(player, { x: VW * 0.3, z: 48, y: 0, vx: 0, vy: 0, state: 'idle', t: 0, hasLid: true, face: 1, inv: 1 });
   if (!player.slot.temp) player.slot = loadout(); // your own weapon is restocked every corridor
-  setWorld(worldFor(run.level));
+  setWorld(curWorld()); buildScenery(curWorld(), L);
   player.rage = clamp(player.rage + 15 * save.up.rage, 0, 100);
-  banner(`CORRIDOR ${run.level}`, worldFor(run.level).name + (cor.boss ? ' - BOSS' : ''));
-  music(worldFor(run.level).music);
+  banner(kind === 'boss' ? 'BOSS FIGHT' : kind === 'elite' ? 'ELITE FIGHT' : `STOP ${run.stop + 1} / ${STOPS}`, curWorld().name + (run.loop ? `  -  HOBO+ ${run.loop}` : ''));
+  music(curWorld().music);
   setTimeout(() => say(pick(QUIPS.start)), 900);
   checkpoint();
 }
@@ -693,7 +862,7 @@ const KINDS = {
 };
 function spawnEnemy(kind) {
   const k = KINDS[kind];
-  const e = makeSprite(k.prefix, -1, k.scale, k.tint);
+  const e = makeSprite(k.prefix, -1, k.scale, cor.elite && !k.boss ? 0xffb3a6 : k.tint);
   const side = Math.random() < 0.68 ? 1 : -1;
   Object.assign(e, {
     kind, k, hp: k.hp * diff(), maxHp: k.hp * diff(), dmg: k.dmg * (1 + 0.1 * (run.level - 1)), spd: k.spd * (1 + 0.03 * run.level),
@@ -709,8 +878,8 @@ function spawnEnemy(kind) {
 
 function buildWave(i) {
   const q = [], last = i === cor.waves.length - 1;
-  const count = Math.min(3 + run.level + i, 13);
-  const w = worldFor(run.level), mix = w.mix.filter(m => run.level >= (m[2] || 1));
+  const count = Math.min(3 + run.level + i + (cor.elite ? 2 : 0), 14);
+  const w = curWorld(), mix = w.mix.filter(m => run.stop >= (m[2] || 0));
   const total = mix.reduce((a, m) => a + m[1], 0);
   for (let j = 0; j < count; j++) {
     let r = rnd(total);
@@ -752,8 +921,8 @@ function damageEnemy(e, dmg, o = {}) {
 }
 
 function killEnemy(e, o) {
-  e.dead = true; run.kills++; earn(e.k.caps);
-  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music(worldFor(run.level).music);
+  e.dead = true; run.kills++; earn(Math.round(e.k.caps * (cor.elite ? 2 : 1) * (1 + 0.25 * (run.loop || 0))));
+  if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music(curWorld().music);
     if (!save.bossKills++) setTimeout(() => popup('CHAINSAW UNLOCKED IN THE SHOP!', player.x, 190, 'big'), 900); persist(); }
   if (Math.random() < 0.18) setTimeout(() => say(pick(QUIPS.kill)), 250);
   dropLoot(e);
@@ -1357,7 +1526,7 @@ function updateCorridor(dt) {
   if (cor.locked) {
     const alive = enemies.filter(e => !e.dead && !e.gone).length;
     cor.spawnT -= dt;
-    if (cor.queue.length && cor.spawnT <= 0 && alive < Math.min(3 + Math.floor(run.level / 2), 7)) { spawnEnemy(cor.queue.shift()); cor.spawnT = rnd(0.5, 1.1); }
+    if (cor.queue.length && cor.spawnT <= 0 && alive < Math.min(3 + Math.floor(run.level / 2) + (cor.elite ? 1 : 0), 7)) { spawnEnemy(cor.queue.shift()); cor.spawnT = rnd(0.5, 1.1); }
     if (!cor.queue.length && alive === 0) { cor.locked = false; cor.wi++; }
   }
   $('#go').classList.toggle('hide', cor.locked || mode !== 'play');
@@ -1367,10 +1536,13 @@ function updateCorridor(dt) {
 function corridorDone() {
   mode = 'perk';
   play('clear', 0.9);
-  earn(10 * run.level);
+  earn(10 * run.level * (cor.elite ? 2 : 1));
   const st = stats(); player.hp = Math.min(st.maxHp, player.hp + st.maxHp * 0.2);
+  perkPick(cor.elite ? 2 : 1);
+}
+function perkPick(left) {
   const choices = PERKS.filter(pk => perk(pk.id) < pk.max).sort(() => Math.random() - 0.5).slice(0, 3);
-  $('#perkTitle').textContent = `CORRIDOR ${run.level} CLEARED`;
+  $('#perkTitle').textContent = left > 1 ? 'ELITE CLEARED - PICK TWO' : cor.boss ? 'BOSS DOWN!' : 'CORRIDOR CLEARED';
   const box = $('#perkCards'); box.textContent = '';
   for (const pk of choices) {
     const b = document.createElement('button'); b.className = 'card';
@@ -1381,30 +1553,198 @@ function corridorDone() {
       sfx.click();
       run.perks[pk.id] = perk(pk.id) + 1;
       if (pk.id === 'skin') player.hp = stats().maxHp;
-      show(null); mode = 'play'; nextCorridor();
+      if (left > 1) perkPick(left - 1); else afterCorridor();
     };
     box.appendChild(b);
   }
   show('#perkScr');
 }
 
+function afterCorridor() {
+  run.trail.push(cor.kind);
+  if (cor.boss) return worldDone();
+  run.stop++;
+  showDoors();
+}
+
+// ---------------------------------------------------------------- the fork: pick a door
+const DOORS = {
+  fight: { name: 'FIGHT', icon: 'door_fight', desc: 'A corridor full of goons. Caps and a perk.' },
+  elite: { name: 'ELITE', icon: 'door_elite', desc: 'A nasty crowd. Double caps and TWO perks.' },
+  shop: { name: 'RAT SHOP', icon: 'door_shop', desc: 'The rat set up a stand down here. Spend your caps.' },
+  stash: { name: 'BEER STASH', icon: 'door_stash', desc: 'Heal 40% and fill up on rage.' },
+  event: { name: 'WEIRD STUFF', icon: 'door_event', desc: 'Something smells... interesting.' },
+  boss: { name: 'BOSS', icon: 'door_elite', desc: 'The trail leads here. Someone big is waiting.' },
+};
+function rollDoors() {
+  if (run.stop >= STOPS) return ['boss'];
+  const hurt = player.hp < stats().maxHp * 0.6;
+  const pool = [['fight', 30], ['elite', run.stop > 0 ? 18 : 0], ['shop', 13], ['stash', hurt ? 24 : 10], ['event', 20]];
+  const out = [];
+  while (out.length < 3) {
+    const opts = pool.filter(([t, wt]) => wt > 0 && !out.includes(t)), tot = opts.reduce((a, o) => a + o[1], 0);
+    let r = rnd(tot);
+    for (const [t, wt] of opts) { r -= wt; if (r <= 0) { out.push(t); break; } }
+  }
+  if (!out.includes('fight') && !out.includes('elite')) out[0] = 'fight';
+  return out.sort(() => Math.random() - 0.5);
+}
+function renderTrail() {
+  const box = $('#trail'); box.textContent = '';
+  const w = curWorld();
+  const name = document.createElement('b'); name.textContent = w.name + (run.loop ? ` · HOBO+ ${run.loop}` : ''); box.appendChild(name);
+  const row = document.createElement('div'); row.className = 'nodes';
+  for (let i = 0; i <= STOPS; i++) {
+    const n = document.createElement('span');
+    const done = i < run.trail.length, here = i === run.stop;
+    n.className = 'node' + (done ? ' done' : '') + (here ? ' here' : '') + (i === STOPS ? ' boss' : '');
+    const im = document.createElement('img'); im.alt = '';
+    im.src = i === STOPS ? urls[KINDS[w.boss].prefix + '_idle0'] : done ? urls[DOORS[run.trail[i]].icon] : urls.door_event;
+    n.appendChild(im); row.appendChild(n);
+    if (i < STOPS) { const l = document.createElement('i'); l.className = done ? 'done' : ''; row.appendChild(l); }
+  }
+  box.appendChild(row);
+}
+function showDoors(saved) {
+  mode = 'doors';
+  run.doors = saved || rollDoors();
+  checkpoint('doors');
+  renderTrail();
+  $('#doorTitle').textContent = run.stop >= STOPS ? 'THE BOSS AWAITS' : 'WHERE TO?';
+  const box = $('#doorBox'); box.textContent = ''; box.className = 'doors';
+  for (const t of run.doors) {
+    const d = DOORS[t], b = document.createElement('button'); b.className = 'door ' + t;
+    const im = document.createElement('img'); im.alt = ''; im.src = t === 'boss' ? urls[KINDS[curWorld().boss].prefix + '_idle0'] : urls[d.icon];
+    const n = document.createElement('b'); n.textContent = t === 'boss' ? KINDS[curWorld().boss].name : d.name;
+    const p = document.createElement('span'); p.textContent = d.desc;
+    b.append(im, n, p);
+    b.onclick = () => { sfx.click(); chooseDoor(t); };
+    box.appendChild(b);
+  }
+  show('#doorScr');
+}
+function nextStop(t) { run.trail.push(t); run.stop++; showDoors(); }
+function doorResult(title, text, then) {
+  $('#doorTitle').textContent = title;
+  const box = $('#doorBox'); box.textContent = ''; box.className = 'doors result';
+  const p = document.createElement('p'); p.textContent = text;
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'CONTINUE';
+  b.onclick = () => { sfx.click(); then(); };
+  box.append(p, b);
+}
+function chooseDoor(t) {
+  if (t === 'fight' || t === 'elite' || t === 'boss') { run.level++; mode = 'play'; show(null); startCorridor(t); return; }
+  if (t === 'shop') { openShop('journey'); return; }
+  if (t === 'stash') {
+    const st = stats(); player.hp = Math.min(st.maxHp, player.hp + st.maxHp * 0.4); player.rage = Math.min(100, player.rage + 50);
+    play('burp', 0.9); updateHud();
+    doorResult('BEER STASH', pick(['A whole crate of warm beer. You drink it all. Responsibly. (No.)', 'Six-pack hidden in a toilet tank. Room temperature. Perfect.', 'Someone\'s secret stash. Now YOUR secret stash.']) + `  +40% health, +rage.`, () => nextStop('stash'));
+    return;
+  }
+  if (t === 'event') { runEvent(); }
+}
+
+// ---------------------------------------------------------------- weird stuff on the road
+const randomPerk = () => { const ok = PERKS.filter(pk => perk(pk.id) < pk.max); if (!ok.length) return null; const pk = pick(ok); run.perks[pk.id] = perk(pk.id) + 1; return pk; };
+const EVENTS = [
+  { title: 'A SUSPICIOUS DUMPSTER', text: 'It hums softly. It smells like opportunity. And raccoon.', a: ['DIG IN', () => {
+    const r = Math.random();
+    if (r < 0.4) { const w = pick(['chainsaw', 'shotgun', 'nailbat', 'machete']); player.slot = { type: w, temp: true, uses: WEAPONS[w].ammo || 14 }; return `You pull out a ${WEAPONS[w].name}. Still works. Mostly.`; }
+    if (r < 0.75) { earn(30 * (1 + run.loop)); return `A sock full of bottle caps! +${30 * (1 + run.loop)} caps. Don't smell it.`; }
+    player.hp = Math.max(1, player.hp - 15); return 'A raccoon. It bites you. Twice. Then takes your sandwich. -15 health.';
+  }], b: ['WALK AWAY', () => 'You walk away. The dumpster looks disappointed in you.'] },
+  { title: 'HOBO FIGHT CLUB', text: 'Three hobos in a circle. "First rule: you pay in blood. Second rule: you learn something."', a: ['PAY 20 HEALTH', () => {
+    player.hp = Math.max(1, player.hp - 20); const pk = randomPerk(); return pk ? `You lose a tooth and learn ${pk.name}.` : 'You lose a tooth and learn nothing. Classic.';
+  }], b: ['DECLINE', () => '"Coward," they whisper. Respectfully.'] },
+  { title: 'STREET PREACHER', text: '"REPENT! Or donate 25 caps and receive a MIRACLE."', a: ['DONATE 25', () => {
+    if (save.caps < 25) return '"You\'re broke? Bless you anyway." Nothing happens.';
+    save.caps -= 25; persist(); player.hp = stats().maxHp; return 'You feel... clean? Fully healed. Deeply uncomfortable.';
+  }], b: ['IGNORE', () => 'He curses your shoes. They were already cursed.'] },
+  { title: 'MYSTERY BEANS', text: 'An unlabeled can of beans. Warm. Pulsing slightly.', a: ['EAT THEM', () => {
+    player.rage = 100;
+    if (Math.random() < 0.5) { player.hp = Math.min(stats().maxHp, player.hp + 25); return 'Power. Gas. Mostly gas. +25 health and a full rage bottle.'; }
+    player.hp = Math.max(1, player.hp - 10); return 'Your stomach declares war on you. -10 health, but your rage is FULL.';
+  }], b: ['LEAVE THEM', () => 'You leave the beans. The beans remember.'] },
+  { title: 'SCRATCH CARD', text: 'A lottery scratcher on the ground. A guy offers you a coin to scratch it with. For 10 caps.', a: ['PAY 10', () => {
+    if (save.caps < 10) return 'You can\'t afford the coin. You scratch it with your beard. Nothing.';
+    save.caps -= 10; if (Math.random() < 0.3) { earn(90 * (1 + run.loop)); return `WINNER! +${90 * (1 + run.loop)} caps. The coin guy cries.`; }
+    persist(); return 'Nothing. Like always. Like life.';
+  }], b: ['KEEP WALKING', () => 'You use it as a coaster later.'] },
+  { title: 'SLEEPING DRUNK', text: 'A man passed out on a bench, hugging a full bottle like a baby.', a: ['TAKE THE BOTTLE', () => {
+    player.rage = Math.min(100, player.rage + 60);
+    if (Math.random() < 0.35) { player.hp = Math.max(1, player.hp - 12); return 'He wakes up and headbutts you. Fair. -12 health, +rage.'; }
+    return 'Smooth. +rage. You are a terrible person. (+rage)';
+  }], b: ['TUCK HIM IN', () => { earn(15); return 'You tuck him in with a newspaper. He tips you 15 caps in his sleep.'; }] },
+];
+function runEvent() {
+  const ev = pick(EVENTS);
+  $('#doorTitle').textContent = ev.title;
+  const box = $('#doorBox'); box.textContent = ''; box.className = 'doors result';
+  const p = document.createElement('p'); p.textContent = ev.text;
+  const row = document.createElement('div'); row.className = 'row';
+  for (const [label, fn] of [ev.a, ev.b]) {
+    const b = document.createElement('button'); b.className = 'btn' + (fn === ev.b[1] ? ' alt' : ''); b.textContent = label;
+    b.onclick = () => { sfx.click(); const txt = fn(); updateHud(); doorResult(ev.title, txt, () => nextStop('event')); };
+    row.appendChild(b);
+  }
+  box.append(p, row);
+}
+
+// ---------------------------------------------------------------- the story, in comic panels
+const STORY = {
+  intro: [['story_1', 'He had everything a man could want. A cart. A radio. A teddy. And ONE last cold beer.'],
+    ['story_2', 'Then one night, someone took it. All of it.'],
+    ['story_3', 'He woke up. He was not happy. The tracks led underground.']],
+  subway: [['story_4', 'King Roach had the cart for a while. Used it as a throne. He sold it for a train ticket... to the JUNGLE.']],
+  jungle: [['story_5', 'The General traded it to someone smarter. Much smarter. The trail leads to a secret lab...  TO BE CONTINUED.']],
+};
+let storyQ = null;
+function story(id, done) {
+  mode = 'story'; storyQ = { panels: STORY[id], i: 0, done };
+  renderStory(); show('#storyScr');
+}
+function renderStory() {
+  const [img, txt] = storyQ.panels[storyQ.i];
+  $('#storyImg').src = urls[img]; $('#storyTxt').textContent = txt;
+  $('#storyNext').textContent = storyQ.i < storyQ.panels.length - 1 ? 'NEXT' : 'GO';
+}
+function storyNext(skip) {
+  if (!skip && storyQ.i < storyQ.panels.length - 1) { storyQ.i++; renderStory(); return; }
+  const d = storyQ.done; storyQ = null; d();
+}
+function worldDone() {
+  const from = JOURNEY[run.wi];
+  earn(50 * (1 + run.loop));
+  run.wi++; run.stop = 0; run.trail = [];
+  if (run.wi >= JOURNEY.length) { story(from, victory); return; }
+  story(from, () => { run.level++; mode = 'play'; show(null); startCorridor('fight'); });
+}
+function victory() {
+  mode = 'over';
+  save.wins = (save.wins || 0) + 1; save.maxLoop = Math.max(save.maxLoop || 0, run.loop + 1);
+  save.best = Math.max(save.best, run.level); delete save.run; persist();
+  $('#winTxt').textContent = `You chased the thief through ${JOURNEY.length} worlds. ${run.kills} kills. +${run.caps} caps. HOBO+ ${run.loop + 1} unlocked: same trail, nastier goons, fatter caps.`;
+  show('#winScr');
+}
+
 function gameOver() {
   mode = 'over';
   play('gameover', 1);
   save.best = Math.max(save.best, run.level); delete save.run; persist();
-  $('#overTxt').textContent = `Corridor ${run.level}. ${run.kills} kills. +${run.caps} bottle caps (you have ${save.caps}).`;
+  $('#overTxt').textContent = `${curWorld().name}, stop ${Math.min(run.stop + 1, STOPS)}. ${run.kills} kills. +${run.caps} bottle caps (you have ${save.caps}).`;
   show('#overScr');
 }
 
 // ---------------------------------------------------------------- screens
-const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr', '#guideScr'];
+const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr', '#guideScr', '#doorScr', '#storyScr', '#winScr'];
 let shopReturn = '#title';
-const gameMusic = () => (cor && cor.bossEnt ? 'music_boss' : worldFor(run.level).music);
+const gameMusic = () => (cor && cor.bossEnt ? 'music_boss' : curWorld().music);
 function screenMusic(id) {
   if (id === '#title') music('music_title');
   else if (id === '#shopScr') music('music_shop');
   else if (id === '#overScr') setTimeout(() => { if (mode === 'over') music('music_title'); }, 2300);
-  else if ((id === null || id === '#pauseScr') && run && mode !== 'over') music(gameMusic());
+  else if ((id === null || id === '#pauseScr' || id === '#doorScr') && run && mode !== 'over') music(gameMusic());
+  else if (id === '#winScr') music('music_title');
   if (AU.ctx) AU.music.gain.setTargetAtTime(save.music ? (id === '#pauseScr' ? 0.14 : 0.42) : 0, AU.ctx.currentTime, 0.2);
 }
 function show(id) {
@@ -1423,7 +1763,9 @@ function goHome() {
 }
 function titleScreen() {
   mode = 'title';
-  setWorld(WORLDS[0]);
+  setWorld(WORLDS[0]); buildScenery(WORLDS[0], VW * 2);
+  $('#loopBtn').classList.toggle('hide', !save.maxLoop);
+  $('#loopBtn').textContent = save.loopSel ? `HOBO+ ${save.loopSel}` : 'NORMAL';
   const r = save.run;
   $('#contBtn').classList.toggle('hide', !r);
   if (r) $('#contBtn').textContent = `CONTINUE ${r.level}`;
@@ -1553,7 +1895,7 @@ function renderShop() {
 }
 function startRun() {
   try { document.documentElement.requestFullscreen?.().catch(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } catch (e) { /* ignore */ }
-  newRun(); mode = 'play'; show(null);
+  newRun();
 }
 const onTap = (id, fn) => $(id).addEventListener('click', () => { sfx.click(); fn(); });
 onTap('#playBtn', () => (save.seenGuide ? startRun() : showGuide('#title', startRun)));
@@ -1562,12 +1904,17 @@ onTap('#pauseGuide', () => showGuide('#pauseScr'));
 onTap('#gClose', closeGuide);
 onTap('#gNext', () => { if (guide.page < GUIDE.length - 1) { guide.page++; renderGuide(); } else closeGuide(); });
 onTap('#againBtn', startRun);
-onTap('#contBtn', () => { if (!save.run) return; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ignore */ } continueRun(); mode = 'play'; show(null); });
+onTap('#contBtn', () => { if (!save.run) return; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ignore */ } continueRun(); });
+onTap('#loopBtn', () => { save.loopSel = ((save.loopSel || 0) + 1) % ((save.maxLoop || 0) + 1); persist(); titleScreen(); });
+onTap('#storyNext', () => storyNext(false));
+onTap('#storySkip', () => storyNext(true));
+onTap('#winHome', () => goHome());
+onTap('#winShop', () => openShop('#title'));
 onTap('#pauseShop', () => openShop('#pauseScr'));
 onTap('#homeBtn', () => { mode = 'title'; goHome(); });
 onTap('#shopBtn', () => openShop('#title'));
 onTap('#overShop', () => openShop('#overScr'));
-onTap('#shopBack', () => { if (shopReturn === '#title') titleScreen(); else show(shopReturn); });
+onTap('#shopBack', () => { if (shopReturn === '#title') titleScreen(); else if (shopReturn === 'journey') nextStop('shop'); else show(shopReturn); });
 onTap('#pauseBtn', () => { if (mode === 'play') { mode = 'paused'; show('#pauseScr'); } });
 onTap('#resumeBtn', () => { mode = 'play'; show(null); });
 onTap('#quitBtn', () => { mode = 'dying'; music(''); gameOver(); });
@@ -1586,8 +1933,8 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------- how to play
 const GUIDE = [
   { tab: 'CONTROLS', title: 'Thumbs of fury', rows: [
-    ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen to walk left and right.'],
-    ['hero_upper1', 'JUMP', 'Push the stick up, or tap JUMP. Hop over swings, charges and sniper shots. Kick in the air for a flying kick.'],
+    ['hero_walk1', 'MOVE', 'Drag anywhere on the left half of the screen to walk left and right. The stick rests down in the ground.'],
+    ['rb_jump', 'JUMP', 'Push the stick up, or tap the arrow. Hop over swings, charges and sniper shots. Kick in the air for a flying kick.'],
     ['btn_punch', 'PUNCH', 'Always your fists: jab, cross, uppercut. The third hit launches them into orbit.'],
     ['btn_kick', 'KICK', 'Slower but harder. Sends people flying into walls and into their friends.'],
     ['btn_blank', 'WEAPON', 'Uses whatever you hold, shown on the button: throws the lid, a brick or a Molotov, swings a bat, revs the chainsaw, fires the shotgun. Pick your weapon in the shop.'],
@@ -1613,9 +1960,10 @@ const GUIDE = [
     ['roach_idle0', 'KING ROACH', 'Subway boss. Huge reach and a nasty charge. Bring a slipper.'],
   ] },
   { tab: 'A RUN', title: 'How a run works', rows: [
-    ['hud_portrait', 'CORRIDORS', 'Walk right and clear each wave, then follow GO. Each world lasts 3 corridors, and the 3rd one ends with its boss.'],
+    ['hud_portrait', 'THE JOURNEY', 'Someone stole your cart. Follow the trail: Neon Subway, then the Jungle Temple. Each world has 4 stops, then its boss.'],
+    ['door_event', 'PICK A DOOR', 'After each stop choose where to go: a FIGHT, a tough ELITE (double caps, two perks), the RAT SHOP, a BEER STASH (heal) or WEIRD STUFF.'],
     ['card', 'PERK SIGNS', 'At the end of each corridor, pick 1 of 3 perks. They last for the whole run.'],
-    ['tag', 'SAVED RUNS', 'Your run is saved at the start of every corridor. Go HOME from the pause menu and CONTINUE later.'],
+    ['tag', 'SAVED RUNS', 'Your run is saved at every stop. Beat the last boss to unlock HOBO+, a harder trail with fatter caps. Go HOME from the pause menu and CONTINUE later.'],
     ['keeper', 'THE RAT SHOP', 'Spend bottle caps on weapons, outfits and permanent upgrades. Your equipped weapon is restocked at the start of every corridor.'],
     ['hud_bottle', 'PRO TIPS', 'Knock bodies into walls and into each other for bonus damage. Parries fill rage fast.'],
   ] },
@@ -1667,7 +2015,7 @@ function updateHud() {
   hud.bWImg.src = urls['icon_' + s.type]; hud.bWTxt.textContent = n;
   hud.bW.classList.toggle('gone', (s.type === 'lid' && !p.hasLid) || s.uses <= 0);
   hud.bW.classList.toggle('temp', s.temp);
-  hud.cor.textContent = `CORRIDOR ${run.level}  KILLS ${run.kills}`;
+  hud.cor.textContent = `${curWorld().short} ${cor.boss ? 'BOSS' : `${Math.min(run.stop + 1, STOPS)}/${STOPS}`}  KILLS ${run.kills}`;
   hud.caps.textContent = save.caps;
   hud.wImg.src = urls['icon_' + s.type]; hud.wTxt.textContent = (WEAPONS[s.type].name + (n ? ' x' + n : '')).toUpperCase();
   if (cor.bossEnt) hud.boss.style.transform = `scaleX(${clamp(cor.bossEnt.hp / cor.bossEnt.maxHp, 0, 1)})`;
@@ -1676,6 +2024,7 @@ function skinUi() {
   const r = document.documentElement.style;
   const v = (n, k) => r.setProperty(n, `url(${urls[k]})`);
   v('--i-punch', 'btn_punch'); v('--i-kick', 'btn_kick'); v('--i-lid', 'btn_lid'); v('--i-block', 'btn_block'); v('--i-rage', 'btn_rage'); v('--i-pause', 'btn_pause');
+  v('--r-punch', 'rb_punch'); v('--r-kick', 'rb_kick'); v('--r-block', 'rb_block'); v('--r-jump', 'rb_jump'); v('--r-rage', 'rb_rage'); v('--r-blank', 'rb_blank');
   v('--i-panel', 'panel'); v('--i-blank', 'btn_blank'); v('--i-shopbg', 'shop_bg'); v('--i-card', 'card'); v('--i-plate-red', 'plate_red'); v('--i-plate-dark', 'plate_dark');
   $('#portrait').src = urls.hud_portrait; $('#hp img').src = urls.hud_bar;
   for (const im of document.querySelectorAll('#rage img')) im.src = urls.hud_bottle;
@@ -1708,7 +2057,7 @@ function frame(now) {
   } else if (mode === 'title' && player) {
     player.anim += dt; loopFrame(player, 'idle'); place(player);
   }
-  if (mode !== 'paused') { fine.update(dt); chunk.update(dt); }
+  if (mode !== 'paused') { fine.update(dt); chunk.update(dt); amb.update(dt); }
   animKeeper(dt);
   // watchdog: the music should always be playing once audio runs
   if (AU.ctx && AU.ctx.state === 'running' && AU.want && !AU.track && SND[AU.want]) restartMusic();
@@ -1722,7 +2071,9 @@ function frame(now) {
 
   shakeT -= dt; const sh = shakeT > 0 ? shakeA : 0; if (shakeT <= 0) shakeA = 0;
   camera.position.x = Math.round(camX + rnd(-sh, sh)); camera.position.y = Math.round(rnd(-sh, sh));
-  bg.position.set(camera.position.x + VW / 2, GROUND - 8 + BG_H / 2, 0); bg.material.map.offset.x = (camX * 0.55) / bg.userData.w;
+  for (const s of strips) { s.mesh.position.set(camera.position.x + VW / 2, GROUND + s.dy + s.h / 2, 0); s.mesh.material.map.offset.x = (camX * s.speed) / s.w; }
+  for (const s of scenery) { s.mesh.position.x = s.x + camera.position.x * (1 - s.speed) + (s.sway ? Math.sin(now / 900 + s.ph) * s.sway : 0); }
+  ambient.update(dt, now);
   floor.position.set(camera.position.x + VW / 2, (GROUND + GO) / 2, 0);
   shade.position.set(camera.position.x + VW / 2, GROUND * 0.425, 0); floor.material.map.offset.x = camX / floor.userData.w;
   if (decalDirty) { dtex.needsUpdate = true; decalDirty = false; }
@@ -1730,14 +2081,14 @@ function frame(now) {
 }
 
 // test hook (used by the automated playtest)
-window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem, WEAPONS, nextCorridor, get save() { return save; } };
+window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem, WEAPONS, nextCorridor, corridorDone, chooseDoor, showDoors, worldDone, get save() { return save; }, get scenery() { return scenery; }, ambient };
 
 // ---------------------------------------------------------------- boot
 (async () => {
   resize();
   try { await loadAssets(); } catch (e) { $('#loadTxt').textContent = 'He refuses to wake up. Reload the page.'; console.error(e); return; }
   skinUi();
-  fine = new Parts(2, 3500); chunk = new Parts(4, 700);
+  fine = new Parts(2, 3500); chunk = new Parts(4, 700); amb = new Parts(3, 400, 0.6);
   buildBackdrop();
   resetDecals(1600);
   await applySkin();

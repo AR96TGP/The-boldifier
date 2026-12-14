@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-GROUND, GO, VH = 104, 14, 400
+GROUND, GO, VH = 128, 14, 400
 BG_H = VH - GROUND + 8
 SRC, OUT = sys.argv[1], sys.argv[2]
 PICK = {'jungle': 'ground_jungle_a', 'subway': 'ground_subway_b'}

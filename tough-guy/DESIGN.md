@@ -20,8 +20,16 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 | Platform | Mobile only (landscape), with on-screen touch controls |
 
 ## What is built (`game/`)
-- **View:** pure 2D side view. Everyone stands on one ground line drawn as a side-on ground strip (temple stone blocks, or the subway platform wall), with a parallax back layer behind it. Push the stick up or tap JUMP to hop over swings, charges and sniper shots. Kicking in the air does a flying kick. Enemies queue up along the line instead of stacking.
-- **Worlds:** Jungle Temple and Neon Subway, endless corridors. Each world lasts 3 corridors, and the 3rd ends with that world's boss (General Gator in the jungle, King Roach in the subway). Wave fights lock the screen until they're cleared.
+- **Story and structure ("The Journey"):** someone stole the hobo's shopping cart (and his last beer). A run follows the trail world by world: Neon Subway, then Jungle Temple (Sci-fi Lab and Haunted Castle come next). Each world has 4 stops, then its boss.
+  - **Forks:** after each stop you pick 1 of 3 doors: FIGHT, ELITE (tougher, double caps, two perks), RAT SHOP, BEER STASH (heal plus rage) or WEIRD STUFF (6 comic events with choices).
+  - **Trail map:** shows where you are in the world.
+  - **Story panels:** comic panels play at the start of the first run and after each boss. After the jungle boss the run ends on "to be continued" and counts as a win.
+  - **HOBO+:** a win unlocks HOBO+ loops (tougher goons, more caps), which you pick on the title screen.
+- **View:** pure 2D side view. Everyone stands on one ground line. The ground strip is the control deck: one row of small rectangular metal buttons on the right (RAGE, BLOCK, WEAPON, JUMP, KICK, PUNCH), with the stick resting in the strip on the left. Push the stick up or tap JUMP to hop over swings, charges and sniper shots. Kicking in the air does a flying kick.
+- **Layered worlds:** each world has 3 parallax strips (sky, far, mid) scrolling at their own speeds. A near layer of single props (trees, idols, pillars, vending machines, booths, signs) is scattered randomly per corridor and never repeats the same prop twice in a row. Dark foreground silhouettes pass in front of the fight.
+- **Ambient life:**
+  - Jungle: torches with flicker and glow, fireflies, bat swarms.
+  - Subway: rats running along the platform, a train roaring past (with rumble), neon flicker, steam vents and dripping water.
 - **Hero moves:** a jab, cross and uppercut combo (the third hit launches), a kick, a lid frisbee that comes back like a boomerang, a block with a timed parry, and a rage spin fed by a beer-bottle meter.
 - **Weapons:** pipe and machete (two alternating swings each) and a sawed-off shotgun (fire, recoil and reload). Each weapon has its own idle and walk cycle.
 - **Enemies:** each world has its own mix.
@@ -39,6 +47,7 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 - `art/raw/`, `art/raw2/` hold the original Seedream 5.5 (1k) sheets.
 - `tools/slice.py` slices the first-pass sheets (items, background, floor, logo) into `game/assets/`.
 - `tools/slice_anims.py` cuts the 2×3 animation sheets and the UI sheets into `game/assets2/` and writes `anims.json` and `ui.json`. It keeps the character scale consistent across sheets and anchors frames at the feet.
+- `tools/slice_layers.py` cuts the round-1 art (art/raw6): parallax strips, props (each at its own target height, with stray labels dropped), critters, the train, the rectangular buttons, the door icons and the story panels. It writes `game/assets2/world.json`.
 - `tools/slice_2d.py` cuts the side-view ground strips and back layers (art/raw5) so that the walking line sits exactly on the game's ground line. It also aligns the rat shopkeeper's 6 idle frames on his feet.
 - `tools/slice_skins.py` cuts each skin's 8 sheets (art/raw4/<skin>_<group>.png) into one atlas per skin. It sizes each pose to match the default hero and patches frames where the outfit drifted back to the original hobo. `tools/skin_drift.py` reports any drifted frames that remain.
 - `game/audio/` holds the music (Google Lyria 3 / 3 Pro) and sound effects (ElevenLabs via Magnific). Effects are trimmed and loudness-normalized with ffmpeg.

@@ -1,0 +1,197 @@
+{
+"jungle_sky": [
+650,
+280,
+"strip"
+],
+"subway_sky": [
+650,
+280,
+"strip"
+],
+"jungle_far": [
+569,
+150,
+"strip"
+],
+"jungle_mid": [
+661,
+214,
+"strip"
+],
+"subway_far": [
+551,
+54,
+"strip"
+],
+"subway_mid": [
+800,
+280,
+"strip"
+],
+"jungle_p0": [
+182,
+230,
+"ground"
+],
+"jungle_p1": [
+141,
+210,
+"ground"
+],
+"jungle_p2": [
+103,
+120,
+"ground"
+],
+"jungle_p3": [
+90,
+150,
+"ground"
+],
+"jungle_p4": [
+66,
+110,
+"torch"
+],
+"jungle_p5": [
+176,
+150,
+"ground"
+],
+"jungle_p6": [
+92,
+70,
+"low"
+],
+"jungle_p7": [
+72,
+50,
+"low"
+],
+"jungle_p8": [
+72,
+55,
+"low"
+],
+"jungle_p9": [
+129,
+150,
+"hang"
+],
+"subway_p0": [
+139,
+140,
+"ground"
+],
+"subway_p1": [
+82,
+72,
+"ground"
+],
+"subway_p2": [
+112,
+62,
+"ground"
+],
+"subway_p3": [
+149,
+130,
+"ground"
+],
+"subway_p4": [
+87,
+115,
+"ground"
+],
+"subway_p5": [
+86,
+50,
+"low"
+],
+"subway_p6": [
+80,
+72,
+"ground"
+],
+"subway_p7": [
+71,
+45,
+"low"
+],
+"subway_p8": [
+114,
+50,
+"hang"
+],
+"subway_p9": [
+153,
+90,
+"hang"
+],
+"fx_bat0": [
+30,
+20,
+"fx"
+],
+"fx_rat0": [
+34,
+18,
+"fx"
+],
+"fx_flame0": [
+22,
+30,
+"fx"
+],
+"fx_bat1": [
+30,
+20,
+"fx"
+],
+"fx_rat1": [
+34,
+18,
+"fx"
+],
+"fx_flame1": [
+22,
+30,
+"fx"
+],
+"fx_bat2": [
+30,
+20,
+"fx"
+],
+"fx_rat2": [
+34,
+18,
+"fx"
+],
+"fx_flame2": [
+22,
+30,
+"fx"
+],
+"fx_bat3": [
+30,
+20,
+"fx"
+],
+"fx_rat3": [
+34,
+18,
+"fx"
+],
+"fx_flame3": [
+22,
+30,
+"fx"
+],
+"fx_train": [
+469,
+96,
+"fx"
+]
+}
