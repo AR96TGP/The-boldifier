@@ -58,7 +58,7 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 - `game/audio/` holds the music (Google Lyria 3 / 3 Pro) and sound effects (ElevenLabs via Magnific). Effects are trimmed and loudness-normalized with ffmpeg.
 
 ## Play on iPhone
-Live at https://ar96tgp.github.io/the-boldifier/tough-guy/ (a copy of `game/` on the branch GitHub Pages serves). Open it in Safari, tap Share, then Add to Home Screen. It runs full screen with its own icon. A service worker keeps every file after the first load, so it starts fast and plays offline. Big tracks and voice lines load in the background the first time they are needed.
+Live at https://ar96tgp.github.io/The-boldifier/tough-guy/ (a copy of `game/` on the branch GitHub Pages serves). Open it in Safari, tap Share, then Add to Home Screen. It runs full screen with its own icon. A service worker keeps every file after the first load, so it starts fast and plays offline. Big tracks and voice lines load in the background the first time they are needed.
 
 ## Run locally
 Serve `game/` over HTTP (for example `python3 -m http.server` inside `game/`) and open it on a phone in landscape. On desktop, arrows/WASD move, J punches, K kicks, L throws the lid, Space blocks and R triggers rage.
