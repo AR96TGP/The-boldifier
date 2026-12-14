@@ -114,6 +114,7 @@ let SPR = {};
 const tex = {}, urls = {}, SND = {};
 const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
   'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'rb_punch', 'rb_kick', 'rb_block', 'rb_jump', 'rb_rage', 'rb_blank', 'door_fight', 'door_elite', 'door_shop', 'door_stash', 'door_event', 'keeper', 'keeper0', 'keeper1', 'keeper2', 'keeper3', 'keeper4', 'keeper5', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
+const ATLASES = ['secbot', 'clone', 'intern', 'noggin', 'skel', 'witch', 'butler', 'baron'];
 const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear',
   'zap', 'clank', 'bones', 'cackle', 'wail', 'thunder', 'snore', 'cart', 'steam', 'trainwhistle', 'door', 'bottle', 'labzap', 'amb_alley'];
 const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway', 'music_shop'];
@@ -168,6 +169,8 @@ async function loadAssets() {
     tick();
   })());
   await Promise.all(jobs);
+  // characters packed into one atlas each (same format as the skins)
+  await Promise.all(ATLASES.map(id => loadSkin(id, 'atlas')));
 }
 
 // ---------------------------------------------------------------- save data (meta progression)
@@ -855,18 +858,27 @@ const SKINS = [
   { id: 'gold', name: 'Golden Hobo', cost: 1000, desc: 'Gold-plated everything. Still sleeps in a dumpster.' },
 ];
 const skinLoaded = { hero: true };
+// a picture of one frame for the menus: a loose file, or cut out of its atlas on first use
+const atlasSrc = {};
+function frameUrl(name) {
+  if (urls[name]) return urls[name];
+  const a = atlasSrc[name]; if (!a) return '';
+  const [img, x, y, w, h] = a, c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+  return (urls[name] = c.toDataURL());
+}
 // a skin is one texture atlas; every frame is a texture sharing that single image
-async function loadSkin(id) {
+async function loadSkin(id, dir = 'skins') {
   if (skinLoaded[id]) return;
-  const meta = await (await fetch(`skins/${id}.json`)).json();
-  const buf = await fetchBytes(`skins/${id}.png`, () => {});
+  const meta = await (await fetch(`${dir}/${id}.json`)).json();
+  const buf = await fetchBytes(`${dir}/${id}.png`, () => {});
   const img = new Image(); img.src = URL.createObjectURL(new Blob([buf], { type: 'image/png' })); await img.decode();
   const base = new THREE.Texture(img);
   base.magFilter = base.minFilter = THREE.NearestFilter; base.generateMipmaps = false; base.colorSpace = THREE.SRGBColorSpace; base.needsUpdate = true;
   for (const [n, [x, y, w, h, ax]] of Object.entries(meta.frames)) {
     const t = base.clone();
     t.repeat.set(w / meta.w, h / meta.h); t.offset.set(x / meta.w, 1 - (y + h) / meta.h);
-    tex[`${id}_${n}`] = t; SPR[`${id}_${n}`] = { w, h, ax };
+    tex[`${id}_${n}`] = t; SPR[`${id}_${n}`] = { w, h, ax }; atlasSrc[`${id}_${n}`] = [img, x, y, w, h];
   }
   skinLoaded[id] = true;
 }
@@ -1710,7 +1722,7 @@ function renderTrail() {
     const done = i < run.trail.length, here = i === run.stop;
     n.className = 'node' + (done ? ' done' : '') + (here ? ' here' : '') + (i === STOPS ? ' boss' : '');
     const im = document.createElement('img'); im.alt = '';
-    im.src = i === STOPS ? urls[KINDS[w.boss].prefix + '_idle0'] : done ? urls[DOORS[run.trail[i]].icon] : urls.door_event;
+    im.src = i === STOPS ? frameUrl(KINDS[w.boss].prefix + '_idle0') : done ? urls[DOORS[run.trail[i]].icon] : urls.door_event;
     n.appendChild(im); row.appendChild(n);
     if (i < STOPS) { const l = document.createElement('i'); l.className = done ? 'done' : ''; row.appendChild(l); }
   }
@@ -1725,7 +1737,7 @@ function showDoors(saved) {
   const box = $('#doorBox'); box.textContent = ''; box.className = 'doors';
   for (const t of run.doors) {
     const d = DOORS[t], b = document.createElement('button'); b.className = 'door ' + t;
-    const im = document.createElement('img'); im.alt = ''; im.src = t === 'boss' ? urls[KINDS[curWorld().boss].prefix + '_idle0'] : urls[d.icon];
+    const im = document.createElement('img'); im.alt = ''; im.src = t === 'boss' ? frameUrl(KINDS[curWorld().boss].prefix + '_idle0') : urls[d.icon];
     const n = document.createElement('b'); n.textContent = t === 'boss' ? KINDS[curWorld().boss].name : d.name;
     const p = document.createElement('span'); p.textContent = d.desc;
     b.append(im, n, p);
@@ -2133,7 +2145,7 @@ function renderGuide() {
   const grid = document.createElement('div'); grid.className = 'grows' + (g.rows.length > 4 ? ' dense' : '');
   for (const [img, name, text, cls] of g.rows) {
     const r = document.createElement('div'); r.className = 'grow';
-    const im = document.createElement('img'); im.src = urls[img]; im.alt = ''; if (cls) im.className = cls;
+    const im = document.createElement('img'); im.src = frameUrl(img); im.alt = ''; if (cls) im.className = cls;
     const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = name; const sp = document.createElement('span'); sp.textContent = text;
     t.append(b, sp); r.append(im, t); grid.appendChild(r);
   }
