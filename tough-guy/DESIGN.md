@@ -52,6 +52,7 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 - `tools/slice.py` slices the first-pass sheets (items, background, floor, logo) into `game/assets/`.
 - `tools/slice_anims.py` cuts the 2×3 animation sheets and the UI sheets into `game/assets2/` and writes `anims.json` and `ui.json`. It keeps the character scale consistent across sheets and anchors frames at the feet.
 - `tools/slice_layers.py` cuts the round-1 art (art/raw6): parallax strips, props (each at its own target height, with stray labels dropped), critters, the train, the rectangular buttons, the door icons and the story panels. It writes `game/assets2/world.json`.
+- `tools/pack_atlas.py` packs each round-2 character's 12 frames into one sheet in `game/atlas/` (the same format as the skins), so the game makes fewer downloads. Run it again after `slice_anims.py`.
 - `tools/slice_2d.py` cuts the side-view ground strips and back layers (art/raw5) so that the walking line sits exactly on the game's ground line. It also aligns the rat shopkeeper's 6 idle frames on his feet.
 - `tools/slice_skins.py` cuts each skin's 8 sheets (art/raw4/<skin>_<group>.png) into one atlas per skin. It sizes each pose to match the default hero and patches frames where the outfit drifted back to the original hobo. `tools/skin_drift.py` reports any drifted frames that remain.
 - `game/audio/` holds the music (Google Lyria 3 / 3 Pro) and sound effects (ElevenLabs via Magnific). Effects are trimmed and loudness-normalized with ffmpeg.
