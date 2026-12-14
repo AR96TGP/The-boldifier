@@ -279,8 +279,22 @@ if RAW4:
         'roach_b': (['roach_atk0', 'roach_atk1', 'roach_atk2', 'roach_charge', 'roach_hurt', 'roach_dead'], 160, [1, 2]),
     }
     lying = {'punk_fly', 'punk_dead', 'mime_fly', 'mime_dead', 'toucan_fly', 'toucan_dead', 'roach_dead'}
+    # round 2: the lab and the castle (art/raw7)
+    RAW7 = sys.argv[5] if len(sys.argv) > 5 else None
+    if RAW7:
+        A = lambda k: [f'{k}_idle0', f'{k}_idle1', f'{k}_walk0', f'{k}_walk1', f'{k}_walk2', f'{k}_walk3']
+        MELEE = lambda k: [f'{k}_atk0', f'{k}_atk1', f'{k}_atk2', f'{k}_hurt', f'{k}_fly', f'{k}_dead']
+        SNIPE = lambda k: [f'{k}_aim', f'{k}_shoot', f'{k}_reload', f'{k}_hurt', f'{k}_fly', f'{k}_dead']
+        BOSS = lambda k: [f'{k}_atk0', f'{k}_atk1', f'{k}_atk2', f'{k}_charge', f'{k}_hurt', f'{k}_dead']
+        for k, src, h, kind in [('secbot', 'secbot', 120, MELEE), ('intern', 'intern', 108, SNIPE), ('clone', 'clone', 106, MELEE),
+                                ('noggin', 'noggin', 178, BOSS), ('skel', 'skel', 112, MELEE), ('witch', 'witch', 110, SNIPE),
+                                ('butler', 'butler', 118, MELEE), ('baron', 'baron', 186, BOSS)]:
+            enemy[(RAW7, src + '_a')] = (A(k), h, None)
+            enemy[(RAW7, src + '_b')] = (kind(k), h - 4, [1, 2] if kind is BOSS else [0, 2] if kind is SNIPE else [0, 1, 2])
+            lying.update({f'{k}_fly', f'{k}_dead'})
     for sheet, (names, target, ref) in enemy.items():
-        im = Image.open(os.path.join(RAW4, sheet + '.png')).convert('RGBA')
+        src_dir, sheet = sheet if isinstance(sheet, tuple) else (RAW4, sheet)
+        im = Image.open(os.path.join(src_dir, sheet + '.png')).convert('RGBA')
         if sheet == 'toucan_b':
             im = unwhite(im)
         crops = []

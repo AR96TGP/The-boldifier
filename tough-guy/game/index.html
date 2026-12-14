@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tough Guy</title>
-<meta name="claude:search" content="Tough Guy is a mobile side-scrolling beat 'em up roguelite in rich 16-bit pixel art with music and sound. You play a filthy, overpowered hobo who punches, kicks, throws a trash can lid, swings pipes and machetes and fires a shotgun through jungle temple corridors full of gorilla mercenaries and dynamite monkeys. Over-the-top cartoon gore, ragdoll physics, cardboard-sign perks after every corridor, toucan snipers, subway punks and invisible-wall mimes, two bosses (a crocodile warlord and a giant king cockroach), a Jungle Temple and a Neon Subway, a rat-run shop with eight weapons and seven unlockable outfits, saved runs, a how-to-play guide and permanent upgrades between runs. A brawler in the vein of classic arcade belt-scrollers, played with touch controls.">
+<meta name="claude:search" content="Tough Guy is a mobile side-scrolling beat 'em up roguelite in rich 16-bit pixel art with music and sound. You play a filthy, overpowered hobo who punches, kicks, throws a trash can lid, swings pipes and machetes and fires a shotgun through jungle temple corridors full of gorilla mercenaries and dynamite monkeys. Over-the-top cartoon gore, ragdoll physics, cardboard-sign perks after every corridor, a story about a stolen shopping cart told in voiced comic panels, four worlds (Neon Subway, Jungle Temple, Secret Lab, Haunted Castle) with layered parallax, toucan snipers, punks, mimes, robots, clones, skeletons, witches and ghost butlers, four bosses ending with a top-hatted raccoon thief, a rat-run shop with eight weapons and seven unlockable outfits, saved runs, a how-to-play guide and permanent upgrades between runs. A brawler in the vein of classic arcade belt-scrollers, played with touch controls.">
 <meta name="theme-color" content="#0c0907">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tough Guy">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
@@ -110,8 +117,14 @@ img{-webkit-user-drag:none}
 .door.elite b,.door.boss b{color:#ff6a5a}
 .doors.result{flex-direction:column;align-items:center;max-width:560px}
 .doors.result p{font:16px/1.35 'Permanent Marker',cursive}
+/* lightning */
+#flash{position:fixed;inset:0;pointer-events:none;background:#dfe6ff;opacity:0;mix-blend-mode:screen}
+#flash.on{animation:bolt .7s ease-out}
+@keyframes bolt{0%{opacity:.55}12%{opacity:.05}22%{opacity:.4}100%{opacity:0}}
 /* story */
 #storyScr{background:#0b0807;gap:10px}
+#storyImg.kb{animation:kb 22s ease-out forwards}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.06) translate(-1%,-1%)}}
 #storyImg{max-height:68vh;max-width:92vw;border:4px solid #000;box-shadow:0 0 0 3px #6b5a45,6px 8px 0 rgba(0,0,0,.6)}
 #storyTxt{font:clamp(14px,2.2vw,19px)/1.35 'Permanent Marker',cursive;max-width:760px}
 @media (max-height:420px){.door{min-height:128px}.door img{height:50px}#storyImg{max-height:62vh}}
@@ -260,6 +273,8 @@ img{-webkit-user-drag:none}
     <div class="cards" id="perkCards"></div>
 </div>
 
+<div id="flash"></div>
+
 <div id="doorScr" class="screen hide"><div class="panel doorpanel">
   <div id="trail"></div>
   <h2 id="doorTitle">WHERE TO?</h2>
@@ -273,7 +288,7 @@ img{-webkit-user-drag:none}
 </div>
 
 <div id="winScr" class="screen hide"><div class="panel">
-  <h2>THE TRAIL GOES ON...</h2>
+  <h2 id="winTitle">YOU GOT YOUR CART BACK!</h2>
   <p id="winTxt"></p>
   <div class="row"><button class="btn" id="winHome">HOME</button><button class="btn alt" id="winShop">SHOP</button></div>
 </div></div>

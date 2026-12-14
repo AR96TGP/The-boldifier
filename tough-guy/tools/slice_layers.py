@@ -17,11 +17,15 @@ from scipy import ndimage
 GROUND, VH = 128, 400
 SKY_H = VH - GROUND + 8
 SRC, OUT = sys.argv[1], sys.argv[2]
+SRC2 = sys.argv[3] if len(sys.argv) > 3 else None  # round 2 art (art/raw7)
 meta = {}
 
 
 def load(name):
-    return Image.open(os.path.join(SRC, name + '.png')).convert('RGBA')
+    p = os.path.join(SRC, name + '.png')
+    if not os.path.exists(p) and SRC2:
+        p = os.path.join(SRC2, name + '.png')
+    return Image.open(p).convert('RGBA')
 
 
 def binarize(im):
@@ -122,8 +126,26 @@ def doors():
         p.resize((round(p.width * h / p.height), h), Image.LANCZOS).save(os.path.join(OUT, f'door_{n}.png'))
 
 
+def critters2():
+    ps = parts(load('critters2'), grow=16)
+    assert len(ps) == 12, len(ps)
+    for i in range(4):
+        save(fit(ps[i], 38, 24), f'fx_drone{i}', 'fx')
+        save(fit(ps[4 + i], 28, 30), f'fx_ghost{i}', 'fx')
+        save(fit(ps[8 + i], 34, 34), f'fx_spark{i}', 'fx')
+
+
+def icon():
+    im = load('icon').convert('RGB')
+    gout = os.path.join(OUT, '..')
+    for size, name in [(180, 'apple-touch-icon.png'), (192, 'icon-192.png'), (512, 'icon-512.png')]:
+        im.resize((size, size), Image.LANCZOS).save(os.path.join(gout, name))
+
+
 def story():
-    for i in range(1, 6):
+    for i in range(1, 10):
+        if i > 5 and not SRC2:
+            break
         im = load(f'story_{i}').convert('RGB')
         w = 1024
         im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(os.path.join(OUT, f'story_{i}.jpg'), quality=84)
@@ -141,6 +163,19 @@ props('subway', ['ground', 'ground', 'ground', 'ground', 'ground', 'low', 'groun
       [140, 72, 62, 130, 115, 50, 72, 45, 50, 90])
 critters()
 train()
+if SRC2:
+    sky('lab_sky')
+    sky('castle_sky')
+    band('lab_far', 165)
+    band('lab_mid', SKY_H)
+    band('castle_far', 160)
+    band('castle_mid', 220)
+    props('lab', ['ground', 'zap', 'ground', 'ground', 'ground', 'low', 'ground', 'low', 'hang', 'hang'],
+          [100, 150, 118, 140, 66, 55, 100, 38, 120, 110])
+    props('castle', ['ground', 'ground', 'ground', 'ground', 'candle', 'low', 'low', 'low', 'hang', 'hang'],
+          [220, 140, 120, 130, 130, 70, 42, 60, 110, 120])
+    critters2()
+    icon()
 buttons()
 doors()
 story()

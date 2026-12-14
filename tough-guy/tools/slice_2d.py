@@ -19,10 +19,14 @@ GROUND, GO, VH = 128, 14, 400
 BG_H = VH - GROUND + 8
 SRC, OUT = sys.argv[1], sys.argv[2]
 PICK = {'jungle': 'ground_jungle_a', 'subway': 'ground_subway_b'}
+SRC2 = sys.argv[3] if len(sys.argv) > 3 else None  # round 2: lab + castle grounds
+if SRC2:
+    PICK.update({'lab': 'ground_lab_a', 'castle': 'ground_castle_a'})
 
 
 def ground(world):
-    im = Image.open(os.path.join(SRC, PICK[world] + '.png')).convert('RGBA')
+    src = SRC2 if world in ('lab', 'castle') else SRC
+    im = Image.open(os.path.join(src, PICK[world] + '.png')).convert('RGBA')
     a = np.array(im)[:, :, 3] > 128
     a = a[:, 10:-10]
     cover = a.mean(axis=1)
@@ -92,5 +96,6 @@ def keeper():
 
 for wld in ('jungle', 'subway'):
     ground(wld)
-    back(wld)
+for wld in ('lab', 'castle') if SRC2 else ():
+    ground(wld)
 keeper()

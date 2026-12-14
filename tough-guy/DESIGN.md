@@ -20,19 +20,23 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 | Platform | Mobile only (landscape), with on-screen touch controls |
 
 ## What is built (`game/`)
-- **Story and structure ("The Journey"):** someone stole the hobo's shopping cart (and his last beer). A run follows the trail world by world: Neon Subway, then Jungle Temple (Sci-fi Lab and Haunted Castle come next). Each world has 4 stops, then its boss.
+- **Story and structure ("The Journey"):** someone stole the hobo's shopping cart (and his last beer). A run follows the trail through four worlds: Neon Subway, Jungle Temple, Secret Lab, Haunted Castle. Each world has 4 stops, then its boss: King Roach, General Gator, Professor Noggin, and finally the thief himself, Baron von Trash.
   - **Forks:** after each stop you pick 1 of 3 doors: FIGHT, ELITE (tougher, double caps, two perks), RAT SHOP, BEER STASH (heal plus rage) or WEIRD STUFF (6 comic events with choices).
   - **Trail map:** shows where you are in the world.
-  - **Story panels:** comic panels play at the start of the first run and after each boss. After the jungle boss the run ends on "to be continued" and counts as a win.
-  - **HOBO+:** a win unlocks HOBO+ loops (tougher goons, more caps), which you pick on the title screen.
+  - **Story:** told in 9 comic panels narrated in first person by the hobo. The voice is ElevenLabs v3 through Magnific. Each panel has its own music cue (street blues, sneaky heist, the title theme, the final boss theme, the ending theme) and a sound cue (snoring, the cart squeaking, a steam whistle, a train whistle, a door creak, a beer bottle opening). The music dips under the voice, captions type along, and panels move on by themselves.
+  - **HOBO+:** beating the Baron unlocks HOBO+ loops (tougher goons, more caps), which you pick on the title screen.
 - **View:** pure 2D side view. Everyone stands on one ground line. The ground strip is the control deck: one row of small rectangular metal buttons on the right (RAGE, BLOCK, WEAPON, JUMP, KICK, PUNCH), with the stick resting in the strip on the left. Push the stick up or tap JUMP to hop over swings, charges and sniper shots. Kicking in the air does a flying kick.
 - **Layered worlds:** each world has 3 parallax strips (sky, far, mid) scrolling at their own speeds. A near layer of single props (trees, idols, pillars, vending machines, booths, signs) is scattered randomly per corridor and never repeats the same prop twice in a row. Dark foreground silhouettes pass in front of the fight.
 - **Ambient life:**
+  - Lab: patrolling drones, crackling tesla coils, flickering lights and green vent steam.
+  - Castle: lightning flashes with thunder, drifting ghost wisps, bats and candelabra flames.
   - Jungle: torches with flicker and glow, fireflies, bat swarms.
   - Subway: rats running along the platform, a train roaring past (with rumble), neon flicker, steam vents and dripping water.
 - **Hero moves:** a jab, cross and uppercut combo (the third hit launches), a kick, a lid frisbee that comes back like a boomerang, a block with a timed parry, and a rage spin fed by a beer-bottle meter.
 - **Weapons:** pipe and machete (two alternating swings each) and a sawed-off shotgun (fire, recoil and reload). Each weapon has its own idle and walk cycle.
 - **Enemies:** each world has its own mix.
+  - Lab: armored security bots (punches do less), swarms of evil clones, and ray-gun interns who snipe with a green beam.
+  - Castle: skeleton knights that pull themselves back together once unless gibbed, floating ghost butlers, and cackling witches who fire purple bolts.
   - Jungle: gorilla mercs, silverbacks, dynamite monkeys, and toucan snipers that keep their distance, aim a laser for about a second, then fire down their lane.
   - Subway: chain-swinging punks, and mimes that stop frontal punches with an invisible wall (kicks, uppercuts and weapons get through).
 - **Combat feel:** when you attack, the hero turns toward the stick, or toward the nearest enemy behind him. Moving or pressing another attack cancels the follow-through once the blow has landed.
@@ -51,6 +55,9 @@ The tone is comical with lots of over-the-top gore and politically incorrect hum
 - `tools/slice_2d.py` cuts the side-view ground strips and back layers (art/raw5) so that the walking line sits exactly on the game's ground line. It also aligns the rat shopkeeper's 6 idle frames on his feet.
 - `tools/slice_skins.py` cuts each skin's 8 sheets (art/raw4/<skin>_<group>.png) into one atlas per skin. It sizes each pose to match the default hero and patches frames where the outfit drifted back to the original hobo. `tools/skin_drift.py` reports any drifted frames that remain.
 - `game/audio/` holds the music (Google Lyria 3 / 3 Pro) and sound effects (ElevenLabs via Magnific). Effects are trimmed and loudness-normalized with ffmpeg.
+
+## Play on iPhone
+Live at https://ar96tgp.github.io/the-boldifier/tough-guy/ (a copy of `game/` on the branch GitHub Pages serves). Open it in Safari, tap Share, then Add to Home Screen. It runs full screen with its own icon. A service worker keeps every file after the first load, so it starts fast and plays offline. Big tracks and voice lines load in the background the first time they are needed.
 
 ## Run locally
 Serve `game/` over HTTP (for example `python3 -m http.server` inside `game/`) and open it on a phone in landscape. On desktop, arrows/WASD move, J punches, K kicks, L throws the lid, Space blocks and R triggers rage.

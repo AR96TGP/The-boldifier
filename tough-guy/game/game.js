@@ -45,6 +45,14 @@ const LOOPS = {
   mime: { idle: [['idle0', 'idle1'], 1.5], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 9], fly: [['fly'], 1] },
   toucan: { idle: [['idle0', 'idle1'], 1.2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 8], fly: [['fly'], 1] },
   roach: { idle: [['idle0', 'idle1'], 2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6], fly: [['hurt'], 1] },
+  secbot: { idle: [['idle0', 'idle1'], 1.5], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6], fly: [['fly'], 1] },
+  clone: { idle: [['idle0', 'idle1'], 3], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 10], fly: [['fly'], 1] },
+  intern: { idle: [['idle0', 'idle1'], 1.4], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 8], fly: [['fly'], 1] },
+  skel: { idle: [['idle0', 'idle1'], 2.5], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 8], fly: [['fly'], 1] },
+  witch: { idle: [['idle0', 'idle1'], 1.6], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 7], fly: [['fly'], 1] },
+  butler: { idle: [['idle0', 'idle1'], 1.2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 6], fly: [['fly'], 1] },
+  noggin: { idle: [['idle0', 'idle1'], 2], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 5], fly: [['hurt'], 1] },
+  baron: { idle: [['idle0', 'idle1'], 1.6], walk: [['walk0', 'walk1', 'walk2', 'walk3'], 7], fly: [['hurt'], 1] },
   monkey: {
     run: [['run0', 'run1', 'run2', 'run3', 'run4', 'run5'], 15],
     leap: [['leap0', 'leap1'], 10],
@@ -89,9 +97,13 @@ const WORLDS = [
     strips: [['jungle_sky', 0.03, -8], ['jungle_far', 0.15, -6], ['jungle_mid', 0.38, -4]] },
   { id: 'subway', name: 'NEON SUBWAY', short: 'SUBWAY', floor: 'ground_subway', music: 'music_subway', boss: 'roach', mix: [['punk', 45], ['mime', 30], ['monkey', 14], ['gorilla', 10]],
     strips: [['subway_sky', 0.05, -8], ['subway_far', 0.2, -6], ['subway_mid', 0.42, -4]] },
+  { id: 'lab', name: 'SECRET LAB', short: 'LAB', floor: 'ground_lab', music: 'music_lab', boss: 'noggin', mix: [['secbot', 38], ['clone', 36], ['intern', 26, 1]],
+    strips: [['lab_sky', 0.04, -8], ['lab_far', 0.18, -6], ['lab_mid', 0.4, -4]] },
+  { id: 'castle', name: 'HAUNTED CASTLE', short: 'CASTLE', floor: 'ground_castle', music: 'music_castle', boss: 'baron', mix: [['skel', 38], ['butler', 32], ['witch', 26, 1], ['clone', 6]],
+    strips: [['castle_sky', 0.03, -8], ['castle_far', 0.15, -6], ['castle_mid', 0.38, -4]] },
 ];
 // THE JOURNEY: follow the cart thief through the worlds in order. Each world has STOPS stops, then its boss.
-const JOURNEY = ['subway', 'jungle']; // round 2 adds the lab and the castle
+const JOURNEY = ['subway', 'jungle', 'lab', 'castle'];
 const STOPS = 4;
 const WORLD = Object.fromEntries(WORLDS.map(w => [w.id, w]));
 const curWorld = () => WORLD[JOURNEY[Math.min(run.wi, JOURNEY.length - 1)]];
@@ -102,7 +114,8 @@ let SPR = {};
 const tex = {}, urls = {}, SND = {};
 const UI_NAMES = ['btn_punch', 'btn_kick', 'btn_lid', 'btn_block', 'btn_rage', 'btn_pause', 'hud_portrait', 'hud_bar', 'hud_bottle', 'plate_red', 'plate_dark', 'cap', 'panel', 'card',
   'btn_blank', 'lock', 'tag', 'star', 'crate', 'capstack', 'rb_punch', 'rb_kick', 'rb_block', 'rb_jump', 'rb_rage', 'rb_blank', 'door_fight', 'door_elite', 'door_shop', 'door_stash', 'door_event', 'keeper', 'keeper0', 'keeper1', 'keeper2', 'keeper3', 'keeper4', 'keeper5', 'skin_hero', 'skin_santa', 'skin_foil', 'skin_luchador', 'skin_mascot', 'skin_suit', 'skin_astro', 'skin_gold', ...Object.keys(WEAPONS).concat(['ammo', 'fists', 'beer', 'burger']).map(n => 'icon_' + n)];
-const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear'];
+const SFX_NAMES = ['punch1', 'punch2', 'punch3', 'splat1', 'splat2', 'boom', 'shot', 'clang', 'whoosh1', 'whoosh2', 'burp', 'grunt1', 'grunt2', 'monkey', 'roar', 'pickup', 'gameover', 'fuse', 'slash', 'click', 'clear',
+  'zap', 'clank', 'bones', 'cackle', 'wail', 'thunder', 'snore', 'cart', 'steam', 'trainwhistle', 'door', 'bottle', 'labzap', 'amb_alley'];
 const MUSIC_NAMES = ['music_title', 'music_level', 'music_boss', 'music_subway', 'music_shop'];
 
 async function fetchBytes(path, onBytes) {
@@ -124,8 +137,8 @@ async function loadAssets() {
     ...Object.keys(anims).map(n => ['assets2/' + n, n]),
     ...Object.keys(items).filter(k => k.startsWith('items_') && !anims[k]).map(n => ['assets/' + n, n]),
     ['assets/logo', 'logo'], ['assets2/shop_bg', 'shop_bg', 'jpg'],
-    ...['ground_jungle', 'ground_subway', ...Object.keys(world)].map(n => ['assets2/' + n, n]),
-    ...[1, 2, 3, 4, 5].map(i => ['assets2/story_' + i, 'story_' + i, 'jpg']),
+    ...['ground_jungle', 'ground_subway', 'ground_lab', 'ground_castle', ...Object.keys(world)].map(n => ['assets2/' + n, n]),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ['assets2/story_' + i, 'story_' + i, 'jpg']),
     ...UI_NAMES.filter(n => !n.startsWith('skin_')).map(n => ['assets2/' + n, n]),
     ...UI_NAMES.filter(n => n.startsWith('skin_') && n !== 'skin_hero').map(n => ['skins/' + n.slice(5) + '_preview', n]),
   ];
@@ -219,6 +232,7 @@ const spriteGeo = new THREE.PlaneGeometry(1, 1);
 
 function setWorld(w) {
   curW = w;
+  loadSnd(w.music); const b = KINDS[w.boss]; loadSnd(b.music || 'music_boss');
   const t = tex[w.floor]; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
   floor.material.map = t; floor.userData.w = t.image.width;
   for (const s of strips) scene.remove(s.mesh);
@@ -272,12 +286,14 @@ function addProp(name, x, speed, fg) {
   const s = { mesh, x, speed, kind, ph: rnd(7), sway: kind === 'hang' ? rnd(2, 5) : 0 };
   scenery.push(s);
   if (kind === 'torch') ambient.torch(s, w, h);
+  if (kind === 'candle') ambient.torch(s, w, h, true);
+  if (kind === 'zap') ambient.coils.push(s);
   return s;
 }
 function buildScenery(w, L) {
   for (const s of scenery) { scene.remove(s.mesh); s.mesh.material.dispose(); }
   scenery = []; ambient.clearTorches();
-  const near = propList(w, ['ground', 'torch']), hang = propList(w, ['hang']), low = propList(w, ['low']);
+  const near = propList(w, ['ground', 'torch', 'zap', 'candle']), hang = propList(w, ['hang']), low = propList(w, ['low']);
   let lastProp = '';
   const fresh = list => { const opts = list.length > 1 ? list.filter(n => n !== lastProp) : list; lastProp = pick(opts); return lastProp; };
   // near layer: big props behind the fight, slower than the ground
@@ -321,11 +337,12 @@ const ambient = {
       this.flyData = Array.from({ length: n }, () => ({ x: rnd(VW + 200), y: rnd(GROUND + 10, GROUND + 190), ph: rnd(7), sp: rnd(0.4, 1.1) }));
     }
   },
-  clearTorches() { for (const t of this.torches) { scene.remove(t.flame); scene.remove(t.glow); } this.torches = []; },
-  torch(s, w, h) {
-    const flame = fxSprite('fx_flame0', 22, 30, 0.75), glow = fxSprite(null, 90, 90, 0.74, true);
+  clearTorches() { for (const t of this.torches) { scene.remove(t.flame); scene.remove(t.glow); } this.torches = []; this.coils = []; for (const z of this.zaps || []) scene.remove(z.mesh); this.zaps = []; },
+  coils: [], zaps: [], droneT: 3, ghostT: 2, boltT: 6,
+  torch(s, w, h, small) {
+    const flame = fxSprite('fx_flame0', small ? 12 : 22, small ? 17 : 30, 0.75), glow = fxSprite(null, small ? 60 : 90, small ? 60 : 90, 0.74, true);
     glow.material.map = glowTex;
-    this.torches.push({ s, flame, glow, top: s.mesh.position.y + h / 2 - 6, ph: rnd(1) });
+    this.torches.push({ s, flame, glow, top: s.mesh.position.y + h / 2 - (small ? 12 : 6), ph: rnd(1) });
   },
   critter(frames, fps, w, h, x, y, vx, ro, speed = 0) {
     const mesh = fxSprite(frames[0], w, h, ro);
@@ -363,6 +380,52 @@ const ambient = {
         const dir = Math.random() < 0.5 ? 1 : -1, y = rnd(GROUND + 170, VH - 30), n = 1 + Math.floor(rnd(3));
         for (let i = 0; i < n; i++) { this.critter(['fx_bat0', 'fx_bat1', 'fx_bat2', 'fx_bat3'], 12, 30, 20, dir > 0 ? -60 - i * 40 : VW + 60 + i * 40, y + rnd(-20, 20), dir * rnd(140, 200), 0.1); this.critters[this.critters.length - 1].bob = true; }
       }
+    } else if (w.id === 'lab') {
+      // security drones patrol the back of the lab
+      if ((this.droneT -= dt) <= 0) {
+        this.droneT = rnd(5, 10);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.critter(['fx_drone0', 'fx_drone1', 'fx_drone2', 'fx_drone3'], 14, 38, 24, dir > 0 ? -50 : VW + 50, rnd(GROUND + 150, VH - 60), dir * rnd(70, 110), 0.3);
+        this.critters[this.critters.length - 1].bob = true;
+      }
+      // tesla coils crackle
+      for (const c of this.coils) {
+        if (Math.random() < dt * 0.9) {
+          const z = fxSprite('fx_spark' + Math.floor(rnd(4)), 34, 34, 0.76);
+          z.position.set(c.mesh.position.x + rnd(-8, 8), c.mesh.position.y + c.mesh.scale.y / 2 - 6, 0);
+          this.zaps.push({ mesh: z, t: 0.18, s: c });
+          if (Math.random() < 0.25 && mode === 'play' && Math.abs(c.mesh.position.x - cx - VW / 2) < VW / 2) play('labzap', 0.12, rnd(1, 1.4));
+        }
+      }
+      this.zaps = this.zaps.filter(z => { z.t -= dt; z.mesh.position.x = z.s.mesh.position.x; if (z.t <= 0) scene.remove(z.mesh); return z.t > 0; });
+      if ((this.flickT -= dt) <= 0) this.flickT = rnd(3, 7);
+      const dim = this.flickT < 0.1 ? 0.6 : 1;
+      if (strips[0]) strips[0].mesh.material.color.setScalar(dim);
+      if ((this.steamT -= dt) <= 0 && amb) {
+        this.steamT = rnd(0.06, 0.14);
+        const vx = ((Math.floor(now / 3500) * 53) % 6) * (VW / 6) + 40;
+        amb.add(cx + vx + rnd(-5, 5), 0, rnd(4, 10), rnd(-8, 8), 0, rnd(20, 40), rnd(1.2, 2), 3, pick(PAL.goo.slice(0, 3)));
+      }
+    } else if (w.id === 'castle') {
+      // ghost wisps drift through, bats circle the red moon, lightning
+      if ((this.ghostT -= dt) <= 0) {
+        this.ghostT = rnd(3.5, 7);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.critter(['fx_ghost0', 'fx_ghost1', 'fx_ghost2', 'fx_ghost3'], 6, 28, 30, dir > 0 ? -40 : VW + 40, rnd(GROUND + 60, VH - 80), dir * rnd(40, 70), 0.68);
+        const g = this.critters[this.critters.length - 1]; g.bob = true; g.mesh.material.opacity = 0.7;
+      }
+      if ((this.batT -= dt) <= 0) {
+        this.batT = rnd(7, 13);
+        const dir = Math.random() < 0.5 ? 1 : -1, y = rnd(GROUND + 190, VH - 30);
+        for (let i = 0; i < 3; i++) { this.critter(['fx_bat0', 'fx_bat1', 'fx_bat2', 'fx_bat3'], 12, 30, 20, dir > 0 ? -60 - i * 40 : VW + 60 + i * 40, y + rnd(-20, 20), dir * rnd(140, 200), 0.1); this.critters[this.critters.length - 1].bob = true; }
+      }
+      if ((this.boltT -= dt) <= 0) {
+        this.boltT = rnd(7, 15);
+        const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); this.litT = 0.35;
+        setTimeout(() => play('thunder', 0.45, rnd(0.85, 1.1)), rnd(150, 600));
+      }
+      this.litT = (this.litT || 0) - dt;
+      if (strips[0]) strips[0].mesh.material.color.setScalar(this.litT > 0 && this.litT % 0.12 > 0.05 ? 1.7 : 1);
     } else if (w.id === 'subway') {
       if ((this.ratT -= dt) <= 0 && mode !== 'title') {
         this.ratT = rnd(6, 14);
@@ -441,6 +504,11 @@ const PAL = {
   stink: [0x8fbf3a, 0x6f9a2a, 0xb6d85a].map(C),
   spark: [0xffffff, 0xfff1a8].map(C),
   dust: [0x8a7d6a, 0xa89a82, 0x6e6455].map(C),
+  metal: [0x6f747c, 0x9aa1ab, 0x3c4048, 0xffd24a, 0x2a2d33].map(C),
+  goo: [0x7ad64a, 0x4fa82a, 0xc7f08a, 0x8a0f0f, 0xb81c1c].map(C),
+  bone: [0xefe6cf, 0xd6cba8, 0xa89c7a, 0x8a0f0f].map(C),
+  ecto: [0x9fd8ff, 0xd8f2ff, 0x6fb0e0, 0xffffff].map(C),
+  purple: [0xc85cff, 0x8a2be2, 0xf0c8ff].map(C),
   steam: [0x8d8f99, 0xa7a9b3, 0x777985].map(C),
   drip: [0x6fa0c8, 0x9cc4e4].map(C),
 };
@@ -515,6 +583,7 @@ const ALIAS = {
   punk: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' }, mime: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0', atk2: 'atk1' },
   toucan: { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' },
 };
+for (const k of ['secbot', 'clone', 'intern', 'skel', 'witch', 'butler', 'noggin', 'baron']) ALIAS[k] = { hurt0: 'hurt', hurt1: 'hurt', getup: 'idle0' };
 function setFrame(e, name) {
   name = (ALIAS[e.prefix] && ALIAS[e.prefix][name]) || name;
   const key = e.prefix + '_' + name;
@@ -528,6 +597,7 @@ function loopFrame(e, name, speed = 1) {
   setFrame(e, fr[Math.floor(e.anim * fps * speed) % fr.length]);
 }
 function place(e) {
+  if (e.ghost !== undefined && !e.dead) e.yo = 10 + Math.sin(performance.now() / 260 + e.ghost) * 5;
   const s = e.scale, flip = e.face * e.nat, sx = sgn(flip);
   e.mesh.scale.set(e.w * s * sx, e.h * s, 1);
   e.mesh.position.set(e.x + (e.w / 2 - e.ax) * s * sx, GROUND + e.z + e.y + (e.h * s) / 2 + (e.yo || 0), 0);
@@ -616,6 +686,26 @@ function loopPoints(b) {
   let s = 0; while (s < d.length && Math.abs(d[s]) < 0.02) s++;
   let e = d.length - 1; while (e > s && Math.abs(d[e]) < 0.06) e--;
   return [s / sr, Math.max(s / sr + 1, e / sr - 0.05)];
+}
+// tracks and voice lines that are only needed later load in the background on first use
+const sndLoading = {};
+function loadSnd(n) {
+  if (!n || SND[n]) return Promise.resolve(SND[n]);
+  if (sndLoading[n]) return sndLoading[n];
+  sndLoading[n] = fetchBytes('audio/' + n + '.mp3', () => {}).then(buf => { makeAudio(); return AU.ctx.decodeAudioData(buf); }).then(b => (SND[n] = b)).catch(e => { console.warn('audio', n, e); delete sndLoading[n]; });
+  return sndLoading[n];
+}
+// the narrator: one voice line at a time, music dips under him
+function voice(name) {
+  if (AU.voice) { try { AU.voice.stop(); } catch (e) { /* stopped */ } AU.voice = null; }
+  const b = SND[name]; if (!b || !AU.ctx) return 0;
+  const s = AU.ctx.createBufferSource(); s.buffer = b;
+  const g = AU.ctx.createGain(); g.gain.value = save.sfx ? 1.15 : 0;
+  s.connect(g); g.connect(AU.ctx.destination); s.start();
+  AU.voice = s;
+  AU.music.gain.setTargetAtTime(save.music ? 0.16 : 0, AU.ctx.currentTime, 0.15);
+  s.onended = () => { if (AU.voice === s) { AU.voice = null; if (AU.ctx) AU.music.gain.setTargetAtTime(save.music ? 0.42 : 0, AU.ctx.currentTime, 0.4); } };
+  return b.duration;
 }
 function music(name) {
   AU.want = name;
@@ -858,7 +948,17 @@ const KINDS = {
   monkey: { prefix: 'monkey', hp: 14, dmg: 22, spd: 165, scale: 1, tint: 0xffffff, caps: 1, reach: 0 },
   punk: { prefix: 'punk', hp: 45, dmg: 10, spd: 88, scale: 1, tint: 0xffffff, caps: 1, reach: 66 },
   mime: { prefix: 'mime', hp: 40, dmg: 9, spd: 96, scale: 1, tint: 0xffffff, caps: 2, reach: 52 },
-  toucan: { prefix: 'toucan', hp: 32, dmg: 16, spd: 62, scale: 1, tint: 0xffffff, caps: 2, reach: 0 },
+  toucan: { prefix: 'toucan', hp: 32, dmg: 16, spd: 62, scale: 1, tint: 0xffffff, caps: 2, reach: 0, sniper: { color: 0xff2020, sfx: 'shot', rate: 1.3 } },
+  secbot: { prefix: 'secbot', hp: 95, dmg: 13, spd: 56, scale: 1, tint: 0xffffff, caps: 2, reach: 72, hitSfx: 'clank', gore: 'metal', armor: 0.75 },
+  clone: { prefix: 'clone', hp: 24, dmg: 8, spd: 118, scale: 1, tint: 0xffffff, caps: 1, reach: 48, gore: 'goo' },
+  intern: { prefix: 'intern', hp: 34, dmg: 15, spd: 70, scale: 1, tint: 0xffffff, caps: 2, reach: 0, sniper: { color: 0x5cff6a, sfx: 'zap', rate: 1 } },
+  skel: { prefix: 'skel', hp: 62, dmg: 12, spd: 74, scale: 1, tint: 0xffffff, caps: 2, reach: 68, hitSfx: 'bones', gore: 'bone', rise: true },
+  witch: { prefix: 'witch', hp: 36, dmg: 17, spd: 60, scale: 1, tint: 0xffffff, caps: 3, reach: 0, sniper: { color: 0xc85cff, sfx: 'zap', rate: 0.7, aimSfx: 'cackle' } },
+  butler: { prefix: 'butler', hp: 52, dmg: 12, spd: 96, scale: 1, tint: 0xffffff, caps: 2, reach: 62, ghost: true, spawnSfx: 'wail', gore: 'ecto' },
+  noggin: { prefix: 'noggin', hp: 900, dmg: 28, spd: 58, scale: 1, tint: 0xffffff, caps: 40, reach: 108, name: 'PROFESSOR NOGGIN', boss: true, hitSfx: 'clank', gore: 'metal',
+    quips: ['Big brain. Big problem. For him.', 'I flunked biology. Watch this.', 'Hey Einstein. Catch.'] },
+  baron: { prefix: 'baron', hp: 1150, dmg: 30, spd: 66, scale: 1, tint: 0xffffff, caps: 80, reach: 100, name: 'BARON VON TRASH', boss: true, final: true, music: 'music_final',
+    quips: ['Nice hat. Mine now.', 'Give me back my CART.', 'Trash panda. Meet trash man.'] },
 };
 function spawnEnemy(kind) {
   const k = KINDS[kind];
@@ -872,7 +972,9 @@ function spawnEnemy(kind) {
   e.face = side > 0 ? -1 : 1;
   setFrame(e, kind === 'monkey' ? 'run0' : 'walk0');
   enemies.push(e);
-  if (k.boss) { cor.bossEnt = e; $('#bossName').textContent = k.name; $('#bossbar').classList.remove('hide'); music('music_boss'); sfx.roar(); setTimeout(() => say(pick(k.quips)), 600); }
+  if (k.ghost) { e.mat.opacity = 0.82; e.ghost = rnd(7); }
+  if (k.spawnSfx && Math.random() < 0.5) play(k.spawnSfx, 0.5);
+  if (k.boss) { cor.bossEnt = e; $('#bossName').textContent = k.name; $('#bossbar').classList.remove('hide'); music(k.music || 'music_boss'); sfx.roar(); setTimeout(() => say(pick(k.quips)), 600); }
   return e;
 }
 
@@ -899,6 +1001,8 @@ function damageEnemy(e, dmg, o = {}) {
   const st = stats();
   const wasDead = e.dead;
   const kx = o.kx || 0;
+  if (e.k.armor && o.src === 'punch') dmg *= e.k.armor;
+  if (e.k.hitSfx && Math.random() < 0.7) play(e.k.hitSfx, 0.55, rnd(0.9, 1.15));
   if (!wasDead) { e.hp -= dmg; player.rage = Math.min(100, player.rage + dmg * 0.38 * st.rage); }
   e.flash = 0.07; e.hitCount++;
   const hy = e.y + e.h * e.scale * 0.68;
@@ -921,6 +1025,12 @@ function damageEnemy(e, dmg, o = {}) {
 }
 
 function killEnemy(e, o) {
+  if (e.k.rise && !e.rose && !(o && o.gib) && !e.k.boss) {
+    e.rose = true; e.hp = e.maxHp * 0.4;
+    e.state = 'down'; e.t = -1.6; e.vx = 0; play('bones', 0.7, 0.8);
+    setTimeout(() => { if (!e.gone && !e.dead && mode === 'play') { popup('REASSEMBLED!', e.x, 130, 'red'); play('bones', 0.8, 1.2); } }, 1600);
+    return;
+  }
   e.dead = true; run.kills++; earn(Math.round(e.k.caps * (cor.elite ? 2 : 1) * (1 + 0.25 * (run.loop || 0))));
   if (cor.bossEnt === e) { $('#bossbar').classList.add('hide'); popup('BOSS DOWN!', e.x, 200, 'big'); cor.bossEnt = null; music(curWorld().music);
     if (!save.bossKills++) setTimeout(() => popup('CHAINSAW UNLOCKED IN THE SHOP!', player.x, 190, 'big'), 900); persist(); }
@@ -934,7 +1044,7 @@ function killEnemy(e, o) {
 }
 
 function gib(e) {
-  const pal = e.kind === 'monkey' ? PAL.monkey : PAL.gorilla;
+  const pal = e.kind === 'monkey' ? PAL.monkey : PAL[e.k.gore] || PAL.gorilla;
   gibBurst(e.x, e.z, e.y + e.h * e.scale * 0.5, pal, e.k.boss ? 70 : 36);
   stamp(e.x, e.z, 16 * e.scale); stamp(e.x + rnd(-20, 20), e.z, 9);
   popup(pick(['GIBBED!', 'CHUNKY SALSA!', 'MEAT RAIN!', 'OOPS!']), e.x, e.y + 100, 'big red');
@@ -1245,14 +1355,15 @@ function updateEnemy(e, dt) {
     place(e); return;
   }
   if (e.kind === 'monkey') return updateMonkey(e, dt);
-  if (e.kind === 'toucan') return updateSniper(e, dt);
+  if (e.k.sniper) return updateSniper(e, dt);
   updateGorilla(e, dt);
 }
 
-const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false });
+const laserMats = {};
+const laserMat = c => laserMats[c] || (laserMats[c] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false }));
 function updateSniper(e, dt) {
   const p = player;
-  if (!e.laser) { e.laser = new THREE.Mesh(spriteGeo, laserMat); e.laser.renderOrder = 2990; scene.add(e.laser); }
+  if (!e.laser) { e.laser = new THREE.Mesh(spriteGeo, laserMat(e.k.sniper.color)); e.laser.renderOrder = 2990; scene.add(e.laser); }
   e.laser.visible = false;
   switch (e.state) {
     case 'walk': case 'idle': {
@@ -1263,7 +1374,7 @@ function updateSniper(e, dt) {
         if (e.state !== 'idle') e.anim = 0;
         e.state = 'idle'; loopFrame(e, 'idle');
         e.cd -= dt;
-        if (e.cd <= 0 && p.state !== 'dead') { e.state = 'aim'; e.t = 0; }
+        if (e.cd <= 0 && p.state !== 'dead') { e.state = 'aim'; e.t = 0; if (e.k.sniper.aimSfx && Math.random() < 0.5) play(e.k.sniper.aimSfx, 0.6); }
       } else {
         e.state = 'walk'; e.x += (dx / d) * e.spd * dt; e.z += (dz / d) * e.spd * 0.8 * dt; loopFrame(e, 'walk'); e.cd -= dt * 0.4;
       }
@@ -1280,7 +1391,7 @@ function updateSniper(e, dt) {
     case 'shoot':
       setFrame(e, 'shoot');
       if (!e.hitDone) {
-        e.hitDone = true; play('shot', 0.8, 1.3); shake(3);
+        e.hitDone = true; play(e.k.sniper.sfx, 0.8, e.k.sniper.rate); shake(3);
         fxBurst(e.x + e.face * 66, e.z, e.h * 0.56, PAL.fire, 14, 120, 2, 0.15);
         for (let i = 0; i < 8; i++) fine.add(e.x + e.face * 66, e.z, e.h * 0.56, e.face * rnd(800, 1100), 0, rnd(-20, 20), 0.4, 2, pick(PAL.spark));
         if (Math.abs(p.z - e.z) < 12 && sgn(p.x - e.x) === e.face) hurtPlayer(e.dmg, e.x, 'shot');
@@ -1633,6 +1744,7 @@ function doorResult(title, text, then) {
   box.append(p, b);
 }
 function chooseDoor(t) {
+  if (t === 'boss' && KINDS[curWorld().boss].final) { story('showdown', () => { run.level++; mode = 'play'; show(null); startCorridor('boss'); }); return; }
   if (t === 'fight' || t === 'elite' || t === 'boss') { run.level++; mode = 'play'; show(null); startCorridor(t); return; }
   if (t === 'shop') { openShop('journey'); return; }
   if (t === 'stash') {
@@ -1691,39 +1803,68 @@ function runEvent() {
 }
 
 // ---------------------------------------------------------------- the story, in comic panels
+// [image, caption, voice line, music, sound cue]
 const STORY = {
-  intro: [['story_1', 'He had everything a man could want. A cart. A radio. A teddy. And ONE last cold beer.'],
-    ['story_2', 'Then one night, someone took it. All of it.'],
-    ['story_3', 'He woke up. He was not happy. The tracks led underground.']],
-  subway: [['story_4', 'King Roach had the cart for a while. Used it as a throne. He sold it for a train ticket... to the JUNGLE.']],
-  jungle: [['story_5', 'The General traded it to someone smarter. Much smarter. The trail leads to a secret lab...  TO BE CONTINUED.']],
+  intro: [['story_1', 'Lemme tell ya about my cart. A radio. A teddy. A blanket that only smells a LITTLE. And one last COLD beer. I was a rich man.', 'vo_1', 'story_calm', 'snore'],
+    ['story_2', 'Then one night, some creep in a top hat rolls up. And while I\'m sleepin\' like a baby... he takes EVERYTHING.', 'vo_2', 'story_sneaky', 'cart'],
+    ['story_3', 'I wake up. Cart\'s gone. Beer\'s gone. Tracks goin\' straight down into the subway. You just ruined a MAN\'S DAY!', 'vo_3', 'music_title', 'steam']],
+  subway: [['story_4', 'The bug says he used my cart as a THRONE. Then he sold it for a train ticket. To the JUNGLE. Who sells a man\'s house for a vacation?', 'vo_4', 'story_calm', 'trainwhistle']],
+  jungle: [['story_5', 'The alligator traded it to some egghead for a lifetime supply of handbags. A secret lab, inside a mountain. Great. Science. My one weakness.', 'vo_5', 'story_sneaky', 'labzap']],
+  lab: [['story_6', 'A brain in a jar. Wearin\' a monocle. Sure, why not. He had an invitation... a party at the castle, hosted by Baron von Trash. Oh, I\'m comin\' to the party.', 'vo_6', 'story_sneaky', 'thunder']],
+  showdown: [['story_7', 'And there he was. A raccoon. In a TOP HAT. Sittin\' on a throne of stolen carts, right next to MY cart. Hey, Baron... you\'re in my seat.', 'vo_7', 'music_final', 'door']],
+  ending: [['story_8', 'We\'re together again, baby. The radio... the teddy... I\'m not cryin\'. It\'s castle dust.', 'vo_8', 'story_ending', 'cart'],
+    ['story_9', 'Back home. Cardboard\'s still warm. And now... the beer. ...It\'s WARM. Eh. Still a beer.', 'vo_9', 'story_ending', 'bottle']],
 };
+const storyAssets = id => STORY[id].flatMap(p => [p[2], p[3]]);
 let storyQ = null;
-function story(id, done) {
-  mode = 'story'; storyQ = { panels: STORY[id], i: 0, done };
-  renderStory(); show('#storyScr');
+async function story(id, done) {
+  mode = 'story';
+  storyQ = { id, panels: STORY[id], i: 0, done, token: {} };
+  const tok = storyQ.token;
+  $('#storyTxt').textContent = '...'; $('#storyImg').src = urls[STORY[id][0][0]];
+  show('#storyScr'); music('');
+  // wait for the first panel's voice (briefly) so it starts on cue
+  await Promise.race([Promise.all(storyAssets(id).slice(0, 2).map(loadSnd)), new Promise(r => setTimeout(r, 3500))]);
+  storyAssets(id).forEach(loadSnd);
+  if (storyQ && storyQ.token === tok) renderStory();
 }
 function renderStory() {
-  const [img, txt] = storyQ.panels[storyQ.i];
-  $('#storyImg').src = urls[img]; $('#storyTxt').textContent = txt;
-  $('#storyNext').textContent = storyQ.i < storyQ.panels.length - 1 ? 'NEXT' : 'GO';
+  const q = storyQ, [img, txt, vo, mus, cue] = q.panels[q.i];
+  const im = $('#storyImg');
+  im.src = urls[img]; im.classList.remove('kb'); void im.offsetWidth; im.classList.add('kb');
+  // the caption types itself out while he talks
+  const box = $('#storyTxt'); box.textContent = '';
+  clearInterval(q.typeT); let n = 0;
+  const len = voice(vo) || txt.length / 14;
+  const step = Math.max(14, (len * 1000 * 0.8) / txt.length);
+  q.typeT = setInterval(() => { n++; box.textContent = txt.slice(0, n); if (n >= txt.length) clearInterval(q.typeT); }, step);
+  music(mus);
+  if (cue) setTimeout(() => { if (storyQ === q) play(cue, 0.7); }, 250);
+  $('#storyNext').textContent = q.i < q.panels.length - 1 ? 'NEXT' : 'GO';
+  // move on by itself a moment after he finishes
+  clearTimeout(q.autoT);
+  q.autoT = setTimeout(() => { if (storyQ === q) storyNext(false); }, (len + 2.2) * 1000);
 }
 function storyNext(skip) {
-  if (!skip && storyQ.i < storyQ.panels.length - 1) { storyQ.i++; renderStory(); return; }
-  const d = storyQ.done; storyQ = null; d();
+  const q = storyQ; if (!q) return;
+  clearTimeout(q.autoT); clearInterval(q.typeT);
+  if (!skip && q.i < q.panels.length - 1) { q.i++; renderStory(); return; }
+  voice(null);
+  storyQ = null; q.done();
 }
 function worldDone() {
   const from = JOURNEY[run.wi];
   earn(50 * (1 + run.loop));
   run.wi++; run.stop = 0; run.trail = [];
-  if (run.wi >= JOURNEY.length) { story(from, victory); return; }
+  if (run.wi >= JOURNEY.length) { story('ending', victory); return; }
   story(from, () => { run.level++; mode = 'play'; show(null); startCorridor('fight'); });
 }
 function victory() {
   mode = 'over';
   save.wins = (save.wins || 0) + 1; save.maxLoop = Math.max(save.maxLoop || 0, run.loop + 1);
   save.best = Math.max(save.best, run.level); delete save.run; persist();
-  $('#winTxt').textContent = `You chased the thief through ${JOURNEY.length} worlds. ${run.kills} kills. +${run.caps} caps. HOBO+ ${run.loop + 1} unlocked: same trail, nastier goons, fatter caps.`;
+  $('#winTitle').textContent = run.loop ? `HOBO+ ${run.loop} CLEARED!` : 'YOU GOT YOUR CART BACK!';
+  $('#winTxt').textContent = `${JOURNEY.length} worlds, ${run.kills} kills, +${run.caps} caps. HOBO+ ${run.loop + 1} unlocked: the same trail with nastier goons and fatter caps. That raccoon had friends...`;
   show('#winScr');
 }
 
@@ -1738,13 +1879,13 @@ function gameOver() {
 // ---------------------------------------------------------------- screens
 const SCREENS = ['#loading', '#title', '#shopScr', '#perkScr', '#overScr', '#pauseScr', '#guideScr', '#doorScr', '#storyScr', '#winScr'];
 let shopReturn = '#title';
-const gameMusic = () => (cor && cor.bossEnt ? 'music_boss' : curWorld().music);
+const gameMusic = () => (cor && cor.bossEnt ? cor.bossEnt.k.music || 'music_boss' : curWorld().music);
 function screenMusic(id) {
   if (id === '#title') music('music_title');
   else if (id === '#shopScr') music('music_shop');
   else if (id === '#overScr') setTimeout(() => { if (mode === 'over') music('music_title'); }, 2300);
   else if ((id === null || id === '#pauseScr' || id === '#doorScr') && run && mode !== 'over') music(gameMusic());
-  else if (id === '#winScr') music('music_title');
+  else if (id === '#winScr') music('story_ending');
   if (AU.ctx) AU.music.gain.setTargetAtTime(save.music ? (id === '#pauseScr' ? 0.14 : 0.42) : 0, AU.ctx.currentTime, 0.2);
 }
 function show(id) {
@@ -1959,8 +2100,18 @@ const GUIDE = [
     ['boss_idle0', 'GENERAL GATOR', 'Jungle boss. Chainsaw swings and a charge. Dodge, then punish him.'],
     ['roach_idle0', 'KING ROACH', 'Subway boss. Huge reach and a nasty charge. Bring a slipper.'],
   ] },
+  { tab: 'GOONS 2', title: 'Further down the trail', rows: [
+    ['secbot_idle0', 'SECURITY BOT', 'Slow, armored tin can with a stun baton. Punches do less; kicks and weapons crack him open.'],
+    ['clone_idle0', 'EVIL CLONE', 'Failed copies of you. Weak, fast and they come in crowds.'],
+    ['intern_idle0', 'MAD INTERN', 'Aims a green ray gun at you from far away. Jump the beam or block it.'],
+    ['noggin_idle0', 'PROF. NOGGIN', 'Lab boss. A brain in a jar on a robot body. Huge claw smashes and a rocket charge.'],
+    ['skel_idle0', 'SKELETON KNIGHT', 'Falls apart when you beat him, then pulls himself back together once. Gib him to stop it.'],
+    ['butler_idle0', 'GHOST BUTLER', 'Floats at you and smacks you with a silver tray. Very rude.'],
+    ['witch_idle0', 'SWAMP WITCH', 'Cackles, then fires purple magic down the line. Jump it.'],
+    ['baron_idle0', 'BARON VON TRASH', 'The thief. A giant raccoon in a top hat. He has your cart. Get it back.'],
+  ] },
   { tab: 'A RUN', title: 'How a run works', rows: [
-    ['hud_portrait', 'THE JOURNEY', 'Someone stole your cart. Follow the trail: Neon Subway, then the Jungle Temple. Each world has 4 stops, then its boss.'],
+    ['hud_portrait', 'THE JOURNEY', 'Someone stole your cart. Follow the trail: Neon Subway, Jungle Temple, Secret Lab, Haunted Castle. Each world has 4 stops, then its boss.'],
     ['door_event', 'PICK A DOOR', 'After each stop choose where to go: a FIGHT, a tough ELITE (double caps, two perks), the RAT SHOP, a BEER STASH (heal) or WEIRD STUFF.'],
     ['card', 'PERK SIGNS', 'At the end of each corridor, pick 1 of 3 perks. They last for the whole run.'],
     ['tag', 'SAVED RUNS', 'Your run is saved at every stop. Beat the last boss to unlock HOBO+, a harder trail with fatter caps. Go HOME from the pause menu and CONTINUE later.'],
@@ -2082,6 +2233,11 @@ function frame(now) {
 
 // test hook (used by the automated playtest)
 window.TG = { keys, input, get mode() { return mode; }, get player() { return player; }, get enemies() { return enemies; }, get run() { return run; }, get cor() { return cor; }, AU, SND, spawnEnemy, spawnItem, WEAPONS, nextCorridor, corridorDone, chooseDoor, showDoors, worldDone, get save() { return save; }, get scenery() { return scenery; }, ambient };
+
+// ---------------------------------------------------------------- home-screen app: play offline after the first load
+if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:' && !location.hostname.endsWith('claudeusercontent.com')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 
 // ---------------------------------------------------------------- boot
 (async () => {
