@@ -45,7 +45,7 @@
       if (ready && GD.Game && GD.Game.rebuildWorld) GD.Game.rebuildWorld('meadow');
     };
     const fail = e => { console.warn('Meadow models did not load, keeping the old Meadow', e); };
-    fetch('models/meadow.json').then(r => r.json()).then(j => {
+    fetch('models/meadow.json?v=1218b').then(r => r.json()).then(j => {
       const uri = j.buffers[0].uri, b64 = uri.slice(uri.indexOf(',') + 1);
       const s = atob(b64), bin = new Uint8Array(s.length);
       for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i);
