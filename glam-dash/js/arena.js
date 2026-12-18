@@ -57,16 +57,50 @@
     };
   }
 
+  /* ---------- see-through scenery ----------
+     Scenery that stands between the camera and the player is screen-door faded so she is never hidden.
+     game.js fills the uniforms every frame (camera, her chest, on only in the play view). */
+  const SEE = { uCam: { value: new V() }, uTgt: { value: new V() }, uOn: { value: 0 } };
+  GD.SeeThru = SEE;
+  function seeThru(mat) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uSeeCam = SEE.uCam; sh.uniforms.uSeeTgt = SEE.uTgt; sh.uniforms.uSeeOn = SEE.uOn;
+      sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 seeW = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          seeW = instanceMatrix * seeW;
+        #endif
+        vSeeW = (modelMatrix * seeW).xyz;`);
+      sh.fragmentShader = 'varying vec3 vSeeW;\nuniform vec3 uSeeCam;\nuniform vec3 uSeeTgt;\nuniform float uSeeOn;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (uSeeOn > 0.5 && vSeeW.y > 0.12) {
+          vec3 sd = uSeeTgt - uSeeCam; float sl = length(sd); vec3 sdir = sd / sl;
+          vec3 rel = vSeeW - uSeeCam; float tt = dot(rel, sdir);
+          if (tt > 0.0 && tt < sl - 0.7) {
+            float r = length(rel - sdir * tt), R = mix(0.5, 2.1, tt / sl);
+            float f = smoothstep(R, R * 0.55, r) * 0.82;
+            vec2 g = mod(floor(gl_FragCoord.xy), 4.0), g2 = floor(g * 0.5), g1 = mod(g, 2.0);
+            float b = fract(g2.x * 0.5 + g2.y * g2.y * 0.75) * 0.25 + fract(g1.x * 0.5 + g1.y * g1.y * 0.75);
+            if (b < f) discard;
+          }
+        }`);
+    };
+    mat.customProgramCacheKey = () => 'seeThru';
+    return mat;
+  }
+
   GD.Arena = {
-    WALL,
+    WALL, seeThru,
+    get BUILD() { return BUILD; },
     build(world, ctx) {
       const { S, OUTLINE } = ctx;
       const shape = world.shape, sdf = sdfOf(shape), ext = extent(shape);
       const group = new THREE.Group();
       const rocks = [], updaters = [];
-      const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.85 }, o || {}));
-      const glow = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
-      const outl = (mesh, k) => { const o = new THREE.Mesh(mesh.geometry, OUTLINE); o.scale.setScalar(k); mesh.add(o); return mesh; };
+      const stdRaw = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.85 }, o || {}));
+      const std = (c, o) => seeThru(stdRaw(c, o));
+      const glow = (c, o) => seeThru(new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {})));
+      const OUT_D = seeThru(OUTLINE.clone());
+      const outl = (mesh, k) => { const o = new THREE.Mesh(mesh.geometry, OUT_D); o.scale.setScalar(k); mesh.add(o); return mesh; };
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), p = new V(), col = new THREE.Color(), UP = new V(0, 1, 0);
       const outer = edgePath(sdf, shape, false), inner = shape.type === 'ring' ? edgePath(sdf, shape, true) : null;
       const seed = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -76,7 +110,7 @@
       const cells = [];
       const R = Math.ceil(ext + 1);
       for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) if (sdf(x, z) < 0.35) cells.push([x, z]);
-      const ti = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.4, 0.98), std(0xffffff), cells.length);
+      const ti = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.4, 0.98), stdRaw(0xffffff), cells.length);
       const base = [];
       cells.forEach(([x, z], i) => {
         m4.makeTranslation(x, -0.2 + (Math.abs(x * 7 + z * 13) % 3) * 0.006, z); ti.setMatrixAt(i, m4);
@@ -96,14 +130,14 @@
           sh.holes.push(new THREE.Path(hole));
         }
         const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 4 }).rotateX(PI / 2);
-        const m = new THREE.Mesh(g, std(color)); m.position.y = y; group.add(m); return m;
+        const m = new THREE.Mesh(g, stdRaw(color)); m.position.y = y; group.add(m); return m;
       };
 
       /* ---------- shared decor helpers ---------- */
       /* instanced blobs along an edge: hedges, rocks, snow drifts, crystals */
       const edgeRow = (path, spacing, offset, geo, mat, colors, opts) => {
         const n = Math.max(8, Math.round(path.L / spacing)), o = opts || {};
-        const mesh = new THREE.InstancedMesh(geo, mat, n), ol = o.outline ? new THREE.InstancedMesh(geo, OUTLINE, n) : null;
+        const mesh = new THREE.InstancedMesh(geo, mat, n), ol = o.outline ? new THREE.InstancedMesh(geo, OUT_D, n) : null;
         for (let i = 0; i < n; i++) {
           const e = path.at(i / n), s = (o.size || 1) * (0.85 + seed(i, 1) * 0.3);
           p.set(e.x + e.nx * offset, (o.y || 0.45) * s, e.z + e.nz * offset);
@@ -131,7 +165,7 @@
 
       /* ---------- per-world scenery ---------- */
       const B = BUILD[world.id] || BUILD.meadow;
-      B({ env, group, std, glow, outl, edgeRow, scatter, rock, slab, outer, inner, sdf, ext, seed, updaters, S, col, m4, p, q, sc, UP });
+      B({ env, group, std, stdRaw, glow, outl, edgeRow, scatter, rock, slab, outer, inner, sdf, ext, seed, updaters, S, col, m4, p, q, sc, UP });
 
       env.update = (t, dt) => { for (const f of updaters) f(t, dt); };
       env.dispose = keep => {

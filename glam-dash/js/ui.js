@@ -266,7 +266,8 @@
     GD.Audio.music(isBoss ? w.bossMusic : w.music);
     const tip = $('tip'), wp = D().worlds[w.id];
     const lefty = GD.Save.prefs.lefty;
-    const text = D().rounds === 0 && !isBoss ? 'Drag on the ' + (lefty ? 'right' : 'left') + ' to move. DASH pops enemies!' : !isBoss && !wp.best && w.tip ? w.tip : '';
+    const pc = document.documentElement.classList.contains('pc');
+    const text = D().rounds === 0 && !isBoss ? (pc ? 'Move with WASD or the arrows. SPACE dashes and pops enemies!' : 'Drag on the ' + (lefty ? 'right' : 'left') + ' to move. DASH pops enemies!') : !isBoss && !wp.best && w.tip ? w.tip : '';
     if (text) { tip.textContent = text; tip.hidden = false; clearTimeout(tip.t); tip.t = setTimeout(() => { tip.hidden = true; }, 5000); }
   }
 
@@ -359,6 +360,7 @@
   }
   actBtn('dashBtn', () => GD.Game.dash());
   actBtn('specialBtn', () => GD.Game.special());
+  $('dashBtn').insertAdjacentHTML('beforeend', '<span class="key">SPACE</span>'); $('specialBtn').insertAdjacentHTML('beforeend', '<span class="key">E</span>');
   function updKeys() {
     if (joyId !== null) return;
     const x = (kb.KeyD || kb.ArrowRight ? 1 : 0) - (kb.KeyA || kb.ArrowLeft ? 1 : 0);
@@ -576,6 +578,11 @@
 
   /* ---------- full screen (Android, tablets, desktop; iPhone Safari does not allow it) ---------- */
   const coarse = matchMedia('(pointer: coarse)');
+  /* on a computer (mouse, no touch screen): hide the phone joystick and show keyboard keys instead */
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  const setPc = on => document.documentElement.classList.toggle('pc', on);
+  setPc(fine.matches && !coarse.matches);
+  addEventListener('touchstart', () => setPc(false), { passive: true, once: true });
   const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -641,6 +648,7 @@
     if (!card) return;
     const id = card.dataset.id;
     if (!GD.Save.unlocked(id)) { sfx('nope'); kick(card, 'no'); const w = GD.worldById[id], p = GD.WORLDS[w.index - 1]; toast('Beat ' + p.bossName + ' to open ' + w.name); return; }
+    if (!b) return; /* only the picture and the PLAY / BOSS buttons start a round */
     const d = D(); d.world = id; GD.Save.save();
     const w = GD.worldById[id];
     GD.Audio.prefetch(w.music); GD.Audio.prefetch(w.bossMusic);

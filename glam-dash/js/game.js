@@ -60,7 +60,7 @@
     S.noteGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10).rotateX(PI / 2);
     S.shot_glob = new THREE.MeshStandardMaterial({ color: 0x2fc4c4, flatShading: true, emissive: 0x0f6a6a, roughness: 0.3 });
     S.shot_bubble = new THREE.MeshStandardMaterial({ color: 0xbfefff, transparent: true, opacity: 0.7, roughness: 0.1, emissive: 0x3a8ab0, emissiveIntensity: 0.4 });
-    S.shot_note = new THREE.MeshBasicMaterial({ color: 0xff3fd0 });
+    S.shot_note = new THREE.MeshBasicMaterial({ color: 0x3ff6ff });
     S.octa = new THREE.OctahedronGeometry(1, 0);
     S.dodeca = new THREE.DodecahedronGeometry(1, 0);
     S.crystalM = new THREE.MeshStandardMaterial({ color: 0xd08bff, flatShading: true, roughness: 0.15, emissive: 0x7a2fd0, emissiveIntensity: 0.55 });
@@ -216,7 +216,9 @@
         }
       }
     }
-    for (let i = n; i < TN; i++) for (let l = 0; l < LANES; l++) for (let s = 0; s < 2; s++) { const j = (i * LANES + l) * 2 + s; P[j * 3] = P[j * 3 + 1] = P[j * 3 + 2] = 0; }
+    /* park unused points on the newest point (not the arena centre) so no stray line is drawn */
+    const park = n ? pts[n - 1].p : trail.emit, from = n >= 2 ? n : 0;
+    for (let i = from; i < TN; i++) for (let l = 0; l < LANES; l++) for (let s = 0; s < 2; s++) { const j = (i * LANES + l) * 2 + s; P[j * 3] = park.x; P[j * 3 + 1] = park.y; P[j * 3 + 2] = park.z; }
     trail.g.attributes.position.needsUpdate = true; trail.g.attributes.color.needsUpdate = true;
   }
   G.setShowTrail = on => { showTrail = !!on; if (!on) trail.pts.length = 0; };
@@ -263,7 +265,8 @@
   function lightForView() { applyLight(view === 'room' ? GD.WORLDS[0] : world); lights.player.intensity = view !== 'room' && world.glow ? 0.9 : 0; }
   G.setWorld = id => {
     const w = GD.worldById[id] || GD.WORLDS[0];
-    if (env && world === w) return;
+    if (env && world === w && !w.rebuild) return;
+    w.rebuild = false;
     clearAll(); clearHazards();
     if (env) env.dispose(KEEP);
     worldMats.forEach(m => m.dispose()); worldMats = [];
@@ -279,6 +282,12 @@
     lightForView();
   };
   G.world = () => world;
+  /* new scenery finished loading: rebuild that world now if it is on screen and not being played, or the next time it is shown */
+  G.rebuildWorld = id => {
+    const w = GD.worldById[id]; if (!w) return;
+    w.rebuild = true;
+    if (scene && env && world === w && mode !== 'play' && mode !== 'paused') G.setWorld(id);
+  };
 
   /* ---------- helpers ---------- */
   function grad(x, z) {
@@ -344,7 +353,7 @@
     let ix = inp.x, iz = -inp.y;
     const mag = Math.min(1, Math.hypot(ix, iz));
     if (mag > 0.08) { const n = Math.hypot(ix, iz); ix /= n; iz /= n; } else { ix = 0; iz = 0; }
-    p.slowT -= dt; p.invuln -= dt; p.dashCd -= dt;
+    p.slowT -= dt; p.invuln -= dt; p.dashCd -= dt; p.dodgeT = (p.dodgeT || 0) - dt;
     const slip = onIce(p.pos.x, p.pos.z);
     if (p.dashT > 0) {
       p.dashT -= dt;
@@ -366,7 +375,7 @@
     const inp = G.input, m = Math.hypot(inp.x, inp.y);
     if (m > 0.2) player.dashDir.set(inp.x / m, 0, -inp.y / m);
     else player.dashDir.set(Math.sin(player.face), 0, Math.cos(player.face));
-    player.dashT = 0.2; player.dashCd = 1.0;
+    player.dashT = 0.2; player.dashCd = 1.0; player.dodgeT = 0.32;
     ring(player.pos.x, player.pos.z, 0.3, 1.4, 0.3, player.trail[0]);
     sfx('dash');
   };
@@ -580,7 +589,7 @@
       if (Math.random() < 0.5) burst(e.x, 0.2, e.z, 1, ['#ffffff', '#e8d9c0'], 1, 1.2, 0.4, 1);
       const hit = collide(e, e.r);
       if (hit) { if (!hitFoe(e, 'BONK!', e.x + e.dir.x, e.z + e.dir.z)) { e.state = 'dizzy'; e.st = 0; e.mat.emissive.setRGB(0.16, 0.1, 0); addStars(e, 1.5 + e.r); } return; }
-      for (const o of enemies.slice()) if (o !== e && o.g.parent && Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) hitFoe(o, 'STRIKE!', e.x, e.z);
+      for (const o of enemies.slice()) if (o !== e && o.g.parent && !o.ghost && Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) hitFoe(o, 'STRIKE!', e.x, e.z);
       if (e.st >= 1.0) { e.state = 'dizzy'; e.st = 0; e.mat.emissive.setRGB(e.elite ? 0.16 : 0, e.elite ? 0.1 : 0, 0); addStars(e, 1.5); }
     } else if (e.state === 'dizzy') {
       e.sy = 1 + Math.sin(e.st * 12) * 0.06; e.g.rotation.y += dt * 4;
@@ -659,7 +668,7 @@
       const a = Math.atan2(nx, nz) + rand(-0.5, 0.5); e.dir = { x: Math.sin(a), z: Math.cos(a) };
       burst(e.x, 0.3, e.z, 6, ['#ffffff', '#bfe8ff'], 3, 1, 0.4, 4); sfx('warn');
     }
-    for (const o of enemies.slice()) if (o !== e && o.g.parent && o.type !== 'roller' && Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) hitFoe(o, 'ROLLED!', e.x, e.z);
+    for (const o of enemies.slice()) if (o !== e && o.g.parent && !o.ghost && o.type !== 'roller' && Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) hitFoe(o, 'ROLLED!', e.x, e.z);
   }
   /* Buzzer: circles her, closing in, then darts at her */
   function updBuzzer(e, dt, nx, nz, dist, sm) {
@@ -748,7 +757,9 @@
     if (r.isBoss) return;
     r.spawnT -= dt;
     const wi = world.index;
-    const maxE = Math.min(20 + wi * 2, 4 + wi + Math.floor(r.t / 8)), interval = Math.max(0.5, 2.4 - wi * 0.12 - r.t * 0.025);
+    /* gentle warm-up: fewer, slower spawns in the first 20 seconds (most of all in the first world) */
+    const warm = Math.max(0, 1 - r.t / 20) * (wi === 0 ? 1 : 0.5);
+    const maxE = Math.min(20 + wi * 2, 4 + wi + Math.floor(r.t / 8) - Math.round(warm * 2)), interval = Math.max(0.5, 2.4 - wi * 0.12 - r.t * 0.025) + warm * 1.3;
     if (r.spawnT <= 0 && enemies.length + pending.length < maxE) {
       r.spawnT = interval;
       const w = world.foes.filter(f => r.t >= f[1]).map(f => [f[0], f[2] * (f[0] === 'dasher' ? 1 + Math.min(1, r.t * 0.008) : 1)]);
@@ -778,7 +789,7 @@
     for (const s of shots.slice()) {
       s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
       s.m.position.set(s.x, 0.6 + Math.sin(s.life * 8) * (s.kind === 'bubble' ? 0.12 : 0.04), s.z); s.m.rotation.y += dt * 5;
-      const pop = () => { burst(s.x, 0.6, s.z, 6, s.kind === 'glob' ? ['#2fc4c4', '#bff7f4'] : s.kind === 'note' ? ['#ff3fd0', '#3fe8ff'] : ['#ffffff', '#bfe8ff'], 3, 0.9, 0.35, 3); freeShot(s); };
+      const pop = () => { burst(s.x, 0.6, s.z, 6, s.kind === 'glob' ? ['#2fc4c4', '#bff7f4'] : s.kind === 'note' ? ['#3ff6ff', '#ffffff'] : ['#ffffff', '#bfe8ff'], 3, 0.9, 0.35, 3); freeShot(s); };
       if (s.life <= 0 || env.sdf(s.x, s.z) > -0.3 || env.rocks.some(q => Math.hypot(q.x - s.x, q.z - s.z) < q.r + s.r * 0.5)) { pop(); continue; }
       if (distP(s.x, s.z) < s.r + 0.42) { hurt(s.x - s.vx, s.z - s.vz); pop(); continue; }
       if (s.from && s.from !== boss) {
@@ -789,11 +800,11 @@
 
   /* ---------- expanding shockwaves: dash through them ---------- */
   const pulses = [];
-  function addPulse(x, z, max, spd, color) {
+  function addPulse(x, z, max, spd, color, golem) {
     const m = new THREE.Mesh(S.thinRing, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     const m2 = new THREE.Mesh(S.thinRing, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
     m.position.set(x, 0.25, z); m2.position.set(x, 0.32, z); scene.add(m, m2);
-    pulses.push({ x, z, rad: 0.5, max, spd, m, m2, hitP: false, hitE: new Set() });
+    pulses.push({ x, z, rad: 0.5, max, spd, m, m2, hitP: false, hitE: new Set(), golem: !!golem });
   }
   function freePulse(u) { scene.remove(u.m, u.m2); u.m.material.dispose(); u.m2.material.dispose(); pulses.splice(pulses.indexOf(u), 1); }
   function updPulses(dt) {
@@ -802,7 +813,7 @@
       if (u.rad >= u.max) { freePulse(u); continue; }
       u.m.scale.setScalar(u.rad); u.m2.scale.setScalar(u.rad * 0.985); u.m.material.opacity = 0.9 * (1 - u.rad / u.max) + 0.1;
       const d = distP(u.x, u.z);
-      if (!u.hitP && Math.abs(d - u.rad) < 0.45) { if (player.dashT > 0) { if (!u.dodged) { u.dodged = true; cb.float('DODGED!', player.pos.x, 2.4, player.pos.z, 'gold'); } } else if (player.invuln <= 0) { u.hitP = true; hurt(u.x, u.z); } }
+      if (!u.hitP && Math.abs(d - u.rad) < 0.45) { if (player.dashT > 0 || (u.golem && player.dodgeT > 0)) { if (!u.dodged) { u.dodged = true; cb.float('DODGED!', player.pos.x, 2.4, player.pos.z, 'gold'); if (u.golem) player.dashCd = Math.min(player.dashCd, 0.15); /* a clean dodge recharges the dash, so the second ring can be dodged too */ } } else if (player.invuln <= 0) { u.hitP = true; hurt(u.x, u.z); } }
       for (const e of enemies.slice()) if (e.g.parent && !u.hitE.has(e) && !e.ghost && Math.abs(Math.hypot(e.x - u.x, e.z - u.z) - u.rad) < 0.4 + e.r * 0.5) { u.hitE.add(e); hitFoe(e, 'BLASTED!', u.x, u.z); }
     }
   }
@@ -1228,7 +1239,11 @@
      Every boss has attacks that leave it stunned (stars over its head): dash into it then.
      Bombs and other hazards that go off next to it hurt it too. */
   function bossBase(kind, inner, mat, rr, hp) {
-    return { kind, g: null, inner, mat, x: 0, z: -4, y: 16, r: rr, hp, max: hp, state: 'intro', st: 0, alive: true, shadow: makeShadow(rr * 1.05), phase2: false, flash: 0, sx: 1, sy: 1, extra: [] };
+    const GLOW = { jelly: [0.12, 0.04, 0.22, '#c07bff'], crab: [0.16, 0.04, 0.02, '#ff7a5c'], golem: [0.2, 0.1, 0.3, '#d98bff'], snowman: [0.06, 0.1, 0.16, '#7fd8ff'], disco: [0.42, 0.34, 0.7, '#7ff0ff'] }[kind];
+    /* a soft glowing ring on the floor so the boss is easy to spot */
+    const halo = new THREE.Mesh(S.ring, new THREE.MeshBasicMaterial({ color: GLOW[3], transparent: true, opacity: 0.75, depthWrite: false }));
+    halo.scale.setScalar(rr * 1.35); halo.position.y = 0.07; scene.add(halo);
+    return { kind, g: null, inner, mat, x: 0, z: -4, y: 16, r: rr, hp, max: hp, state: 'intro', st: 0, alive: true, shadow: makeShadow(rr * 1.05), halo, glow: GLOW, phase2: false, flash: 0, sx: 1, sy: 1, extra: [] };
   }
   function makeBoss(kind) {
     let b;
@@ -1277,12 +1292,12 @@
   }
   function makeGolem() {
     const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
-    const mat = new THREE.MeshStandardMaterial({ color: '#7a6aa8', flatShading: true, roughness: 0.6, emissive: 0x000000 });
+    const mat = new THREE.MeshStandardMaterial({ color: '#b48ce0', flatShading: true, roughness: 0.45, emissive: 0x000000 });
     const torso = new THREE.Mesh(S.dodeca, mat); torso.scale.set(1, 0.95, 0.85); inner.add(torso);
     const ol = new THREE.Mesh(S.dodeca, GD.OUTLINE); ol.scale.set(1.07, 1.02, 0.92); inner.add(ol);
     const head = new THREE.Mesh(S.dodeca, mat); head.scale.setScalar(0.48); head.position.set(0, 1.15, 0.15); inner.add(head);
     for (const s of [-1, 1]) { const e = new THREE.Mesh(S.sph, S.eyeGlowM); e.scale.set(0.11, 0.08, 0.05); e.position.set(s * 0.17, 1.2, 0.58); inner.add(e); }
-    for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(S.octa, S.crystalM); const a = (i - 2) * 0.45; c.scale.set(0.2, 0.55 + (i % 2) * 0.2, 0.2); c.position.set(Math.sin(a) * 0.7, 0.75 + Math.cos(a) * 0.25, -0.45); c.rotation.z = -a; inner.add(c); }
+    for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(S.octa, S.crystalM); const a = (i - 3) * 0.4; c.scale.set(0.26, 0.7 + (i % 2) * 0.25, 0.26); c.position.set(Math.sin(a) * 0.7, 0.75 + Math.cos(a) * 0.25, -0.45); c.rotation.z = -a; inner.add(c); }
     const arms = [];
     for (const s of [-1, 1]) {
       const arm = new THREE.Group(); arm.position.set(s * 1.05, 0.45, 0); inner.add(arm);
@@ -1297,7 +1312,7 @@
   }
   function makeSnowman() {
     const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 0.85, emissive: 0x000000 });
+    const mat = new THREE.MeshStandardMaterial({ color: '#eaf6ff', flatShading: true, roughness: 0.85, emissive: 0x000000 });
     [[0, -0.15, 1], [0, 0.95, 0.72], [0, 1.78, 0.52]].forEach(([x, y, s]) => {
       const m = new THREE.Mesh(S.blob, mat); m.scale.setScalar(s); m.position.set(x, y, 0); inner.add(m);
       const o = new THREE.Mesh(S.blob, GD.OUTLINE); o.scale.setScalar(s * 1.07); o.position.set(x, y, 0); inner.add(o);
@@ -1318,11 +1333,11 @@
   }
   function makeDisco() {
     const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
-    const mat = new THREE.MeshStandardMaterial({ color: '#dfe4ff', flatShading: true, roughness: 0.15, metalness: 0.85, emissive: 0x2a1a5a, emissiveIntensity: 1 });
+    const mat = new THREE.MeshStandardMaterial({ color: '#e8ecff', flatShading: true, roughness: 0.3, metalness: 0.3, emissive: 0x6a56b0, emissiveIntensity: 1 });
     const ball = new THREE.Mesh(S.mirrorGeo, mat); inner.add(ball);
     const ol = new THREE.Mesh(S.mirrorGeo, GD.OUTLINE); ol.scale.setScalar(1.06); inner.add(ol);
     const shades = new THREE.Group(); shades.position.set(0, 0.2, 0.86); inner.add(shades);
-    for (const s of [-1, 1]) { const l = new THREE.Mesh(S.box, S.shadesM); l.scale.set(0.46, 0.26, 0.08); l.position.x = s * 0.27; shades.add(l); }
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(S.box, S.shadesM); l.scale.set(0.56, 0.32, 0.1); l.position.x = s * 0.31; shades.add(l); }
     const br = new THREE.Mesh(S.box, S.shadesM); br.scale.set(0.2, 0.06, 0.06); shades.add(br);
     const smile = new THREE.Mesh(S.box, S.dark); smile.scale.set(0.3, 0.05, 0.05); smile.position.set(0, -0.3, 0.93); inner.add(smile);
     const ant = new THREE.Mesh(S.box, S.dark); ant.scale.set(0.06, 0.5, 0.06); ant.position.y = 1.15; inner.add(ant);
@@ -1335,6 +1350,7 @@
   function freeBoss() {
     if (!boss) return;
     scene.remove(boss.g); scene.remove(boss.shadow); boss.mat.dispose();
+    if (boss.halo) { scene.remove(boss.halo); boss.halo.material.dispose(); }
     if (boss.w) freeWarn(boss.w);
     freeLine(boss); freeStars(boss);
     freeBeams(boss);
@@ -1351,7 +1367,7 @@
       boss.alive = false; r.win = true; r.score += 5000;
       for (let i = 0; i < 4; i++) burst(boss.x + rand(-1, 1), 1.5, boss.z + rand(-1, 1), 30, CONFETTI.concat([boss.mat.color.getStyle()]), 10, 1.8, 1.2, 8, 4);
       ring(boss.x, boss.z, 0.5, 8, 0.7, '#ffd23f');
-      boss.g.visible = false; boss.shadow.visible = false;
+      boss.g.visible = false; boss.shadow.visible = false; if (boss.halo) boss.halo.visible = false;
       freeStars(boss); freeLine(boss); freeBeams(boss);
       if (boss.w) { freeWarn(boss.w); boss.w = null; }
       for (const e of enemies.slice()) killEnemy(e, 'blast');
@@ -1390,16 +1406,17 @@
     if (!b.alive) return;
     if (b.state !== 'leap' && b.state !== 'intro' && b.state !== 'charge') collide(b, b.r);
     b.flash -= dt; const f = b.flash > 0 ? 0.8 : 0;
-    if (b.kind === 'disco') b.mat.emissive.setRGB(0.16 + f, 0.1 + f, 0.35 + f); else b.mat.emissive.setRGB(f, f, f);
+    if (!(b.kind === 'crab' && b.state === 'aim')) b.mat.emissive.setRGB(b.glow[0] + f, b.glow[1] + f, b.glow[2] + f);
     b.g.position.set(b.x, b.y, b.z);
     const base = b.kind === 'snowman' ? 1.25 : b.r;
     b.inner.scale.set(base * b.sx, base * b.sy, base * b.sx);
     b.shadow.position.set(b.x, 0.05, b.z); b.shadow.scale.setScalar(b.r * 1.05 * Math.max(0.4, 1 - b.y / 10));
+    b.halo.position.set(b.x, 0.07, b.z); b.halo.scale.setScalar(b.r * (1.3 + Math.sin(r.t * 4) * 0.06)); b.halo.material.opacity = 0.45 + 0.3 * Math.max(0, 1 - b.y / 6);
     if (b.state !== 'intro' && b.y < 1.2 && dist < b.r + 0.45) {
       if (b.state === 'stunned' && player.dashT > 0) {
         bossHit(1, 'HIT!'); player.dashT = 0; player.invuln = Math.max(player.invuln, 0.5);
         player.vel.set(-nx * 12, 0, -nz * 12);
-      } else if (b.state !== 'stunned') hurt(b.x, b.z);
+      } else if (b.state !== 'stunned' && !(b.kind === 'golem' && b.state === 'walk' && b.st < 0.6)) hurt(b.x, b.z); /* the golem needs a moment to pull its fists out before it can hurt her */
       const push = (b.r + 0.45 - dist); if (push > 0) { player.pos.x += nx * push; player.pos.z += nz * push; }
     }
   }
@@ -1466,7 +1483,7 @@
     } else if (b.state === 'charge') {
       const sp = 15 * (b.phase2 ? 1.15 : 1); b.x += b.dir.x * sp * dt; b.z += b.dir.z * sp * dt; b.sx = 1.1; b.sy = 0.92;
       if (Math.random() < 0.6) burst(b.x, 0.3, b.z, 2, ['#f6d58e', '#ffffff'], 2, 1.4, 0.5, 2);
-      for (const e of enemies.slice()) if (e.g.parent && Math.hypot(e.x - b.x, e.z - b.z) < e.r + b.r) hitFoe(e, 'CRUSHED!', b.x, b.z);
+      for (const e of enemies.slice()) if (e.g.parent && !e.ghost && Math.hypot(e.x - b.x, e.z - b.z) < e.r + b.r) hitFoe(e, 'CRUSHED!', b.x, b.z);
       const hit = collide(b, b.r);
       if (hit || b.st > 2.2) {
         if (hit) { landBoss(b, 2.6); cb.float('BONK!', b.x, 3.6, b.z, 'trick'); stun(b, 2.6, 3.4); }
@@ -1494,14 +1511,20 @@
       if (b.st >= 0.9) {
         if (b.w) { freeWarn(b.w); b.w = null; }
         arms.forEach(a => { a.rotation.x = 0.5; a.rotation.z = 0; });
-        landBoss(b, 3.2); addPulse(b.x, b.z, env.ext * 2.4, 8, '#a77bff');
+        landBoss(b, 3.2); addPulse(b.x, b.z, env.ext * 2.4, 8, '#a77bff', true);
         b.state = 'slam'; b.st = 0; b.second = b.phase2;
         if (!r.slamSeen) { r.slamSeen = true; cb.banner('DASH through the shockwave!'); }
+        else if (b.phase2 && !r.slam2Seen) { r.slam2Seen = true; cb.banner('Two shockwaves! DASH twice!'); }
       }
     } else if (b.state === 'slam') {
       b.sx = 1.12; b.sy = 0.85;
-      if (b.second && b.st > 0.55) { b.second = false; addPulse(b.x, b.z, env.ext * 2.4, 8, '#ff5fd2'); sfx('boom'); addShake(0.4); }
-      if (b.st > 0.7) stun(b, 2.4, 4.2);
+      if (b.second && b.st > 0.8) { b.second = false; addPulse(b.x, b.z, env.ext * 2.4, 8, '#ff5fd2', true); sfx('boom'); addShake(0.4); }
+      if (b.st > (b.phase2 ? 0.95 : 0.7)) {
+        stun(b, 2.4, 4.2);
+        if (!r.golemHint) { r.golemHint = true; cb.banner('It\'s stuck! DASH into it!'); }
+        /* the fists are stuck: a crystal heart pops out when she is low on hearts */
+        if (r.hearts <= 3 && !pickups.some(k => k.type === 'heart')) { const s = freeSpot(player.pos.x, player.pos.z, 2, 4.5); spawnPickup('heart', s.x, s.z, true); }
+      }
     }
   }
   /* King Blizzo: lobs snowballs, then spins into a blizzard that chases her and leaves ice behind.
@@ -1524,7 +1547,7 @@
       b.g.rotation.y += dt * 14; b.sy = 0.95 + Math.sin(b.st * 20) * 0.04;
       if (Math.random() < 0.8) burst(b.x + rand(-1, 1), rand(0.3, 2.5), b.z + rand(-1, 1), 2, ['#ffffff', '#dff4ff'], 4, 1.4, 0.5, 1, 1);
       b.iceT -= dt; if (b.iceT <= 0) { b.iceT = 0.35; if (ice.length < 24) addIce(b.x, b.z, 1.3, 6); }
-      for (const e of enemies.slice()) if (e.g.parent && Math.hypot(e.x - b.x, e.z - b.z) < e.r + b.r) hitFoe(e, 'FROZEN!', b.x, b.z);
+      for (const e of enemies.slice()) if (e.g.parent && !e.ghost && Math.hypot(e.x - b.x, e.z - b.z) < e.r + b.r) hitFoe(e, 'FROZEN!', b.x, b.z);
       if (b.st > (b.phase2 ? 4 : 3.3)) { cb.float('DIZZY!', b.x, 4, b.z, 'trick'); stun(b, 2.4, 4.4); }
     }
   }
@@ -1601,7 +1624,7 @@
     clearAll(); clearHazards();
     r = {
       t: 0, score: 0, gems: 0, coins: 0, kills: 0, tricks: 0, combo: 0, comboT: 0, maxCombo: 0, specials: 0, glam: 0, hearts: MAXH, regen: 0, maxHearts: MAXH,
-      spawnT: 1.5, bombT: isBoss ? 4 : 8, spikeT: 0, eventT: 25, event: null, eventEnd: 0, gemT: 0.5, coinT: 2, heartT: 30,
+      spawnT: isBoss ? 1.5 : 2.5, bombT: isBoss ? 4 : 8, spikeT: 0, eventT: 25, event: null, eventEnd: 0, gemT: 0.5, coinT: 2, heartT: 30,
       isBoss: !!isBoss, ending: 0, slow: 1, speedMul: 1, baseSpeed: 1, win: false,
       dashKills: 0, bombKills: 0, lastHit: 0, noHit: 0, elites: 0
     };
@@ -1630,7 +1653,7 @@
   }
   G.pause = () => { if (mode === 'play' && r && !(r.ending > 0)) { mode = 'paused'; return true; } return false; };
   G.resume = () => { if (mode === 'paused') mode = 'play'; };
-  G.quit = () => { clearAll(); clearHazards(); r = null; mode = 'menu'; view = 'menu'; charRot = 0; resetPlayer(env.home.x, env.home.z); trail.pts.length = 0; lightForView(); };
+  G.quit = () => { clearAll(); clearHazards(); r = null; mode = 'menu'; view = 'menu'; charRot = 0; resetPlayer(env.home.x, env.home.z); trail.pts.length = 0; lightForView(); if (world.rebuild) G.setWorld(world.id); };
   /* views: menu (home), room (dressing room: create, wardrobe, shop), side (challenges, settings, worlds), title (opening and saves), play */
   let snap = false;
   G.setView = v => {
@@ -1959,6 +1982,7 @@
     updParticles(mode === 'paused' ? 0 : dtReal);
     updRings(mode === 'paused' ? 0 : dtReal);
     updCamera(dtReal);
+    if (GD.SeeThru) { const st = GD.SeeThru; st.uOn.value = view === 'play' ? 1 : 0; st.uCam.value.copy(camera.position); st.uTgt.value.set(player.pos.x, 0.9, player.pos.z); }
     if (thumbQ.length) updThumbs();
     renderer.setClearColor(0x000000, 0);
     renderer.render(scene, camera);
