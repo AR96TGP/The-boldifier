@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#f3ede2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CubeGuard">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ui/app-icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="ui/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="ui/app-icon-192.png">
+<title>CubeGuard</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="CubeGuard game"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- TITLE -->
+  <section id="title" class="screen">
+    <div class="tcard">
+      <img class="logo" src="ui/logo.webp" alt="CubeGuard">
+      <p class="tag">Build it. Place it. Watch it hold.</p>
+      <button id="btnPlay" class="big primary" type="button"><img src="ui/play.webp" alt=""><span>Play</span></button>
+      <div class="best" id="titleBest"><img src="ui/trophy.webp" alt=""><span>Best: none yet</span></div>
+    </div>
+    <button id="btnSoundT" class="icon soft corner" type="button" aria-label="Sound"><img src="ui/sound.webp" alt=""></button>
+  </section>
+
+  <!-- PLACE (between raids) -->
+  <section id="place" class="screen hud" hidden>
+    <header class="topbar">
+      <button id="btnMenu" class="icon soft" type="button" aria-label="Menu"><img src="ui/home.webp" alt=""></button>
+      <div class="wavechip"><small>Wave</small><b id="waveNum">1</b></div>
+      <div class="budget">
+        <div class="brow"><span>Cubes</span><b id="budgetTxt">0 / 30</b></div>
+        <div class="bar"><i id="budgetBar"></i></div>
+      </div>
+    </header>
+    <div class="preview" id="preview"></div>
+    <div class="hint" id="placeHint"></div>
+
+    <div class="selbar" id="selbar" hidden>
+      <button id="btnRotate" class="pill" type="button"><img src="ui/rotate.webp" alt=""><span>Rotate</span></button>
+      <button id="btnEditSel" class="pill" type="button"><img src="ui/build.webp" alt=""><span>Edit</span></button>
+      <button id="btnRemove" class="pill" type="button"><img src="ui/erase.webp" alt=""><span>Remove</span></button>
+    </div>
+    <div class="cardbar" id="cardbar" hidden>
+      <span id="cardName">Fence</span>
+      <button id="btnCardEdit" class="pill sm" type="button">Edit</button>
+      <button id="btnCardCopy" class="pill sm" type="button">Copy</button>
+      <button id="btnCardDel" class="pill sm danger" type="button">Delete</button>
+    </div>
+
+    <footer class="tray-wrap">
+      <div class="tray" id="tray"></div>
+      <button id="btnRaid" class="big primary raid" type="button"><img src="ui/play.webp" alt=""><span>Start Raid</span></button>
+    </footer>
+  </section>
+
+  <!-- BUILDER -->
+  <section id="build" class="screen hud" hidden>
+    <header class="topbar">
+      <button id="btnBuildBack" class="icon soft" type="button" aria-label="Back"><span class="arrow">‹</span></button>
+      <input id="bpName" maxlength="14" value="Wall" aria-label="Name">
+      <div class="stats" id="bStats"></div>
+    </header>
+    <div class="side">
+      <button id="btnUndo" class="icon soft" type="button" aria-label="Undo"><img src="ui/retry.webp" alt=""></button>
+      <button id="btnClear" class="icon soft" type="button" aria-label="Clear all"><span class="x">✕</span></button>
+    </div>
+    <div class="hint" id="buildHint">Tap a tile to add a cube · drag to turn · pinch to zoom</div>
+    <footer class="buildbar">
+      <div class="mats" id="mats"></div>
+      <button id="btnErase" class="icon tool" type="button" aria-label="Erase"><img src="ui/erase.webp" alt=""><small>Erase</small></button>
+      <button id="btnSave" class="big primary save" type="button"><img src="ui/blueprint.webp" alt=""><span>Save</span></button>
+    </footer>
+  </section>
+
+  <!-- RAID -->
+  <section id="raid" class="screen hud" hidden>
+    <header class="topbar raidtop">
+      <div class="timer" id="timer">0:30</div>
+      <div class="shackhp"><img src="ui/shack.webp" alt=""><div class="bar hp"><i id="shackBar"></i></div></div>
+      <button id="btnSpeed" class="icon soft" type="button" aria-label="Speed"><img src="ui/speed.webp" alt=""><small id="speedTxt">1x</small></button>
+    </header>
+    <div class="foes" id="foes"></div>
+  </section>
+
+  <!-- RESULT -->
+  <div id="result" class="modal" hidden>
+    <div class="panel">
+      <img id="resIcon" class="resicon" src="ui/trophy.webp" alt="">
+      <h2 id="resTitle">Wave 1 survived!</h2>
+      <div class="rstats">
+        <div><small>Shack</small><b id="resShack">100%</b></div>
+        <div><small>Blocks standing</small><b id="resBlocks">100%</b></div>
+      </div>
+      <p id="resReward" class="reward">+20 cubes</p>
+      <p id="resNote" class="note"></p>
+      <button id="btnNext" class="big primary" type="button"><img src="ui/play.webp" alt=""><span id="btnNextTxt">Next wave</span></button>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="modal" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="btnSoundM" class="big soft" type="button"><img src="ui/sound.webp" alt=""><span id="soundTxt">Sound: on</span></button>
+      <button id="btnHow" class="big soft" type="button"><img src="ui/blueprint.webp" alt=""><span>How to play</span></button>
+      <button id="btnReset" class="big soft danger" type="button"><img src="ui/retry.webp" alt=""><span>Start over</span></button>
+      <button id="btnTitle" class="big soft" type="button"><img src="ui/home.webp" alt=""><span>Title screen</span></button>
+      <button id="btnResume" class="big primary" type="button"><img src="ui/play.webp" alt=""><span>Resume</span></button>
+    </div>
+  </div>
+
+  <div id="how" class="modal" hidden>
+    <div class="panel how">
+      <h2>How to play</h2>
+      <ol>
+        <li><img src="ui/build.webp" alt=""><span><b>Build</b> blocks from cubes. Light is cheap, Slate is tough, Iron is toughest.</span></li>
+        <li><img src="ui/blueprint.webp" alt=""><span><b>Place</b> blocks around the shack. Drag a card up, or tap it and then tap the ground.</span></li>
+        <li><img src="ui/shack.webp" alt=""><span><b>Raid</b>: enemies come from the glowing arrows. You can't stop them for good, so slow them down. Keep the shack standing until the timer hits 0:00.</span></li>
+      </ol>
+      <div class="foelist">
+        <div><img src="ui/walker.webp" alt=""><b>Walker</b><small>Steady. Takes the cheapest path.</small></div>
+        <div><img src="ui/runner.webp" alt=""><b>Runner</b><small>Fast. Rushes through gaps.</small></div>
+        <div><img src="ui/brute.webp" alt=""><b>Brute</b><small>Slow. Smashes blocks.</small></div>
+      </div>
+      <button id="btnHowOk" class="big primary" type="button"><span>Got it</span></button>
+    </div>
+  </div>
+
+  <div id="confirm" class="modal" hidden>
+    <div class="panel">
+      <h2 id="confirmTitle">Sure?</h2>
+      <p id="confirmText" class="note"></p>
+      <div class="row">
+        <button id="btnConfirmNo" class="big soft" type="button"><span>Cancel</span></button>
+        <button id="btnConfirmYes" class="big primary danger" type="button"><span>Yes</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotate" class="rotate-msg"><p>Turn your phone upright to play</p></div>
+</div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
