@@ -5,7 +5,7 @@
 import { makeResampler } from './dsp.js'
 
 export const RATE = 44100
-const STREAM_ABOVE = 200e6 // bytes
+const STREAM_ABOVE = 40e6 // bytes: above this, read only the audio track instead of loading the whole file
 
 export class TooLong extends Error { constructor(seconds) { super('too-long'); this.seconds = seconds } }
 

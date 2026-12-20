@@ -8,7 +8,8 @@ const MODEL_BYTES = 59206681
 const L = 382788 // 8.68 s at 44.1 kHz, the model's training segment
 
 ort.env.wasm.wasmPaths = new URL('../vendor/', import.meta.url).href
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1
+const maxThreads = () => self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1
+ort.env.wasm.numThreads = maxThreads()
 ort.env.logLevel = 'error'
 
 let session = null, backend = null, stop = false
@@ -52,17 +53,19 @@ async function fetchModel() {
 }
 
 async function makeSession(bytes, wantGpu) {
-  const base = { graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false }
+  // Graph optimisation on the CPU path costs ~480 MB extra at load (it unpacks and copies the weights) and
+  // gains no speed for this model, so it stays off there: one segment peaks at ~1.05 GB instead of ~1.34 GB.
+  const base = { enableCpuMemArena: false, enableMemPattern: false }
   if (wantGpu && 'gpu' in navigator) {
     try {
       const adapter = await navigator.gpu.requestAdapter()
       if (adapter) {
-        const s = await ort.InferenceSession.create(bytes, { ...base, executionProviders: ['webgpu'] })
+        const s = await ort.InferenceSession.create(bytes, { ...base, graphOptimizationLevel: 'all', executionProviders: ['webgpu'] })
         return { s, backend: 'webgpu' }
       }
     } catch (e) { console.warn('WebGPU unavailable, using CPU', e) }
   }
-  const s = await ort.InferenceSession.create(bytes, { ...base, executionProviders: ['wasm'] })
+  const s = await ort.InferenceSession.create(bytes, { ...base, graphOptimizationLevel: 'disabled', executionProviders: ['wasm'] })
   return { s, backend: 'wasm' }
 }
 
@@ -95,10 +98,13 @@ self.onmessage = async ({ data }) => {
   stop = false
   try {
     if (!session) {
-      const bytes = await fetchModel()
+      // the thread count is fixed once the runtime starts, so it is set before the first session only
+      if (data.threads) ort.env.wasm.numThreads = Math.max(1, Math.min(maxThreads(), data.threads))
+      let bytes = await fetchModel()
       post('status', { stage: 'init' })
       try { ({ s: session, backend } = await makeSession(bytes, data.gpu !== false)) }
       catch (e) { (await openCache())?.delete(MODEL_URL); throw e }
+      bytes = null // the session holds its own copy
     }
     post('status', { stage: 'separate', progress: 0, backend, threads: ort.env.wasm.numThreads })
     const t0 = performance.now()

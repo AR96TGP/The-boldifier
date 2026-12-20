@@ -22,6 +22,27 @@ const $ = s => document.querySelector(s)
 const state = { file: null, channels: null, duration: 0, quality: 'fast', rate: 48000, buffers: null, gains: {}, muted: {}, solo: null, prepared: new Map(), base: 'audio' }
 let worker = null, mixer = null, wakeLock = null
 
+// ---------------------------------------------------------------- crash memory
+// iOS closes a page that uses too much memory and reloads it with no message. The app writes where it is
+// to localStorage as it goes, so the next launch can say what happened and switch to safe mode.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const crumbKey = 'unmix-progress', safeKey = 'unmix-safe-mode'
+function crumb(stage, detail = '') { try { localStorage.setItem(crumbKey, JSON.stringify({ stage, detail, at: Date.now() })) } catch { /* storage off */ } }
+function clearCrumb() { try { localStorage.removeItem(crumbKey) } catch { /* storage off */ } }
+const STAGE_TEXT = { reading: 'reading the file', model: 'getting the AI model', init: 'starting the AI model', separate: 'separating the sound', finish: 'preparing the files' }
+function safeLevel() { try { return Number(localStorage.getItem(safeKey) || 0) } catch { return 0 } }
+;(() => {
+  let last = null
+  try { last = JSON.parse(localStorage.getItem(crumbKey) || 'null') } catch { /* bad value */ }
+  if (!last) return
+  clearCrumb()
+  const level = Math.min(2, safeLevel() + 1)
+  try { localStorage.setItem(safeKey, String(level)) } catch { /* storage off */ }
+  window.__unmixCrash = { ...last, level }
+  setTimeout(() => toast(`Last time Unmix closed while ${STAGE_TEXT[last.stage] || 'working'}${last.detail ? ' (' + last.detail + ')' : ''}. It now uses less memory${level > 1 ? ' and runs slower' : ''}.`, 9000), 600)
+})()
+
+
 // ---------------------------------------------------------------- helpers
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); window.scrollTo({ top: 0 }) }
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms) }
@@ -51,18 +72,19 @@ async function chooseFile(file) {
   $('#fileInfo').textContent = `${fmtSize(file.size)} · reading…`
   $('#splitBtn').disabled = true
   show('ready')
+  crumb('reading', fmtSize(file.size))
   try {
     const { channels, duration } = await decodeFile(file, { maxSeconds: MAX_SECONDS, onProgress: p => { if (token === pickToken) $('#fileInfo').textContent = `${fmtSize(file.size)} · reading ${Math.round(p * 100)}%` } })
     if (token !== pickToken) return
     let peak = 0
     for (const c of channels) for (let i = 0; i < c.length; i += 7) peak = Math.max(peak, Math.abs(c[i]))
     if (!duration || peak < 1e-5) throw new Error('silent')
-    state.channels = channels; state.duration = duration
+    state.channels = channels; state.duration = duration; clearCrumb()
     $('#fileInfo').textContent = `${fmtSize(file.size)} · ${fmtTime(duration)}`
     $('#splitBtn').disabled = false
   } catch (e) {
     if (token !== pickToken) return
-    console.error(e)
+    clearCrumb(); console.error(e)
     state.channels = null
     const msg = e instanceof TooLong ? `This clip is ${fmtTime(e.seconds)} long. Please use one of ${MAX_SECONDS / 60} minutes or less.`
       : e?.message === 'silent' ? 'This file has no sound to split'
@@ -117,16 +139,20 @@ $('#splitBtn').addEventListener('click', async () => {
   // the decoded sound moves to the worker (no copy, to save memory); a retry reads the file again
   const send = state.channels
   state.channels = null
-  worker.postMessage({ type: 'separate', channels: send, overlap: state.quality === 'best' ? 0.5 : 0.25 }, send.map(c => c.buffer))
+  const level = safeLevel()
+  crumb('model')
+  // iPhones: CPU only (Safari's GPU path needs far more memory); after a crash, fewer cores too
+  worker.postMessage({ type: 'separate', channels: send, overlap: state.quality === 'best' ? 0.5 : 0.25, gpu: !IOS && level === 0, threads: IOS ? (level >= 1 ? 1 : 2) : level >= 2 ? 1 : level === 1 ? 2 : 4 }, send.map(c => c.buffer))
 })
 
 $('#cancelBtn').addEventListener('click', () => {
   if (worker) { worker.terminate(); worker = null } // a hard stop frees the memory at once
-  keepAwake(false); show('ready'); toast('Stopped')
+  clearCrumb(); keepAwake(false); show('ready'); toast('Stopped')
 })
 
 function onWorker({ data }) {
   if (data.type === 'status') {
+    crumb(data.stage, data.stage === 'separate' ? Math.round((data.progress || 0) * 100) + '%' : data.stage === 'model' && !data.cached ? Math.round((data.progress || 0) * 100) + '%' : '')
     if (data.stage === 'model') {
       setStep('model', 'now')
       setProgress(data.progress * 0.08, data.cached ? 'Loading the model' : `Downloading the model ${data.total ? Math.round(data.progress * 100) + '%' : ''}`)
@@ -148,14 +174,14 @@ function onWorker({ data }) {
 }
 
 function fail(message) {
-  keepAwake(false); show('ready')
+  clearCrumb(); keepAwake(false); show('ready')
   const mem = /memory|alloc|out of bounds|RangeError/i.test(message)
   toast(mem ? 'Your phone ran low on memory. Try a shorter clip.' : 'Something went wrong: ' + message, 6000)
   if (worker) { worker.terminate(); worker = null }
 }
 
 async function finish({ stems, seconds, backend }) {
-  setStep('separate', 'ok'); setStep('finish', 'now'); setProgress(0.97, 'Preparing files'); await nextFrame()
+  setStep('separate', 'ok'); setStep('finish', 'now'); setProgress(0.97, 'Preparing files'); crumb('finish'); await nextFrame()
   const ctx = getCtx(), N = stems.voices[0].length
   state.buffers = {}
   for (const s of STEMS) {
@@ -163,7 +189,7 @@ async function finish({ stems, seconds, backend }) {
     state.buffers[s.key] = b; stems[s.key] = null // let each array go as soon as it is copied
   }
   state.prepared.clear()
-  setStep('finish', 'ok'); setProgress(1, 'Done'); keepAwake(false)
+  setStep('finish', 'ok'); setProgress(1, 'Done'); keepAwake(false); clearCrumb()
   $('#doneInfo').textContent = `${fmtTime(state.duration)} of sound split in ${fmtLong(seconds)}${backend === 'webgpu' ? ' using your phone\'s graphics chip' : ''}`
   buildResults()
   show('done')
