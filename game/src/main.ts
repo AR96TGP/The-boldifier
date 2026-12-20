@@ -2,6 +2,7 @@ import './ui/style.css';
 import { Game } from './game';
 import { setUiScale } from './ui/dom';
 import { DEF } from './world/defs';
+import { audio } from './audio/audio';
 import { PixelBuffer, C } from './gfx/pixel';
 import { txt, px } from './ui/dom';
 
@@ -27,4 +28,4 @@ setUiScale();
 window.addEventListener('resize', setUiScale);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // exposed for debugging and automated play-tests
-Object.assign(window, { game: new Game(canvas), __defs: DEF });
+Object.assign(window, { game: new Game(canvas), __defs: DEF, __audio: audio });

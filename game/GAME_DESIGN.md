@@ -47,7 +47,7 @@ At most two homes upgrade per day, with a puff of dust and a message. Each home'
 | Hamlet | — | Cottage, Vegetable Farm, Fishing Hut, Lumber Camp, Quarry, Well, Garden, Bench & Lantern, Trees, Roads |
 | Village | 30 villagers | Wheat Farm, Windmill, Bakery, Sawmill, Market, Chapel, Fairy Shrine |
 | Town | 80 villagers, 8 Houses | Sheep Pasture, Weaver, Tavern, Wizard Tower, Fountain |
-| City | 180 villagers, 8 Manors | (future content) |
+| City | 180 villagers, 8 Manors | Grand Hall (+10% taxes, big joy), Library (+10% to all workshops), Alchemist (stone → gold), Hero Statue |
 
 Each rank-up opens a full-screen celebration page that shows the new buildings. Locked buildings appear in the build catalogue with a padlock.
 
@@ -58,6 +58,29 @@ Each rank-up opens a full-screen celebration page that shows the new buildings. 
   - **Summer:** lush green, apples on the oaks, golden wheat.
   - **Autumn:** golden grass, orange and red oaks, falling leaves.
   - **Winter:** snow on the ground, roofs, trees, fields and roads, plus icy riverbanks and falling snow.
+
+## Events (gentle, never harmful)
+- **Travelling Merchant:** a covered wagon parks on a road for 4 days. Tap it for a full-screen trading page with 3 offers, each usable twice. Offers grow with your rank (wood, food, stone, planks, bread, cloth).
+- **Wandering Wizard:** from Village rank. Visits for 3 days and offers a choice of 2 blessings, each lasting 6 days: Bountiful Harvest (+50% food), Golden Touch (+30% taxes), Swift Hands (+40% workshops) or Joyful Hearts (+15 happiness).
+- **Harvest Festival:** every autumn on day 4, once the village has 10 people. +12 happiness for 3 days, warmer evenings and fireworks at dusk.
+- **Travellers:** when there are empty homes, a family of up to 5 moves in.
+- An event happens every 7–12 days. While a visitor is in town, a glowing chip in the HUD shows them and a bubble floats over the wagon or the wizard.
+
+## Getting started goals
+A goal tracker under the calendar guides the first minutes with nine small goals: lay a road, build a cottage, a vegetable farm, a lumber camp, 3 cottages, a fishing hut and a well, reach 20 villagers, and clear a patch of forest. Each gives a small gift. The Build button pulses until the first few are done. After that, the tracker shows progress towards the next rank. The full-screen Goals page lists everything along with a hint for the current goal. Saves from before goals existed skip them if the village is already under way.
+
+## Sound
+- Everything is synthesised with the Web Audio API. There are no audio files.
+- **Music:** a soft chiptune that changes with the season:
+  - spring in C major, bouncy
+  - summer in D major, warm
+  - autumn in A minor, wistful
+  - winter in E minor, slow with bells
+
+  Melodies are generated from a seed with an A A' B A structure and vary every few loops.
+- **Sound effects:** placing buildings, roads, digging, coins, home upgrades, rank-up fanfare, forest clearing, the season chime, the merchant's bell, the wizard's magic, goals, errors and UI clicks.
+- Birdsong plays in spring and summer.
+- **Settings:** music and sounds each have an on/off toggle, remembered on the device. Audio starts on the first tap (Begin or Continue) and pauses when the app is in the background.
 
 ## Feedback
 - **Thought bubbles** over buildings show what they are missing: a road, an input good, bread, cloth or boulders. Shortages that affect every home only show on some homes, so the view stays calm.
@@ -80,6 +103,6 @@ Each rank-up opens a full-screen celebration page that shows the new buildings. 
 1. **Playable base** ✅
 2. **Production chains** ✅ (wheat, bread, planks, cloth)
 3. **Home levels and ranks** ✅
-4. **Seasons** ✅ visual and economic. *Next:* gentle events (travelling merchant, harvest festival, the wizard's visit) and seasonal decorations.
-5. **City rank content:** a grand hall, a library and an alchemist; special forest plots (crystal glade, old ruins) with their own resources.
-6. **Polish:** sound and music, a settings page, an offline-capable installable app (service worker), and a tutorial for the first few minutes.
+4. **Seasons** ✅ visual and economic, plus **events** ✅ (merchant, wizard, festival, travellers)
+5. **City rank buildings** ✅. *Next:* special forest plots (crystal glade, old ruins) with their own resources, and seasonal decorations.
+6. **Polish:** sound and music ✅, settings ✅, getting-started goals ✅. *Next:* an offline-capable installable app (service worker), hosting, and more music variety.

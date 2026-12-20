@@ -9,7 +9,10 @@ export const INK = '#2a1c16';
 
 export function setUiScale(): number {
   const m = Math.min(window.innerWidth, window.innerHeight);
-  const u = m < 360 ? 1.5 : m < 520 ? 2 : m < 800 ? 3 : 4;
+  const target = m < 360 ? 1.5 : m < 520 ? 2 : m < 800 ? 3 : 4;
+  // snap so one art pixel is a whole number of device pixels (keeps pixel art crisp)
+  const dpr = window.devicePixelRatio || 1;
+  const u = Math.max(1, Math.round(target * dpr)) / dpr;
   document.documentElement.style.setProperty('--u', u + 'px');
   return u;
 }
@@ -40,9 +43,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...k
   return e;
 }
 
+export const uiHooks = { click: () => {} };
+
 export function btn(kids: (Node | null)[], onClick: () => void, cls = ''): HTMLButtonElement {
   const b = el('button', 'btn ' + cls, ...kids);
-  b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); uiHooks.click(); onClick(); });
   return b;
 }
 
@@ -105,7 +110,7 @@ export const isWide = () => window.innerWidth > window.innerHeight;
 /** usable text width (art px) inside a box; halves in two-column (landscape) layouts */
 export function contentW(twoCols = true): number {
   const u = uiScale();
-  const total = Math.floor(window.innerWidth / u) - 30;
-  const w = twoCols && isWide() ? Math.floor(total / 2) - 18 : total;
-  return Math.max(90, Math.min(isWide() ? 240 : 184, w));
+  const stack = Math.min(window.innerWidth / u - 14, isWide() ? 420 : 210);
+  const col = twoCols && isWide() ? (stack - 6) / 2 : stack;
+  return Math.max(80, Math.floor(col - 18));
 }

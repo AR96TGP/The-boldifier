@@ -1,5 +1,6 @@
 // Always-visible HUD (landscape): resource bar, calendar, bottom action bar, toast line.
-import { HUD_RES, RES_RANK, RANKS, SEASONS } from '../world/defs';
+import { HUD_RES, RES_RANK, RANKS, SEASONS, BLESSINGS } from '../world/defs';
+import { GOALS } from '../world/goals';
 import { btn, el, fmt, ico, txt, costRow, uiScale } from './dom';
 import type { Game } from '../game';
 
@@ -7,6 +8,11 @@ export class Hud {
   root: HTMLElement;
   private top: HTMLElement;
   private cal: HTMLElement;
+  private left: HTMLElement;
+  private tracker: HTMLElement;
+  private visitorChip: HTMLElement;
+  private trackerLast = '';
+  private visitorLast = '';
   private bottom: HTMLElement;
   private toastEl: HTMLElement;
   private toastTimer = 0;
@@ -25,12 +31,17 @@ export class Hud {
       this.chips.set(k, { chip, slot, last: '' });
     }
     this.top.addEventListener('click', () => game.screens.overview());
-    this.cal = el('div', 'daybar panel');
+    this.cal = el('div', 'panel hudbox');
     this.cal.addEventListener('click', () => game.screens.overview());
+    this.tracker = el('div', 'panel hudbox');
+    this.tracker.addEventListener('click', () => game.screens.goals());
+    this.visitorChip = el('div', 'panel hudbox gold');
+    this.visitorChip.addEventListener('click', () => game.screens.visitor());
+    this.left = el('div', 'leftstack', this.cal, this.tracker, this.visitorChip);
     this.bottom = el('div', 'bottombar');
     this.toastEl = el('div', 'toast panel');
     this.toastEl.style.opacity = '0';
-    this.root.append(this.top, this.cal, this.bottom, this.toastEl);
+    this.root.append(this.top, this.left, this.bottom, this.toastEl);
   }
 
   setVisible(v: boolean) { this.root.style.display = v ? '' : 'none'; }
@@ -59,23 +70,47 @@ export class Hud {
       const color = warn ? '#ff8a7a' : k === 'happy' ? (w.happiness >= 70 ? '#b6f08e' : w.happiness < 40 ? '#ff8a7a' : '#fbf0d2') : '#fbf0d2';
       c.slot.replaceChildren(txt(vals[k], { color }));
     }
-    const cal = `${RANKS[w.rank].name} · ${SEASONS[w.season]} ${w.dayOfSeason} · Year ${w.year}`;
+    const buffKey = w.buffs.map((b) => b.id + b.days).join(',');
+    const cal = `${RANKS[w.rank].name} · ${SEASONS[w.season]} ${w.dayOfSeason} · Year ${w.year}|${buffKey}`;
     if (cal !== this.calLast) {
       this.calLast = cal;
-      this.cal.replaceChildren(ico(['flower', 'sun', 'leaf', 'snow'][w.season]), txt(cal));
+      const kids: Node[] = [ico(['flower', 'sun', 'leaf', 'snow'][w.season]), txt(cal.split('|')[0])];
+      for (const b of w.buffs) kids.push(ico(b.id === 'festival' ? 'star' : BLESSINGS.find((x) => x.id === b.id)?.icon ?? 'star'));
+      this.cal.replaceChildren(...kids);
       this.placeCal();
+    }
+    // goal tracker
+    let goal = '';
+    if (w.goal < GOALS.length) {
+      const g = GOALS[w.goal];
+      goal = `${g.text}${g.progress ? '  ' + g.progress(w) : ''}`;
+    } else {
+      const next = RANKS[w.rank + 1];
+      if (next) goal = `${next.name}: ${Math.min(w.pop, next.pop)}/${next.pop} villagers` + (next.houses ? `, ${Math.min(s.houses, next.houses)}/${next.houses} houses` : '') + (next.manors ? `, ${Math.min(s.manors, next.manors)}/${next.manors} manors` : '');
+    }
+    if (goal !== this.trackerLast) {
+      this.trackerLast = goal;
+      this.tracker.style.display = goal ? '' : 'none';
+      this.tracker.replaceChildren(ico(w.goal < GOALS.length ? 'flag' : 'crown'), txt(goal, { color: '#f4d27a' }));
+    }
+    const v = w.visitor;
+    const vk = v ? `${v.kind}${v.days}` : '';
+    if (vk !== this.visitorLast) {
+      this.visitorLast = vk;
+      this.visitorChip.style.display = v ? '' : 'none';
+      if (v) this.visitorChip.replaceChildren(ico(v.kind === 'merchant' ? 'cart' : 'hat'), txt(v.kind === 'merchant' ? `Merchant · ${v.days} days` : `Wizard · ${v.days} days`));
     }
     this.renderBar();
   }
 
   private placeCal() {
-    this.cal.style.top = `calc(${this.top.getBoundingClientRect().height}px + var(--u) * 4)`;
+    this.left.style.top = `calc(${this.top.getBoundingClientRect().height}px + var(--u) * 4)`;
   }
 
   /** rebuild the bottom bar when the mode or speed changes */
   renderBar(force = false) {
     const g = this.game, m = g.mode, w = g.world;
-    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}`;
+    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}:${w.goal < 4}`;
     if (key === this.barKey && !force) return;
     this.barKey = key;
     this.placeCal();
@@ -88,7 +123,7 @@ export class Hud {
           btn([ico('menu', 2)], () => g.screens.menu(), 'bigbtn'),
           btn([ico(speedIcon, 2)], () => g.cycleSpeed(), 'bigbtn'),
         ),
-        btn([ico('build', 2), txt('Build', { scale: 2 })], () => g.screens.build(), 'gold bigbtn'),
+        btn([ico('build', 2), txt('Build', { scale: 2 })], () => g.screens.build(), 'gold bigbtn' + (w.goal < 4 ? ' pulse' : '')),
       );
     } else if (m.kind === 'place') {
       b.append(

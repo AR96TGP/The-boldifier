@@ -7,7 +7,7 @@ import { World, GROUND_FIELD, GROUND_PLAZA, GROUND_VEG, GROUND_PASTURE } from '.
 
 const SHADOW_HEIGHT: Record<string, number> = {
   cottage: 34, townhouse: 46, farm: 10, veg: 8, fishing: 20, windmill: 52, bakery: 34, lumber: 20, quarry: 26, sawmill: 20,
-  pasture: 8, weaver: 30, well: 16, market: 15, chapel: 58, tavern: 46, wizard: 78, garden: 2, lantern: 12, shrine: 20, fountain: 14,
+  pasture: 8, weaver: 30, well: 16, market: 15, chapel: 58, tavern: 46, wizard: 78, garden: 2, lantern: 12, shrine: 20, fountain: 14, grandhall: 60, library: 40, alchemist: 50, statue: 24,
 };
 
 const GRASS_S: RGB[][] = [

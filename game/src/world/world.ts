@@ -3,7 +3,7 @@ import { rng } from '../gfx/pixel';
 import {
   BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, SEASONS,
   FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
-  plotCost, RES_KEYS, emptyRes, type BuildingDef, type Res, type ResKey,
+  plotCost, RES_KEYS, emptyRes, BLESSINGS, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 
 export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number }
@@ -13,6 +13,11 @@ export interface Villager {
   shirt: number; hair: number; speed: number; idle: number; lane: number; anim: number; life: number;
 }
 export interface Check { label: string; ok: boolean; icon: string }
+export interface Buff { id: string; days: number }
+export interface Visitor {
+  kind: 'merchant' | 'wizard'; tx: number; ty: number; days: number;
+  offers?: { o: Offer; left: number }[]; blessings?: string[];
+}
 export type Rect = [number, number, number, number];
 export const GROUND_NONE = 0, GROUND_FIELD = 1, GROUND_PLAZA = 2, GROUND_VEG = 3, GROUND_PASTURE = 4;
 const GROUND_OF: Record<string, number> = { field: GROUND_FIELD, plaza: GROUND_PLAZA, veg: GROUND_VEG, pasture: GROUND_PASTURE };
@@ -44,6 +49,12 @@ export class World {
   dayT = 0.25;
   speed = 1;
   lastIncome: Res = emptyRes();
+  buffs: Buff[] = [];
+  visitor: Visitor | null = null;
+  nextEventDay = 6;
+  festivalYear = 0;
+  /** index of the current getting-started goal */
+  goal = 0;
   villagers: Villager[] = [];
   /** icon of what each building is missing, shown as a thought bubble */
   wants = new Map<number, string>();
@@ -54,6 +65,7 @@ export class World {
   onRankUp: (rank: number) => void = () => {};
   onUpgrade: (b: Building) => void = () => {};
   onSeason: (season: number) => void = () => {};
+  onEvent: (kind: string) => void = () => {};
 
   constructor(seed = Math.floor(Math.random() * 1e9)) {
     this.seed = seed;
@@ -369,19 +381,35 @@ export class World {
     if (!this.isActive(b) || (!d.produces && !d.consumes)) return { produces: {}, consumes: {} };
     const s = this.season;
     const wiz = this.near(b, 'wizard', 4) ? 1.25 : 1;
+    let r: { produces: Partial<Res>; consumes: Partial<Res> };
     switch (b.type) {
-      case 'farm': return { produces: { wheat: 8 * FARM_SEASON_MULT[s] * wiz }, consumes: {} };
-      case 'veg': return { produces: { food: 6 * VEG_SEASON_MULT[s] * wiz }, consumes: {} };
-      case 'fishing': return { produces: { food: 4 * FISH_SEASON_MULT[s] }, consumes: {} };
-      case 'lumber': return { produces: { wood: 3 + Math.min(4, this.countAround(b, 3, 'tree') * 0.5) }, consumes: {} };
-      case 'quarry': { const n = this.countAround(b, 3, 'rock'); return { produces: n ? { stone: 2 + Math.min(3, n * 0.5) } : {}, consumes: {} }; }
-      default: return { produces: d.produces ?? {}, consumes: d.consumes ?? {} };
+      case 'farm': r = { produces: { wheat: 8 * FARM_SEASON_MULT[s] * wiz }, consumes: {} }; break;
+      case 'veg': r = { produces: { food: 6 * VEG_SEASON_MULT[s] * wiz }, consumes: {} }; break;
+      case 'fishing': r = { produces: { food: 4 * FISH_SEASON_MULT[s] }, consumes: {} }; break;
+      case 'lumber': r = { produces: { wood: 3 + Math.min(4, this.countAround(b, 3, 'tree') * 0.5) }, consumes: {} }; break;
+      case 'quarry': { const n = this.countAround(b, 3, 'rock'); r = { produces: n ? { stone: 2 + Math.min(3, n * 0.5) } : {}, consumes: {} }; break; }
+      default: r = { produces: { ...(d.produces ?? {}) }, consumes: { ...(d.consumes ?? {}) } };
     }
+    // blessings and city buildings
+    let m = 1;
+    const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing';
+    if (food && this.hasBuff('harvest')) m *= 1.5;
+    if (!food) {
+      if (this.hasBuff('crafts')) m *= 1.4;
+      if (this.countActive('library') > 0) m *= 1.1;
+    }
+    if (m !== 1) for (const k of Object.keys(r.produces) as ResKey[]) r.produces[k] = (r.produces[k] ?? 0) * m;
+    return r;
   }
+
+  hasBuff(id: string) { return this.buffs.some((b) => b.id === id); }
+  countActive(type: string) { let n = 0; for (const b of this.buildings.values()) if (b.type === type && this.isActive(b)) n++; return n; }
+  count(type: string) { let n = 0; for (const b of this.buildings.values()) if (b.type === type) n++; return n; }
+  roadCount() { return this.road.reduce((a, b) => a + b, 0); }
 
   taxRate() {
     const s = this.stats();
-    return (1 + 0.15 * Math.min(3, s.markets)) * (0.8 + this.happiness / 250);
+    return (1 + 0.15 * Math.min(3, s.markets)) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * (this.countActive('grandhall') ? 1.1 : 1);
   }
 
   dayTick() {
@@ -421,10 +449,88 @@ export class World {
     if (this.hungry) this.onMessage('The pantry is empty! Build farms or fishing huts so the village can grow again.');
     else if (!this.breadOk && p2 > 0) this.onMessage('Houses are out of bread. Bakeries need flour from a windmill.');
     this.homeUpgrades();
+    this.dailyEvents();
     for (const k of RES_KEYS) { this.res[k] = Math.round(this.res[k] * 10) / 10; this.lastIncome[k] = this.res[k] - before[k]; }
     this.updateHappiness();
     this.checkRank();
     if (this.season !== prevSeason) { this.onSeason(this.season); this.onMessage(`${SEASONS[this.season]} has arrived.`); }
+    this.changed();
+  }
+
+  // ------------------------------------------------------------ events
+  private dailyEvents() {
+    for (const b of this.buffs) b.days--;
+    const ended = this.buffs.filter((b) => b.days <= 0);
+    this.buffs = this.buffs.filter((b) => b.days > 0);
+    for (const e of ended) this.onMessage(e.id === 'festival' ? 'The festival is over. What a lovely time!' : `The ${BLESSINGS.find((x) => x.id === e.id)?.name ?? 'blessing'} has faded.`);
+    if (this.visitor) {
+      this.visitor.days--;
+      if (this.visitor.days <= 0 || !this.isRoad(this.visitor.tx, this.visitor.ty)) {
+        this.onMessage(this.visitor.kind === 'merchant' ? 'The merchant has packed up and moved on.' : 'The wizard has vanished in a puff of smoke.');
+        this.visitor = null;
+      }
+    }
+    // harvest festival: autumn day 4, once a year
+    if (this.season === 2 && this.dayOfSeason === 4 && this.pop >= 10 && this.festivalYear !== this.year) {
+      this.festivalYear = this.year;
+      this.buffs.push({ id: 'festival', days: FESTIVAL_DAYS });
+      this.onMessage('The Harvest Festival has begun! Lanterns, music and fireworks at dusk.');
+      this.onEvent('festival');
+    }
+    if (this.visitor || this.day < this.nextEventDay) return;
+    this.nextEventDay = this.day + 7 + Math.floor(Math.random() * 6);
+    const s = this.stats();
+    const options: string[] = ['merchant', 'merchant'];
+    if (this.rank >= 1) options.push('wizard');
+    if (s.housing - this.pop >= 3) options.push('travellers');
+    const pick = options[Math.floor(Math.random() * options.length)];
+    if (pick === 'travellers') {
+      const n = Math.min(5, s.housing - this.pop);
+      this.pop += n;
+      this.onMessage(`A family of ${n} travellers has settled in your village!`);
+      this.onEvent('travellers');
+      return;
+    }
+    const spot = this.visitorSpot();
+    if (!spot) return;
+    if (pick === 'merchant') {
+      const pool = OFFERS.filter((o) => o.rank <= this.rank).sort(() => Math.random() - 0.5);
+      this.visitor = { kind: 'merchant', tx: spot[0], ty: spot[1], days: 4, offers: pool.slice(0, 3).map((o) => ({ o, left: 2 })) };
+      this.onMessage('A travelling merchant has arrived! Tap the cart to trade.');
+    } else {
+      const pool = BLESSINGS.map((b) => b.id).sort(() => Math.random() - 0.5);
+      this.visitor = { kind: 'wizard', tx: spot[0], ty: spot[1], days: 3, blessings: pool.slice(0, 2) };
+      this.onMessage('A wandering wizard is visiting! Tap them to receive a blessing.');
+    }
+    this.onEvent(pick);
+  }
+
+  private visitorSpot(): [number, number] | null {
+    const roads: [number, number, number][] = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.road[this.idx(x, y)] && !this.water[this.idx(x, y)]) roads.push([x, y, Math.hypot(x - 24, y - 24)]);
+    if (!roads.length) return null;
+    roads.sort((a, b) => a[2] - b[2]);
+    const r = roads[Math.floor(Math.random() * Math.min(10, roads.length))];
+    return [r[0], r[1]];
+  }
+
+  trade(i: number): boolean {
+    const v = this.visitor;
+    const t = v?.offers?.[i];
+    if (!t || t.left <= 0 || !this.canAfford(t.o.give)) return false;
+    this.pay(t.o.give);
+    this.gain(t.o.get);
+    t.left--;
+    this.changed();
+    return true;
+  }
+
+  chooseBlessing(id: string) {
+    if (this.visitor?.kind !== 'wizard') return;
+    this.buffs = this.buffs.filter((b) => b.id !== id);
+    this.buffs.push({ id, days: BLESSING_DAYS });
+    this.visitor = null;
+    this.updateHappiness();
     this.changed();
   }
 
@@ -442,7 +548,8 @@ export class World {
     const s = this.stats();
     const need = 4 + this.pop * 0.2;
     const ratio = Math.min(1.25, s.joy / need);
-    this.happiness = Math.round(Math.max(0, Math.min(100, 35 + 52 * ratio - (this.hungry ? 15 : 0))));
+    const bonus = (this.hasBuff('joy') ? 15 : 0) + (this.hasBuff('festival') ? 12 : 0);
+    this.happiness = Math.round(Math.max(0, Math.min(100, 35 + 52 * ratio - (this.hungry ? 15 : 0) + bonus)));
   }
 
   /** recompute thought bubbles */
@@ -575,6 +682,7 @@ export class World {
       rock: Array.from(this.rock), ground: Array.from(this.ground), plots: Array.from(this.plots),
       buildings: [...this.buildings.values()], nextId: this.nextId, res: this.res, pop: this.pop, rank: this.rank,
       happiness: this.happiness, day: this.day, dayT: this.dayT, speed: this.speed,
+      buffs: this.buffs, visitor: this.visitor, nextEventDay: this.nextEventDay, festivalYear: this.festivalYear, goal: this.goal,
     });
   }
 
@@ -592,6 +700,12 @@ export class World {
     // version 1 saves: farms made food directly; give them a matching rank
     if (d.v === 1) for (const r of [1, 2, 3]) { if (w.pop >= RANKS[r].pop) w.rank = r; }
     else w.rank = d.rank ?? 0;
+    w.buffs = d.buffs ?? [];
+    w.visitor = d.visitor ?? null;
+    w.nextEventDay = d.nextEventDay ?? w.day + 4;
+    w.festivalYear = d.festivalYear ?? 0;
+    // older saves skip the getting-started goals if the village is already going
+    w.goal = d.goal ?? (w.buildings.size > 6 ? 99 : 0);
     w.updateWants();
     w.markDirty(0, 0, w.w - 1, w.h - 1);
     return w;

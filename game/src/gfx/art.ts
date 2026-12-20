@@ -2,7 +2,7 @@
 import { PixelBuffer, C, rng, type RGB, lighten } from './pixel';
 import { Iso, type P3 } from './iso';
 import * as PAL from './palette';
-const { OUTLINE, STONE, WOOD, THATCH, ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, PLASTER, TIMBER, LEAF, PINE, MAGIC, FLOWERS, WATER, GLASS } = PAL;
+const { OUTLINE, STONE, WOOD, THATCH, ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, PLASTER, TIMBER, LEAF, PINE, MAGIC, FLOWERS, WATER, GLASS, GOLD } = PAL;
 
 export interface Sprite {
   cv: HTMLCanvasElement;
@@ -448,6 +448,100 @@ const ART: Record<string, Art> = {
       iso.b.set(x - 3, y + 6, C(PAL.WATER[4])); iso.b.set(x + 3, y + 6, C(PAL.WATER[4]));
     },
   },
+  grandhall: {
+    top: 92,
+    draw: (iso) => {
+      iso.stoneBox(0.1, 0.1, 1.9, 1.9, 0, 6);
+      // steps
+      iso.box(0.7, 1.9, 1.3, 2.05, 0, 2, STONE[0], STONE[1], STONE[2]);
+      iso.box(0.75, 1.9, 1.25, 1.98, 2, 4, STONE[0], STONE[1], STONE[2]);
+      iso.stoneBox(0.15, 0.15, 1.85, 1.85, 6, 30, [[214, 206, 186], [186, 178, 160], [150, 142, 128], [116, 110, 104]]);
+      iso.poly([[0.82, 1.85, 6], [1.18, 1.85, 6], [1.18, 1.85, 18], [1.0, 1.85, 22], [0.82, 1.85, 18]], WOOD[2]);
+      iso.ln([1.0, 1.85, 6], [1.0, 1.85, 21], WOOD[3]);
+      for (const x of [0.3, 0.55, 1.3, 1.55]) {
+        iso.poly([[x, 1.85, 12], [x + 0.14, 1.85, 12], [x + 0.14, 1.85, 22], [x + 0.07, 1.85, 25], [x, 1.85, 22]], TIMBER[1]);
+        iso.poly([[x + 0.03, 1.85, 13], [x + 0.11, 1.85, 13], [x + 0.11, 1.85, 22], [x + 0.03, 1.85, 22]], GLASS[2]);
+      }
+      for (const y of [0.35, 0.75, 1.15, 1.55]) iso.window('R', y, 1.85, 12, 0.14, 9, true);
+      // banners
+      for (const x of [0.65, 1.25]) {
+        iso.poly([[x, 1.86, 28], [x + 0.12, 1.86, 28], [x + 0.12, 1.86, 19], [x + 0.06, 1.86, 17], [x, 1.86, 19]], [176, 40, 52]);
+        iso.ln([x + 0.06, 1.86, 26], [x + 0.06, 1.86, 21], GOLD[2]);
+      }
+      iso.gableRoof(0.15, 0.15, 1.85, 1.85, 30, 58, ROOF_SLATE, 'y', 0.12, [[214, 206, 186], [186, 178, 160]]);
+      // little bell tower on the ridge
+      iso.stoneBox(0.9, 0.2, 1.1, 0.4, 50, 66);
+      iso.pyramid(0.9, 0.2, 1.1, 0.4, 66, 12, ROOF_BLUE, 0.03);
+    },
+    overlay: (iso) => {
+      const [x, y] = iso.P(1.0, 0.3, 78);
+      iso.b.line(x, y - 8, x, y, C(WOOD[3]));
+      iso.b.rect(x + 1, y - 8, x + 5, y - 5, C([60, 90, 180]));
+      iso.b.set(x + 3, y - 7, C(GOLD[2]));
+    },
+  },
+  library: {
+    top: 62,
+    draw: (iso) => {
+      iso.stoneBox(0.1, 0.12, 1.9, 0.88, 0, 26, [[206, 196, 176], [178, 168, 150], [146, 136, 122], [112, 104, 96]]);
+      for (const x of [0.25, 0.55, 1.25, 1.55]) {
+        iso.poly([[x, 0.88, 6], [x + 0.16, 0.88, 6], [x + 0.16, 0.88, 17], [x + 0.08, 0.88, 20], [x, 0.88, 17]], TIMBER[1]);
+        iso.poly([[x + 0.03, 0.88, 7], [x + 0.13, 0.88, 7], [x + 0.13, 0.88, 17], [x + 0.03, 0.88, 17]], GLASS[2]);
+        iso.ln([x + 0.03, 0.88, 12], [x + 0.13, 0.88, 12], TIMBER[1]);
+      }
+      iso.door('L', 0.88, 0.88, 0.24, 12, [70, 90, 140]);
+      iso.window('R', 0.35, 1.9, 8, 0.16, 9, true);
+      // book sign
+      iso.box(0.95, 0.89, 1.05, 0.91, 16, 20, null, [170, 60, 60], [140, 40, 40]);
+      iso.gableRoof(0.1, 0.12, 1.9, 0.88, 26, 38, ROOF_BLUE, 'x', 0.1, [[206, 196, 176], [178, 168, 150]]);
+      // dome
+      const [cx, cy] = iso.P(1.0, 0.5, 42);
+      iso.b.ellipse(cx - 7, cy - 7, cx + 7, cy + 3, C(ROOF_BLUE[2]));
+      iso.b.ellipse(cx - 7, cy - 7, cx + 3, cy + 1, C(ROOF_BLUE[1]));
+      iso.b.ellipse(cx - 5, cy - 6, cx - 1, cy - 3, C(ROOF_BLUE[0]));
+      iso.b.line(cx, cy - 11, cx, cy - 7, C(GOLD[1]));
+    },
+  },
+  alchemist: {
+    top: 62,
+    draw: (iso) => {
+      iso.stoneBox(0.15, 0.15, 0.85, 0.85, 0, 18, [[150, 160, 140], [120, 132, 112], [96, 106, 90], [76, 84, 72]]);
+      iso.door('L', 0.25, 0.85, 0.18, 9, [80, 50, 100]);
+      iso.window('L', 0.58, 0.85, 7, 0.16, 6, true);
+      iso.window('R', 0.4, 0.85, 7, 0.16, 6, true);
+      // crooked upper floor
+      iso.box(0.22, 0.22, 0.78, 0.78, 18, 30, null, [120, 90, 140], [96, 70, 116]);
+      iso.window('L', 0.4, 0.78, 21, 0.16, 6, true);
+      iso.stoneBox(0.6, 0.28, 0.74, 0.42, 30, 50);
+      iso.pyramid(0.2, 0.2, 0.8, 0.8, 30, 22, [[110, 170, 90], [80, 140, 70], [60, 110, 56], [44, 84, 44]], 0.1);
+      iso.stoneBox(0.6, 0.28, 0.74, 0.42, 44, 52);
+      // cauldron outside
+      const [x, y] = iso.P(0.95, 0.6, 3);
+      iso.b.ellipse(x - 3, y - 2, x + 3, y + 2, C([50, 46, 54]));
+      iso.b.ellipse(x - 2, y - 2, x + 2, y, C([120, 220, 120]));
+      iso.sparkles.push(iso.P(0.67, 0.35, 56));
+      iso.sparkles.push([x, y - 3]);
+    },
+  },
+  statue: {
+    top: 50,
+    draw: (iso) => {
+      iso.stoneBox(0.2, 0.2, 0.8, 0.8, 0, 4);
+      iso.stoneBox(0.32, 0.32, 0.68, 0.68, 4, 14);
+      const BR: RGB[] = [[196, 150, 80], [160, 116, 60], [120, 84, 44]];
+      const [x, y] = iso.P(0.5, 0.5, 14);
+      // bronze hero with raised sword
+      iso.b.rect(x - 2, y - 6, x + 1, y, C(BR[1]));
+      iso.b.rect(x - 2, y - 6, x - 1, y, C(BR[0]));
+      iso.b.rect(x - 3, y - 13, x + 2, y - 6, C(BR[1]));
+      iso.b.rect(x - 3, y - 13, x - 1, y - 7, C(BR[0]));
+      iso.b.rect(x - 1, y - 17, x + 1, y - 14, C(BR[0]));
+      iso.b.line(x + 3, y - 12, x + 4, y - 15, C(BR[1]));
+      iso.b.line(x + 4, y - 15, x + 4, y - 24, C([210, 210, 220]));
+      iso.b.line(x + 2, y - 16, x + 6, y - 16, C(BR[2]));
+      iso.b.rect(x - 5, y - 12, x - 4, y - 7, C(BR[2]));
+    },
+  },
 };
 
 function manor(iso: Iso, v: number) {
@@ -705,4 +799,52 @@ export function villagerFrames(shirt: RGB, hair: RGB): Sprite[] {
 export function flipSprite(s: Sprite): Sprite {
   const buf = s.buf.flipH();
   return { cv: buf.toCanvas(), buf, ax: s.buf.w - 1 - s.ax, ay: s.ay, smoke: [], sparkles: [] };
+}
+
+// ---------------------------------------------------------------- visitors
+/** the travelling merchant's cart, anchored at the tile centre */
+export function merchantSprite(): Sprite {
+  return isoSprite(1, 1, 36, (iso) => {
+    const MULE: RGB[] = [[150, 120, 100], [128, 100, 84], [104, 80, 68]];
+    // mule (front, towards -x)
+    for (const [x, y] of [[0.04, 0.44], [0.16, 0.44], [0.04, 0.56], [0.16, 0.56]] as const) iso.ln([x, y, 0], [x, y, 5], [70, 56, 52]);
+    iso.box(0.0, 0.42, 0.2, 0.58, 5, 10, MULE[0], MULE[1], MULE[2]);
+    iso.box(-0.1, 0.45, 0.0, 0.55, 8, 14, MULE[0], MULE[1], MULE[2]);
+    iso.pt([-0.1, 0.55, 13], [60, 46, 40]); iso.pt([-0.04, 0.55, 15], MULE[2]);
+    iso.ln([0.2, 0.5, 8], [0.28, 0.5, 7], WOOD[3]);
+    // wagon body
+    iso.box(0.28, 0.3, 0.95, 0.7, 4, 10, WOOD[0], WOOD[1], WOOD[2]);
+    for (let u = 0.36; u < 0.95; u += 0.12) iso.ln([u, 0.7, 4], [u, 0.7, 10], WOOD[2]);
+    // canvas cover, stepped into an arch
+    const CV: RGB[] = [[244, 236, 214], [222, 210, 184], [196, 182, 156]];
+    iso.box(0.32, 0.32, 0.92, 0.68, 10, 16, CV[0], CV[1], CV[2]);
+    iso.box(0.32, 0.38, 0.92, 0.62, 16, 20, CV[0], CV[0], CV[1]);
+    for (const u of [0.45, 0.62, 0.79]) { iso.ln([u, 0.68, 10], [u, 0.68, 16], [200, 70, 70]); iso.ln([u, 0.62, 16], [u, 0.62, 20], [200, 70, 70]); }
+    // goods peeking out the back
+    iso.box(0.84, 0.4, 0.98, 0.52, 10, 13, [90, 120, 190], [70, 100, 170], [56, 80, 140]);
+    iso.box(0.84, 0.54, 0.98, 0.64, 10, 12, [230, 190, 80], [206, 160, 60], [170, 130, 50]);
+    // wheels
+    for (const x of [0.4, 0.82]) {
+      const [wx, wy] = iso.P(x, 0.72, 3);
+      iso.b.ellipse(wx - 3, wy - 3, wx + 3, wy + 3, C(WOOD[3]));
+      iso.b.ellipse(wx - 1, wy - 1, wx + 1, wy + 1, C(WOOD[0]));
+    }
+  });
+}
+
+/** the visiting wizard: tall pointy hat, long beard, glowing staff */
+export function wizardSprite(): Sprite {
+  const b = new PixelBuffer(16, 28);
+  const robe = C([90, 70, 170]), robeL = C([120, 100, 200]);
+  b.poly([[4, 24], [11, 24], [9, 12], [6, 12]], robe);
+  b.line(6, 13, 5, 23, robeL);
+  b.rect(6, 9, 9, 12, C(PAL.SKIN));
+  b.poly([[6, 11], [9, 11], [8, 17], [7, 17]], C([240, 240, 240]));
+  b.poly([[4, 9], [11, 9], [8, 0]], robe);
+  b.line(7, 2, 5, 8, robeL);
+  b.set(8, 5, C(GOLD[3])); b.set(6, 7, C(GOLD[3]));
+  b.line(12, 6, 12, 24, C(WOOD[2]));
+  b.rect(11, 4, 13, 6, C(MAGIC[0]));
+  b.set(12, 5, C(MAGIC[2]));
+  return finish(b, 8, 24);
 }

@@ -105,6 +105,16 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'A mossy old shrine. Some say it glows softly at dusk.' },
   { id: 'fountain', name: 'Fountain', category: 'decor', rank: 2, w: 1, d: 1, cost: { stone: 40, gold: 60 }, happiness: 5, needsRoad: false,
     desc: 'A carved stone fountain. Children dare each other to fish coins out of it.' },
+
+  // city
+  { id: 'grandhall', name: 'Grand Hall', category: 'civic', rank: 3, w: 2, d: 2, cost: { stone: 200, planks: 120, cloth: 30, gold: 600 }, workers: 4, happiness: 18, needsRoad: true,
+    desc: 'A great hall for feasts and councils. Lifts every heart and raises taxes by 10%.' },
+  { id: 'library', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true,
+    desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster.' },
+  { id: 'alchemist', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
+    desc: 'Bubbling pots, green smoke and the odd small explosion. Somehow turns stone into gold.' },
+  { id: 'statue', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
+    desc: 'A bronze statue of the founder of Hearthwood. It looks a little like you.' },
 ];
 export const DEF = new Map(BUILDINGS.map((b) => [b.id, b]));
 
@@ -125,7 +135,7 @@ export const RANKS: Rank[] = [
   { name: 'Hamlet', pop: 0, blurb: 'A handful of cottages in a forest clearing.' },
   { name: 'Village', pop: 30, blurb: 'Word has spread of a friendly place in the woods. Millers, bakers and sawyers are moving in.' },
   { name: 'Town', pop: 80, houses: 8, blurb: 'Your village has become a proper town, with weavers, shepherds and even a wizard.' },
-  { name: 'City', pop: 180, manors: 8, blurb: 'Hearthwood is now a city! Its name is known far beyond the forest.' },
+  { name: 'City', pop: 180, manors: 8, blurb: 'Hearthwood is now a city! Its name is known far beyond the forest. Scholars, alchemists and sculptors arrive.' },
 ];
 
 // ---------------------------------------------------------------- time & seasons
@@ -148,3 +158,30 @@ export function plotCost(unlockedCount: number): Partial<Res> {
 }
 
 export const START_RES: Res = { ...emptyRes(), gold: 250, wood: 120, stone: 30, food: 40 };
+
+// ---------------------------------------------------------------- events
+export interface Blessing { id: string; name: string; desc: string; icon: string }
+export const BLESSINGS: Blessing[] = [
+  { id: 'harvest', name: 'Bountiful Harvest', desc: 'Farms and fishing huts make 50% more.', icon: 'food' },
+  { id: 'gold', name: 'Golden Touch', desc: 'Taxes are 30% higher.', icon: 'gold' },
+  { id: 'crafts', name: 'Swift Hands', desc: 'Workshops make 40% more.', icon: 'workers' },
+  { id: 'joy', name: 'Joyful Hearts', desc: 'Happiness +15.', icon: 'happy' },
+];
+export const BLESSING_DAYS = 6;
+export const FESTIVAL_DAYS = 3;
+
+export interface Offer { give: Partial<Res>; get: Partial<Res>; rank: number }
+export const OFFERS: Offer[] = [
+  { give: { gold: 60 }, get: { wood: 40 }, rank: 0 },
+  { give: { gold: 50 }, get: { food: 40 }, rank: 0 },
+  { give: { food: 40 }, get: { gold: 45 }, rank: 0 },
+  { give: { gold: 80 }, get: { stone: 30 }, rank: 0 },
+  { give: { wood: 50 }, get: { gold: 50 }, rank: 0 },
+  { give: { wood: 40 }, get: { planks: 20 }, rank: 1 },
+  { give: { bread: 20 }, get: { gold: 60 }, rank: 1 },
+  { give: { gold: 90 }, get: { bread: 25 }, rank: 1 },
+  { give: { stone: 30 }, get: { planks: 15 }, rank: 1 },
+  { give: { gold: 120 }, get: { cloth: 12 }, rank: 2 },
+  { give: { cloth: 10 }, get: { gold: 110 }, rank: 2 },
+  { give: { planks: 30 }, get: { stone: 45 }, rank: 2 },
+];

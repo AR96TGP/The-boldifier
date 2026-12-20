@@ -9,9 +9,9 @@ import { World } from '../world/world';
 import { Ground } from './ground';
 
 interface Drawable { key: number; sprite: Sprite; x: number; y: number; alpha?: number; id?: number }
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB; size: number; kind: 'smoke' | 'spark' | 'leaf' | 'twinkle' | 'snow' | 'petal' }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB; size: number; kind: 'smoke' | 'spark' | 'leaf' | 'twinkle' | 'snow' | 'petal' | 'firework' }
 interface SeasonArt { oaks: Sprite[]; pines: Sprite[]; clumps: Sprite[] }
-export type Hit = { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
+export type Hit = { kind: 'visitor' } | { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
 export interface Ghost { def: BuildingDef; tx: number; ty: number; ok: boolean }
 
 export class Renderer {
@@ -30,6 +30,9 @@ export class Renderer {
   private art!: SeasonArt;
   private sheep: Sprite[] = [];
   private bubbles = new Map<string, Sprite>();
+  private merchant = ART.merchantSprite();
+  private wizardNpc = ART.wizardSprite();
+  private visitorMark: { x: number; y: number } | null = null;
   private rocks: Sprite[] = [];
   private bridgeX: Sprite;
   private bridgeY: Sprite;
@@ -312,6 +315,35 @@ export class Renderer {
       const [wx, wy] = g.tileToPx(fx + 0.5 + lx, fy + 0.5 + ly);
       list.push({ key: fx + fy + 1.02, sprite: spr, x: wx - spr.ax, y: wy - spr.ay });
     }
+    // visiting merchant or wizard
+    this.visitorMark = null;
+    const vis = world.visitor;
+    if (vis) {
+      if (vis.kind === 'merchant') {
+        const s = this.merchant;
+        const [wx, wy] = g.tileToPx(vis.tx, vis.ty);
+        list.push({ key: vis.tx + vis.ty + 1.05, sprite: s, x: wx - s.ax, y: wy - s.ay, id: -1 });
+      } else {
+        const s = this.wizardNpc;
+        const [wx, wy] = g.tileToPx(vis.tx + 0.5, vis.ty + 0.5);
+        list.push({ key: vis.tx + vis.ty + 1.05, sprite: s, x: wx - s.ax, y: wy - s.ay, id: -1 });
+        if (Math.random() < dt * 4) this.particles.push({ x: wx + 4 + (Math.random() - 0.5) * 6, y: wy - 20 + (Math.random() - 0.5) * 4, vx: 0, vy: -5, life: 1, max: 1, col: MAGIC[Math.floor(Math.random() * 3)], size: 1, kind: 'spark' });
+      }
+      const [mx, my] = g.tileToPx(vis.tx + 0.5, vis.ty + 0.5);
+      this.visitorMark = { x: mx, y: my - 34 };
+    }
+    // festival fireworks at dusk
+    if (world.hasBuff('festival') && world.dayT > 0.6 && Math.random() < dt * 1.2 && world.buildings.size) {
+      const all = [...world.buildings.values()];
+      const b = all[Math.floor(Math.random() * all.length)];
+      const [fx, fy] = g.tileToPx(b.tx + 0.5, b.ty + 0.5);
+      const col: RGB = ([[255, 120, 120], [255, 220, 120], [140, 220, 255], [200, 150, 255], [160, 255, 160]] as RGB[])[Math.floor(Math.random() * 5)];
+      const cy = fy - 60 - Math.random() * 30;
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        this.particles.push({ x: fx, y: cy, vx: Math.cos(a) * 22, vy: Math.sin(a) * 22, life: 1.1, max: 1.1, col, size: 1, kind: 'firework' });
+      }
+    }
     list.sort((a, b) => a.key - b.key);
     this.lastDrawables = list;
 
@@ -336,6 +368,12 @@ export class Renderer {
     for (const b of bubbles) {
       const bob = Math.round(Math.sin(this.time * 3 + b.id) * 1);
       ctx.drawImage(b.s.cv, (b.x - b.s.ax) * zoom - offX, (b.y - b.s.ay + bob) * zoom - offY, b.s.cv.width * zoom, b.s.cv.height * zoom);
+    }
+
+    if (this.visitorMark) {
+      const m = this.bubble(vis!.kind === 'merchant' ? 'cart' : 'hat');
+      const bob = Math.round(Math.sin(this.time * 3) * 1.5);
+      ctx.drawImage(m.cv, (this.visitorMark.x - m.ax) * zoom - offX, (this.visitorMark.y - m.ay + bob) * zoom - offY, m.cv.width * zoom, m.cv.height * zoom);
     }
 
     // ghost building
@@ -371,7 +409,7 @@ export class Renderer {
     const t = world.dayT;
     const dusk = t > 0.78 ? Math.min(1, (t - 0.78) / 0.12) * (t > 0.95 ? (1 - t) / 0.05 : 1) : 0;
     if (dusk > 0) {
-      ctx.globalAlpha = dusk * 0.18;
+      ctx.globalAlpha = dusk * (world.hasBuff('festival') ? 0.26 : 0.18);
       ctx.fillStyle = '#ff9a50';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.globalAlpha = 1;
@@ -412,6 +450,7 @@ export class Renderer {
       p.life -= dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.kind === 'leaf') { p.vy += 30 * dt; p.vx *= 0.98; }
+      if (p.kind === 'firework') { p.vy += 14 * dt; p.vx *= 0.97; p.vy *= 0.97; }
       if (p.kind === 'snow' || p.kind === 'petal') p.x += Math.sin(this.time * 1.5 + p.y * 0.1) * dt * 6;
       if (p.kind === 'smoke') p.vx += Math.sin(this.time * 2 + p.y * 0.2) * dt * 2;
     }
@@ -427,11 +466,12 @@ export class Renderer {
       const lx = Math.floor(ax - (s.x - sp.ax)), ly = Math.floor(ay - (s.y - sp.ay - 4));
       if (lx >= -3 && ly >= -3 && lx < sp.cv.width + 3 && ly < sp.cv.height + 3) return { kind: 'sign', px: s.px, py: s.py };
     }
+    if (this.visitorMark && Math.abs(ax - this.visitorMark.x) < 12 && ay > this.visitorMark.y - 24 && ay < this.visitorMark.y + 4) return { kind: 'visitor' };
     for (let i = this.lastDrawables.length - 1; i >= 0; i--) {
       const d = this.lastDrawables[i];
       if (d.id === undefined) continue;
       const lx = Math.floor(ax - d.x), ly = Math.floor(ay - d.y);
-      if (d.sprite.buf.alpha(lx, ly) > 0) return { kind: 'building', id: d.id };
+      if (d.sprite.buf.alpha(lx, ly) > 0) return d.id === -1 ? { kind: 'visitor' } : { kind: 'building', id: d.id };
     }
     const [fx, fy] = this.ground.pxToTile(ax, ay);
     return { kind: 'tile', tx: Math.floor(fx), ty: Math.floor(fy) };

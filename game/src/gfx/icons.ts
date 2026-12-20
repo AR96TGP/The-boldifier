@@ -84,6 +84,13 @@ const D: Record<string, Draw> = {
   bell: (b) => { b.poly([[3, 3], [8, 3], [10, 9], [1, 9]], C(P.GOLD[2])); b.ellipse(3, 0, 8, 5, C(P.GOLD[2])); b.line(1, 9, 10, 9, C(P.GOLD[0])); b.set(5, 10, C(P.GOLD[0])); b.set(4, 2, C(P.GOLD[3])); },
   mug: (b) => { b.rect(2, 3, 8, 11, C(P.WOOD[1])); b.rect(2, 1, 8, 3, C([250, 246, 230])); b.rect(9, 5, 10, 9, C(P.WOOD[2])); b.line(3, 4, 3, 10, C(P.WOOD[0])); },
   crown: (b) => { b.poly([[1, 3], [3.5, 6], [5.5, 1], [7.5, 6], [10, 3], [9, 10], [2, 10]], C(P.GOLD[2])); b.line(2, 9, 9, 9, C(P.GOLD[0])); b.set(5, 6, C([220, 60, 70])); },
+  scroll: (b) => { b.rect(2, 2, 9, 10, C([236, 220, 180])); b.rect(1, 1, 10, 2, C([200, 170, 120])); b.rect(1, 10, 10, 11, C([200, 170, 120])); for (const y of [4, 6, 8]) b.line(3, y, 8, y, C([150, 120, 90])); },
+  music: (b) => { b.line(4, 2, 4, 8, C(P.PLASTER[0])); b.line(9, 1, 9, 7, C(P.PLASTER[0])); b.line(4, 2, 9, 1, C(P.PLASTER[0])); b.line(4, 3, 9, 2, C(P.PLASTER[0])); b.ellipse(1, 7, 4, 10, C(P.PLASTER[0])); b.ellipse(6, 6, 9, 9, C(P.PLASTER[0])); },
+  sound: (b) => { b.rect(1, 4, 3, 7, C(P.PLASTER[0])); b.poly([[3, 4], [6, 1], [6, 10], [3, 7]], C(P.PLASTER[0])); b.line(8, 3, 9, 5, C(P.PLASTER[0])); b.line(9, 6, 8, 8, C(P.PLASTER[0])); b.line(10, 2, 11, 5, C(P.PLASTER[0])); b.line(11, 6, 10, 9, C(P.PLASTER[0])); },
+  hat: (b) => { b.poly([[1, 10], [10, 10], [6, 0]], C([90, 70, 170])); b.line(5, 2, 3, 9, C([120, 100, 200])); b.set(6, 5, C(P.GOLD[3])); b.line(0, 10, 11, 10, C([60, 46, 120])); },
+  cart: (b) => { b.rect(1, 4, 10, 7, C(P.WOOD[1])); b.ellipse(2, 7, 5, 10, C(P.WOOD[3])); b.ellipse(6, 7, 9, 10, C(P.WOOD[3])); for (let x = 1; x < 11; x += 2) b.rect(x, 1, x, 3, C(x % 4 === 1 ? P.GOLD[2] : [240, 232, 214])); },
+  flag: (b) => { b.line(2, 0, 2, 11, C(P.WOOD[2])); b.poly([[3, 1], [10, 3], [3, 6]], C([220, 70, 70])); },
+  book: (b) => { b.rect(2, 1, 9, 10, C([160, 60, 60])); b.rect(3, 2, 9, 9, C([190, 80, 80])); b.line(2, 10, 9, 10, C([236, 224, 192])); b.line(5, 4, 8, 4, C(P.GOLD[2])); },
   star: (b) => { b.poly([[5.5, 0], [7, 4], [11, 4.5], [8, 7], [9, 11], [5.5, 9], [2, 11], [3, 7], [0, 4.5], [4, 4]], C(P.GOLD[2])); },
 };
 

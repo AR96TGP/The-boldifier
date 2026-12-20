@@ -2,8 +2,11 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT,
-  HOME_LEVELS, RANKS, type Category, type Res,
+  HOME_LEVELS, RANKS, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
+import { GOALS } from '../world/goals';
+import { audio } from '../audio/audio';
+import * as ART from '../gfx/art';
 import { btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW } from './dom';
 import type { Game } from '../game';
 
@@ -299,9 +302,88 @@ export class Screens {
         btn([ico('star', 2), ltxt('How to play')], () => this.help(), 'wide'),
         saveBtn,
         btn([ico('home', 2), ltxt('New village')], () => this.confirmNew(), 'wide'),
-        btn([ico('fast', 2), ltxt('Full screen')], () => this.game.goFullscreen(), 'wide'),
+        btn([ico('flag', 2), ltxt('Goals')], () => this.goals(), 'wide'),
+        btn([ico('music', 2), ltxt('Settings')], () => this.settings(), 'wide'),
       ),
     ]);
+  }
+
+  // ---------------------------------------------------------------- visitors
+  visitor() {
+    const w = this.game.world, v = w.visitor;
+    if (!v) { this.close(); return; }
+    if (v.kind === 'merchant') {
+      const hero = el('div', 'hero', fitSprite(ART.merchantSprite().cv, 120, 70, 3));
+      const offers = (v.offers ?? []).map((t, i) => {
+        const can = t.left > 0 && w.canAfford(t.o.give);
+        return el('div', 'box offer',
+          el('div', 'row', costRow(t.o.give, w.res), ico('play'), costRow(t.o.get, null)),
+          t.left > 0
+            ? btn([txt(`Trade (${t.left} left)`)], () => { if (w.trade(i)) { audio.play('coin'); this.visitor(); } else audio.play('error'); }, can ? 'green' : 'disabled')
+            : dtxt('Sold out', { color: '#7a5a3a' }));
+      });
+      this.open('visitor', 'Travelling Merchant', [this.cols(
+        [hero, el('div', 'box', dtxt(`"Fine wares from far away! I'll be in town for ${v.days} more day${v.days === 1 ? '' : 's'}."`, { wrap: contentW() }))],
+        [el('div', 'box', dtxt('What you give, and what you get in return:', { color: '#7a5a3a', wrap: contentW() })), ...offers],
+      )]);
+    } else {
+      const hero = el('div', 'hero gold', fitSprite(ART.wizardSprite().cv, 60, 80, 4));
+      const cards = (v.blessings ?? []).map((id) => {
+        const b = BLESSINGS.find((x) => x.id === id)!;
+        return el('div', 'box',
+          el('div', 'row', ico(b.icon, 2), dtxt(b.name, { scale: 1 })),
+          dtxt(`${b.desc} Lasts ${BLESSING_DAYS} days.`, { wrap: contentW() }),
+          btn([ltxt('Choose this')], () => { w.chooseBlessing(id); audio.play('magic'); this.close(); this.game.hud.toast(`${b.name}! ${b.desc}`); }, 'gold wide'));
+      });
+      this.open('visitor', 'The Wandering Wizard', [this.cols(
+        [hero, el('div', 'box', dtxt('"Ah, what a charming little place! Let me leave you a small blessing. Choose wisely... or don\'t, it\'s all rather fun."', { wrap: contentW() }))],
+        cards,
+      )]);
+    }
+  }
+
+  // ---------------------------------------------------------------- goals
+  goals() {
+    const w = this.game.world, s = w.stats();
+    const list = GOALS.map((g, i) => {
+      const done = i < w.goal, now = i === w.goal;
+      const row = el('div', 'row between', el('div', 'row', ico(done ? 'check' : now ? 'flag' : 'lock'), dtxt(g.text + (now && g.progress ? '  ' + g.progress(w) : ''), { color: done ? '#7a8a6a' : undefined })),
+        costRow(g.reward, null));
+      return now ? el('div', 'col', row, dtxt(g.hint, { wrap: contentW(), color: '#7a5a3a' })) : row;
+    });
+    const right: HTMLElement[] = [];
+    const next = RANKS[w.rank + 1];
+    if (next) {
+      const box = el('div', 'box', el('div', 'row', ico('crown'), dtxt(`Next: become a ${next.name}`)));
+      box.appendChild(el('div', 'row between', el('div', 'row', ico('pop'), dtxt(`${w.pop}/${next.pop} villagers`)), ico(w.pop >= next.pop ? 'check' : 'cross')));
+      if (next.houses) box.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${s.houses}/${next.houses} Houses`)), ico(s.houses >= next.houses ? 'check' : 'cross')));
+      if (next.manors) box.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${s.manors}/${next.manors} Manors`)), ico(s.manors >= next.manors ? 'check' : 'cross')));
+      right.push(box);
+    }
+    if (w.buffs.length) right.push(el('div', 'box', dtxt('Blessings & events:'), ...w.buffs.map((b) => {
+      const bl = BLESSINGS.find((x) => x.id === b.id);
+      return this.line(bl?.icon ?? 'star', bl?.name ?? 'Harvest Festival', `${b.days} day${b.days === 1 ? '' : 's'} left`);
+    })));
+    right.push(el('div', 'box', dtxt(this.tip(), { wrap: contentW() })));
+    this.open('goals', 'Goals', [this.cols([el('div', 'box', dtxt('Getting started'), ...list)], right)]);
+  }
+
+  // ---------------------------------------------------------------- settings
+  settings() {
+    const toggle = (label: string, icon: string, get: () => boolean, set: (v: boolean) => void) => {
+      const b = btn([ltxt(get() ? 'On' : 'Off')], () => { set(!get()); b.replaceChildren(ltxt(get() ? 'On' : 'Off')); b.className = 'btn ' + (get() ? 'green' : ''); }, get() ? 'green' : '');
+      return el('div', 'box toggle', el('div', 'row', ico(icon, 2), dtxt(label)), b);
+    };
+    this.open('settings', 'Settings', [this.cols(
+      [
+        toggle('Music', 'music', () => audio.musicOn, (v) => audio.setMusic(v)),
+        toggle('Sounds', 'sound', () => audio.sfxOn, (v) => audio.setSfx(v)),
+      ],
+      [
+        btn([ico('fast', 2), ltxt('Full screen')], () => this.game.goFullscreen(), 'wide'),
+        el('div', 'box', dtxt('Hearthwood: every pixel, note and sound is made in code.', { wrap: contentW() })),
+      ],
+    )]);
   }
 
   help() {

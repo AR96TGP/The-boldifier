@@ -5,6 +5,10 @@ import { Renderer } from './render/renderer';
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
 import { attachInput } from './ui/input';
+import { uiHooks } from './ui/dom';
+import { audio } from './audio/audio';
+import { GOALS } from './world/goals';
+import { RES_KEYS, RES_NAMES } from './world/defs';
 
 export type Mode = { kind: 'normal' } | { kind: 'place'; def: BuildingDef } | { kind: 'paint'; def: BuildingDef };
 const SAVE_KEY = 'hearthwood-save-v1';
@@ -37,6 +41,7 @@ export class Game {
     this.renderer.resize();
     this.renderer.centerOnTile(24, 24);
     attachInput(canvas, this.inputHandlers());
+    uiHooks.click = () => audio.play('click');
     window.addEventListener('resize', () => this.hud.renderBar(true));
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.running) this.save(); });
     this.screens.title(!!saved && !!w);
@@ -46,11 +51,14 @@ export class Game {
   private hookWorld() {
     const w = this.world;
     w.onMessage = (m) => this.hud?.toast(m);
-    w.onPlotUnlocked = (px, py) => this.renderer.plotCleared(px, py);
-    w.onRankUp = (r) => { this.save(); this.screens.queueRankUp(r); };
-    w.onUpgrade = (b) => this.renderer.puff(b.tx, b.ty);
+    w.onPlotUnlocked = (px, py) => { this.renderer.plotCleared(px, py); audio.play('clear'); };
+    w.onRankUp = (r) => { this.save(); audio.play('rank'); this.screens.queueRankUp(r); };
+    w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); audio.play('upgrade'); };
+    w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
+    w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : 'bell');
     w.onChange = () => {
       if (this.mode.kind === 'place') this.refreshGhost();
+      this.checkGoals();
       if (w.day !== this.lastSavedDay && this.running) { this.lastSavedDay = w.day; this.save(); }
     };
   }
@@ -63,10 +71,24 @@ export class Game {
     this.renderer.centerOnTile(24, 24);
     this.mode = { kind: 'normal' };
     this.running = true;
+    this.startAudio();
+    audio.setSeason(this.world.season);
     if (matchMedia('(pointer: coarse)').matches) this.goFullscreen();
     this.save();
     this.hud.renderBar(true);
     this.hud.toast('Welcome to Hearthwood! Tap Build to begin.');
+  }
+
+  checkGoals() {
+    const w = this.world;
+    while (this.running && w.goal < GOALS.length && GOALS[w.goal].check(w)) {
+      const g = GOALS[w.goal];
+      w.gain(g.reward);
+      w.goal++;
+      const gift = RES_KEYS.filter((k) => g.reward[k]).map((k) => `+${g.reward[k]} ${RES_NAMES[k].toLowerCase()}`).join(', ');
+      this.hud?.toast(`Goal complete: ${g.text}! ${gift}`);
+      audio.play('goal');
+    }
   }
 
   /** go full screen and lock to landscape where the browser allows it (Android); iOS ignores this */
@@ -80,7 +102,13 @@ export class Game {
     } catch { /* not supported */ }
   }
 
+  private startAudio() {
+    audio.season = this.world.season;
+    audio.unlock();
+  }
+
   resume() {
+    this.startAudio();
     if (matchMedia('(pointer: coarse)').matches) this.goFullscreen();
     this.running = true;
     this.hud.renderBar(true);
@@ -143,9 +171,10 @@ export class Game {
     if (this.mode.kind !== 'place') return;
     const def = this.mode.def;
     const p = this.world.placeProblem(def, this.ghostTx, this.ghostTy);
-    if (p) { this.hud.toast(p); return; }
+    if (p) { this.hud.toast(p); audio.play('error'); return; }
     const b = this.world.place(def, this.ghostTx, this.ghostTy);
     if (b) {
+      audio.play('place');
       this.renderer.puff(b.tx + (b.w - 1) / 2, b.ty + (b.d - 1) / 2);
       if (def.needsRoad && !this.world.hasRoadAccess(b)) this.hud.toast(`${def.name} built! Connect it with a road.`);
     }
@@ -158,13 +187,14 @@ export class Game {
     if (tool === 'road') {
       const p = w.buildRoad(tx, ty);
       if (p && p !== 'already') this.hud.toast(p);
+      if (!p) audio.play('road');
       this.renderer.highlight = { tx, ty, ok: !p || p === 'already' };
     } else if (tool === 'bulldoze') {
-      if (w.bulldoze(tx, ty)) this.renderer.puff(tx, ty);
+      if (w.bulldoze(tx, ty)) { this.renderer.puff(tx, ty); audio.play('dig'); }
       this.renderer.highlight = { tx, ty, ok: true };
     } else if (tool === 'tree') {
       const p = w.plantTree(tx, ty);
-      if (p) this.hud.toast(p); else this.renderer.puff(tx, ty);
+      if (p) this.hud.toast(p); else { this.renderer.puff(tx, ty); audio.play('place'); }
       this.renderer.highlight = { tx, ty, ok: !p };
     }
   }
@@ -206,9 +236,10 @@ export class Game {
           return;
         }
         const hit = r().hitTest(x, y);
-        if (hit.kind === 'sign') this.screens.plot(hit.px, hit.py);
-        else if (hit.kind === 'building') this.screens.building(hit.id);
-        else {
+        if (hit.kind === 'visitor') { audio.play('click'); this.screens.visitor(); }
+        else if (hit.kind === 'sign') { audio.play('click'); this.screens.plot(hit.px, hit.py); }
+        else if (hit.kind === 'building') { audio.play('click'); this.screens.building(hit.id); }
+        else if (hit.kind === 'tile') {
           const w = this.world;
           if (w.inside(hit.tx, hit.ty) && !w.unlocked(hit.tx, hit.ty)) {
             const [px, py] = w.plotOf(hit.tx, hit.ty);

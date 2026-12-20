@@ -19,8 +19,9 @@ npm run dev        # opens on http://localhost:5173 (also reachable from a phone
 | Folder | What's inside |
 |---|---|
 | `src/gfx` | Pixel rasteriser, isometric painter, palette, bitmap font, icons and all sprite art |
-| `src/world` | Game data (`defs.ts`), plus map generation, rules, economy, villagers and saving (`world.ts`) |
+| `src/world` | Game data (`defs.ts`), getting-started goals (`goals.ts`), plus map generation, rules, economy, events, villagers and saving (`world.ts`) |
 | `src/render` | Ground shader (`ground.ts`) and the depth-sorted renderer with camera and particles (`renderer.ts`) |
 | `src/ui` | HUD, full-screen pages, touch input, CSS |
+| `src/audio` | Procedural chiptune music and sound effects (Web Audio) |
 | `src/game.ts` | Ties everything together: modes, placement, painting, main loop |
 | `tools/` | The Python script that made the original style mockup |
