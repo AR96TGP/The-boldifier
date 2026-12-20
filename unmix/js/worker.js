@@ -88,26 +88,24 @@ async function runSegment([l, r], spec, F, T) {
     io = {
       L, mix: new ort.Tensor('float32', new Float32Array(2 * L), [1, 2, L]),
       spec: new ort.Tensor('float32', new Float32Array(4 * F * T), [1, 4, F, T]),
-      outSpec: new ort.Tensor('float32', new Float32Array(3 * 4 * F * T), [1, 3, 4, F, T]),
-      outWave: new ort.Tensor('float32', new Float32Array(3 * 2 * L), [1, 3, 2, L]),
     }
   }
   io.mix.data.set(l); io.mix.data.set(r, L); io.spec.data.set(spec)
-  if (backend === 'wasm') {
-    await session.run({ mix: io.mix, mix_spec: io.spec }, { stems_spec: io.outSpec, stems_wave: io.outWave })
-    return { stemsSpec: io.outSpec.data, stemsWave: io.outWave.data }
-  }
+  // outputs are read from what run() returns. Handing run() our own output buffers to fill works in Chrome but
+  // leaves them all zero in Safari/WebKit, which gave an empty music stem and identical voices and effects.
   const out = await session.run({ mix: io.mix, mix_spec: io.spec })
   return { stemsSpec: out.stems_spec.data, stemsWave: out.stems_wave.data }
 }
 
 // called by separate() for each segment: residual = mix − Σ stems, relative energy in dB.
-// The model leaves about −30 dB (−8 dB at worst on short end pieces); near 0 dB or NaN means the GPU computed something wrong.
+// The model leaves about −30 dB (−8.5 dB at worst on short end pieces). Near 0 dB or NaN means the result is
+// wrong: on WebGPU we switch to the CPU and redo the piece; on the CPU we redo it once and then stop with an
+// error, rather than hand back stems that are empty or copies of each other (what Safari gave with reused
+// output buffers, see runSegment).
 async function validate(residualDb) {
-  if (backend !== 'webgpu') return true
   if (Number.isFinite(residualDb) && residualDb < -3) return true
-  console.warn('GPU result failed the check', residualDb)
-  await switchToCpu()
+  console.warn('segment failed the check', residualDb, backend)
+  if (backend === 'webgpu') await switchToCpu()
   return false
 }
 
@@ -146,6 +144,8 @@ self.onmessage = async ({ data }) => {
     for (const k of Object.values(result)) transfer.push(k[0].buffer, k[1].buffer)
     self.postMessage({ type: 'done', stems: result, seconds: (performance.now() - t0) / 1000, backend }, transfer)
   } catch (e) {
-    post(e.message === 'stopped' ? 'stopped' : 'error', { message: String(e?.message || e) })
+    let message = String(e?.message || e)
+    if (/failed its check/.test(message)) message = 'The split came out wrong on this device, so Unmix stopped instead of giving you bad files. Please try again, or try Fast quality.'
+    post(e.message === 'stopped' ? 'stopped' : 'error', { message })
   }
 }

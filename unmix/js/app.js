@@ -131,6 +131,7 @@ function setProgress(p, label) {
 }
 
 $('#splitBtn').addEventListener('click', async () => {
+  unlockAudio()
   if (!state.channels && state.file) {
     $('#splitBtn').disabled = true
     try { state.channels = (await decodeFile(state.file, { maxSeconds: MAX_SECONDS })).channels } catch { toast('This file\'s sound couldn\'t be read'); return } finally { $('#splitBtn').disabled = false }
@@ -194,6 +195,8 @@ async function finish({ stems, seconds, backend }) {
   const ctx = getCtx(), N = stems.voices[0].length
   state.buffers = {}
   for (const s of STEMS) {
+    // a single NaN or Infinity makes Safari mute all audio output, so clean the samples first
+    for (const c of stems[s.key]) for (let i = 0; i < c.length; i++) if (!Number.isFinite(c[i])) c[i] = 0
     const b = ctx.createBuffer(2, N, RATE); b.copyToChannel(stems[s.key][0], 0); b.copyToChannel(stems[s.key][1], 1)
     state.buffers[s.key] = b; stems[s.key] = null // let each array go as soon as it is copied
   }
@@ -207,35 +210,76 @@ async function finish({ stems, seconds, backend }) {
 // ---------------------------------------------------------------- 3. mixer
 let audioCtx = null
 function getCtx() {
-  if (!audioCtx) { const C = window.AudioContext || window.webkitAudioContext; audioCtx = new C({ latencyHint: 'playback' }) }
+  if (!audioCtx || audioCtx.state === 'closed') { const C = window.AudioContext || window.webkitAudioContext; audioCtx = new C({ latencyHint: 'playback' }) }
   return audioCtx
+}
+// iOS only lets sound start from a tap. Called from the Split tap: wake the audio context and play one silent
+// sample, so the results can play later even though the split itself finishes outside a tap.
+function unlockAudio() {
+  try {
+    const ctx = getCtx(); ctx.resume()
+    const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); src.connect(ctx.destination); src.start()
+  } catch { /* no audio: the export still works */ }
+}
+// iOS can leave the context 'suspended' or 'interrupted' after a long split or a trip to another app, and
+// resume() may then never finish. Wait briefly; if it is still not running, replace the context.
+async function readyCtx() {
+  let ctx = getCtx()
+  if (ctx.state !== 'running') {
+    await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))])
+    if (ctx.state !== 'running') {
+      try { ctx.close() } catch { /* gone */ }
+      audioCtx = null; ctx = getCtx(); ctx.resume().catch(() => {})
+    }
+  }
+  return ctx
 }
 
 class Mixer {
   constructor(buffers) {
-    this.ctx = getCtx(); this.buffers = buffers; this.offset = 0; this.playing = false; this.sources = []
+    this.buffers = buffers; this.offset = 0; this.playing = false; this.sources = []; this.token = 0
     this.duration = buffers.voices.duration
-    this.gains = {}
-    for (const s of STEMS) { const g = this.ctx.createGain(); g.connect(this.ctx.destination); this.gains[s.key] = g }
+    this.levels = {}
+    this.attach(getCtx())
   }
-  get time() { return this.playing ? Math.min(this.duration, this.ctx.currentTime - this.t0) : this.offset }
+  attach(ctx) {
+    if (this.gains) for (const g of Object.values(this.gains)) { try { g.disconnect() } catch { /* gone */ } }
+    this.ctx = ctx; this.gains = {}
+    for (const s of STEMS) { const g = ctx.createGain(); g.gain.value = this.levels[s.key] ?? 1; g.connect(ctx.destination); this.gains[s.key] = g }
+  }
+  get time() { return this.playing ? Math.max(0, Math.min(this.duration, this.ctx.currentTime - this.t0)) : this.offset }
   play() {
     if (this.playing) return
     if (this.offset >= this.duration - 0.05) this.offset = 0
-    this.ctx.resume()
+    this.playing = true
+    const token = ++this.token
+    // a context that iOS interrupted or closed is replaced here, inside the tap, where iOS allows a new one to start
+    if (this.ctx.state === 'interrupted' || this.ctx.state === 'closed' || this.ctx !== getCtx()) {
+      if (this.ctx.state === 'interrupted') { try { this.ctx.close() } catch { /* gone */ } audioCtx = null }
+      this.attach(getCtx())
+    }
+    // start right away inside the tap (iOS wants that), then make sure the context really runs
+    this.start()
+    readyCtx().then(ctx => {
+      if (token !== this.token || !this.playing) return
+      if (ctx !== this.ctx) { this.halt(); this.attach(ctx); this.start() }
+    })
+  }
+  start() {
     const when = this.ctx.currentTime + 0.03
     this.sources = STEMS.map(s => { const src = this.ctx.createBufferSource(); src.buffer = this.buffers[s.key]; src.connect(this.gains[s.key]); src.start(when, this.offset); return src })
     this.sources[0].onended = () => { if (this.playing && this.time >= this.duration - 0.1) { this.stop(); this.offset = 0; onPlayState() } }
-    this.t0 = when - this.offset; this.playing = true
+    this.t0 = when - this.offset
+    try { this.ctx.resume() } catch { /* fine */ }
   }
+  halt() { for (const s of this.sources) { s.onended = null; try { s.stop() } catch { /* already */ } s.disconnect() } this.sources = [] }
   stop() {
     if (!this.playing) return
-    this.offset = this.time; this.playing = false
-    for (const s of this.sources) { s.onended = null; try { s.stop() } catch { /* already */ } s.disconnect() }
-    this.sources = []
+    this.offset = this.time; this.playing = false; this.token++
+    this.halt()
   }
   seek(t) { const was = this.playing; this.stop(); this.offset = Math.max(0, Math.min(t, this.duration)); if (was) this.play() }
-  setGain(key, v) { this.gains[key].gain.setTargetAtTime(v, this.ctx.currentTime, 0.015) }
+  setGain(key, v) { this.levels[key] = v; this.gains[key].gain.setTargetAtTime(v, this.ctx.currentTime, 0.015) }
   dispose() { this.stop(); for (const g of Object.values(this.gains)) g.disconnect() }
 }
 
