@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#f6f2e6}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1200, H = +q.get('h') || 600;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf6f2e6);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e0cc, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(1.5, 6, 2.0); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 12; sun.shadow.blurSamples = 20;
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 20 });
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.28 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const S = +q.get('s') || 0.0084;
+{ // soft contact shadow under the car
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.002; scene.add(m);
+}
+const view = q.get('view') || 'side';
+let cam;
+const ortho = (l, r, t, b) => { const c = new THREE.OrthographicCamera(l * S, r * S, t * S, b * S, 0.1, 50); return c; };
+if (view === 'side') { cam = ortho(-207, 223, 194, -16); cam.position.set(0, 0.6, -10); cam.lookAt(0, 0.0, 0); }
+else if (view === 'front') { cam = ortho(-122, 118, 194, -16); cam.position.set(10, 0.6, 0); cam.lookAt(0, 0.0, 0); }
+else if (view === 'back') { cam = ortho(-118, 118, 194, -16); cam.position.set(-10, 0.6, 0); cam.lookAt(0, 0.0, 0); }
+else if (view === 'top') { cam = ortho(-260, 260, 130, -130); cam.position.set(0, 10, 0); cam.up.set(1,0,0); cam.lookAt(0, 0, 0); }
+else {
+  const az = (+q.get('az') || 38) * Math.PI / 180, el = (+q.get('el') || 14) * Math.PI / 180, d = +q.get('d') || 7.5, fov = +q.get('fov') || 30;
+  cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 100);
+  cam.position.set(Math.cos(az) * Math.cos(el) * d, Math.sin(el) * d + 0.6, -Math.sin(az) * Math.cos(el) * d);
+  cam.lookAt(+q.get('tx') || 0.05, +q.get('ty') || 0.62, 0);
+  if (q.get('auto')) {}
+}
+new GLTFLoader().load(q.get('model') || 'out/beetle.glb', (g) => {
+  const only = (q.get('only')||'').split(',').filter(Boolean);
+  g.scene.traverse(o => { if (o.isMesh && only.length && !only.some(p => o.name.startsWith(p))) o.visible = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material.transparent) o.castShadow = false; } });
+  scene.add(g.scene);
+  renderer.render(scene, cam);
+  window.DONE = true;
+});
+</script></body></html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mint Beetle 3D model</title>
+<meta name="claude:search" content="An interactive 3D model of a classic mint-green 1960s round-bodied beetle car, built by hand in code from a single reference image. Orbit, zoom and switch between front, side, back and three-quarter views, or let it spin on a turntable. Includes notes on how the model was built.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f2e6,#1d2321);--ink:light-dark(#1f2a26,#eef2ee);--mint:#9fd3b8;--deep:light-dark(#2d5a47,#9fd3b8);--line:light-dark(#d9d2bf,#3a4541)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 6px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;font-weight:700}
+header p{margin:0;opacity:.75}
+#stage{position:relative;height:min(68vh,640px);min-height:340px;background:#f6f2e6}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#2d5a47;font-weight:500}
+nav{max-width:1240px;margin:0 auto;padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--deep);color:var(--bg);border-color:var(--deep)}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px 40px}
+h2{font-size:20px;margin:18px 0 6px}
+main p,main li{max-width:70ch}
+ol{padding-left:20px;margin:0}
+li{margin:0 0 8px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 32px;margin:10px 0 0}
+.stats b{display:block;font-size:30px;line-height:1.1;color:var(--deep)}
+</style></head>
+<body>
+<header><h1>Mint Beetle, built by hand in code</h1><p>Drag to orbit · scroll or pinch to zoom</p></header>
+<div id="stage"><div id="load">Loading model…</div></div>
+<nav id="views"></nav>
+<main>
+<section>
+<h2>How it was built</h2>
+<ol>
+<li>I measured the reference image pixel by pixel: wheel centres, roof curve, window outlines, fender arches, light positions and paint colours. One pixel equals 8.4 mm, so the car is 1.5 m tall.</li>
+<li>I traced each silhouette (side, front, back and a plan inferred from them) as a smooth 2D curve and turned it into a signed-distance field.</li>
+<li>The body is a soft intersection of those fields, with a crowned hood and engine lid. The fenders are swept around each axle, with an asymmetric superellipse section that follows the traced arch.</li>
+<li>I turned the fields into meshes with a surface-nets mesher I wrote for this. It snaps vertices onto the true surface and takes normals from the field's gradient.</li>
+<li>I projected the trim onto the bodywork: the chrome belt line, hood strip, door and lid seams, window seals, louvres, handles and wipers. The wheels are lathed profiles and the bumpers are blended capsules.</li>
+<li>I rendered each view with cameras matched to the reference, overlaid the render on the reference image, corrected the differences and rebuilt. I repeated this until they lined up.</li>
+</ol>
+</section>
+<section>
+<h2>What's in it</h2>
+<div class="stats"><div><b>67</b>parts</div><div><b>1.25M</b>triangles</div><div><b>0</b>AI or image-to-3D tools</div></div>
+<p>The parts include a body shell with real window openings and a visible interior: seats, dashboard, steering wheel and headliner. There are separate fenders, running boards, cream tube bumpers with overriders, cream wheels with chrome hubcaps, and lensed headlights. You'll also find turn signals, two-tone taillights, the licence plate and its light, the engine-lid louvres, twin exhausts and the driver's mirror.</p>
+</section>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+{
+  const stage = document.getElementById('stage'), load = document.getElementById('load');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+  stage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf6f2e6);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e0cc, 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(1.5, 6, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 12; sun.shadow.blurSamples = 20;
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 20 });
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.25 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  { // soft contact shadow under the car
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.002; scene.add(m);
+  }
+  const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
+  const ctl = new OrbitControls(cam, renderer.domElement);
+  ctl.target.set(0, 0.68, 0); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI / 2 - 0.02; ctl.minDistance = 2.5; ctl.maxDistance = 20;
+  const views = [
+    ['3/4', [4.5, 2.3, -5.7]], ['Front', [9.5, 0.75, 0]], ['Side', [0, 0.75, -11]], ['Back', [-9.5, 0.75, 0]], ['Top', [0.01, 11, 0]],
+  ];
+  let spin = false, tween = null;
+  const nav = document.getElementById('views');
+  nav.innerHTML = views.map(([n], i) => `<button data-i="${i}" aria-pressed="${i === 0}">${n}</button>`).join('') + '<button id="spin" aria-pressed="false">Turntable</button>';
+  const setView = (i) => {
+    const to = new THREE.Vector3(...views[i][1]), from = cam.position.clone(), t0 = performance.now();
+    tween = (now) => { const k = Math.min(1, (now - t0) / 700), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; cam.position.lerpVectors(from, to, e); if (k === 1) tween = null; };
+    nav.querySelectorAll('button[data-i]').forEach(b => b.setAttribute('aria-pressed', b.dataset.i == i));
+  };
+  nav.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.id === 'spin') { spin = !spin; b.setAttribute('aria-pressed', spin); return; }
+    setView(+b.dataset.i);
+  });
+  cam.position.set(...views[0][1]);
+  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const ro = new ResizeObserver(size); ro.observe(stage); size();
+  renderer.setAnimationLoop((now) => {
+    if (tween) tween(now);
+    if (spin && !tween) { const p = cam.position.clone().sub(ctl.target); p.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.004); cam.position.copy(ctl.target).add(p); }
+    ctl.update(); renderer.render(scene, cam);
+  });
+  (async () => {
+    try {
+      const res = await fetch('/_blob/2ab18ca383a5486d6f8db0a6fbf72c87');
+      const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), chunks = []; let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; load.textContent = `Loading model… ${(got / 1e6).toFixed(1)}${total ? ' / ' + (total / 1e6).toFixed(1) : ''} MB`; }
+      const buf = await new Blob(chunks).arrayBuffer();
+      new GLTFLoader().parse(buf, '', (g) => {
+        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+        scene.add(g.scene); load.remove();
+      }, (e) => { load.textContent = 'Could not read the model: ' + e.message; });
+    } catch (e) { load.textContent = 'Could not load the model: ' + e.message; }
+  })();
+}
+</script>
+</body></html>
