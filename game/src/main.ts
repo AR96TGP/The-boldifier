@@ -29,3 +29,8 @@ window.addEventListener('resize', setUiScale);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // exposed for debugging and automated play-tests
 Object.assign(window, { game: new Game(canvas), __defs: DEF, __audio: audio });
+
+// offline support once built (not during development)
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

@@ -105,4 +105,4 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 3. **Home levels and ranks** ✅
 4. **Seasons** ✅ visual and economic, plus **events** ✅ (merchant, wizard, festival, travellers)
 5. **City rank buildings** ✅. *Next:* special forest plots (crystal glade, old ruins) with their own resources, and seasonal decorations.
-6. **Polish:** sound and music ✅, settings ✅, getting-started goals ✅. *Next:* an offline-capable installable app (service worker), hosting, and more music variety.
+6. **Polish:** sound and music ✅, settings ✅, getting-started goals ✅, offline play once installed (service worker) ✅. *Next:* hosting and more music variety.
