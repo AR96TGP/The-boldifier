@@ -1,6 +1,6 @@
 # Hearthwood
 
-A cozy 2.5D isometric pixel-art medieval village builder for mobile browsers. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
+A cozy 2.5D isometric pixel-art medieval village builder for mobile browsers, played in landscape. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
 All graphics are drawn in code when the game starts (see `src/gfx`). There are no image files.
 

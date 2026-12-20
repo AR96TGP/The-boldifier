@@ -58,6 +58,32 @@ const D: Record<string, Draw> = {
   workers: (b) => { b.line(2, 9, 8, 3, C(P.WOOD[1])); b.poly([[6, 1], [10, 1], [11, 4], [9, 2], [7, 3]], C(P.STONE[1])); b.rect(1, 9, 3, 11, C(P.WOOD[2])); },
   home: (b) => { b.poly([[0, 6], [6, 0], [11, 6]], C(P.ROOF_RED[1])); b.rect(2, 6, 9, 11, C(P.PLASTER[0])); b.rect(5, 8, 6, 11, C(P.WOOD[2])); },
   save: (b) => { b.rect(1, 1, 10, 10, C([80, 110, 170])); b.rect(3, 1, 8, 4, C(P.PLASTER[0])); b.rect(3, 6, 8, 10, C([60, 80, 130])); },
+  planks: (b) => {
+    for (const y of [2, 5, 8]) { b.rect(1, y, 10, y + 2, C(P.WOOD[0])); b.line(1, y + 2, 10, y + 2, C(P.WOOD[2])); b.set(3 + y % 4, y + 1, C(P.WOOD[1])); }
+  },
+  wheat: (b) => {
+    for (const x of [3, 6, 9]) { b.line(x, 4, x - 1, 11, C(P.WHEAT[0])); b.rect(x - 1, 1, x, 5, C(P.WHEAT[2])); b.set(x - 1, 1, C(P.WHEAT[3])); }
+  },
+  flour: (b) => {
+    b.poly([[2, 4], [9, 4], [10, 11], [1, 11]], C([236, 226, 200])); b.rect(3, 1, 8, 4, C([214, 200, 170]));
+    b.line(3, 4, 8, 4, C(P.WOOD[2])); b.set(5, 7, C(P.WOOD[2])); b.set(6, 8, C(P.WOOD[2]));
+  },
+  bread: (b) => {
+    b.ellipse(0, 3, 11, 10, C([150, 90, 40])); b.ellipse(0, 2, 11, 8, C([206, 140, 66])); b.ellipse(2, 3, 8, 6, C([232, 176, 96]));
+    b.line(3, 5, 4, 4, C([150, 90, 40])); b.line(6, 5, 7, 4, C([150, 90, 40]));
+  },
+  wool: (b) => {
+    for (const [x, y] of [[3, 4], [7, 4], [5, 7], [2, 8], [8, 8]] as const) b.ellipse(x - 2, y - 2, x + 2, y + 2, C([240, 238, 230]));
+    b.set(4, 3, C([255, 255, 255])); b.set(6, 7, C([206, 200, 190])); b.set(8, 9, C([206, 200, 190]));
+  },
+  cloth: (b) => {
+    b.rect(1, 2, 10, 10, C([90, 120, 190])); b.rect(1, 2, 10, 3, C([120, 150, 220]));
+    for (let x = 2; x < 10; x += 3) b.line(x, 4, x, 10, C([200, 80, 90]));
+  },
+  water: (b) => { b.poly([[5.5, 0], [10, 7], [5.5, 11], [1, 7]], C(P.WATER[2])); b.ellipse(2, 5, 9, 11, C(P.WATER[2])); b.set(4, 6, C(P.WATER[4])); b.set(4, 7, C(P.WATER[4])); },
+  bell: (b) => { b.poly([[3, 3], [8, 3], [10, 9], [1, 9]], C(P.GOLD[2])); b.ellipse(3, 0, 8, 5, C(P.GOLD[2])); b.line(1, 9, 10, 9, C(P.GOLD[0])); b.set(5, 10, C(P.GOLD[0])); b.set(4, 2, C(P.GOLD[3])); },
+  mug: (b) => { b.rect(2, 3, 8, 11, C(P.WOOD[1])); b.rect(2, 1, 8, 3, C([250, 246, 230])); b.rect(9, 5, 10, 9, C(P.WOOD[2])); b.line(3, 4, 3, 10, C(P.WOOD[0])); },
+  crown: (b) => { b.poly([[1, 3], [3.5, 6], [5.5, 1], [7.5, 6], [10, 3], [9, 10], [2, 10]], C(P.GOLD[2])); b.line(2, 9, 9, 9, C(P.GOLD[0])); b.set(5, 6, C([220, 60, 70])); },
   star: (b) => { b.poly([[5.5, 0], [7, 4], [11, 4.5], [8, 7], [9, 11], [5.5, 9], [2, 11], [3, 7], [0, 4.5], [4, 4]], C(P.GOLD[2])); },
 };
 

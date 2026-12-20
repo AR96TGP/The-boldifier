@@ -1,19 +1,24 @@
-// World state, map generation, building rules and the daily economy.
+// World state, map generation, building rules, the daily economy and villagers.
 import { rng } from '../gfx/pixel';
 import {
-  BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, FARM_SEASON_MULT,
-  plotCost, RES_KEYS, type BuildingDef, type Res, type ResKey,
+  BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, SEASONS,
+  FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
+  plotCost, RES_KEYS, emptyRes, type BuildingDef, type Res, type ResKey,
 } from './defs';
 
-export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number }
+export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number }
 export interface Villager {
   home: number; tx: number; ty: number; nx: number; ny: number; t: number;
+  path: [number, number][] | null; pi: number;
   shirt: number; hair: number; speed: number; idle: number; lane: number; anim: number; life: number;
 }
+export interface Check { label: string; ok: boolean; icon: string }
 export type Rect = [number, number, number, number];
-export const GROUND_NONE = 0, GROUND_FIELD = 1, GROUND_PLAZA = 2;
+export const GROUND_NONE = 0, GROUND_FIELD = 1, GROUND_PLAZA = 2, GROUND_VEG = 3, GROUND_PASTURE = 4;
+const GROUND_OF: Record<string, number> = { field: GROUND_FIELD, plaza: GROUND_PLAZA, veg: GROUND_VEG, pasture: GROUND_PASTURE };
 
 const PW = MAP_W / PLOT, PH = MAP_H / PLOT;
+const DEF_ORDER = new Map(BUILDINGS.map((b, i) => [b.id, i]));
 
 export class World {
   readonly w = MAP_W;
@@ -32,18 +37,23 @@ export class World {
   pop = 0;
   happiness = 50;
   hungry = false;
+  breadOk = true;
+  clothOk = true;
+  rank = 0;
   day = 0;
   dayT = 0.25;
   speed = 1;
-  lastIncome: Res = { gold: 0, wood: 0, stone: 0, food: 0 };
+  lastIncome: Res = emptyRes();
   villagers: Villager[] = [];
+  /** icon of what each building is missing, shown as a thought bubble */
+  wants = new Map<number, string>();
   dirty: Rect[] = [];
-  /** called after every structural change (for HUD / autosave) */
   onChange: () => void = () => {};
-  /** messages for the toast line */
   onMessage: (msg: string) => void = () => {};
-  /** plot unlocked animation hook */
   onPlotUnlocked: (px: number, py: number) => void = () => {};
+  onRankUp: (rank: number) => void = () => {};
+  onUpgrade: (b: Building) => void = () => {};
+  onSeason: (season: number) => void = () => {};
 
   constructor(seed = Math.floor(Math.random() * 1e9)) {
     this.seed = seed;
@@ -63,6 +73,9 @@ export class World {
   get year() { return Math.floor(this.day / (DAYS_PER_SEASON * 4)) + 1; }
   get dayOfSeason() { return (this.day % DAYS_PER_SEASON) + 1; }
   markDirty(tx0: number, ty0: number, tx1: number, ty1: number) { this.dirty.push([tx0 - 1, ty0 - 1, tx1 + 1, ty1 + 1]); }
+  level(b: Building) { return b.type === 'townhouse' ? 2 : b.level ?? 1; }
+  isHome(b: Building) { return b.type === 'cottage' || b.type === 'townhouse'; }
+  housingOf(b: Building) { return b.type === 'townhouse' ? 10 : b.type === 'cottage' ? HOME_LEVELS[this.level(b) - 1].housing : DEF.get(b.type)!.housing ?? 0; }
 
   canAfford(cost: Partial<Res>) { return RES_KEYS.every((k) => (cost[k] ?? 0) <= this.res[k]); }
   pay(cost: Partial<Res>) { for (const k of RES_KEYS) this.res[k] -= cost[k] ?? 0; }
@@ -76,13 +89,11 @@ export class World {
       const c = 30.5 + Math.sin(y * 0.16 + ph1) * 1.6 + Math.sin(y * 0.06 + ph2) * 2.2;
       for (let x = Math.round(c - 1); x <= Math.round(c); x++) if (this.inside(x, y)) this.water[this.idx(x, y)] = 1;
     }
-    // ponds
-    const ponds: [number, number, number][] = [[10 + r() * 4, 36 + r() * 4, 2.6], [36 + r() * 6, 8 + r() * 5, 2.2], [6 + r() * 4, 10 + r() * 4, 2]];
+    const ponds: [number, number, number][] = [[10 + r() * 4, 36 + r() * 4, 2.6], [36 + r() * 6, 8 + r() * 5, 2.2], [6 + r() * 4, 10 + r() * 4, 2], [19 + r() * 2, 18 + r() * 2, 1.4]];
     for (const [cx, cy, rad] of ponds)
       for (let y = Math.floor(cy - rad - 1); y <= cy + rad + 1; y++)
         for (let x = Math.floor(cx - rad - 1); x <= cx + rad + 1; x++)
-          if (this.inside(x, y) && Math.hypot((x + 0.5 - cx) * 1.0, (y + 0.5 - cy) * 1.2) < rad) this.water[this.idx(x, y)] = 1;
-    // rocks
+          if (this.inside(x, y) && Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.2) < rad) this.water[this.idx(x, y)] = 1;
     const clusters: [number, number][] = [[18 + r() * 3, 26 + r() * 3]];
     for (let i = 0; i < 22; i++) clusters.push([r() * this.w, r() * this.h]);
     let rs = 1;
@@ -94,7 +105,6 @@ export class World {
       }
     }
     for (const [px, py] of START_PLOTS) this.plots[py * PW + px] = 1;
-    // scattered trees in the starting clearing
     for (let y = 0; y < this.h; y++)
       for (let x = 0; x < this.w; x++) {
         const i = this.idx(x, y);
@@ -114,7 +124,6 @@ export class World {
   unlockedCount() { return this.plots.reduce((a, b) => a + b, 0); }
   nextPlotCost() { return plotCost(this.unlockedCount()); }
 
-  /** the tile where a plot's signpost stands, or null if the plot can't be bought */
   signTile(px: number, py: number): [number, number] | null {
     if (!this.plotIsBuyable(px, py)) return null;
     const x0 = px * PLOT, y0 = py * PLOT, m = PLOT / 2;
@@ -132,7 +141,7 @@ export class World {
         if (this.water[i]) water++;
         if (this.rock[i] >= 0) rocks++;
       }
-    return { water, rocks, timber: (PLOT * PLOT - water - rocks) };
+    return { water, rocks, timber: PLOT * PLOT - water - rocks };
   }
 
   unlockPlot(px: number, py: number): boolean {
@@ -154,7 +163,7 @@ export class World {
     this.markDirty(px * PLOT, py * PLOT, (px + 1) * PLOT - 1, (py + 1) * PLOT - 1);
     this.onMessage(`The forest is cleared! +${bonus} wood from felled timber.`);
     this.onPlotUnlocked(px, py);
-    this.onChange();
+    this.changed();
     return true;
   }
 
@@ -165,7 +174,14 @@ export class World {
     return out;
   }
 
+  touchesWater(tx: number, ty: number, w: number, d: number) {
+    for (let x = tx; x < tx + w; x++) if (this.isWater(x, ty - 1) || this.isWater(x, ty + d)) return true;
+    for (let y = ty; y < ty + d; y++) if (this.isWater(tx - 1, y) || this.isWater(tx + w, y)) return true;
+    return false;
+  }
+
   placeProblem(def: BuildingDef, tx: number, ty: number): string | null {
+    if (def.rank > this.rank) return `Unlocks when you become a ${RANKS[def.rank].name}`;
     for (const [x, y] of this.footprintAt(def, tx, ty)) {
       if (!this.inside(x, y) || !this.unlocked(x, y)) return 'Clear the forest here first';
       const i = this.idx(x, y);
@@ -173,6 +189,7 @@ export class World {
       if (this.road[i]) return 'There is a road here';
       if (this.bld[i]) return 'Something is already here';
     }
+    if (def.nearWater && !this.touchesWater(tx, ty, def.w, def.d)) return 'Must be built next to water';
     if (!this.canAfford(def.cost)) return 'Not enough resources';
     return null;
   }
@@ -181,15 +198,16 @@ export class World {
     if (this.placeProblem(def, tx, ty)) return null;
     this.pay(def.cost);
     const b: Building = { id: this.nextId++, type: def.id, tx, ty, w: def.w, d: def.d, variant: Math.floor(Math.random() * (def.variants ?? 1)) };
+    if (def.id === 'cottage') b.level = 1;
     for (const [x, y] of this.footprintAt(def, tx, ty)) {
       const i = this.idx(x, y);
       this.clearNature(x, y);
       this.bld[i] = b.id;
-      this.ground[i] = def.ground === 'field' ? GROUND_FIELD : def.ground === 'plaza' ? GROUND_PLAZA : GROUND_NONE;
+      this.ground[i] = def.ground ? GROUND_OF[def.ground] : GROUND_NONE;
     }
     this.buildings.set(b.id, b);
     this.markDirty(tx, ty, tx + def.w - 1, ty + def.d - 1);
-    this.onChange();
+    this.changed();
     return b;
   }
 
@@ -203,9 +221,10 @@ export class World {
     for (let y = b.ty; y < b.ty + b.d; y++)
       for (let x = b.tx; x < b.tx + b.w; x++) { const i = this.idx(x, y); this.bld[i] = 0; this.ground[i] = GROUND_NONE; }
     this.buildings.delete(id);
+    this.wants.delete(id);
     this.villagers = this.villagers.filter((v) => v.home !== id);
     this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
-    this.onChange();
+    this.changed();
   }
 
   clearNature(x: number, y: number) {
@@ -214,9 +233,7 @@ export class World {
     if (this.rock[i] >= 0) { this.rock[i] = -1; this.res.stone += 2; }
   }
 
-  roadCost(tx: number, ty: number): Partial<Res> {
-    return this.isWater(tx, ty) ? { gold: 10, wood: 4 } : { gold: 2 };
-  }
+  roadCost(tx: number, ty: number): Partial<Res> { return this.isWater(tx, ty) ? { gold: 10, wood: 4 } : { gold: 2 }; }
   roadProblem(tx: number, ty: number): string | null {
     if (!this.inside(tx, ty) || !this.unlocked(tx, ty)) return 'Clear the forest here first';
     const i = this.idx(tx, ty);
@@ -232,7 +249,7 @@ export class World {
     this.clearNature(tx, ty);
     this.road[this.idx(tx, ty)] = 1;
     this.markDirty(tx, ty, tx, ty);
-    this.onChange();
+    this.changed();
     return null;
   }
 
@@ -241,10 +258,10 @@ export class World {
     const i = this.idx(tx, ty);
     if (this.road[i]) {
       this.road[i] = 0;
-      this.villagers = this.villagers.filter((v) => !(v.tx === tx && v.ty === ty) && !(v.nx === tx && v.ny === ty));
-      this.markDirty(tx, ty, tx, ty); this.onChange(); return true;
+      this.villagers = this.villagers.filter((v) => !(v.tx === tx && v.ty === ty) && !(v.nx === tx && v.ny === ty) && !v.path?.some(([x, y]) => x === tx && y === ty));
+      this.markDirty(tx, ty, tx, ty); this.changed(); return true;
     }
-    if (this.tree[i] >= 0 || this.rock[i] >= 0) { this.clearNature(tx, ty); this.markDirty(tx, ty, tx, ty); this.onChange(); return true; }
+    if (this.tree[i] >= 0 || this.rock[i] >= 0) { this.clearNature(tx, ty); this.markDirty(tx, ty, tx, ty); this.changed(); return true; }
     return false;
   }
 
@@ -256,7 +273,8 @@ export class World {
     if (!this.canAfford(def.cost)) return 'Not enough gold';
     this.pay(def.cost);
     this.tree[i] = Math.floor(Math.random() * 1e6);
-    this.onChange();
+    this.markDirty(tx, ty, tx, ty);
+    this.changed();
     return null;
   }
 
@@ -285,43 +303,90 @@ export class World {
     return false;
   }
 
+  // ------------------------------------------------------------ homes
+  /** checklist for a home's next upgrade (null when it is already a manor) */
+  upgradeChecks(b: Building): { to: string; checks: Check[] } | null {
+    if (b.type !== 'cottage') return null;
+    const lv = this.level(b);
+    if (lv >= 3) return null;
+    const next = HOME_LEVELS[lv];
+    const checks: Check[] = [];
+    checks.push({ label: 'Road access', ok: this.hasRoadAccess(b), icon: 'road' });
+    if (lv === 1) {
+      checks.push({ label: `Become a ${RANKS[1].name}`, ok: this.rank >= 1, icon: 'star' });
+      checks.push({ label: 'Well within 4 tiles', ok: this.near(b, 'well', 4), icon: 'water' });
+      checks.push({ label: 'Market within 6 tiles', ok: this.near(b, 'market', 6), icon: 'gold' });
+      checks.push({ label: 'Bread in the larder', ok: this.res.bread >= 1, icon: 'bread' });
+    } else {
+      checks.push({ label: `Become a ${RANKS[2].name}`, ok: this.rank >= 2, icon: 'star' });
+      checks.push({ label: 'Chapel within 6 tiles', ok: this.near(b, 'chapel', 6), icon: 'bell' });
+      checks.push({ label: 'Tavern within 6 tiles', ok: this.near(b, 'tavern', 6), icon: 'mug' });
+      checks.push({ label: 'Bread and cloth in stock', ok: this.res.bread >= 1 && this.res.cloth >= 1, icon: 'cloth' });
+    }
+    for (const k of RES_KEYS) {
+      const v = next.upgrade[k];
+      if (v) checks.push({ label: `${v} ${k}`, ok: this.res[k] >= v, icon: k });
+    }
+    return { to: next.name, checks };
+  }
+
+  private homeUpgrades() {
+    let n = 0;
+    for (const b of this.buildings.values()) {
+      if (n >= 2) break;
+      const u = this.upgradeChecks(b);
+      if (!u || !u.checks.every((c) => c.ok)) continue;
+      this.pay(HOME_LEVELS[this.level(b)].upgrade);
+      b.level = this.level(b) + 1;
+      n++;
+      this.onUpgrade(b);
+      this.onMessage(`A home grew into a ${HOME_LEVELS[b.level - 1].name}!`);
+    }
+  }
+
   // ------------------------------------------------------------ economy
   stats() {
-    let housing = 0, jobs = 0, joy = 0, markets = 0;
+    let housing = 0, jobs = 0, joy = 0, markets = 0, houses = 0, manors = 0;
+    const capL = [0, 0, 0];
     for (const b of this.buildings.values()) {
       const d = DEF.get(b.type)!;
       if (!this.isActive(b)) continue;
-      housing += d.housing ?? 0;
+      const h = this.housingOf(b);
+      housing += h;
+      if (this.isHome(b)) { const lv = this.level(b); capL[lv - 1] += h; if (lv >= 2) houses++; if (lv >= 3) manors++; }
       jobs += d.workers ?? 0;
       joy += d.happiness ?? 0;
       if (b.type === 'market') markets++;
     }
     const staffing = jobs > 0 ? Math.min(1, this.pop / jobs) : 1;
-    return { housing, jobs, joy, markets, staffing };
+    const popL = capL.map((c) => (housing ? (this.pop * c) / housing : 0));
+    return { housing, jobs, joy, markets, staffing, houses, manors, popL };
   }
 
-  /** what one building yields per day right now (before staffing) */
-  output(b: Building): Partial<Res> {
-    if (!this.isActive(b)) return {};
+  /** what one building would yield per day at full staff, given its surroundings and the season */
+  output(b: Building): { produces: Partial<Res>; consumes: Partial<Res> } {
+    const d = DEF.get(b.type)!;
+    if (!this.isActive(b) || (!d.produces && !d.consumes)) return { produces: {}, consumes: {} };
+    const s = this.season;
+    const wiz = this.near(b, 'wizard', 4) ? 1.25 : 1;
     switch (b.type) {
-      case 'farm': {
-        let f = 8 * FARM_SEASON_MULT[this.season];
-        if (this.near(b, 'windmill', 4)) f *= 1.25;
-        if (this.near(b, 'wizard', 4)) f *= 1.2;
-        return { food: f };
-      }
-      case 'lumber': return { wood: 3 + Math.min(4, this.countAround(b, 3, 'tree') * 0.5) };
-      case 'quarry': { const n = this.countAround(b, 3, 'rock'); return n ? { stone: 2 + Math.min(3, n * 0.5) } : {}; }
-      default: return {};
+      case 'farm': return { produces: { wheat: 8 * FARM_SEASON_MULT[s] * wiz }, consumes: {} };
+      case 'veg': return { produces: { food: 6 * VEG_SEASON_MULT[s] * wiz }, consumes: {} };
+      case 'fishing': return { produces: { food: 4 * FISH_SEASON_MULT[s] }, consumes: {} };
+      case 'lumber': return { produces: { wood: 3 + Math.min(4, this.countAround(b, 3, 'tree') * 0.5) }, consumes: {} };
+      case 'quarry': { const n = this.countAround(b, 3, 'rock'); return { produces: n ? { stone: 2 + Math.min(3, n * 0.5) } : {}, consumes: {} }; }
+      default: return { produces: d.produces ?? {}, consumes: d.consumes ?? {} };
     }
   }
 
   taxRate() {
     const s = this.stats();
-    return 0.5 * (1 + 0.15 * Math.min(3, s.markets)) * (0.8 + this.happiness / 250);
+    return (1 + 0.15 * Math.min(3, s.markets)) * (0.8 + this.happiness / 250);
   }
 
   dayTick() {
+    const prevSeason = this.season;
+    this.day++;
     const s = this.stats();
     const before = { ...this.res };
     // population
@@ -330,20 +395,47 @@ export class World {
       const g = Math.max(1, Math.round((s.housing - this.pop) * 0.3 * (0.5 + this.happiness / 100)));
       this.pop = Math.min(s.housing, this.pop + g);
     }
+    // production, in chain order so fresh wheat can be milled the same day
     const staffing = s.jobs > 0 ? Math.min(1, this.pop / s.jobs) : 1;
-    for (const b of this.buildings.values()) {
-      const o = this.output(b);
-      for (const k of Object.keys(o) as ResKey[]) this.res[k] += (o[k] ?? 0) * staffing;
+    const list = [...this.buildings.values()].sort((a, b) => (DEF_ORDER.get(a.type)! - DEF_ORDER.get(b.type)!));
+    for (const b of list) {
+      const { produces, consumes } = this.output(b);
+      let f = staffing;
+      for (const k of Object.keys(consumes) as ResKey[]) { const need = (consumes[k] ?? 0) * staffing; if (need > 0) f = Math.min(f, (this.res[k] / need) * staffing); }
+      if (f <= 0) continue;
+      for (const k of Object.keys(consumes) as ResKey[]) this.res[k] -= (consumes[k] ?? 0) * f;
+      for (const k of Object.keys(produces) as ResKey[]) this.res[k] += (produces[k] ?? 0) * f;
     }
-    this.res.gold += this.pop * this.taxRate();
-    this.res.food -= this.pop * 0.25;
+    // consumption & taxes
+    const [p1, p2, p3] = s.popL;
+    const breadNeed = (p2 + p3) * BREAD_PER_PERSON, clothNeed = p3 * CLOTH_PER_PERSON;
+    this.breadOk = this.res.bread >= breadNeed;
+    this.res.bread = Math.max(0, this.res.bread - breadNeed);
+    this.clothOk = this.res.cloth >= clothNeed;
+    this.res.cloth = Math.max(0, this.res.cloth - clothNeed);
+    const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, t3 = this.breadOk && this.clothOk ? HOME_LEVELS[2].tax : t2;
+    this.res.gold += (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate();
+    this.res.food -= this.pop * FOOD_PER_PERSON;
     this.hungry = this.res.food <= 0 && this.pop > 0;
     if (this.res.food < 0) this.res.food = 0;
-    if (this.hungry) this.onMessage('The pantry is empty! Build farms so the village can grow again.');
+    if (this.hungry) this.onMessage('The pantry is empty! Build farms or fishing huts so the village can grow again.');
+    else if (!this.breadOk && p2 > 0) this.onMessage('Houses are out of bread. Bakeries need flour from a windmill.');
+    this.homeUpgrades();
     for (const k of RES_KEYS) { this.res[k] = Math.round(this.res[k] * 10) / 10; this.lastIncome[k] = this.res[k] - before[k]; }
     this.updateHappiness();
-    if (this.day % DAYS_PER_SEASON === 0) this.onMessage(`${['Spring', 'Summer', 'Autumn', 'Winter'][this.season]} has arrived.`);
-    this.onChange();
+    this.checkRank();
+    if (this.season !== prevSeason) { this.onSeason(this.season); this.onMessage(`${SEASONS[this.season]} has arrived.`); }
+    this.changed();
+  }
+
+  checkRank() {
+    const next = RANKS[this.rank + 1];
+    if (!next) return;
+    const s = this.stats();
+    if (this.pop >= next.pop && s.houses >= (next.houses ?? 0) && s.manors >= (next.manors ?? 0)) {
+      this.rank++;
+      this.onRankUp(this.rank);
+    }
   }
 
   updateHappiness() {
@@ -353,10 +445,33 @@ export class World {
     this.happiness = Math.round(Math.max(0, Math.min(100, 35 + 52 * ratio - (this.hungry ? 15 : 0))));
   }
 
+  /** recompute thought bubbles */
+  updateWants() {
+    this.wants.clear();
+    for (const b of this.buildings.values()) {
+      const d = DEF.get(b.type)!;
+      let want: string | null = null;
+      if (d.needsRoad && !this.hasRoadAccess(b)) want = 'road';
+      else if (this.isHome(b)) {
+        const lv = this.level(b);
+        if (lv >= 2 && !this.breadOk) want = 'bread';
+        else if (lv >= 3 && !this.clothOk) want = 'cloth';
+      } else if (d.consumes) {
+        for (const k of Object.keys(d.consumes) as ResKey[]) if (this.res[k] < 0.5) { want = k; break; }
+      } else if (b.type === 'quarry' && this.countAround(b, 3, 'rock') === 0) want = 'stone';
+      if (want) this.wants.set(b.id, want);
+    }
+  }
+
+  changed() {
+    this.updateWants();
+    this.onChange();
+  }
+
   update(dt: number) {
     if (this.speed > 0) {
       this.dayT += (dt * this.speed) / DAY_SECONDS;
-      while (this.dayT >= 1) { this.dayT -= 1; this.day++; this.dayTick(); }
+      while (this.dayT >= 1) { this.dayT -= 1; this.dayTick(); }
     }
     this.updateVillagers(dt * this.speed);
   }
@@ -367,27 +482,63 @@ export class World {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (this.isRoad(x + dx, y + dy)) out.push([x + dx, y + dy]);
     return out;
   }
-  private doorRoad(b: Building): [number, number] | null {
+  private roadsAround(b: Building): [number, number][] {
     const c: [number, number][] = [];
     for (let x = b.tx; x < b.tx + b.w; x++) { c.push([x, b.ty + b.d]); c.push([x, b.ty - 1]); }
     for (let y = b.ty; y < b.ty + b.d; y++) { c.push([b.tx - 1, y]); c.push([b.tx + b.w, y]); }
-    for (const [x, y] of c) if (this.isRoad(x, y)) return [x, y];
+    return c.filter(([x, y]) => this.isRoad(x, y));
+  }
+
+  /** breadth-first search along roads; returns the tile path or null */
+  findPath(from: [number, number][], to: [number, number][]): [number, number][] | null {
+    if (!from.length || !to.length) return null;
+    const goal = new Set(to.map(([x, y]) => this.idx(x, y)));
+    const prev = new Int32Array(this.w * this.h).fill(-2);
+    const q: number[] = [];
+    for (const [x, y] of from) { const i = this.idx(x, y); prev[i] = -1; q.push(i); }
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi];
+      if (goal.has(i)) {
+        const path: [number, number][] = [];
+        for (let k = i; k !== -1; k = prev[k]) path.push([k % this.w, Math.floor(k / this.w)]);
+        return path.reverse();
+      }
+      const x = i % this.w, y = Math.floor(i / this.w);
+      for (const [nx, ny] of this.roadNeighbours(x, y)) {
+        const j = this.idx(nx, ny);
+        if (prev[j] !== -2) continue;
+        prev[j] = i;
+        q.push(j);
+      }
+    }
     return null;
   }
 
+  private spawnVillager() {
+    const all = [...this.buildings.values()].filter((b) => this.isActive(b) && DEF.get(b.type)!.needsRoad);
+    const homes = all.filter((b) => this.isHome(b));
+    if (!homes.length) return;
+    const home = homes[Math.floor(Math.random() * homes.length)];
+    const places = all.filter((b) => b !== home);
+    const goOut = Math.random() < 0.6;
+    const other = places.length ? places[Math.floor(Math.random() * places.length)] : null;
+    const [a, b] = goOut || !other ? [home, other] : [other, home];
+    const start = this.roadsAround(a);
+    if (!start.length) return;
+    const path = b ? this.findPath(start, this.roadsAround(b)) : null;
+    const s0 = path ? path[0] : start[Math.floor(Math.random() * start.length)];
+    this.villagers.push({
+      home: home.id, tx: s0[0], ty: s0[1], nx: path && path.length > 1 ? path[1][0] : s0[0], ny: path && path.length > 1 ? path[1][1] : s0[1], t: 0,
+      path: path && path.length > 1 ? path : null, pi: 0,
+      shirt: Math.floor(Math.random() * 8), hair: Math.floor(Math.random() * 4),
+      speed: 0.9 + Math.random() * 0.5, idle: 0, lane: (Math.random() - 0.5) * 0.36, anim: 0, life: 15 + Math.random() * 30,
+    });
+  }
+
   updateVillagers(dt: number) {
-    const homes = [...this.buildings.values()].filter((b) => (DEF.get(b.type)!.housing ?? 0) > 0 && this.hasRoadAccess(b));
-    const target = Math.min(60, Math.ceil(this.pop * 0.6));
-    if (this.villagers.length < target && homes.length && Math.random() < 0.05) {
-      const h = homes[Math.floor(Math.random() * homes.length)];
-      const door = this.doorRoad(h);
-      if (door) this.villagers.push({
-        home: h.id, tx: door[0], ty: door[1], nx: door[0], ny: door[1], t: 1,
-        shirt: Math.floor(Math.random() * 8), hair: Math.floor(Math.random() * 4),
-        speed: 0.9 + Math.random() * 0.5, idle: 0, lane: (Math.random() - 0.5) * 0.36, anim: 0, life: 20 + Math.random() * 40,
-      });
-    }
-    if (this.villagers.length > target) this.villagers.pop();
+    const target = Math.min(70, Math.ceil(this.pop * 0.6));
+    if (this.villagers.length < target && Math.random() < 0.05) this.spawnVillager();
+    if (this.villagers.length > target + 3) this.villagers.pop();
     if (dt <= 0) return;
     this.villagers = this.villagers.filter((v) => this.isRoad(v.nx, v.ny) && this.isRoad(v.tx, v.ty));
     const gone = new Set<Villager>();
@@ -399,6 +550,12 @@ export class World {
       if (v.t < 1) continue;
       const fromX = v.tx, fromY = v.ty;
       v.tx = v.nx; v.ty = v.ny; v.t = 0;
+      if (v.path) {
+        v.pi++;
+        if (v.pi >= v.path.length - 1) { gone.add(v); continue; } // arrived and went inside
+        [v.nx, v.ny] = v.path[v.pi + 1];
+        continue;
+      }
       if (v.life < 0) { gone.add(v); continue; }
       const opts = this.roadNeighbours(v.tx, v.ty);
       if (!opts.length) { v.idle = 1; continue; }
@@ -414,9 +571,9 @@ export class World {
   // ------------------------------------------------------------ save / load
   serialize(): string {
     return JSON.stringify({
-      v: 1, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
+      v: 2, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
       rock: Array.from(this.rock), ground: Array.from(this.ground), plots: Array.from(this.plots),
-      buildings: [...this.buildings.values()], nextId: this.nextId, res: this.res, pop: this.pop,
+      buildings: [...this.buildings.values()], nextId: this.nextId, res: this.res, pop: this.pop, rank: this.rank,
       happiness: this.happiness, day: this.day, dayT: this.dayT, speed: this.speed,
     });
   }
@@ -426,13 +583,17 @@ export class World {
     const w = new World(d.seed);
     w.water.set(d.water); w.road.set(d.road); w.tree.set(d.tree); w.rock.set(d.rock); w.ground.set(d.ground); w.plots.set(d.plots);
     for (const b of d.buildings as Building[]) {
+      if (!DEF.get(b.type)) continue;
+      if (b.type === 'cottage' && !b.level) b.level = 1;
       w.buildings.set(b.id, b);
       for (let y = b.ty; y < b.ty + b.d; y++) for (let x = b.tx; x < b.tx + b.w; x++) w.bld[w.idx(x, y)] = b.id;
     }
-    w.nextId = d.nextId; w.res = d.res; w.pop = d.pop; w.happiness = d.happiness; w.day = d.day; w.dayT = d.dayT; w.speed = d.speed ?? 1;
+    w.nextId = d.nextId; w.res = { ...emptyRes(), ...d.res }; w.pop = d.pop; w.happiness = d.happiness; w.day = d.day; w.dayT = d.dayT; w.speed = d.speed ?? 1;
+    // version 1 saves: farms made food directly; give them a matching rank
+    if (d.v === 1) for (const r of [1, 2, 3]) { if (w.pop >= RANKS[r].pop) w.rank = r; }
+    else w.rank = d.rank ?? 0;
+    w.updateWants();
     w.markDirty(0, 0, w.w - 1, w.h - 1);
     return w;
   }
 }
-
-export { BUILDINGS };

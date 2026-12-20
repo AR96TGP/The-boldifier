@@ -47,6 +47,8 @@ export class Game {
     const w = this.world;
     w.onMessage = (m) => this.hud?.toast(m);
     w.onPlotUnlocked = (px, py) => this.renderer.plotCleared(px, py);
+    w.onRankUp = (r) => { this.save(); this.screens.queueRankUp(r); };
+    w.onUpgrade = (b) => this.renderer.puff(b.tx, b.ty);
     w.onChange = () => {
       if (this.mode.kind === 'place') this.refreshGhost();
       if (w.day !== this.lastSavedDay && this.running) { this.lastSavedDay = w.day; this.save(); }
@@ -61,12 +63,25 @@ export class Game {
     this.renderer.centerOnTile(24, 24);
     this.mode = { kind: 'normal' };
     this.running = true;
+    if (matchMedia('(pointer: coarse)').matches) this.goFullscreen();
     this.save();
     this.hud.renderBar(true);
     this.hud.toast('Welcome to Hearthwood! Tap Build to begin.');
   }
 
+  /** go full screen and lock to landscape where the browser allows it (Android); iOS ignores this */
+  goFullscreen() {
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    const lock = () => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock?.('landscape').catch(() => {});
+    try {
+      if (document.fullscreenElement) { lock(); return; }
+      if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {});
+      else el.webkitRequestFullscreen?.();
+    } catch { /* not supported */ }
+  }
+
   resume() {
+    if (matchMedia('(pointer: coarse)').matches) this.goFullscreen();
     this.running = true;
     this.hud.renderBar(true);
   }
@@ -107,9 +122,9 @@ export class Game {
         const k = w.idx(i, j);
         if (w.water[k] || w.road[k] || w.bld[k] || w.tree[k] >= 0 || w.rock[k] >= 0) return false;
       }
-      return true;
+      return !def.nearWater || w.touchesWater(x, y, def.w, def.d);
     };
-    for (let r = 0; r < 8; r++)
+    for (let r = 0; r < 14; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++)
           if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(tx + dx, ty + dy)) return [tx + dx, ty + dy];

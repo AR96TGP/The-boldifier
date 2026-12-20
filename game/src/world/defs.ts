@@ -1,17 +1,25 @@
-// Game data: resources, buildings, seasons, balancing numbers.
-export type ResKey = 'gold' | 'wood' | 'stone' | 'food';
+// Game data: resources, buildings, ranks, seasons, balancing numbers.
+export type ResKey = 'gold' | 'wood' | 'stone' | 'planks' | 'food' | 'wheat' | 'flour' | 'bread' | 'wool' | 'cloth';
 export type Res = Record<ResKey, number>;
-export const RES_KEYS: ResKey[] = ['gold', 'wood', 'stone', 'food'];
-export const RES_NAMES: Record<ResKey, string> = { gold: 'Gold', wood: 'Wood', stone: 'Stone', food: 'Food' };
+export const RES_KEYS: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'wheat', 'flour', 'bread', 'wool', 'cloth'];
+export const RES_NAMES: Record<ResKey, string> = {
+  gold: 'Gold', wood: 'Wood', stone: 'Stone', planks: 'Planks', food: 'Food',
+  wheat: 'Wheat', flour: 'Flour', bread: 'Bread', wool: 'Wool', cloth: 'Cloth',
+};
+/** rank at which each resource starts to matter (controls what the HUD shows) */
+export const RES_RANK: Record<ResKey, number> = { gold: 0, food: 0, wood: 0, stone: 0, planks: 1, wheat: 1, flour: 1, bread: 1, wool: 2, cloth: 2 };
+/** the resources shown in the top bar (intermediate goods live in the overview) */
+export const HUD_RES: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'bread', 'cloth'];
+export const emptyRes = (): Res => ({ gold: 0, wood: 0, stone: 0, planks: 0, food: 0, wheat: 0, flour: 0, bread: 0, wool: 0, cloth: 0 });
 
 export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'decor' | 'tools';
-export const CATEGORIES: { id: Category; name: string }[] = [
-  { id: 'homes', name: 'Homes' },
-  { id: 'food', name: 'Food' },
-  { id: 'industry', name: 'Industry' },
-  { id: 'civic', name: 'Village' },
-  { id: 'decor', name: 'Decor' },
-  { id: 'tools', name: 'Tools' },
+export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
+  { id: 'homes', name: 'Homes', icon: 'home' },
+  { id: 'food', name: 'Food', icon: 'food' },
+  { id: 'industry', name: 'Crafts', icon: 'workers' },
+  { id: 'civic', name: 'Village', icon: 'star' },
+  { id: 'decor', name: 'Decor', icon: 'flower' },
+  { id: 'tools', name: 'Tools', icon: 'shovel' },
 ];
 
 export interface BuildingDef {
@@ -22,64 +30,113 @@ export interface BuildingDef {
   d: number;
   cost: Partial<Res>;
   desc: string;
+  rank: number;
   housing?: number;
   workers?: number;
   produces?: Partial<Res>; // per day with full staff
+  consumes?: Partial<Res>; // per day with full staff
   happiness?: number;
   radius?: number;
   needsRoad: boolean;
-  ground?: 'field' | 'plaza';
+  nearWater?: boolean;
+  ground?: 'field' | 'plaza' | 'veg' | 'pasture';
   variants?: number;
-  /** special tool items that aren't buildings */
+  hidden?: boolean;
   tool?: 'road' | 'bulldoze' | 'tree';
 }
 
 export const BUILDINGS: BuildingDef[] = [
-  { id: 'road', name: 'Dirt Road', category: 'tools', w: 1, d: 1, cost: { gold: 2 }, needsRoad: false, tool: 'road',
+  // tools
+  { id: 'road', name: 'Dirt Road', category: 'tools', rank: 0, w: 1, d: 1, cost: { gold: 2 }, needsRoad: false, tool: 'road',
     desc: 'Drag across the land to lay a path. Most buildings need a road next to them. Roads over water become bridges (10 gold, 4 wood).' },
-  { id: 'bulldoze', name: 'Clear Land', category: 'tools', w: 1, d: 1, cost: {}, needsRoad: false, tool: 'bulldoze',
+  { id: 'bulldoze', name: 'Clear Land', category: 'tools', rank: 0, w: 1, d: 1, cost: {}, needsRoad: false, tool: 'bulldoze',
     desc: 'Drag to remove roads, fell trees (+2 wood) and break rocks (+2 stone).' },
-  { id: 'tree', name: 'Plant a Tree', category: 'decor', w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
-    desc: 'A young oak. Trees make lumber camps busier and villagers happier.' },
 
-  { id: 'cottage', name: 'Cottage', category: 'homes', w: 1, d: 1, cost: { wood: 20, gold: 10 }, housing: 4, needsRoad: true, variants: 3,
-    desc: 'A snug little cottage for a small family. Needs a road nearby.' },
-  { id: 'townhouse', name: 'Townhouse', category: 'homes', w: 2, d: 1, cost: { wood: 40, stone: 20, gold: 40 }, housing: 10, needsRoad: true, variants: 2,
+  // homes
+  { id: 'cottage', name: 'Cottage', category: 'homes', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 10 }, housing: 4, needsRoad: true, variants: 3,
+    desc: 'A snug home for a family. When its needs are met it grows into a House, and later a Manor.' },
+  { id: 'townhouse', name: 'Townhouse', category: 'homes', rank: 1, w: 2, d: 1, cost: { wood: 40, stone: 20, gold: 40 }, housing: 10, needsRoad: true, variants: 2, hidden: true,
     desc: 'A tall timber-framed home with flower boxes in every window.' },
 
-  { id: 'farm', name: 'Wheat Farm', category: 'food', w: 2, d: 2, cost: { wood: 15, gold: 20 }, workers: 2, produces: { food: 8 }, needsRoad: true, ground: 'field',
-    desc: 'Golden fields of wheat. Harvests peak in summer and rest over winter.' },
-  { id: 'windmill', name: 'Windmill', category: 'food', w: 1, d: 1, cost: { wood: 40, stone: 10, gold: 30 }, workers: 1, radius: 4, needsRoad: true,
-    desc: 'Grinds grain into flour. Farms within 4 tiles make 25% more food.' },
+  // food
+  { id: 'veg', name: 'Vegetable Farm', category: 'food', rank: 0, w: 2, d: 2, cost: { wood: 15, gold: 15 }, workers: 2, produces: { food: 6 }, needsRoad: true, ground: 'veg',
+    desc: 'Rows of cabbages and turnips. Feeds the village from spring to autumn, then rests in winter.' },
+  { id: 'fishing', name: 'Fishing Hut', category: 'food', rank: 0, w: 1, d: 1, cost: { wood: 25, gold: 15 }, workers: 1, produces: { food: 4 }, needsRoad: true, nearWater: true,
+    desc: 'Catches fish all year round, even in winter. Must be built next to water.' },
+  { id: 'farm', name: 'Wheat Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 15, gold: 20 }, workers: 2, produces: { wheat: 8 }, needsRoad: true, ground: 'field',
+    desc: 'Golden fields of wheat. The windmill turns it into flour. Harvests peak in summer.' },
+  { id: 'windmill', name: 'Windmill', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 40, stone: 10, gold: 30 }, workers: 1, consumes: { wheat: 6 }, produces: { flour: 6 }, needsRoad: true,
+    desc: 'Grinds wheat into flour.' },
+  { id: 'bakery', name: 'Bakery', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 20, stone: 15, gold: 40 }, workers: 2, consumes: { flour: 4 }, produces: { bread: 6 }, needsRoad: true, variants: 1,
+    desc: 'Bakes fresh loaves from flour. Houses and Manors need bread.' },
 
-  { id: 'lumber', name: 'Lumber Camp', category: 'industry', w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
+  // crafts
+  { id: 'lumber', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
     desc: 'Woodcutters gather fallen timber. More trees within 3 tiles means more wood.' },
-  { id: 'quarry', name: 'Stone Quarry', category: 'industry', w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 2 }, radius: 3, needsRoad: true,
+  { id: 'quarry', name: 'Stone Quarry', category: 'industry', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 2 }, radius: 3, needsRoad: true,
     desc: 'Cuts stone from nearby rocks. Build it within 3 tiles of boulders.' },
+  { id: 'sawmill', name: 'Sawmill', category: 'industry', rank: 1, w: 1, d: 1, cost: { wood: 30, stone: 10, gold: 40 }, workers: 2, consumes: { wood: 4 }, produces: { planks: 3 }, needsRoad: true,
+    desc: 'Saws logs into planks for finer buildings and home upgrades.' },
+  { id: 'pasture', name: 'Sheep Pasture', category: 'industry', rank: 2, w: 2, d: 2, cost: { wood: 20, gold: 30 }, workers: 1, produces: { wool: 4 }, needsRoad: true, ground: 'pasture',
+    desc: 'Fluffy sheep that give wool. They seem very content.' },
+  { id: 'weaver', name: 'Weaver', category: 'industry', rank: 2, w: 1, d: 1, cost: { planks: 20, gold: 50 }, workers: 2, consumes: { wool: 4 }, produces: { cloth: 3 }, needsRoad: true,
+    desc: 'Spins and weaves wool into cloth. Manors want cloth.' },
 
-  { id: 'well', name: 'Village Well', category: 'civic', w: 1, d: 1, cost: { stone: 15, gold: 5 }, happiness: 4, needsRoad: false,
-    desc: 'Fresh water and a place to share gossip. Makes villagers happier.' },
-  { id: 'market', name: 'Market', category: 'civic', w: 2, d: 1, cost: { wood: 40, gold: 50 }, workers: 2, happiness: 3, needsRoad: true, ground: 'plaza',
-    desc: 'Colourful stalls full of goods. Each market raises taxes by 15% (up to 3).' },
-  { id: 'chapel', name: 'Chapel', category: 'civic', w: 2, d: 1, cost: { stone: 60, wood: 30, gold: 80 }, workers: 1, happiness: 10, needsRoad: true,
-    desc: 'A quiet stone chapel with a bell that rings at dawn. Greatly lifts spirits.' },
-  { id: 'wizard', name: 'Wizard Tower', category: 'civic', w: 1, d: 1, cost: { stone: 80, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
-    desc: 'Home of a kindly old wizard who hums to the crops. Farms within 4 tiles grow 20% more.' },
+  // village
+  { id: 'well', name: 'Village Well', category: 'civic', rank: 0, w: 1, d: 1, cost: { stone: 15, gold: 5 }, happiness: 4, radius: 4, needsRoad: false,
+    desc: 'Fresh water and a place to share gossip. Cottages within 4 tiles can grow into Houses.' },
+  { id: 'market', name: 'Market', category: 'civic', rank: 1, w: 2, d: 1, cost: { planks: 15, wood: 20, gold: 50 }, workers: 2, happiness: 3, radius: 6, needsRoad: true, ground: 'plaza',
+    desc: 'Colourful stalls full of goods. Raises taxes by 15% (up to 3 markets). Houses want one within 6 tiles.' },
+  { id: 'chapel', name: 'Chapel', category: 'civic', rank: 1, w: 2, d: 1, cost: { stone: 60, planks: 20, gold: 80 }, workers: 1, happiness: 10, radius: 6, needsRoad: true,
+    desc: 'A quiet stone chapel with a bell that rings at dawn. Manors want one within 6 tiles.' },
+  { id: 'tavern', name: 'Tavern', category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 30, stone: 20, gold: 80 }, workers: 2, happiness: 8, radius: 6, needsRoad: true,
+    desc: 'Warm hearth, cheerful songs and honey mead. Manors want one within 6 tiles.' },
+  { id: 'wizard', name: 'Wizard Tower', category: 'civic', rank: 2, w: 1, d: 1, cost: { stone: 80, planks: 20, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
+    desc: 'Home of a kindly old wizard who hums to the crops. Farms within 4 tiles grow 25% more.' },
 
-  { id: 'garden', name: 'Flower Garden', category: 'decor', w: 1, d: 1, cost: { gold: 10 }, happiness: 2, needsRoad: false,
+  // decor
+  { id: 'tree', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
+    desc: 'A young oak. Trees make lumber camps busier.' },
+  { id: 'garden', name: 'Flower Garden', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 10 }, happiness: 2, needsRoad: false,
     desc: 'A riot of colour. Bees approve.' },
-  { id: 'lantern', name: 'Bench & Lantern', category: 'decor', w: 1, d: 1, cost: { wood: 5, gold: 5 }, happiness: 1, needsRoad: false,
+  { id: 'lantern', name: 'Bench & Lantern', category: 'decor', rank: 0, w: 1, d: 1, cost: { wood: 5, gold: 5 }, happiness: 1, needsRoad: false,
     desc: 'A cosy spot to sit and watch the village go by.' },
-  { id: 'shrine', name: 'Fairy Shrine', category: 'decor', w: 1, d: 1, cost: { stone: 20, gold: 20 }, happiness: 3, needsRoad: false,
+  { id: 'shrine', name: 'Fairy Shrine', category: 'decor', rank: 1, w: 1, d: 1, cost: { stone: 20, gold: 20 }, happiness: 3, needsRoad: false,
     desc: 'A mossy old shrine. Some say it glows softly at dusk.' },
+  { id: 'fountain', name: 'Fountain', category: 'decor', rank: 2, w: 1, d: 1, cost: { stone: 40, gold: 60 }, happiness: 5, needsRoad: false,
+    desc: 'A carved stone fountain. Children dare each other to fish coins out of it.' },
 ];
 export const DEF = new Map(BUILDINGS.map((b) => [b.id, b]));
 
+// ---------------------------------------------------------------- homes
+export interface HomeLevel { name: string; housing: number; tax: number; upgrade: Partial<Res> }
+export const HOME_LEVELS: HomeLevel[] = [
+  { name: 'Cottage', housing: 4, tax: 0.5, upgrade: {} },
+  { name: 'House', housing: 7, tax: 0.9, upgrade: { planks: 10, stone: 5 } },
+  { name: 'Manor', housing: 12, tax: 1.4, upgrade: { planks: 20, stone: 15, cloth: 5 } },
+];
+export const BREAD_PER_PERSON = 0.1; // houses & manors
+export const CLOTH_PER_PERSON = 0.05; // manors
+export const FOOD_PER_PERSON = 0.25;
+
+// ---------------------------------------------------------------- ranks
+export interface Rank { name: string; pop: number; houses?: number; manors?: number; blurb: string }
+export const RANKS: Rank[] = [
+  { name: 'Hamlet', pop: 0, blurb: 'A handful of cottages in a forest clearing.' },
+  { name: 'Village', pop: 30, blurb: 'Word has spread of a friendly place in the woods. Millers, bakers and sawyers are moving in.' },
+  { name: 'Town', pop: 80, houses: 8, blurb: 'Your village has become a proper town, with weavers, shepherds and even a wizard.' },
+  { name: 'City', pop: 180, manors: 8, blurb: 'Hearthwood is now a city! Its name is known far beyond the forest.' },
+];
+
+// ---------------------------------------------------------------- time & seasons
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export const DAYS_PER_SEASON = 8;
 export const DAY_SECONDS = 15; // real seconds per in-game day at 1x speed
 export const FARM_SEASON_MULT = [1.0, 1.3, 0.8, 0.15];
+export const VEG_SEASON_MULT = [1.0, 1.2, 1.0, 0];
+export const FISH_SEASON_MULT = [1.0, 1.0, 1.0, 0.75];
 
+// ---------------------------------------------------------------- land
 export const MAP_W = 48;
 export const MAP_H = 48;
 export const PLOT = 8; // plot size in tiles
@@ -87,7 +144,7 @@ export const START_PLOTS: [number, number][] = [[2, 2], [3, 2], [2, 3], [3, 3]];
 
 export function plotCost(unlockedCount: number): Partial<Res> {
   const k = Math.max(0, unlockedCount - START_PLOTS.length);
-  return { gold: Math.round(120 * Math.pow(1.55, k) / 10) * 10, wood: Math.round(40 * Math.pow(1.4, k) / 5) * 5 };
+  return { gold: Math.round((120 * Math.pow(1.55, k)) / 10) * 10, wood: Math.round((40 * Math.pow(1.4, k)) / 5) * 5 };
 }
 
-export const START_RES: Res = { gold: 250, wood: 120, stone: 30, food: 40 };
+export const START_RES: Res = { ...emptyRes(), gold: 250, wood: 120, stone: 30, food: 40 };

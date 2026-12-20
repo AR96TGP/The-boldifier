@@ -24,12 +24,13 @@ function finish(buf: PixelBuffer, ax: number, ay: number, iso?: Iso, outline = t
 }
 
 /** Make a sprite for a w×d footprint. Anchor = the footprint's top (north) corner. */
-export function isoSprite(w: number, d: number, top: number, draw: (iso: Iso) => void, overlay?: (iso: Iso) => void): Sprite {
+export function isoSprite(w: number, d: number, top: number, draw: (iso: Iso) => void, overlay?: (iso: Iso) => void, post?: (b: PixelBuffer) => void): Sprite {
   const bw = (w + d) * 16 + PAD * 2 + 1;
   const bh = top + (w + d) * 8 + PAD;
   const buf = new PixelBuffer(bw, bh);
   const iso = new Iso(buf, d * 16 + PAD, top);
   draw(iso);
+  post?.(buf);
   return finish(buf, d * 16 + PAD, top, iso, true, overlay);
 }
 
@@ -83,8 +84,13 @@ type Art = { top: number; draw: (iso: Iso, v: number) => void; overlay?: (iso: I
 
 const ART: Record<string, Art> = {
   cottage: {
-    top: 50,
-    draw: (iso, v) => iso.house(0.15, 0.18, 0.85, 0.85, { roof: [THATCH, ROOF_RED, ROOF_BLUE][v % 3], ridge: v === 1 ? 'y' : 'x', lit: v === 2 }),
+    top: 72,
+    draw: (iso, code) => {
+      const level = Math.floor(code / 10) + 1, v = code % 10;
+      if (level === 1) iso.house(0.15, 0.18, 0.85, 0.85, { roof: [THATCH, ROOF_RED, ROOF_BLUE][v % 3], ridge: v === 1 ? 'y' : 'x', lit: v === 2 });
+      else if (level === 2) iso.house(0.12, 0.14, 0.88, 0.88, { floors: 2, roof: [ROOF_RED, ROOF_BLUE, ROOF_RED][v % 3], ridge: v === 1 ? 'y' : 'x', lit: v === 2 });
+      else manor(iso, v);
+    },
   },
   townhouse: {
     top: 64,
@@ -295,61 +301,270 @@ const ART: Record<string, Art> = {
       iso.b.set(cx, cy - 1, C(MAGIC[0])); iso.b.set(cx, cy, C(MAGIC[2])); iso.b.set(cx - 1, cy, C(MAGIC[1])); iso.b.set(cx + 1, cy, C(MAGIC[1])); iso.b.set(cx, cy + 1, C(MAGIC[0]));
     },
   },
+  veg: {
+    top: 30,
+    draw: (iso, v) => {
+      if (v === 99) {
+        iso.poly([[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]], PAL.SOIL[1]);
+        for (let x = 0.15; x < 1.95; x += 0.25) for (let y = 0.15; y < 1.95; y += 0.25) { iso.pt([x, y, 1], PAL.CABB[1]); iso.pt([x, y, 1], PAL.CABB[2], -1, 0); }
+      }
+      fence(iso, [0.05, 0.05], [2, 0.05]);
+      fence(iso, [0.05, 0.05], [0.05, 1.95]);
+      // tool shed
+      iso.box(0.12, 0.12, 0.52, 0.5, 0, 9, null, WOOD[1], WOOD[2]);
+      for (let z = 2; z < 9; z += 3) iso.ln([0.12, 0.5, z], [0.52, 0.5, z], WOOD[2]);
+      iso.door('L', 0.24, 0.5, 0.14, 6, WOOD[3]);
+      iso.gableRoof(0.12, 0.12, 0.52, 0.5, 9, 15, ROOF_RED, 'x', 0.06, [WOOD[1], WOOD[2]]);
+      // wheelbarrow full of cabbages
+      iso.box(1.3, 0.3, 1.6, 0.5, 2, 5, PAL.CABB[1], WOOD[1], WOOD[2]);
+      iso.pt([1.4, 0.4, 6], PAL.CABB[2]); iso.pt([1.5, 0.4, 6], PAL.CABB[0]);
+      const [wx, wy] = iso.P(1.6, 0.5, 1); iso.b.ellipse(wx - 1, wy - 1, wx + 1, wy + 1, C(WOOD[3]));
+      fence(iso, [0.05, 1.95], [2, 1.95]);
+      fence(iso, [1.95, 0.05], [1.95, 1.95]);
+    },
+  },
+  fishing: {
+    top: 40,
+    draw: (iso) => {
+      // stilts & deck
+      for (const [x, y] of [[0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]] as const) iso.ln([x, y, 0], [x, y, 4], WOOD[3]);
+      iso.box(0.1, 0.1, 0.9, 0.9, 3, 5, WOOD[0], WOOD[1], WOOD[2]);
+      for (let u = 0.2; u < 0.9; u += 0.15) iso.ln([u, 0.1, 5], [u, 0.9, 5], WOOD[1]);
+      // hut
+      iso.box(0.15, 0.15, 0.62, 0.6, 5, 15, null, [120, 150, 170], [96, 120, 140]);
+      for (let z = 7; z < 15; z += 3) { iso.ln([0.15, 0.6, z], [0.62, 0.6, z], [96, 120, 140]); iso.ln([0.62, 0.15, z], [0.62, 0.6, z], [76, 98, 116]); }
+      iso.door('L', 0.25, 0.6, 0.14, 7, WOOD[3]);
+      iso.gableRoof(0.15, 0.15, 0.62, 0.6, 15, 22, ROOF_BLUE, 'y', 0.07, [[120, 150, 170], [96, 120, 140]]);
+      // drying net & fish
+      iso.ln([0.72, 0.2, 5], [0.72, 0.2, 14], WOOD[2]); iso.ln([0.85, 0.6, 5], [0.85, 0.6, 14], WOOD[2]);
+      iso.ln([0.72, 0.2, 13], [0.85, 0.6, 13], [200, 190, 160]);
+      for (let k = 0; k < 4; k++) { const f = k / 4 + 0.1; iso.ln([0.72 + 0.13 * f, 0.2 + 0.4 * f, 13], [0.72 + 0.13 * f, 0.2 + 0.4 * f, 8], [200, 190, 160]); }
+      iso.pt([0.78, 0.4, 10], [150, 180, 200]); iso.pt([0.78, 0.4, 9], [150, 180, 200]);
+      iso.box(0.68, 0.7, 0.82, 0.84, 5, 8, WOOD[0], WOOD[1], WOOD[2]);
+    },
+  },
+  bakery: {
+    top: 52,
+    draw: (iso) => {
+      iso.stoneBox(0.12, 0.15, 0.88, 0.85, 0, 4);
+      iso.box(0.12, 0.15, 0.88, 0.85, 4, 16, null, [214, 150, 110], [180, 120, 88]);
+      for (let z = 6; z < 16; z += 2) { iso.ln([0.12, 0.85, z], [0.88, 0.85, z], [190, 128, 94]); iso.ln([0.88, 0.15, z], [0.88, 0.85, z], [156, 100, 74]); }
+      iso.door('L', 0.22, 0.85, 0.2, 9, WOOD[1]);
+      iso.window('L', 0.56, 0.85, 7, 0.2, 5, true);
+      iso.window('R', 0.4, 0.88, 7, 0.17, 5);
+      // bread sign
+      iso.ln([0.5, 0.86, 14], [0.5, 0.95, 14], WOOD[3]);
+      iso.box(0.44, 0.95, 0.56, 0.97, 9, 13, null, WOOD[0], WOOD[1]);
+      iso.pt([0.5, 0.97, 11], [206, 140, 66]); iso.pt([0.5, 0.97, 11], [206, 140, 66], 1, 0);
+      // big oven chimney
+      iso.stoneBox(0.62, 0.22, 0.82, 0.42, 16, 34, [[200, 120, 100], [176, 100, 84], [140, 76, 66], [110, 60, 54]]);
+      iso.gableRoof(0.12, 0.15, 0.88, 0.85, 16, 26, ROOF_RED, 'x');
+      iso.stoneBox(0.62, 0.22, 0.82, 0.42, 24, 35, [[200, 120, 100], [176, 100, 84], [140, 76, 66], [110, 60, 54]]);
+      iso.smoke.push(iso.P(0.72, 0.32, 36));
+    },
+  },
+  sawmill: {
+    top: 40,
+    draw: (iso) => {
+      // open shed
+      for (const [x, y] of [[0.12, 0.12], [0.88, 0.12], [0.12, 0.62], [0.88, 0.62]] as const) iso.ln([x, y, 0], [x, y, 12], WOOD[2]);
+      iso.gableRoof(0.1, 0.1, 0.9, 0.64, 12, 20, ROOF_RED, 'x', 0.06, [WOOD[1], WOOD[2]]);
+      // saw bench with log
+      iso.box(0.2, 0.3, 0.8, 0.45, 0, 4, WOOD[1], WOOD[1], WOOD[2]);
+      iso.box(0.15, 0.32, 0.85, 0.43, 4, 7, WOOD[0], WOOD[1], WOOD[2]);
+      const [sx, sy] = iso.P(0.5, 0.38, 9);
+      iso.b.ellipse(sx - 3, sy - 3, sx + 3, sy + 3, C(STONE[1])); iso.b.set(sx, sy, C(STONE[3])); iso.b.set(sx - 1, sy - 2, C(STONE[0]));
+      // plank stack
+      for (let z = 0; z < 8; z += 2) iso.box(0.25, 0.7, 0.85, 0.9, z, z + 2, WOOD[0], [196, 150, 96], [170, 126, 80]);
+      // log
+      iso.box(0.05, 0.72, 0.2, 0.95, 0, 4, [220, 180, 120], WOOD[1], WOOD[2]);
+    },
+  },
+  pasture: {
+    top: 30,
+    draw: (iso) => {
+      fence(iso, [0.05, 0.05], [2, 0.05]);
+      fence(iso, [0.05, 0.05], [0.05, 1.95]);
+      // little shelter
+      for (const [x, y] of [[0.12, 0.12], [0.6, 0.12], [0.12, 0.5]] as const) iso.ln([x, y, 0], [x, y, 9], WOOD[2]);
+      iso.box(0.12, 0.12, 0.6, 0.5, 0, 9, null, WOOD[1], WOOD[2]);
+      iso.poly([[0.2, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, 7], [0.2, 0.5, 7]], [60, 40, 30]);
+      iso.gableRoof(0.12, 0.12, 0.6, 0.5, 9, 15, THATCH, 'y', 0.06, [WOOD[1], WOOD[2]]);
+      // water trough
+      iso.box(1.3, 0.2, 1.75, 0.35, 0, 3, PAL.WATER[2], WOOD[1], WOOD[2]);
+      fence(iso, [0.05, 1.95], [2, 1.95]);
+      fence(iso, [1.95, 0.05], [1.95, 1.95]);
+    },
+  },
+  weaver: {
+    top: 50,
+    draw: (iso, v) => {
+      iso.house(0.15, 0.15, 0.85, 0.82, { roof: ROOF_PURPLE, ridge: 'y', chimney: false });
+      // cloth drying line
+      iso.ln([0.9, 0.2, 0], [0.9, 0.2, 13], WOOD[2]); iso.ln([0.95, 0.85, 0], [0.95, 0.85, 13], WOOD[2]);
+      const cols: RGB[] = [[200, 80, 90], [90, 120, 190], [230, 190, 80]];
+      for (let k = 0; k < 3; k++) {
+        const y = 0.28 + k * 0.18;
+        iso.poly([[0.91, y, 12], [0.91, y + 0.14, 12], [0.91, y + 0.14, 6], [0.91, y, 7]], cols[k]);
+      }
+      // wool bales
+      iso.box(0.05, 0.86, 0.3, 0.99, 0, 4, [240, 238, 230], [220, 216, 206], [196, 190, 180]);
+    },
+  },
+  tavern: {
+    top: 64,
+    draw: (iso) => {
+      iso.stoneBox(0.1, 0.12, 1.9, 0.88, 0, 4);
+      iso.timberWalls(0.1, 0.12, 1.9, 0.88, 4, 28, 2);
+      iso.door('L', 0.3, 0.88, 0.26, 10, WOOD[1]);
+      for (const x of [0.75, 1.15, 1.55]) iso.window('L', x, 0.88, 7, 0.2, 5, true);
+      for (const x of [0.3, 0.75, 1.15, 1.55]) iso.window('L', x, 0.88, 18, 0.17, 5, false, true);
+      iso.window('R', 0.4, 1.9, 7, 0.17, 5, true);
+      // hanging sign
+      iso.ln([0.2, 0.89, 22], [0.2, 1.05, 22], WOOD[3]);
+      iso.box(0.12, 1.05, 0.28, 1.07, 14, 21, null, WOOD[0], WOOD[1]);
+      iso.pt([0.2, 1.07, 18], [250, 246, 230]); iso.pt([0.2, 1.07, 17], WOOD[1]); iso.pt([0.2, 1.07, 16], WOOD[1]);
+      // barrels
+      for (const x of [1.65, 1.8]) iso.box(x, 0.92, x + 0.12, 1.04, 0, 5, WOOD[0], WOOD[1], WOOD[2]);
+      iso.stoneBox(1.5, 0.25, 1.68, 0.43, 28, 46);
+      iso.gableRoof(0.1, 0.12, 1.9, 0.88, 28, 40, ROOF_BLUE, 'x');
+      iso.stoneBox(1.5, 0.25, 1.68, 0.43, 38, 47);
+      iso.smoke.push(iso.P(1.59, 0.34, 48));
+    },
+  },
+  fountain: {
+    top: 34,
+    draw: (iso) => {
+      iso.stoneBox(0.15, 0.15, 0.85, 0.85, 0, 5);
+      iso.poly([[0.22, 0.22, 5], [0.78, 0.22, 5], [0.78, 0.78, 5], [0.22, 0.78, 5]], PAL.WATER[2]);
+      iso.pt([0.35, 0.6, 5], PAL.WATER[4]); iso.pt([0.6, 0.35, 5], PAL.WATER[4]);
+      iso.stoneBox(0.42, 0.42, 0.58, 0.58, 5, 14);
+      iso.box(0.36, 0.36, 0.64, 0.64, 14, 16, STONE[0], STONE[1], STONE[2]);
+      iso.sparkles.push(iso.P(0.5, 0.5, 18));
+    },
+    overlay: (iso) => {
+      const [x, y] = iso.P(0.5, 0.5, 19);
+      for (const [dx, dy] of [[0, 0], [0, -1], [-1, 1], [1, 1], [-2, 3], [2, 3]] as const) iso.b.set(x + dx, y + dy, C(PAL.WATER[5]));
+      iso.b.set(x - 3, y + 6, C(PAL.WATER[4])); iso.b.set(x + 3, y + 6, C(PAL.WATER[4]));
+    },
+  },
 };
 
-export function buildingSprite(id: string, w: number, d: number, variant: number): Sprite {
+function manor(iso: Iso, v: number) {
+  const x0 = 0.08, y0 = 0.1, x1 = 0.92, y1 = 0.9;
+  iso.stoneBox(x0, y0, x1, y1, 0, 15);
+  iso.door('L', 0.22, y1, 0.22, 10, WOOD[1]);
+  iso.window('L', 0.6, y1, 5, 0.18, 6, true);
+  iso.window('R', 0.4, x1, 5, 0.18, 6);
+  iso.timberWalls(x0, y0, x1, y1, 15, 28);
+  iso.window('L', 0.2, y1, 19, 0.17, 5, false, true);
+  iso.window('L', 0.58, y1, 19, 0.17, 5, false, true);
+  iso.window('R', 0.22, x1, 19, 0.17, 5);
+  iso.window('R', 0.58, x1, 19, 0.17, 5);
+  iso.stoneBox(0.2, 0.25, 0.36, 0.41, 28, 48);
+  iso.gableRoof(x0, y0, x1, y1, 28, 42, v % 2 ? ROOF_BLUE : ROOF_SLATE, 'x');
+  iso.stoneBox(0.2, 0.25, 0.36, 0.41, 40, 49);
+  iso.smoke.push(iso.P(0.28, 0.33, 50));
+  // little corner turret
+  iso.stoneBox(0.72, 0.72, 0.98, 0.98, 0, 34);
+  iso.window('L', 0.8, 0.98, 24, 0.1, 4, true);
+  iso.pyramid(0.72, 0.72, 0.98, 0.98, 34, 14, v % 2 ? ROOF_BLUE : ROOF_SLATE, 0.04);
+}
+
+const SNOW: [number, number, number][] = [[248, 250, 255], [226, 234, 246], [194, 206, 226]];
+const SNOW_MAP = new Map<number, number>();
+for (const pal of [ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, THATCH])
+  for (let i = 0; i < 3; i++) SNOW_MAP.set(C(pal[i]), C(SNOW[i]));
+
+/** variant: for cottages it is level*10 + look; winter adds snow on the roofs */
+export function buildingSprite(id: string, w: number, d: number, variant: number, winter = false): Sprite {
   const a = ART[id];
-  const s = isoSprite(w, d, a.top, (iso) => a.draw(iso, variant), a.overlay ? (iso) => a.overlay!(iso, variant) : undefined);
+  const post = winter ? (b: PixelBuffer) => { for (let i = 0; i < b.data.length; i++) { const m = SNOW_MAP.get(b.data[i]); if (m !== undefined) b.data[i] = m; } } : undefined;
+  const s = isoSprite(w, d, a.top, (iso) => a.draw(iso, variant), a.overlay ? (iso) => a.overlay!(iso, variant) : undefined, post);
   makeGhosts(s);
   return s;
 }
 
 // ---------------------------------------------------------------- nature
-function drawOak(b: PixelBuffer, sx: number, sy: number, size: number, r: () => number) {
+// season: 0 spring, 1 summer, 2 autumn, 3 winter
+const OAK_LEAVES: RGB[][] = [
+  [[36, 84, 48], [56, 116, 56], [84, 150, 66], [124, 182, 80], [170, 212, 110]],
+  LEAF,
+  [[96, 40, 28], [150, 66, 32], [198, 104, 44], [228, 152, 62], [248, 200, 100]],
+  LEAF,
+];
+const SNOWC = C([246, 248, 255]);
+
+function drawOak(b: PixelBuffer, sx: number, sy: number, size: number, r: () => number, season = 1) {
   b.rect(sx - 1, sy - 7, sx + 1, sy, C(WOOD[2]));
   b.set(sx - 1, sy - 6, C(WOOD[1])); b.set(sx - 1, sy - 3, C(WOOD[1]));
   const rr = 7 * size;
   const cy = sy - 9 - 6 * size;
   const blobs: [number, number, number][] = [[0, 0, rr]];
   for (let i = 0; i < 5; i++) blobs.push([(r() - 0.5) * rr * 1.4, (r() - 0.5) * rr * 1.0 - rr * 0.1, rr * (0.45 + r() * 0.2)]);
-  for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br, cy + by - br, sx + bx + br, cy + by + br, C(LEAF[1]));
-  for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br * 0.85 - 1, cy + by - br * 0.85 - 1, sx + bx + br * 0.75 - 1, cy + by + br * 0.75 - 1, C(LEAF[2]));
-  for (const [bx, by, br] of blobs) if (bx < 1 && by < 1) b.ellipse(sx + bx - br * 0.6 - 2, cy + by - br * 0.6 - 2, sx + bx + br * 0.3 - 2, cy + by + br * 0.3 - 2, C(LEAF[3]));
-  b.ellipse(sx - rr * 0.5 - 2, cy - rr * 0.6 - 1, sx - rr * 0.1 - 2, cy - rr * 0.2 - 1, C(LEAF[4]));
+  if (season === 3) {
+    // snow-laden canopy: white on top, cool shadows underneath, a few dark twigs
+    for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br, cy + by - br, sx + bx + br, cy + by + br, C([128, 140, 160]));
+    for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br * 0.85 - 1, cy + by - br * 0.85 - 1, sx + bx + br * 0.75 - 1, cy + by + br * 0.6 - 1, C([196, 206, 224]));
+    for (const [bx, by, br] of blobs) if (by < 2) b.ellipse(sx + bx - br * 0.7 - 1, cy + by - br * 0.8 - 1, sx + bx + br * 0.6 - 1, cy + by + br * 0.1 - 1, C([240, 244, 252]));
+    for (let i = 0; i < 8 * size; i++) {
+      const px = sx + (r() * 2 - 1) * rr * 0.9, py = cy + (r() * 0.9) * rr;
+      if (b.alpha(px, py)) b.set(px, py, C(WOOD[3]));
+    }
+    return;
+  }
+  const L = OAK_LEAVES[season];
+  for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br, cy + by - br, sx + bx + br, cy + by + br, C(L[1]));
+  for (const [bx, by, br] of blobs) b.ellipse(sx + bx - br * 0.85 - 1, cy + by - br * 0.85 - 1, sx + bx + br * 0.75 - 1, cy + by + br * 0.75 - 1, C(L[2]));
+  for (const [bx, by, br] of blobs) if (bx < 1 && by < 1) b.ellipse(sx + bx - br * 0.6 - 2, cy + by - br * 0.6 - 2, sx + bx + br * 0.3 - 2, cy + by + br * 0.3 - 2, C(L[3]));
+  b.ellipse(sx - rr * 0.5 - 2, cy - rr * 0.6 - 1, sx - rr * 0.1 - 2, cy - rr * 0.2 - 1, C(L[4]));
   for (let i = 0; i < 14 * size; i++) {
     const px = sx + (r() * 2 - 1) * rr, py = cy + (r() * 2 - 1) * rr;
-    if ((px - sx) ** 2 + (py - cy) ** 2 < (rr * 0.9) ** 2 && b.alpha(px, py)) b.set(px, py, C(px > sx ? LEAF[0] : LEAF[3]));
+    if ((px - sx) ** 2 + (py - cy) ** 2 < (rr * 0.9) ** 2 && b.alpha(px, py)) b.set(px, py, C(px > sx ? L[0] : L[3]));
   }
-  if (r() < 0.3) for (let i = 0; i < 3; i++) {
+  const fruit = r() < 0.3;
+  if (season === 0 && r() < 0.6) {
+    // blossom
+    for (let i = 0; i < 10 * size; i++) {
+      const px = sx + (r() * 2 - 1) * rr * 0.9, py = cy + (r() * 2 - 1) * rr * 0.9;
+      if (b.alpha(px, py)) b.set(px, py, C(r() < 0.5 ? [250, 200, 220] : [255, 240, 245]));
+    }
+  } else if (season === 1 && fruit) for (let i = 0; i < 3; i++) {
     const px = sx + (r() - 0.5) * rr * 1.2, py = cy + (r() - 0.3) * rr * 0.9;
     if (b.alpha(px, py)) b.set(px, py, C([220, 60, 50]));
   }
 }
 
-function drawPine(b: PixelBuffer, sx: number, sy: number, size: number) {
+function drawPine(b: PixelBuffer, sx: number, sy: number, size: number, season = 1) {
   b.rect(sx - 1, sy - 4, sx, sy, C(WOOD[3]));
   const hgt = 22 * size;
+  const P2: RGB[] = season === 2 ? [[28, 62, 46], [42, 88, 60], [60, 112, 70], [86, 136, 82]] : PINE;
   for (let i = 0; i < 3; i++) {
     const top = sy - hgt + i * hgt * 0.24;
     const base = sy - 3 - (2 - i) * hgt * 0.17;
     const w = (4 + i * 2.6) * size;
-    b.poly([[sx, top], [sx + w, base], [sx - w, base]], C(PINE[2]));
-    b.poly([[sx, top], [sx + w, base], [sx + 1, base]], C(PINE[1]));
-    b.line(sx - w + 1, base, sx - 1, base, C(PINE[1]));
-    b.line(sx - 1, top + 2, sx - w * 0.6, base - 1, C(PINE[3]));
+    b.poly([[sx, top], [sx + w, base], [sx - w, base]], C(P2[2]));
+    b.poly([[sx, top], [sx + w, base], [sx + 1, base]], C(P2[1]));
+    b.line(sx - w + 1, base, sx - 1, base, C(P2[1]));
+    b.line(sx - 1, top + 2, sx - w * 0.6, base - 1, C(P2[3]));
+    if (season === 3) {
+      b.line(sx, top, sx - w * 0.75, base - 2, SNOWC);
+      b.line(sx, top + 1, sx + w * 0.4, top + (base - top) * 0.45, SNOWC);
+      b.line(sx - w + 2, base - 1, sx - 2, base - 1, C([222, 230, 244]));
+    }
   }
 }
 
 /** single tree sprite, anchored at its trunk base */
-export function treeSprite(kind: 'oak' | 'pine', size: number, seed: number): Sprite {
+export function treeSprite(kind: 'oak' | 'pine', size: number, seed: number, season = 1): Sprite {
   const b = new PixelBuffer(32, 44);
   const r = rng(seed);
-  if (kind === 'oak') drawOak(b, 16, 40, size, r); else drawPine(b, 16, 40, size);
+  if (kind === 'oak') drawOak(b, 16, 40, size, r, season); else drawPine(b, 16, 40, size, season);
   return finish(b, 16, 40);
 }
 
 /** a dense 1-tile clump of forest; anchor = tile top corner */
-export function forestClump(seed: number): Sprite {
+export function forestClump(seed: number, season = 1): Sprite {
   const r = rng(seed);
   const buf = new PixelBuffer(32 + PAD * 2 + 1, 46 + 16 + PAD);
   const iso = new Iso(buf, 16 + PAD, 46);
@@ -360,12 +575,49 @@ export function forestClump(seed: number): Sprite {
     const t = new PixelBuffer(32, 44);
     const pine = r() < 0.6;
     const size = 0.85 + r() * 0.35;
-    if (pine) drawPine(t, 16, 40, size + 0.1); else drawOak(t, 16, 40, size, r);
+    if (pine) drawPine(t, 16, 40, size + 0.1, season); else drawOak(t, 16, 40, size, r, season);
     t.outline(C(OUTLINE));
     const [px, py] = iso.P(u + (r() - 0.5) * 0.15, v + (r() - 0.5) * 0.15);
     buf.draw(t, px - 16, py - 40);
   }
   return { cv: buf.toCanvas(), buf, ax: 16 + PAD, ay: 46, smoke: [], sparkles: [] };
+}
+
+/** two-frame grazing sheep, facing right */
+export function sheepFrames(): Sprite[] {
+  const out: Sprite[] = [];
+  for (let f = 0; f < 2; f++) {
+    const b = new PixelBuffer(12, 10);
+    const leg = C([60, 48, 60]);
+    b.set(3, 8, leg); b.set(4, 8, leg); b.set(7, 8, leg); b.set(8, 8, leg);
+    b.ellipse(2, 3, 9, 7, C([226, 222, 212]));
+    b.ellipse(2, 3, 8, 6, C([246, 244, 236]));
+    b.set(4, 3, C([255, 255, 255])); b.set(6, 4, C([255, 255, 255]));
+    const hy = f === 0 ? 4 : 6;
+    b.rect(9, hy - 1, 10, hy + 1, C([70, 60, 70]));
+    b.set(9, hy - 2, C([70, 60, 70]));
+    out.push(finish(b, 6, 8));
+  }
+  return out;
+}
+
+/** a thought bubble with an icon inside, anchored at its tail */
+export function bubbleSprite(iconCv: HTMLCanvasElement): Sprite {
+  const b = new PixelBuffer(20, 22);
+  const white = C([252, 248, 236]);
+  b.rect(2, 1, 17, 16, white);
+  b.rect(1, 2, 18, 15, white);
+  b.poly([[7, 16], [11, 16], [8, 20]], white);
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  ctx.canvas.width = iconCv.width; ctx.canvas.height = iconCv.height;
+  ctx.drawImage(iconCv, 0, 0);
+  const id = ctx.getImageData(0, 0, iconCv.width, iconCv.height).data;
+  for (let y = 0; y < iconCv.height; y++)
+    for (let x = 0; x < iconCv.width; x++) {
+      const i = (y * iconCv.width + x) * 4;
+      if (id[i + 3]) b.set(x + 3, y + 2, ((id[i + 3] << 24) | (id[i + 2] << 16) | (id[i + 1] << 8) | id[i]) >>> 0);
+    }
+  return finish(b, 8, 21);
 }
 
 export function rockSprite(seed: number): Sprite {

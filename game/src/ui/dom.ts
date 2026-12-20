@@ -52,7 +52,6 @@ export function fmt(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-const RES_ICON: Record<string, string> = { gold: 'gold', wood: 'wood', stone: 'stone', food: 'food' };
 
 export function costRow(cost: Partial<Res>, have: Res | null, dark = true): HTMLElement {
   const row = el('div', 'costs');
@@ -62,16 +61,17 @@ export function costRow(cost: Partial<Res>, have: Res | null, dark = true): HTML
     if (!v) continue;
     any = true;
     const short = have && have[k] < v;
-    row.appendChild(el('div', 'chip', ico(RES_ICON[k]), short ? txt(fmt(v), { color: '#c8463c', shadow: null }) : dark ? dtxt(fmt(v)) : txt(fmt(v))));
+    row.appendChild(el('div', 'chip', ico(k), short ? txt(fmt(v), { color: '#c8463c', shadow: null }) : dark ? dtxt(fmt(v)) : txt(fmt(v))));
   }
   if (!any) row.appendChild(dark ? dtxt('Free') : txt('Free'));
   return row;
 }
 
 /** label that uses double size when it fits on screen, else normal size */
-export function ltxt(s: string, reserve = 60): HTMLCanvasElement {
+export function ltxt(s: string, reserve = 60, full = false): HTMLCanvasElement {
   const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 2;
-  const fits = textWidth(s) * 2 * u + reserve * u <= Math.min(window.innerWidth, 800);
+  const avail = window.innerWidth > window.innerHeight && !full ? window.innerWidth / 2 : window.innerWidth;
+  const fits = textWidth(s) * 2 * u + reserve * u <= Math.min(avail, 800);
   return txt(s, { scale: fits ? 2 : 1 });
 }
 
@@ -97,8 +97,15 @@ export function fitSprite(src: HTMLCanvasElement, w: number, h: number, maxScale
   return px(t, sc);
 }
 
-/** usable text width (art px) inside a full-screen box */
-export function contentW(): number {
-  const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 2;
-  return Math.max(100, Math.min(184, Math.floor(window.innerWidth / u) - 30));
+export function uiScale(): number {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 2;
+}
+export const isWide = () => window.innerWidth > window.innerHeight;
+
+/** usable text width (art px) inside a box; halves in two-column (landscape) layouts */
+export function contentW(twoCols = true): number {
+  const u = uiScale();
+  const total = Math.floor(window.innerWidth / u) - 30;
+  const w = twoCols && isWide() ? Math.floor(total / 2) - 18 : total;
+  return Math.max(90, Math.min(isWide() ? 240 : 184, w));
 }
