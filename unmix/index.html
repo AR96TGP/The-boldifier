@@ -64,7 +64,7 @@
     </div>
     <div class="card options">
       <div class="opt">
-        <div><b>Quality</b><span class="hint" id="qualityHint">Faster, great for most clips</span></div>
+        <div><b>Quality</b><span class="hint" id="qualityHint">Faster, leaves more of the music</span></div>
         <div class="seg" role="radiogroup" aria-label="Quality">
           <button type="button" role="radio" aria-checked="true" data-quality="fast">Fast</button>
           <button type="button" role="radio" aria-checked="false" data-quality="best">Best</button>
@@ -79,7 +79,7 @@
       </div>
     </div>
     <button class="primary big" id="splitBtn" type="button">Split the sound</button>
-    <p class="fine" id="firstRunNote">The first split downloads the AI model once (about 90 MB). After that it works offline.</p>
+    <p class="fine" id="firstRunNote">The first split downloads the AI model once (about 55 MB for Fast, 80 MB for Best). After that it works offline.</p>
   </section>
 
   <!-- 3. working -->
@@ -155,7 +155,7 @@
     <ul>
       <li>Best quality on clear recordings. Very loud music under quiet speech is harder.</li>
       <li>Singing usually lands in the music file.</li>
-      <li>Model: CDX23 by ZFTurbo (MIT licence). Runtime: ONNX Runtime Web.</li>
+      <li>Models: CDX23 by ZFTurbo for Fast; BandIt Plus, the film-sound checkpoint from the Music-Source-Separation-Training project (MIT licence), for Best. Runtime: ONNX Runtime Web.</li>
     </ul>
   </div>
 </div>

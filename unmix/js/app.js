@@ -106,7 +106,7 @@ $('#changeBtn').addEventListener('click', () => { pickToken++; state.channels = 
 document.querySelectorAll('[data-quality]').forEach(b => b.addEventListener('click', () => {
   state.quality = b.dataset.quality
   document.querySelectorAll('[data-quality]').forEach(x => x.setAttribute('aria-checked', String(x === b)))
-  $('#qualityHint').textContent = state.quality === 'best' ? 'Slightly cleaner, takes about 1.5× longer' : 'Faster, great for most clips'
+  $('#qualityHint').textContent = state.quality === 'best' ? 'Removes much more music, takes several times longer' : 'Faster, leaves more of the music'
 }))
 document.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => {
   state.rate = Number(b.dataset.rate); state.prepared.clear(); refreshExportButtons()
@@ -150,9 +150,13 @@ $('#splitBtn').addEventListener('click', async () => {
   crumb('model')
   // Memory steps. iPhones: CPU only, 6.5 s pieces; after a crash, 4.3 s pieces on one core.
   // Elsewhere: 8.7 s pieces with the GPU if there is one, stepping down the same way after a crash.
-  const model = IOS ? (level === 0 ? 's651' : 's434') : (['s868', 's651', 's434'][level] || 's434')
+  // Fast: CDX23. Best: BandIt Plus, which removes much more of the music but takes several times longer.
+  // Phones and devices that ran out of memory before get shorter pieces.
+  const best = state.quality === 'best'
+  const model = best ? 'bandit' : IOS ? (level === 0 ? 's651' : 's434') : (['s868', 's651', 's434'][level] || 's434')
+  const frames = IOS ? (level === 0 ? 260 : 132) : ([516, 260, 132][level] || 132)
   const threads = IOS ? (level === 0 ? 2 : 1) : (level === 0 ? 4 : level === 1 ? 2 : 1)
-  worker.postMessage({ type: 'separate', channels: send, overlap: state.quality === 'best' ? 0.5 : 0.25, gpu: !IOS && level === 0, threads, model }, send.map(c => c.buffer))
+  worker.postMessage({ type: 'separate', channels: send, overlap: 0.25, frames, gpu: !IOS && level === 0, threads, model }, send.map(c => c.buffer))
 })
 
 $('#cancelBtn').addEventListener('click', () => {

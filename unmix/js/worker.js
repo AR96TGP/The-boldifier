@@ -3,6 +3,7 @@
 // the smaller CPU-only build otherwise (half the code to compile, less memory on phones)
 let ort = null
 import { separate } from './dsp.js'
+import { separateBandit } from './bandit.js'
 
 // Three exports of the same network (same weights, same maths) that hear 8.7, 6.5 or 4.3 s at a time.
 // Shorter pieces need less memory; phones that run short of memory get a shorter one.
@@ -10,6 +11,9 @@ const MODELS = {
   s868: { file: 'cdx23-868.onnx', bytes: 54634797, sha256: '3652cd1b7bd0a30a05b95420bbda22902c224640ebba571690ab752b817e068a', L: 382788 },
   s651: { file: 'cdx23-651.onnx', bytes: 54635398, sha256: '30538f1c5a21715639baf132e003fcf54b56a6172f12aa59da4f9089c2115329', L: 287091 },
   s434: { file: 'cdx23-434.onnx', bytes: 54639229, sha256: 'fb57f6c67e3e88283bdbd74768b84cb117ec99a8998c34be130ce030ab59cc60', L: 191394 },
+  // Best quality: BandIt Plus (speech / music / effects, trained on film-style mixes). Removes clearly more
+  // music than CDX23, but needs several times the computing. Any piece length works (frames divisible by 4).
+  bandit: { file: 'bandit-plus.onnx', bytes: 80193192, sha256: '9f12247069410e2d9e45ff916450c508100e11e5fa94d307500cd15520247b6f', kind: 'bandit' },
 }
 const modelUrl = m => new URL('../models/' + m.file, import.meta.url).href
 let model = null, L = 0 // the loaded export and its segment length in samples
@@ -120,18 +124,30 @@ self.onmessage = async ({ data }) => {
       await loadRuntime(data.gpu !== false, data.threads)
       let bytes = await fetchModel(want)
       post('status', { stage: 'init' })
-      try { ({ s: session, backend } = await makeSession(bytes, data.gpu !== false)) }
+      try { ({ s: session, backend } = await makeSession(bytes, want.kind !== 'bandit' && data.gpu !== false)) }
       catch (e) { (await openCache())?.delete(modelUrl(want)); throw e }
       bytes = null // the session holds its own copy
       model = want; L = want.L
     }
     post('status', { stage: 'separate', progress: 0, backend, threads: ort.env.wasm.numThreads, model: model.file })
     const t0 = performance.now()
-    const stems = await separate(data.channels, runSegment, {
-      L, S: 3, overlap: data.overlap ?? 0.25, validate,
-      shouldStop: () => stop,
-      onProgress: p => post('status', { stage: 'separate', progress: p, elapsed: (performance.now() - t0) / 1000, backend }),
-    })
+    const onProgress = p => post('status', { stage: 'separate', progress: p, elapsed: (performance.now() - t0) / 1000, backend })
+    let stems
+    if (model.kind === 'bandit') {
+      // pieces of T frames (T divisible by 4), one second of crossfade between pieces
+      const T = Math.max(8, Math.round((data.frames || 260) / 4) * 4), BL = (T - 1) * 512
+      const runCore = async (spec, frames) => {
+        const out = await session.run({ spec: new ort.Tensor('float32', spec, [2, 1025, frames, 2]) })
+        const m = out.masks.data
+        let any = false; for (let i = 0; i < m.length; i += 997) if (m[i] !== 0) { any = true; break }
+        if (!any) throw new Error('separation failed its check twice') // an all-empty answer is a broken run
+        return m
+      }
+      const [sp, mu, fx] = await separateBandit(data.channels, runCore, { L: BL, step: Math.max(BL - 44100, BL >> 1), onProgress, shouldStop: () => stop })
+      stems = [mu, fx, sp]
+    } else {
+      stems = await separate(data.channels, runSegment, { L, S: 3, overlap: data.overlap ?? 0.25, validate, shouldStop: () => stop, onProgress })
+    }
     // what the model left unassigned (≈ −28 dB) goes half to voices, half to effects, so that
     // voices + effects = mix − music exactly ("No music" keeps every bit of the original apart from the music)
     const [m, e, v] = stems, mixCh = data.channels.length > 1 ? data.channels : [data.channels[0], data.channels[0]]
