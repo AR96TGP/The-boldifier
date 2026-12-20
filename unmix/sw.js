@@ -4,8 +4,8 @@
 // The big runtime file: cache first. The model is cached and checked by the worker itself.
 const SHELL_CACHE = 'unmix-shell'
 const BIG_CACHE = 'unmix-big-ort-1.31.1' // renamed whenever the runtime version changes
-const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/decode.js', 'js/dsp.js', 'js/wav.js', 'js/zip.js', 'js/worker.js', 'vendor/ort.min.mjs', 'vendor/ort-wasm-simd-threaded.jsep.mjs', 'vendor/mediabunny.min.mjs', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png']
-const BIG = ['vendor/ort-wasm-simd-threaded.jsep.wasm']
+const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/decode.js', 'js/dsp.js', 'js/wav.js', 'js/zip.js', 'js/worker.js', 'vendor/ort.min.mjs', 'vendor/ort-wasm-simd-threaded.jsep.mjs', 'vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs', 'vendor/mediabunny.min.mjs', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png']
+const BIG = ['vendor/ort-wasm-simd-threaded.jsep.wasm', 'vendor/ort-wasm-simd-threaded.wasm']
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -26,7 +26,7 @@ function isolate(res) {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin) return
-  if (url.pathname.endsWith('/models/cdx23.onnx')) { e.respondWith(fetch(e.request).then(isolate)); return }
+  if (/\/models\/[^/]+\.onnx$/.test(url.pathname)) { e.respondWith(fetch(e.request).then(isolate)); return } // the worker caches and checks models
   const big = BIG.some(p => url.pathname.endsWith('/' + p))
   e.respondWith((async () => {
     if (big) {

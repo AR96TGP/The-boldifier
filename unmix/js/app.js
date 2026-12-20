@@ -113,7 +113,13 @@ document.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click'
   document.querySelectorAll('[data-rate]').forEach(x => x.setAttribute('aria-checked', String(x === b)))
 }))
 
-;(async () => { try { if (await (await caches.open('unmix-models-v1')).match(new URL('models/cdx23.onnx', location.href).href)) $('#firstRunNote').textContent = 'Runs fully on your phone. Your file is never uploaded.' } catch { /* no cache */ } })()
+;(async () => {
+  try {
+    caches.delete('unmix-models-v1') // the earlier, larger model
+    const c = await caches.open('unmix-models-v2'), keys = await c.keys()
+    if (keys.length) $('#firstRunNote').textContent = 'Runs fully on your phone. Your file is never uploaded.'
+  } catch { /* no cache */ }
+})()
 
 // ---------------------------------------------------------------- 2. separate
 function setStep(name, status) { const el = document.querySelector(`.step[data-step="${name}"]`); el.classList.remove('now', 'ok'); if (status) el.classList.add(status) }
@@ -141,8 +147,11 @@ $('#splitBtn').addEventListener('click', async () => {
   state.channels = null
   const level = safeLevel()
   crumb('model')
-  // iPhones: CPU only (Safari's GPU path needs far more memory); after a crash, fewer cores too
-  worker.postMessage({ type: 'separate', channels: send, overlap: state.quality === 'best' ? 0.5 : 0.25, gpu: !IOS && level === 0, threads: IOS ? (level >= 1 ? 1 : 2) : level >= 2 ? 1 : level === 1 ? 2 : 4 }, send.map(c => c.buffer))
+  // Memory steps. iPhones: CPU only, 6.5 s pieces; after a crash, 4.3 s pieces on one core.
+  // Elsewhere: 8.7 s pieces with the GPU if there is one, stepping down the same way after a crash.
+  const model = IOS ? (level === 0 ? 's651' : 's434') : (['s868', 's651', 's434'][level] || 's434')
+  const threads = IOS ? (level === 0 ? 2 : 1) : (level === 0 ? 4 : level === 1 ? 2 : 1)
+  worker.postMessage({ type: 'separate', channels: send, overlap: state.quality === 'best' ? 0.5 : 0.25, gpu: !IOS && level === 0, threads, model }, send.map(c => c.buffer))
 })
 
 $('#cancelBtn').addEventListener('click', () => {
