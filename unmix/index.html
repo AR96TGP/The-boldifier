@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unmix">
+<title>Unmix — split voices, music and effects</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Cross-origin isolation (lets the model use several CPU cores) comes from the service worker's headers.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if (!self.crossOriginIsolated && !sessionStorage.getItem('unmix-coi-reload')) {
+        const go = () => { sessionStorage.setItem('unmix-coi-reload', '1'); location.reload() }
+        if (navigator.serviceWorker.controller) go()
+        else navigator.serviceWorker.addEventListener('controllerchange', go, { once: true })
+      }
+    }).catch(() => {})
+  }
+</script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a8a"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d3c5"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><g fill="#0b0b12"><rect x="9" y="14" width="4" height="12" rx="2"/><rect x="15" y="9" width="4" height="22" rx="2"/><rect x="21" y="16" width="4" height="8" rx="2"/><rect x="27" y="12" width="4" height="16" rx="2"/></g></svg>
+      <span>Unmix</span>
+    </div>
+    <button class="ghost small" id="aboutBtn" type="button">How it works</button>
+  </header>
+
+  <!-- 1. pick a file -->
+  <section id="pick" class="screen active">
+    <h1>Pull voices, music and sound effects apart.</h1>
+    <p class="lead">Drop in a video or audio file. Get the voices, the background music and the sound effects as separate files, or a version with the music taken out.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.mp3,.wav,.aac,.flac,.ogg,.webm,.mkv">
+      <span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="drop-title">Choose a video or audio file</span>
+      <span class="drop-sub">MP4, MOV, M4A, MP3, WAV and more · stays on your phone</span>
+    </label>
+    <ul class="chips">
+      <li><b class="dot voices"></b>Voices</li>
+      <li><b class="dot music"></b>Music</li>
+      <li><b class="dot effects"></b>Sound effects</li>
+    </ul>
+  </section>
+
+  <!-- 2. ready -->
+  <section id="ready" class="screen">
+    <div class="card filecard">
+      <div class="fileicon" aria-hidden="true">♪</div>
+      <div class="filemeta"><b id="fileName">file</b><span id="fileInfo"></span></div>
+      <button class="ghost small" id="changeBtn" type="button">Change</button>
+    </div>
+    <div class="card options">
+      <div class="opt">
+        <div><b>Quality</b><span class="hint" id="qualityHint">Faster, great for most clips</span></div>
+        <div class="seg" role="radiogroup" aria-label="Quality">
+          <button type="button" role="radio" aria-checked="true" data-quality="fast">Fast</button>
+          <button type="button" role="radio" aria-checked="false" data-quality="best">Best</button>
+        </div>
+      </div>
+      <div class="opt">
+        <div><b>Download format</b><span class="hint">48 kHz matches most video projects</span></div>
+        <div class="seg" role="radiogroup" aria-label="Sample rate">
+          <button type="button" role="radio" aria-checked="true" data-rate="48000">48 kHz</button>
+          <button type="button" role="radio" aria-checked="false" data-rate="44100">44.1 kHz</button>
+        </div>
+      </div>
+    </div>
+    <button class="primary big" id="splitBtn" type="button">Split the sound</button>
+    <p class="fine" id="firstRunNote">The first split downloads the AI model once (about 90 MB). After that it works offline.</p>
+  </section>
+
+  <!-- 3. working -->
+  <section id="work" class="screen">
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" class="ring-bg"/>
+        <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/>
+      </svg>
+      <div class="ring-text"><b id="pct">0%</b><span id="stage">Starting…</span></div>
+    </div>
+    <p class="eta" id="eta"> </p>
+    <div class="steps">
+      <div class="step" data-step="model"><i></i>Get the AI model</div>
+      <div class="step" data-step="read"><i></i>Read the sound from your file</div>
+      <div class="step" data-step="separate"><i></i>Separate voices, music and effects</div>
+      <div class="step" data-step="finish"><i></i>Prepare your files</div>
+    </div>
+    <p class="fine warn">Keep this screen open while it works. Locking the phone or switching apps pauses it.</p>
+    <button class="ghost" id="cancelBtn" type="button">Cancel</button>
+  </section>
+
+  <!-- 4. results -->
+  <section id="done" class="screen">
+    <div class="donehead">
+      <h2>Your sound is split</h2>
+      <p class="fine" id="doneInfo"></p>
+    </div>
+
+    <div class="card player">
+      <button class="play" id="playBtn" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+      <div class="timeline">
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+        <div class="times"><span id="tNow">0:00</span><span id="tDur">0:00</span></div>
+      </div>
+    </div>
+
+    <div class="presets" role="group" aria-label="Quick mixes">
+      <button type="button" data-preset="nomusic" class="on">No music</button>
+      <button type="button" data-preset="original">Original</button>
+      <button type="button" data-preset="voices">Voices only</button>
+      <button type="button" data-preset="music">Music only</button>
+      <button type="button" data-preset="effects">Effects only</button>
+    </div>
+
+    <div id="stems"></div>
+
+    <div class="card exports">
+      <button class="primary" id="dlMix" type="button"><span>Download this mix</span><small id="mixLabel">No music</small></button>
+      <button class="secondary" id="dlZip" type="button"><span>Download all stems</span><small>ZIP with every file</small></button>
+    </div>
+    <button class="ghost" id="newBtn" type="button">Split another file</button>
+  </section>
+</main>
+
+<!-- about sheet -->
+<div class="sheet" id="about" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <button class="ghost small close" id="aboutClose" type="button">Close</button>
+    <h2 id="aboutTitle">How Unmix works</h2>
+    <p>Everything runs on your phone. Your file is never uploaded.</p>
+    <h3>1. Sound into a picture</h3>
+    <p>The sound wave <i>x(t)</i> is cut into short overlapping windows and turned into a spectrogram, a map of which pitches are loud at each moment:</p>
+    <p class="eq">X(f, t) = (1/√N) · Σ<sub>n</sub> x(tH + n) · w(n) · e<sup>−2πi·fn/N</sup></p>
+    <p>with window size N = 4096 samples, step H = 1024 and a Hann window w.</p>
+    <h3>2. A neural network splits it</h3>
+    <p>A Hybrid Transformer Demucs network (trained on the Divide and Remaster film-sound dataset) looks at both the wave and the spectrogram and predicts three sources: voices, music and effects. It hears about 8.7 seconds at a time.</p>
+    <h3>3. Stitching it back</h3>
+    <p>Neighbouring chunks overlap and are blended with a triangle weight, so there are no clicks at the joins:</p>
+    <p class="eq">ŝ(t) = Σ<sub>k</sub> w<sub>k</sub>(t) · ŝ<sub>k</sub>(t) / Σ<sub>k</sub> w<sub>k</sub>(t)</p>
+    <p>Each source goes back to sound with the inverse transform. The "No music" file is the original minus the music, x − ŝ<sub>music</sub>, so voices and effects keep every bit of their detail.</p>
+    <h3>Tips</h3>
+    <ul>
+      <li>Best quality on clear recordings. Very loud music under quiet speech is harder.</li>
+      <li>Singing usually lands in the music file.</li>
+      <li>Model: CDX23 by ZFTurbo (MIT licence). Runtime: ONNX Runtime Web.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
