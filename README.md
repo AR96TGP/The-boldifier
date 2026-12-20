@@ -18,3 +18,9 @@ View your app in AI Studio: https://ai.studio/apps/drive/1ixwVJP58SnQDOI0TIq8vJ0
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+---
+
+## Hearthwood (game)
+
+The `game/` folder contains **Hearthwood**, a cozy isometric pixel-art village builder for mobile. See [game/README.md](game/README.md).

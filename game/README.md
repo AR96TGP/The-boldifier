@@ -1,0 +1,26 @@
+# Hearthwood
+
+A cozy 2.5D isometric pixel-art medieval village builder for mobile browsers. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
+
+All graphics are drawn in code when the game starts (see `src/gfx`). There are no image files.
+
+## Run it
+
+```bash
+cd game
+npm install
+npm run dev        # opens on http://localhost:5173 (also reachable from a phone on the same Wi-Fi)
+```
+
+`npm run build` writes a static site to `game/dist/` that you can host anywhere.
+
+## Code map
+
+| Folder | What's inside |
+|---|---|
+| `src/gfx` | Pixel rasteriser, isometric painter, palette, bitmap font, icons and all sprite art |
+| `src/world` | Game data (`defs.ts`), plus map generation, rules, economy, villagers and saving (`world.ts`) |
+| `src/render` | Ground shader (`ground.ts`) and the depth-sorted renderer with camera and particles (`renderer.ts`) |
+| `src/ui` | HUD, full-screen pages, touch input, CSS |
+| `src/game.ts` | Ties everything together: modes, placement, painting, main loop |
+| `tools/` | The Python script that made the original style mockup |

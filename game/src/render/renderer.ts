@@ -1,0 +1,374 @@
+// Draws the world: ground, depth-sorted sprites, ghosts, particles. Integer zoom keeps pixels crisp.
+import { PixelBuffer, C, hsh, type RGB } from '../gfx/pixel';
+import * as ART from '../gfx/art';
+import type { Sprite } from '../gfx/art';
+import { SHIRTS, HAIR, MAGIC } from '../gfx/palette';
+import { DEF, PLOT, type BuildingDef } from '../world/defs';
+import { World } from '../world/world';
+import { Ground } from './ground';
+
+interface Drawable { key: number; sprite: Sprite; x: number; y: number; alpha?: number; id?: number }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB; size: number; kind: 'smoke' | 'spark' | 'leaf' | 'twinkle' }
+export type Hit = { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
+export interface Ghost { def: BuildingDef; tx: number; ty: number; ok: boolean }
+
+export class Renderer {
+  ctx: CanvasRenderingContext2D;
+  ground: Ground;
+  zoom = 3;
+  zMin = 1;
+  zMax = 8;
+  camX = 0; // art px, centre of view
+  camY = 0;
+  ghost: Ghost | null = null;
+  highlight: { tx: number; ty: number; ok: boolean } | null = null;
+  time = 0;
+  private bsprites = new Map<string, Sprite>();
+  private oaks: Sprite[] = [];
+  private pines: Sprite[] = [];
+  clumps: Sprite[] = [];
+  private rocks: Sprite[] = [];
+  private bridgeX: Sprite;
+  private bridgeY: Sprite;
+  private sign: Sprite;
+  private villagers = new Map<string, Sprite[]>();
+  private tileOk: HTMLCanvasElement;
+  private tileBad: HTMLCanvasElement;
+  private tileRange: HTMLCanvasElement;
+  private particles: Particle[] = [];
+  private clearing = new Map<number, number>();
+  private lastDrawables: Drawable[] = [];
+  private signs: { px: number; py: number; x: number; y: number }[] = [];
+
+  constructor(public canvas: HTMLCanvasElement, public world: World) {
+    this.ctx = canvas.getContext('2d')!;
+    this.ground = new Ground(world);
+    for (let i = 0; i < 8; i++) {
+      this.oaks.push(ART.treeSprite('oak', 0.85 + (i % 4) * 0.1, 1000 + i));
+      this.pines.push(ART.treeSprite('pine', 0.85 + (i % 4) * 0.1, 2000 + i));
+    }
+    for (let i = 0; i < 16; i++) this.clumps.push(ART.forestClump(3000 + i));
+    for (let i = 0; i < 6; i++) this.rocks.push(ART.rockSprite(4000 + i));
+    this.bridgeX = ART.bridgeSprite('x');
+    this.bridgeY = ART.bridgeSprite('y');
+    this.sign = ART.signSprite();
+    this.tileOk = this.tileSprite([140, 255, 140], 90);
+    this.tileBad = this.tileSprite([255, 110, 100], 110);
+    this.tileRange = this.tileSprite([255, 240, 160], 40);
+    this.ground.shadeAll();
+    this.world.dirty.length = 0;
+  }
+
+  setWorld(w: World) {
+    this.world = w;
+    this.ground.setWorld(w);
+    this.ground.shadeAll();
+    w.dirty.length = 0;
+    this.particles = [];
+    this.clearing.clear();
+  }
+
+  private tileSprite(col: RGB, a: number): HTMLCanvasElement {
+    const b = new PixelBuffer(33, 17);
+    b.poly([[16, 0], [32, 8], [16, 16], [0, 8]], C(col, a));
+    for (const [x0, y0, x1, y1] of [[16, 0, 32, 8], [32, 8, 16, 16], [16, 16, 0, 8], [0, 8, 16, 0]]) b.line(x0, y0, x1, y1, C(col, Math.min(255, a + 120)));
+    return b.toCanvas();
+  }
+
+  buildingSprite(type: string, variant: number): Sprite {
+    const k = type + ':' + variant;
+    let s = this.bsprites.get(k);
+    if (!s) {
+      const d = DEF.get(type)!;
+      s = ART.buildingSprite(type, d.w, d.d, variant);
+      this.bsprites.set(k, s);
+    }
+    return s;
+  }
+
+  private villagerSprites(shirt: number, hair: number): Sprite[] {
+    const k = shirt + ':' + hair;
+    let s = this.villagers.get(k);
+    if (!s) {
+      const f = ART.villagerFrames(SHIRTS[shirt], HAIR[hair]);
+      s = [...f, ...f.map(ART.flipSprite)];
+      this.villagers.set(k, s);
+    }
+    return s;
+  }
+
+  // ------------------------------------------------------------ camera
+  resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(this.canvas.clientWidth * dpr), h = Math.round(this.canvas.clientHeight * dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w; this.canvas.height = h;
+      const first = this.zMax === 8 && this.zMin === 1;
+      this.zMin = Math.max(1, Math.round(Math.max(w, h) / 1400));
+      this.zMax = Math.max(this.zMin + 3, Math.round(Math.min(w, h) / 90));
+      if (first) this.zoom = Math.max(this.zMin, Math.min(this.zMax, Math.round(Math.min(w, h) / 360)));
+      this.zoom = Math.max(this.zMin, Math.min(this.zMax, this.zoom));
+    }
+  }
+  centerOnTile(tx: number, ty: number) {
+    const [x, y] = this.ground.tileToPx(tx, ty);
+    this.camX = x; this.camY = y + 8;
+  }
+  clampCam() {
+    this.camX = Math.max(this.ground.gw * 0.08, Math.min(this.ground.gw * 0.92, this.camX));
+    this.camY = Math.max(this.ground.gh * 0.06, Math.min(this.ground.gh * 0.96, this.camY));
+  }
+  private get offX() { return Math.round(this.camX * this.zoom - this.canvas.width / 2); }
+  private get offY() { return Math.round(this.camY * this.zoom - this.canvas.height / 2); }
+  screenToArt(dx: number, dy: number): [number, number] {
+    return [(dx + this.offX) / this.zoom, (dy + this.offY) / this.zoom];
+  }
+  screenToTile(dx: number, dy: number): [number, number] {
+    const [ax, ay] = this.screenToArt(dx, dy);
+    const [fx, fy] = this.ground.pxToTile(ax, ay);
+    return [Math.floor(fx), Math.floor(fy)];
+  }
+  panBy(ddx: number, ddy: number) {
+    this.camX -= ddx / this.zoom; this.camY -= ddy / this.zoom;
+    this.clampCam();
+  }
+  zoomAt(newZoom: number, dx: number, dy: number) {
+    newZoom = Math.max(this.zMin, Math.min(this.zMax, Math.round(newZoom)));
+    if (newZoom === this.zoom) return;
+    const [ax, ay] = this.screenToArt(dx, dy);
+    this.zoom = newZoom;
+    const [bx, by] = this.screenToArt(dx, dy);
+    this.camX += ax - bx; this.camY += ay - by;
+    this.clampCam();
+  }
+
+  // ------------------------------------------------------------ effects
+  plotCleared(px: number, py: number) {
+    this.clearing.set(py * 1000 + px, 1);
+    for (let i = 0; i < 160; i++) {
+      const tx = px * PLOT + Math.random() * PLOT, ty = py * PLOT + Math.random() * PLOT;
+      const [x, y] = this.ground.tileToPx(tx, ty);
+      this.particles.push({ x, y: y - 10 - Math.random() * 20, vx: (Math.random() - 0.5) * 20, vy: -10 - Math.random() * 20, life: 1.5 + Math.random(), max: 2.5,
+        col: Math.random() < 0.5 ? [98, 160, 70] : Math.random() < 0.5 ? [214, 160, 60] : [66, 128, 58], size: 1, kind: 'leaf' });
+    }
+  }
+  puff(tx: number, ty: number) {
+    const [x, y] = this.ground.tileToPx(tx + 0.5, ty + 0.5);
+    for (let i = 0; i < 10; i++)
+      this.particles.push({ x: x + (Math.random() - 0.5) * 16, y: y - Math.random() * 8, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 10, life: 0.6 + Math.random() * 0.4, max: 1, col: [220, 210, 190], size: 2, kind: 'smoke' });
+  }
+
+  // ------------------------------------------------------------ frame
+  draw(dt: number) {
+    this.time += dt;
+    this.resize();
+    this.ground.flush();
+    const { ctx, canvas, zoom, world } = this;
+    const offX = this.offX, offY = this.offY;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#1b2f20';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // ground (visible part only)
+    const g = this.ground;
+    const sx0 = Math.max(0, Math.floor(offX / zoom)), sy0 = Math.max(0, Math.floor(offY / zoom));
+    const sw = Math.min(g.gw - sx0, Math.ceil(canvas.width / zoom) + 2), sh = Math.min(g.gh - sy0, Math.ceil(canvas.height / zoom) + 2);
+    if (sw > 0 && sh > 0) ctx.drawImage(g.canvas, sx0, sy0, sw, sh, sx0 * zoom - offX, sy0 * zoom - offY, sw * zoom, sh * zoom);
+
+    // visible tile range
+    const vx0 = offX / zoom, vy0 = offY / zoom, vx1 = vx0 + canvas.width / zoom, vy1 = vy0 + canvas.height / zoom + 90;
+    const corners = [g.pxToTile(vx0, vy0), g.pxToTile(vx1, vy0), g.pxToTile(vx0, vy1), g.pxToTile(vx1, vy1)];
+    const tx0 = Math.floor(Math.min(...corners.map((c) => c[0]))) - 1, tx1 = Math.ceil(Math.max(...corners.map((c) => c[0]))) + 1;
+    const ty0 = Math.floor(Math.min(...corners.map((c) => c[1]))) - 1, ty1 = Math.ceil(Math.max(...corners.map((c) => c[1]))) + 1;
+
+    for (const [k, t] of this.clearing) { const nt = t - dt * 0.8; if (nt <= 0) this.clearing.delete(k); else this.clearing.set(k, nt); }
+
+    // sign tiles
+    this.signs = [];
+    const signSet = new Set<number>();
+    for (let py = 0; py < world.plotsH; py++)
+      for (let px = 0; px < world.plotsW; px++) {
+        const st = world.signTile(px, py);
+        if (!st) continue;
+        signSet.add(st[1] * 1000 + st[0]);
+        const [x, y] = g.tileToPx(st[0] + 0.5, st[1] + 0.5);
+        this.signs.push({ px, py, x, y });
+      }
+
+    const list: Drawable[] = [];
+    const ax = (s: Sprite, wx: number, wy: number) => [wx - s.ax, wy - s.ay] as const;
+    for (let ty = ty0; ty <= ty1; ty++)
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const [cx, cy] = g.tileToPx(tx, ty);
+        if (cx < vx0 - 40 || cx > vx1 + 40 || cy < vy0 - 20 || cy > vy1) continue;
+        const inside = world.inside(tx, ty);
+        const i = inside ? world.idx(tx, ty) : -1;
+        let locked = !inside || !world.unlocked(tx, ty);
+        let alpha = 1;
+        if (!locked) {
+          const [px, py] = world.plotOf(tx, ty);
+          const c = this.clearing.get(py * 1000 + px);
+          if (c !== undefined) { locked = true; alpha = c; }
+        }
+        if (locked) {
+          if (inside && world.water[i]) continue;
+          if (signSet.has(ty * 1000 + tx)) continue;
+          const s = this.clumps[Math.floor(hsh(tx, ty, 91) * this.clumps.length) % this.clumps.length];
+          const [x, y] = ax(s, cx, cy);
+          list.push({ key: tx + ty + 1, sprite: s, x, y, alpha });
+          continue;
+        }
+        const tr = world.tree[i];
+        if (tr >= 0) {
+          const s = (tr % 10 < 6 ? this.oaks : this.pines)[(tr >> 4) % 8];
+          const [wx, wy] = g.tileToPx(tx + 0.5 + ((tr >> 8) % 5 - 2) * 0.05, ty + 0.5 + ((tr >> 11) % 5 - 2) * 0.05);
+          const [x, y] = ax(s, wx, wy);
+          list.push({ key: tx + ty + 1, sprite: s, x, y });
+        }
+        const rk = world.rock[i];
+        if (rk >= 0) {
+          const s = this.rocks[rk % this.rocks.length];
+          const [wx, wy] = g.tileToPx(tx + 0.5, ty + 0.5);
+          const [x, y] = ax(s, wx, wy);
+          list.push({ key: tx + ty + 0.9, sprite: s, x, y });
+        }
+        if (world.road[i] && world.water[i]) {
+          const s = world.isRoad(tx - 1, ty) || world.isRoad(tx + 1, ty) ? this.bridgeX : this.bridgeY;
+          const [x, y] = ax(s, cx, cy);
+          list.push({ key: tx + ty + 0.95, sprite: s, x, y });
+        }
+      }
+    for (const b of world.buildings.values()) {
+      const s = this.buildingSprite(b.type, b.variant);
+      const [wx, wy] = g.tileToPx(b.tx, b.ty);
+      const [x, y] = ax(s, wx, wy);
+      if (x > vx1 || y > vy1 || x + s.cv.width < vx0 || y + s.cv.height < vy0 - 10) continue;
+      list.push({ key: b.tx + b.ty + (b.w + b.d) / 2, sprite: s, x, y, id: b.id });
+      // chimney smoke & sparkles
+      if (world.speed > 0 || Math.random() < 0.3) {
+        for (const [sx, sy] of s.smoke) if (Math.random() < dt * 1.2)
+          this.particles.push({ x: x + sx, y: y + sy, vx: 2 + Math.random() * 3, vy: -6 - Math.random() * 3, life: 2.4, max: 2.4, col: [236, 236, 240], size: 1, kind: 'smoke' });
+        for (const [sx, sy] of s.sparkles) if (Math.random() < dt * 3)
+          this.particles.push({ x: x + sx + (Math.random() - 0.5) * 10, y: y + sy + (Math.random() - 0.5) * 8, vx: 0, vy: -4, life: 1.2, max: 1.2, col: MAGIC[Math.floor(Math.random() * 3)], size: 1, kind: 'spark' });
+      }
+    }
+    for (const v of world.villagers) {
+      const fx = v.tx + (v.nx - v.tx) * v.t, fy = v.ty + (v.ny - v.ty) * v.t;
+      const dxs = (v.nx - v.tx) - (v.ny - v.ty);
+      const moving = v.idle <= 0 && (v.nx !== v.tx || v.ny !== v.ty);
+      const frame = moving ? 1 + (Math.floor(v.anim) % 2) : 0;
+      const spr = this.villagerSprites(v.shirt, v.hair)[frame + (dxs < 0 ? 3 : 0)];
+      const lx = v.nx !== v.tx ? 0 : v.lane, ly = v.ny !== v.ty ? 0 : v.lane;
+      const [wx, wy] = g.tileToPx(fx + 0.5 + lx, fy + 0.5 + ly);
+      list.push({ key: fx + fy + 1.02, sprite: spr, x: wx - spr.ax, y: wy - spr.ay });
+    }
+    list.sort((a, b) => a.key - b.key);
+    this.lastDrawables = list;
+
+    // tiles under ghost go under sprites
+    if (this.ghost) {
+      const { def, tx, ty, ok } = this.ghost;
+      if (def.radius) {
+        for (let y = ty - def.radius; y < ty + def.d + def.radius; y++)
+          for (let x = tx - def.radius; x < tx + def.w + def.radius; x++) this.blitTile(this.tileRange, x, y);
+      }
+      for (let y = ty; y < ty + def.d; y++) for (let x = tx; x < tx + def.w; x++) this.blitTile(ok ? this.tileOk : this.tileBad, x, y);
+    }
+    if (this.highlight) this.blitTile(this.highlight.ok ? this.tileOk : this.tileBad, this.highlight.tx, this.highlight.ty);
+
+    for (const d of list) {
+      if (d.alpha !== undefined && d.alpha < 1) ctx.globalAlpha = Math.max(0, d.alpha);
+      ctx.drawImage(d.sprite.cv, Math.round(d.x) * zoom - offX, Math.round(d.y) * zoom - offY, d.sprite.cv.width * zoom, d.sprite.cv.height * zoom);
+      ctx.globalAlpha = 1;
+    }
+
+    // ghost building
+    if (this.ghost && !this.ghost.def.tool) {
+      const { def, tx, ty, ok } = this.ghost;
+      const s = this.buildingSprite(def.id, 0);
+      const [wx, wy] = g.tileToPx(tx, ty);
+      const img = ok ? s.ghostOk! : s.ghostBad!;
+      ctx.drawImage(img, (wx - s.ax) * zoom - offX, (wy - s.ay) * zoom - offY, img.width * zoom, img.height * zoom);
+    }
+
+    // signposts (always on top, gently bobbing)
+    for (const s of this.signs) {
+      const bob = Math.round(Math.sin(this.time * 2.5 + s.px * 1.7 + s.py) * 1.5);
+      const sp = this.sign;
+      ctx.drawImage(sp.cv, (s.x - sp.ax) * zoom - offX, (s.y - sp.ay + bob - 4) * zoom - offY, sp.cv.width * zoom, sp.cv.height * zoom);
+    }
+
+    this.updateParticles(dt, vx0, vy0, vx1, vy1, tx0, ty0, tx1, ty1);
+    for (const p of this.particles) {
+      const a = Math.max(0, Math.min(1, p.life / p.max));
+      let size = p.size;
+      if (p.kind === 'smoke') { size = 1 + Math.floor((1 - a) * 3); ctx.globalAlpha = a * 0.85; }
+      else if (p.kind === 'twinkle') ctx.globalAlpha = Math.sin(a * Math.PI);
+      else ctx.globalAlpha = Math.min(1, a * 2);
+      ctx.fillStyle = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
+      ctx.fillRect(Math.round(p.x - size / 2) * zoom - offX, Math.round(p.y - size / 2) * zoom - offY, size * zoom, size * zoom);
+    }
+    ctx.globalAlpha = 1;
+
+    // gentle evening glow at the end of each day
+    const t = world.dayT;
+    const dusk = t > 0.78 ? Math.min(1, (t - 0.78) / 0.12) * (t > 0.95 ? (1 - t) / 0.05 : 1) : 0;
+    if (dusk > 0) {
+      ctx.globalAlpha = dusk * 0.18;
+      ctx.fillStyle = '#ff9a50';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private blitTile(img: HTMLCanvasElement, tx: number, ty: number) {
+    const [x, y] = this.ground.tileToPx(tx, ty);
+    this.ctx.drawImage(img, (x - 16) * this.zoom - this.offX, y * this.zoom - this.offY, img.width * this.zoom, img.height * this.zoom);
+  }
+
+  private updateParticles(dt: number, vx0: number, vy0: number, vx1: number, vy1: number, tx0: number, ty0: number, tx1: number, ty1: number) {
+    const w = this.world;
+    // water twinkles
+    for (let i = 0; i < 3; i++) {
+      if (Math.random() > dt * 20) continue;
+      const tx = tx0 + Math.floor(Math.random() * (tx1 - tx0 + 1)), ty = ty0 + Math.floor(Math.random() * (ty1 - ty0 + 1));
+      if (!w.isWater(tx, ty) || !w.unlocked(tx, ty)) continue;
+      const [x, y] = this.ground.tileToPx(tx + Math.random(), ty + Math.random());
+      if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.8, max: 0.8, col: [240, 250, 255], size: 1, kind: 'twinkle' });
+    }
+    for (const p of this.particles) {
+      p.life -= dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'leaf') { p.vy += 30 * dt; p.vx *= 0.98; }
+      if (p.kind === 'smoke') p.vx += Math.sin(this.time * 2 + p.y * 0.2) * dt * 2;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+    if (this.particles.length > 600) this.particles.splice(0, this.particles.length - 600);
+  }
+
+  // ------------------------------------------------------------ picking
+  hitTest(dx: number, dy: number): Hit {
+    const [ax, ay] = this.screenToArt(dx, dy);
+    for (const s of this.signs) {
+      const sp = this.sign;
+      const lx = Math.floor(ax - (s.x - sp.ax)), ly = Math.floor(ay - (s.y - sp.ay - 4));
+      if (lx >= -3 && ly >= -3 && lx < sp.cv.width + 3 && ly < sp.cv.height + 3) return { kind: 'sign', px: s.px, py: s.py };
+    }
+    for (let i = this.lastDrawables.length - 1; i >= 0; i--) {
+      const d = this.lastDrawables[i];
+      if (d.id === undefined) continue;
+      const lx = Math.floor(ax - d.x), ly = Math.floor(ay - d.y);
+      if (d.sprite.buf.alpha(lx, ly) > 0) return { kind: 'building', id: d.id };
+    }
+    const [fx, fy] = this.ground.pxToTile(ax, ay);
+    return { kind: 'tile', tx: Math.floor(fx), ty: Math.floor(fy) };
+  }
+
+  /** sprite canvas for UI previews */
+  previewFor(def: BuildingDef): HTMLCanvasElement {
+    if (def.tool === 'tree') return this.oaks[2].cv;
+    if (def.tool) return document.createElement('canvas');
+    return this.buildingSprite(def.id, def.id === 'farm' ? 99 : 0).cv;
+  }
+}
