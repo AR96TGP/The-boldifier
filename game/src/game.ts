@@ -29,7 +29,8 @@ export class Game {
   private lastSavedDay = -1;
 
   constructor(private canvas: HTMLCanvasElement) {
-    const saved = localStorage.getItem(SAVE_KEY);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(SAVE_KEY); } catch { /* storage unavailable: play without saving */ }
     let w: World | null = null;
     if (saved) { try { w = World.deserialize(saved); } catch { w = null; } }
     if (!w) { w = new World(); w.generate(); }

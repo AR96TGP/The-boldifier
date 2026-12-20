@@ -4,6 +4,12 @@ A cozy 2.5D isometric pixel-art medieval village builder for mobile browsers, pl
 
 All graphics are drawn in code when the game starts (see `src/gfx`). There are no image files.
 
+## Play it
+
+Online: https://claude.ai/artifact/SoeYfDEVsGF1nb8nPKSE6V (a Claude artifact; its owner chooses who can open it). Turn your phone sideways.
+
+To update it after changes: `npm run build`, then upload everything in `dist/` to the same artifact. Inside that viewer, offline play and the Android orientation lock are not available; they work when the `dist/` folder is hosted on its own.
+
 ## Run it
 
 ```bash
