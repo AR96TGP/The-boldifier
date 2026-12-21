@@ -51,6 +51,14 @@ Every build card shows one line saying what the building does, not only its jobs
 - **Longhouse → Courtyard House → Estate** (Village, 2×2): homes for 20, 34, 56. Grows like a cottage and counts as four homes for ranks.
 - **Wool → cloth**: 5 cloth turns a House (7 people, 0.9 gold each) into a Manor (12 people, 1.4 gold each).
 
+## Hall and laws
+Village Hall (Village rank) → Town Hall → City Hall, one only. One law at a time, changed once every 8 days. See `LAWS` in `src/world/defs.ts`. City Kitchens buy missing food for 8 gold each.
+
+## Merchant, caravans, treasures and dice
+- Offers are sized to the village: a week of food, barter for the biggest pile, and prices that vary by luck and by how rich the player is.
+- Mystery crates (40% junk), caravans (30% lost, 4 days), and seven one-off treasures for 5,000 to 40,000 gold with permanent effects.
+- Dice at the Tavern: 5 rolls a day, returns about 83% on average. In-game gold only.
+
 ## Building upgrades
 One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.
 
@@ -60,7 +68,7 @@ One upgrade per building, bought on its page with two taps. Producers make 60–
 | Hamlet | — | Cottage, Vegetable Farm, Fishing Hut, Lumber Camp, Quarry, Well, Garden, Bench & Lantern, Trees, Roads |
 | Village | 30 villagers | Wheat Farm, Windmill, Bakery, Sawmill, Market, Chapel, Fairy Shrine |
 | Town | 80 villagers, 8 Houses | Sheep Pasture, Weaver, Tavern, Wizard Tower, Fountain |
-| City | 180 villagers, 8 Manors | Grand Hall (+10% taxes, big joy), Library (+10% to all workshops), Alchemist (stone → gold), Hero Statue |
+| City | 180 villagers, 8 Manors | Library (+10% to all workshops), Alchemist (stone → gold), Hero Statue |
 
 Each rank-up opens a full-screen celebration page that shows the new buildings. Locked buildings appear in the build catalogue with a padlock.
 

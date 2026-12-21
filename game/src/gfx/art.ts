@@ -451,7 +451,8 @@ const ART: Record<string, Art> = {
   },
   grandhall: {
     top: 92,
-    draw: (iso) => {
+    draw: (iso, code) => {
+      if (code < 20) { hall(iso, code < 10 ? 1 : 2); return; }
       iso.stoneBox(0.1, 0.1, 1.9, 1.9, 0, 6);
       // steps
       iso.box(0.7, 1.9, 1.3, 2.05, 0, 2, STONE[0], STONE[1], STONE[2]);
@@ -474,8 +475,8 @@ const ART: Record<string, Art> = {
       iso.stoneBox(0.9, 0.2, 1.1, 0.4, 50, 66);
       iso.pyramid(0.9, 0.2, 1.1, 0.4, 66, 12, ROOF_BLUE, 0.03);
     },
-    overlay: (iso) => {
-      const [x, y] = iso.P(1.0, 0.3, 78);
+    overlay: (iso, code) => {
+      const [x, y] = iso.P(1.0, 0.3, code < 10 ? 57 : code < 20 ? 69 : 78);
       iso.b.line(x, y - 8, x, y, C(WOOD[3]));
       iso.b.rect(x + 1, y - 8, x + 5, y - 5, C([60, 90, 180]));
       iso.b.set(x + 3, y - 7, C(GOLD[2]));
@@ -626,6 +627,26 @@ const ART: Record<string, Art> = {
     draw: (iso, code) => courtyardHome(iso, Math.floor(code / 10) + 1, code % 10),
   },
 };
+
+/** the hall's first two stages: a timber village hall, then a stone and timber town hall */
+function hall(iso: Iso, stage: number) {
+  const roof = stage === 1 ? ROOF_RED : ROOF_BLUE, wall = stage === 1 ? 20 : 27, top = stage === 1 ? 40 : 50;
+  iso.stoneBox(0.12, 0.12, 1.88, 1.7, 0, stage === 1 ? 4 : 13);
+  iso.timberWalls(0.12, 0.12, 1.88, 1.7, stage === 1 ? 4 : 13, wall);
+  // steps, big door, tall lit windows
+  iso.box(0.7, 1.7, 1.3, 1.92, 0, 2, STONE[0], STONE[1], STONE[2]);
+  iso.box(0.78, 1.7, 1.22, 1.82, 2, 4, STONE[0], STONE[1], STONE[2]);
+  iso.poly([[0.84, 1.7, 4], [1.16, 1.7, 4], [1.16, 1.7, 14], [1.0, 1.7, 17], [0.84, 1.7, 14]], WOOD[2]);
+  iso.ln([1.0, 1.7, 4], [1.0, 1.7, 16], WOOD[3]);
+  for (const x of [0.28, 0.54, 1.3, 1.56]) iso.window('L', x, 1.7, 7, 0.16, 8, true);
+  for (const y of [0.35, 0.8, 1.25]) iso.window('R', y, 1.88, 7, 0.16, 8, true);
+  if (stage === 2) { for (const x of [0.28, 0.54, 1.3, 1.56]) iso.window('L', x, 1.7, 18, 0.16, 6, false, true); for (const y of [0.35, 0.8, 1.25]) iso.window('R', y, 1.88, 18, 0.16, 6); }
+  iso.gableRoof(0.12, 0.12, 1.88, 1.7, wall, top, roof, 'y', 0.12);
+  // clock on the gable and a bell turret on the ridge
+  const [x, y] = iso.P(1.0, 1.82, wall + 8); iso.b.ellipse(x - 4, y - 4, x + 4, y + 4, C(TIMBER[1])); iso.b.ellipse(x - 3, y - 3, x + 3, y + 3, C([250, 244, 226])); iso.b.line(x, y, x, y - 2, C(TIMBER[1])); iso.b.line(x, y, x + 2, y, C(TIMBER[1]));
+  iso.stoneBox(0.88, 0.2, 1.12, 0.44, top - 6, top + 8);
+  iso.pyramid(0.88, 0.2, 1.12, 0.44, top + 8, 10, roof, 0.04);
+}
 
 /** a red barn with a white-trimmed door */
 function redBarn(iso: Iso, x0: number, y0: number, x1: number, y1: number, zw: number, zr: number) {
@@ -1126,4 +1147,32 @@ export function wizardSprite(): Sprite {
   b.rect(11, 4, 13, 6, C(MAGIC[0]));
   b.set(12, 5, C(MAGIC[2]));
   return finish(b, 8, 24);
+}
+
+/** the little dragon that hatches from the merchant's egg: wings up, wings down, facing right */
+export function dragonFrames(): Sprite[] {
+  const out: Sprite[] = [];
+  for (let f = 0; f < 2; f++) {
+    const b = new PixelBuffer(26, 22);
+    const G: RGB[] = [[150, 222, 160], [90, 180, 120], [56, 130, 96]], belly = C([250, 230, 160]);
+    b.line(2, 13, 7, 11, C(G[1])); b.line(1, 12, 2, 13, C(G[2])); b.set(1, 11, C([240, 150, 90]));
+    b.ellipse(7, 8, 16, 14, C(G[1])); b.ellipse(8, 8, 14, 11, C(G[0])); b.line(9, 14, 14, 14, belly); b.line(10, 13, 14, 13, belly);
+    b.line(15, 9, 18, 7, C(G[1])); b.ellipse(17, 4, 22, 9, C(G[1])); b.rect(18, 4, 20, 6, C(G[0])); b.rect(21, 7, 23, 8, C(G[1]));
+    b.set(20, 6, C([30, 26, 36])); b.set(18, 3, C(GOLD[2])); b.set(17, 2, C(GOLD[2]));
+    b.set(10, 15, C(G[2])); b.set(14, 15, C(G[2]));
+    const w = C([240, 150, 90]), wd = C([206, 108, 70]);
+    if (f === 0) { b.poly([[13, 9], [4, 1], [8, 9]], w); b.line(13, 9, 4, 1, wd); } else { b.poly([[13, 9], [4, 18], [8, 10]], w); b.line(13, 9, 4, 18, wd); }
+    out.push(finish(b, 13, 11));
+  }
+  return out;
+}
+
+/** one die face, 1 to 6 */
+export function dieSprite(n: number): HTMLCanvasElement {
+  const b = new PixelBuffer(18, 18);
+  b.rect(2, 1, 15, 16, C([250, 244, 226])); b.rect(1, 2, 16, 15, C([250, 244, 226])); b.line(2, 16, 15, 16, C([206, 190, 160])); b.line(16, 2, 16, 15, C([206, 190, 160]));
+  const at: Record<number, [number, number][]> = { 1: [[8, 8]], 2: [[4, 4], [12, 12]], 3: [[4, 4], [8, 8], [12, 12]], 4: [[4, 4], [12, 4], [4, 12], [12, 12]], 5: [[4, 4], [12, 4], [8, 8], [4, 12], [12, 12]], 6: [[4, 4], [12, 4], [4, 8], [12, 8], [4, 12], [12, 12]] };
+  for (const [x, y] of at[n]) b.rect(x, y, x + 1, y + 1, C(n === 1 ? [190, 50, 50] : [46, 34, 40]));
+  b.outline(C(OUTLINE));
+  return b.toCanvas();
 }

@@ -62,7 +62,7 @@ export class Game {
     w.onRankUp = (r) => { this.save(); audio.play('rank'); this.screens.queueRankUp(r); };
     w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); audio.play('upgrade'); };
     w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
-    w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : 'bell');
+    w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : k === 'caravan' ? 'coin' : k === 'lost' ? 'error' : 'bell');
     w.onChange = () => {
       if (this.mode.kind === 'place') this.refreshGhost();
       this.checkGoals();

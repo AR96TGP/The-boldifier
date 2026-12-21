@@ -46,6 +46,7 @@ export class Renderer {
   private sheep: Sprite[] = [];
   private cows: Sprite[] = [];
   private bubbles = new Map<string, Sprite>();
+  private dragon = [...ART.dragonFrames(), ...ART.dragonFrames().map(ART.flipSprite)];
   private merchant = ART.merchantSprite();
   private wizardNpc = ART.wizardSprite();
   private visitorMark: { x: number; y: number } | null = null;
@@ -130,7 +131,7 @@ export class Renderer {
   }
 
   buildingSprite(type: string, variant: number, level = 1, winter = false): Sprite {
-    const home = type === 'cottage' || type === 'courtyard';
+    const home = type === 'cottage' || type === 'courtyard' || type === 'grandhall';
     const code = home ? (level - 1) * 10 + variant : variant;
     const up = !home && level >= 2;
     const k = type + ':' + code + (winter ? ':w' : '') + (up ? ':up' : '');
@@ -432,6 +433,15 @@ export class Renderer {
       ctx.drawImage(b.s.cv, (b.x - b.s.ax) * zoom - offX, (b.y - b.s.ay + bob) * zoom - offY, b.s.cv.width * zoom, b.s.cv.height * zoom);
     }
 
+    // the dragon from the merchant's egg circles over the village
+    if (world.hasTreasure('dragon')) {
+      const home = [...world.buildings.values()].find((b) => b.type === 'grandhall') ?? world.buildings.values().next().value;
+      const [hx, hy] = g.tileToPx(home ? home.tx : 24, home ? home.ty : 24);
+      const a = this.time * 0.35;
+      const s = this.dragon[(Math.floor(this.time * 5) % 2) + (Math.sin(a) > 0 ? 2 : 0)];
+      const x = Math.round(hx + Math.cos(a) * 130), y = Math.round(hy - 70 + Math.sin(a) * 45 + Math.sin(this.time * 2.2) * 4);
+      ctx.drawImage(s.cv, (x - s.ax) * zoom - offX, (y - s.ay) * zoom - offY, s.cv.width * zoom, s.cv.height * zoom);
+    }
     if (this.visitorMark) {
       const m = this.bubble(vis!.kind === 'merchant' ? 'cart' : 'hat');
       const bob = Math.round(Math.sin(this.time * 3) * 1.5);

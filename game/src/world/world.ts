@@ -3,8 +3,9 @@ import { rng } from '../gfx/pixel';
 import {
   BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, SEASONS,
   FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
-  plotCost, RES_KEYS, emptyRes, BLESSINGS, JOB_PRIORITY, COURTYARD_LEVELS, UPGRADES, BELL_DAYS, BELL_GOLD,
-  TRADE_PRICE, TRADE_DEFAULT, TRADE_KEEP, TRADE_PER_DAY, BUILDER_DISCOUNT, MEAT_SHARE, DIET_JOY, type HomeLevel, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
+  plotCost, RES_KEYS, RES_RANK, emptyRes, BLESSINGS, JOB_PRIORITY, COURTYARD_LEVELS, UPGRADES, BELL_DAYS, BELL_GOLD,
+  TRADE_PRICE, TRADE_DEFAULT, TRADE_KEEP, TRADE_PER_DAY, BUILDER_DISCOUNT, MEAT_SHARE, DIET_JOY, type HomeLevel,
+  HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CRATE, DICE_ROLLS, BETS, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 
 export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number }
@@ -17,7 +18,9 @@ export interface Check { label: string; ok: boolean; icon: string }
 export interface Buff { id: string; days: number }
 export interface Visitor {
   kind: 'merchant' | 'wizard'; tx: number; ty: number; days: number;
-  offers?: { o: Offer; left: number }[]; blessings?: string[];
+  offers?: { o: Offer; left: number; note?: string }[]; blessings?: string[];
+  /** a mystery crate, and the one-of-a-kind treasure on show */
+  crate?: { price: number; left: number }; treasure?: string;
 }
 export type Rect = [number, number, number, number];
 export const GROUND_NONE = 0, GROUND_FIELD = 1, GROUND_PLAZA = 2, GROUND_VEG = 3, GROUND_PASTURE = 4;
@@ -50,6 +53,15 @@ export class World {
   diet = false;
   /** gold the trading post earned yesterday, and the last chapel donation */
   tradeLog = 0;
+  /** the law in force, and the day it was chosen */
+  law: string | null = null;
+  lawDay = -99;
+  /** food the city kitchens bought yesterday */
+  kitchenLog = 0;
+  treasures: string[] = [];
+  /** gold travelling with a caravan */
+  caravan: { gold: number; day: number } | null = null;
+  dice = { day: -1, left: DICE_ROLLS };
   /** what the trading post may sell */
   sells: ResKey[] = [...TRADE_DEFAULT];
   bellLog = 0;
@@ -105,9 +117,29 @@ export class World {
   nameOf(b: Building): string {
     const h = this.homeLevels(b);
     if (h) return h[this.level(b) - 1].name;
-    return this.level(b) >= 2 && UPGRADES[b.type] ? UPGRADES[b.type].name : DEF.get(b.type)!.name;
+    return this.up(b)?.name ?? DEF.get(b.type)!.name;
   }
-  private up(b: Building) { return this.level(b) >= 2 ? UPGRADES[b.type] : undefined; }
+  /** the upgrade a building has now, and the next one it can get */
+  up(b: Building): Upgrade | undefined { const lv = this.level(b); return lv < 2 ? undefined : b.type === 'grandhall' ? HALL_STAGES[lv - 2] : UPGRADES[b.type]; }
+  nextUpgrade(b: Building): Upgrade | undefined { const lv = this.level(b); return b.type === 'grandhall' ? HALL_STAGES[lv - 1] : lv < 2 ? UPGRADES[b.type] : undefined; }
+  hasTreasure(id: string) { return this.treasures.includes(id); }
+
+  // ------------------------------------------------------------ the hall and its laws
+  /** 0 = no hall, 1 village, 2 town, 3 city */
+  hallStage(): number { let n = 0; for (const b of this.buildings.values()) if (b.type === 'grandhall' && this.isActive(b)) n = Math.max(n, this.level(b)); return n; }
+  /** a law only counts while a hall that knows it is standing and connected */
+  hasLaw(id: string): boolean { return this.law === id && (LAWS.find((l) => l.id === id)?.stage ?? 9) <= this.hallStage(); }
+  lawWait(): number { return this.law ? Math.max(0, this.lawDay + LAW_DAYS - this.day) : 0; }
+  chooseLaw(id: string | null): boolean {
+    if (this.lawWait() > 0 || id === this.law) return false;
+    if (id && (LAWS.find((l) => l.id === id)?.stage ?? 9) > this.hallStage()) return false;
+    this.law = id; this.lawDay = this.day;
+    this.updateHappiness();
+    this.changed();
+    return true;
+  }
+  /** food one villager eats a day */
+  get appetite(): number { return FOOD_PER_PERSON * (this.hasLaw('feast') ? 1.15 : 1) * (this.hasLaw('shares') ? 0.85 : 1) * (this.hasTreasure('recipes') ? 0.9 : 1); }
   /** how many tiles away a building serves */
   reach(b: Building): number { return this.up(b)?.radius ?? DEF.get(b.type)!.radius ?? 0; }
   joyOf(b: Building): number { return (DEF.get(b.type)!.happiness ?? 0) + (this.up(b)?.happiness ?? 0); }
@@ -257,7 +289,9 @@ export class World {
 
   /** half of what the building and its upgrade cost */
   refundOf(b: Building): Partial<Res> {
-    const cost = DEF.get(b.type)!.cost, up = this.up(b)?.cost ?? {};
+    const cost = DEF.get(b.type)!.cost;
+    const up: Partial<Res> = {};
+    for (const u of b.type === 'grandhall' ? HALL_STAGES.slice(0, this.level(b) - 1) : this.up(b) ? [this.up(b)!] : []) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (u.cost[k] ?? 0);
     const out: Partial<Res> = {};
     for (const k of RES_KEYS) { const v = Math.floor(((cost[k] ?? 0) + (up[k] ?? 0)) / 2); if (v) out[k] = v; }
     return out;
@@ -265,16 +299,16 @@ export class World {
 
   /** why a building can't be upgraded right now, or null if it can */
   buyProblem(b: Building): string | null {
-    const u = UPGRADES[b.type];
-    if (!u || this.level(b) >= 2) return 'Nothing to upgrade';
+    const u = this.nextUpgrade(b);
+    if (!u) return 'Nothing to upgrade';
     if (this.rank < u.rank) return `Unlocks when you become a ${RANKS[u.rank].name}`;
     if (!this.canAfford(this.price(u.cost))) return 'Not enough resources';
     return null;
   }
   buyUpgrade(b: Building): boolean {
     if (this.buyProblem(b)) return false;
-    this.pay(this.price(UPGRADES[b.type].cost));
-    b.level = 2;
+    this.pay(this.price(this.nextUpgrade(b)!.cost));
+    b.level = this.level(b) + 1;
     this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
     this.onUpgrade(b);
     this.updateHappiness();
@@ -474,6 +508,10 @@ export class World {
     let m = 1;
     const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing' || b.type === 'cattle';
     if (food && this.hasBuff('harvest')) m *= 1.5;
+    if (this.hasLaw('work')) m *= 1.2;
+    if (b.type === 'fishing' && this.hasTreasure('nets')) m *= 1.3;
+    if (food && b.type !== 'fishing' && this.hasTreasure('plough')) m *= 1.15;
+    if (!food && this.hasTreasure('tools')) m *= 1.15;
     if (!food) {
       if (this.hasBuff('crafts')) m *= 1.4;
       if (this.countActive('library') > 0) m *= 1.1;
@@ -498,7 +536,7 @@ export class World {
 
   taxRate() {
     const s = this.stats();
-    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * (this.countActive('grandhall') ? 1.1 : 1);
+    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * [1, 1, 1.05, 1.1][this.hallStage()] * (this.hasLaw('gates') ? 0.85 : 1) * (this.hasLaw('lowtax') ? 0.5 : 1);
   }
 
   dayTick() {
@@ -511,11 +549,13 @@ export class World {
     // villagers only move in while there is food for them: either farms make more than is eaten,
     // or the pantry holds a good stock (so a new village, or one saving up for winter, still grows)
     // keep a fifth spare so the pantry fills up for winter
-    const eatNow = this.pop * FOOD_PER_PERSON;
-    const spare = this.foodLog.made - eatNow * 1.2 + (this.res.food + this.res.meat) / 12;
-    if (this.res.food + this.res.meat > 0 && this.pop < s.housing && (spare >= FOOD_PER_PERSON || this.pop < 6)) {
-      const byFood = this.pop < 6 ? 99 : Math.floor(spare / FOOD_PER_PERSON);
-      const g = Math.max(1, Math.min(byFood, Math.round((s.housing - this.pop) * 0.3 * (0.5 + this.happiness / 100))));
+    const eatNow = this.pop * this.appetite;
+    // city kitchens count as food too, while there is a good purse behind them
+    const bought = this.hasLaw('kitchen') ? Math.max(0, (this.res.gold - 1000) / 20 / KITCHEN_PRICE) : 0;
+    const spare = this.foodLog.made - eatNow * 1.2 + (this.res.food + this.res.meat) / 12 + bought;
+    if (this.res.food + this.res.meat + bought > 0 && this.pop < s.housing && (spare >= this.appetite || this.pop < 6)) {
+      const byFood = this.pop < 6 ? 99 : Math.floor(spare / this.appetite);
+      const g = Math.max(1, Math.min(byFood, Math.round((s.housing - this.pop) * (this.hasLaw('gates') ? 0.6 : 0.3) * (0.5 + this.happiness / 100))));
       this.pop = Math.min(s.housing, this.pop + g);
     }
     // production, in chain order so fresh wheat can be milled the same day
@@ -544,7 +584,7 @@ export class World {
     this.res.gold += (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate();
     this.breadLog = { made: breadMade, need: breadNeed };
     // everyone eats; spare bread (beyond a few days for the Houses) fills the gap when the pantry is empty
-    const eat = this.pop * FOOD_PER_PERSON;
+    const eat = this.pop * this.appetite;
     const meatMeal = Math.min(this.res.meat, eat * MEAT_SHARE);
     // a varied diet: meat with every meal, and something from the fields or the river beside it
     this.diet = this.pop > 0 && meatMeal >= eat * MEAT_SHARE * 0.6 && this.res.food >= eat * 0.3;
@@ -556,7 +596,13 @@ export class World {
       const fromBread = Math.min(spareBread, -this.res.food);
       this.res.bread -= fromBread; this.res.food += fromBread;
     }
-    this.foodLog = { made: foodMade, eaten: this.pop * FOOD_PER_PERSON };
+    this.foodLog = { made: foodMade, eaten: this.pop * this.appetite };
+    // the city kitchens buy whatever is still missing
+    this.kitchenLog = 0;
+    if (this.res.food < 0 && this.hasLaw('kitchen')) {
+      const n = Math.min(-this.res.food, Math.max(0, this.res.gold) / KITCHEN_PRICE);
+      this.res.food += n; this.res.gold -= n * KITCHEN_PRICE; this.kitchenLog = n;
+    }
     this.hungry = this.res.food < -0.01;
     if (this.res.food < 0) this.res.food = 0;
     if (this.hungry && this.season === 3) {
@@ -564,7 +610,7 @@ export class World {
       if (this.day - this.leftMsgDay >= 3) { this.leftMsgDay = this.day; this.onMessage(this.hungerHint(foodMade, s.staffing)); }
     } else if (this.hungry) {
       // nobody starves: a few villagers stay with relatives until there is enough food again
-      const excess = (this.pop * FOOD_PER_PERSON - foodMade) / FOOD_PER_PERSON;
+      const excess = (this.pop * this.appetite - foodMade) / this.appetite;
       const leave = Math.max(1, Math.round(excess * 0.25));
       this.pop = Math.max(0, this.pop - leave);
       if (this.day - this.leftMsgDay >= 3) {
@@ -614,6 +660,7 @@ export class World {
 
   // ------------------------------------------------------------ events
   private dailyEvents() {
+    this.caravanHome();
     for (const b of this.buffs) b.days--;
     const ended = this.buffs.filter((b) => b.days <= 0);
     this.buffs = this.buffs.filter((b) => b.days > 0);
@@ -635,9 +682,11 @@ export class World {
     if (this.visitor || this.day < this.nextEventDay) return;
     let inn = false;
     for (const b of this.buildings.values()) if (b.type === 'tavern' && this.isActive(b) && this.level(b) >= 2) inn = true;
-    this.nextEventDay = this.day + Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1));
+    const open = this.hasLaw('lowtax');
+    this.nextEventDay = this.day + Math.max(4, Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1) * (open ? 0.5 : 1)));
     const s = this.stats();
     const options: string[] = ['merchant', 'merchant'];
+    if (open) options.push('merchant', 'merchant');
     if (this.rank >= 1) options.push('wizard');
     if (s.housing - this.pop >= 3) options.push('travellers');
     const pick = options[Math.floor(Math.random() * options.length)];
@@ -651,8 +700,7 @@ export class World {
     const spot = this.visitorSpot();
     if (!spot) return;
     if (pick === 'merchant') {
-      const pool = OFFERS.filter((o) => o.rank <= this.rank).sort(() => Math.random() - 0.5);
-      this.visitor = { kind: 'merchant', tx: spot[0], ty: spot[1], days: 4, offers: pool.slice(0, 3).map((o) => ({ o, left: 2 })) };
+      this.visitor = { kind: 'merchant', tx: spot[0], ty: spot[1], days: 4, ...this.merchantStock() };
       this.onMessage('A travelling merchant has arrived! Tap the cart to trade.');
     } else {
       const pool = BLESSINGS.map((b) => b.id).sort(() => Math.random() - 0.5);
@@ -669,6 +717,123 @@ export class World {
     roads.sort((a, b) => a[2] - b[2]);
     const r = roads[Math.floor(Math.random() * Math.min(10, roads.length))];
     return [r[0], r[1]];
+  }
+
+  /** what the merchant brings: deals sized to the village, a mystery crate and maybe a treasure */
+  merchantStock(): Pick<Visitor, 'offers' | 'crate' | 'treasure'> {
+    const nice = (n: number) => { const s = n >= 2000 ? 100 : n >= 500 ? 50 : n >= 100 ? 10 : 5; return Math.max(s, Math.round(n / s) * s); };
+    const pick = <T,>(a: T[]) => a.splice(Math.floor(Math.random() * a.length), 1)[0];
+    const luck = () => 0.7 + Math.random() * 0.8; // some days he pays well, some days he doesn't
+    const note = (l: number) => (l > 1.25 ? 'Great price!' : l < 0.85 ? 'Poor price' : '');
+    // rich villages pay more: he can see your purse
+    const purse = 1 + Math.min(2, this.res.gold / 40000);
+    const offers: NonNullable<Visitor['offers']> = [];
+    const known = (Object.keys(WORTH) as ResKey[]).filter((k) => RES_RANK[k] <= this.rank);
+    // he always sells food: enough for about a week
+    let l = luck();
+    let n = nice(Math.max(40, this.pop * this.appetite * 8));
+    offers.push({ o: { give: { gold: nice((n * WORTH.food! * purse) / l) }, get: { food: n }, rank: 0 }, left: 3, note: note(l) });
+    // things you have plenty of: he takes one for food, and buys two for gold
+    const plenty = known.filter((k) => k !== 'food' && k !== 'meat' && this.res[k] >= 80);
+    if (plenty.length) {
+      // he wants your biggest pile
+      plenty.sort((a, b) => this.res[b] * WORTH[b]! - this.res[a] * WORTH[a]!);
+      const k = plenty.shift()!; l = luck();
+      n = nice(Math.min(3000, this.res[k] * (0.2 + Math.random() * 0.2)));
+      offers.push({ o: { give: { [k]: n }, get: { food: nice((n * WORTH[k]! * 0.6 * l) / WORTH.food!) }, rank: 0 }, left: 2, note: note(l) });
+    }
+    for (let i = 0; i < 2 && plenty.length; i++) {
+      const k = pick(plenty); l = luck();
+      n = nice(Math.min(3000, this.res[k] * (0.2 + Math.random() * 0.2)));
+      offers.push({ o: { give: { [k]: n }, get: { gold: nice(n * WORTH[k]! * 0.8 * l) }, rank: 0 }, left: 2, note: note(l) });
+    }
+    // the thing you have least of
+    const short = known.filter((k) => k !== 'food').sort((a, b) => this.res[a] * WORTH[a]! - this.res[b] * WORTH[b]!)[0];
+    l = luck(); n = nice(Math.max(30, this.pop * 0.6));
+    offers.push({ o: { give: { gold: nice((n * WORTH[short]! * 1.2 * purse) / l) }, get: { [short]: n }, rank: 0 }, left: 2, note: note(l) });
+    // small villages also get a simple starter deal
+    if (offers.length < 4) { const o = pick(OFFERS.filter((x) => x.rank <= this.rank)); if (o) offers.push({ o, left: 2 }); }
+    const wanted = TREASURES.filter((t) => !this.hasTreasure(t.id));
+    // usually one within reach, sometimes one to dream about
+    const near = wanted.filter((t) => t.price <= this.res.gold * 1.5);
+    const from = near.length && Math.random() < 0.75 ? near : wanted.slice(0, 4);
+    return {
+      offers,
+      crate: { price: nice(Math.max(60, Math.min(4000, this.res.gold * 0.04))), left: 3 },
+      treasure: this.rank >= 1 && from.length ? from[Math.floor(Math.random() * from.length)].id : undefined,
+    };
+  }
+
+  /** open a mystery crate; returns what was inside, in words */
+  openCrate(): { text: string; good: boolean } | null {
+    const c = this.visitor?.crate;
+    if (!c || c.left <= 0 || this.res.gold < c.price) return null;
+    this.res.gold -= c.price; c.left--;
+    const { mult } = World.roll(CRATE);
+    let out = { text: ['Straw. Only straw.', 'Forty left boots.', 'A very surprised goose. It leaves.'][Math.floor(Math.random() * 3)], good: false };
+    if (mult > 0) {
+      const goods = (['food', 'meat', 'bread', 'cloth'] as ResKey[]).filter((k) => RES_RANK[k] <= this.rank);
+      const k = goods[Math.floor(Math.random() * goods.length)];
+      const n = Math.max(1, Math.round((c.price * mult) / WORTH[k]!));
+      this.res[k] += n;
+      out = { text: `${mult >= 4 ? 'Jackpot! ' : mult > 1 ? 'Wonderful! ' : ''}${n} ${k}.`, good: mult > 1 };
+    }
+    this.changed();
+    return out;
+  }
+
+  buyTreasure(): boolean {
+    const t = TREASURES.find((x) => x.id === this.visitor?.treasure);
+    if (!t || this.hasTreasure(t.id) || this.res.gold < t.price) return false;
+    this.res.gold -= t.price;
+    this.treasures.push(t.id);
+    this.visitor!.treasure = undefined;
+    this.updateHappiness();
+    this.changed();
+    return true;
+  }
+
+  sendCaravan(gold: number): boolean {
+    if (this.caravan || gold <= 0 || this.res.gold < gold) return false;
+    this.res.gold -= gold;
+    this.caravan = { gold, day: this.day + CARAVAN_DAYS };
+    this.changed();
+    return true;
+  }
+  /** the caravan's odds, better with the lucky horseshoe */
+  caravanOdds() {
+    if (!this.hasTreasure('horseshoe')) return CARAVAN;
+    const lost = CARAVAN[0].chance / 2;
+    return CARAVAN.map((c, i) => ({ ...c, chance: i === 0 ? lost : i === 1 ? c.chance + lost : c.chance }));
+  }
+  private caravanHome() {
+    if (!this.caravan || this.day < this.caravan.day) return;
+    const { mult } = World.roll(this.caravanOdds());
+    const back = Math.round(this.caravan.gold * mult);
+    this.res.gold += back;
+    this.onMessage(back ? `Your caravan is back! You sent ${this.caravan.gold} gold and got ${back}${mult >= 3 ? '. What a trip!' : '.'}` : `Bandits! Your caravan came home empty. ${this.caravan.gold} gold is gone.`);
+    this.onEvent(back ? 'caravan' : 'lost');
+    this.caravan = null;
+  }
+
+  static roll<T extends { chance: number }>(table: T[]): T {
+    let r = Math.random();
+    for (const t of table) { r -= t.chance; if (r < 0) return t; }
+    return table[table.length - 1];
+  }
+
+  /** rolls of the dice left today */
+  diceLeft(): number { return this.dice.day === this.day ? this.dice.left : DICE_ROLLS; }
+  rollDice(bet: Bet, stake: number): { a: number; b: number; won: number } | null {
+    const left = this.diceLeft();
+    if (left <= 0 || this.res.gold < stake) return null;
+    this.dice = { day: this.day, left: left - 1 };
+    const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6), t = a + b;
+    const hit = bet === 'under' ? t < 7 : bet === 'over' ? t > 7 : t === 7;
+    const won = hit ? stake * BETS.find((x) => x.id === bet)!.pays : 0;
+    this.res.gold += won - stake;
+    this.changed();
+    return { a, b, won };
   }
 
   trade(i: number): boolean {
@@ -696,7 +861,7 @@ export class World {
     const staff = this.staffMap();
     let made = 0;
     if (this.res.wheat >= 1) for (const b of this.buildings.values()) if (b.type === 'cattle') made += (this.output(b).produces.meat ?? 0) * (staff.get(b.id) ?? 0);
-    return { made, need: this.pop * FOOD_PER_PERSON * MEAT_SHARE * 0.6 };
+    return { made, need: this.pop * this.appetite * MEAT_SHARE * 0.6 };
   }
 
   /** a plain-language report on food and bread, with what to build next */
@@ -712,12 +877,13 @@ export class World {
       if (b.type === 'veg') { vegN++; vegOut += (this.output(b).produces.food ?? 0); }
     }
     const perFarm = vegN ? vegOut / vegN : 6 * VEG_SEASON_MULT[this.season];
-    const moreFarms = made >= eaten ? 0 : Math.ceil((eaten - made) / Math.max(1.5, perFarm - 2 * FOOD_PER_PERSON));
+    const moreFarms = made >= eaten ? 0 : Math.ceil((eaten - made) / Math.max(1.5, perFarm - 2 * this.appetite));
     if (made >= eaten) lines.push({ t: `Your farms make enough food (${made.toFixed(1)} a day, ${eaten.toFixed(1)} eaten).`, tone: 'good' });
     else lines.push({ t: `Villagers eat ${eaten.toFixed(1)} food a day, farms make ${made.toFixed(1)}. Build about ${moreFarms} more Vegetable Farm${moreFarms === 1 ? '' : 's'} or Fishing Huts.`, tone: 'bad' });
     if (idle) lines.push({ t: `${idle} food building${idle === 1 ? ' is' : 's are'} not working fully: check roads and workers.`, tone: 'bad' });
     if (this.countActive('farm') && !this.countActive('windmill')) lines.push({ t: 'You have Wheat Farms but no Windmill. Wheat is not eaten as it is.', tone: 'bad' });
     if (this.season === 3) lines.push({ t: 'Vegetables grow slowly in winter, unless a Greenhouse is near. Fishing Huts and Cattle Farms keep working.', tone: 'info' });
+    if (this.kitchenLog > 0) lines.push({ t: `The City Kitchens bought ${this.kitchenLog.toFixed(0)} food yesterday for ${Math.round(this.kitchenLog * KITCHEN_PRICE)} gold.`, tone: 'info' });
     if (this.diet) lines.push({ t: `Villagers enjoy a varied diet with meat: happiness +${DIET_JOY}.`, tone: 'good' });
     else if (this.rank >= 1 && !this.countActive('cattle')) lines.push({ t: `A Cattle Farm adds meat. A varied diet gives happiness +${DIET_JOY}.`, tone: 'info' });
     else if (this.countActive('cattle') && this.res.wheat < 1) lines.push({ t: 'Your cows have no wheat to eat. Build more Wheat Farms.', tone: 'bad' });
@@ -741,7 +907,7 @@ export class World {
 
   /** explain why the village is hungry, so the fix is obvious */
   hungerHint(foodMade: number, staffing: number): string {
-    const eat = this.pop * FOOD_PER_PERSON;
+    const eat = this.pop * this.appetite;
     if (staffing < 1 && this.countActive('veg') + this.countActive('fishing') > 0 && foodMade < eat)
       return 'The pantry is empty and there are not enough workers. Build more homes, or fewer workshops.';
     if (this.season === 3) return 'The pantry is empty, so the village waits for spring. Next year, save food in autumn and build Fishing Huts: they work all winter.';
@@ -764,7 +930,9 @@ export class World {
     const s = this.stats();
     const need = 4 + this.pop * 0.2;
     const ratio = Math.min(1.25, s.joy / need);
-    const bonus = (this.hasBuff('joy') ? 15 : 0) + (this.hasBuff('festival') ? 12 : 0) + (this.diet ? DIET_JOY : 0);
+    const bonus = (this.hasBuff('joy') ? 15 : 0) + (this.hasBuff('festival') ? 12 : 0) + (this.diet ? DIET_JOY : 0)
+      + (this.hasLaw('feast') ? 15 : 0) - (this.hasLaw('work') ? 15 : 0) - (this.hasLaw('shares') ? 10 : 0) + (this.hasLaw('lowtax') ? 25 : 0)
+      + (this.hasTreasure('musicbox') ? 6 : 0) + (this.hasTreasure('dragon') ? 10 : 0);
     this.happiness = Math.round(Math.max(0, Math.min(100, 35 + 52 * ratio - (this.hungry ? 15 : 0) + bonus)));
   }
 
@@ -894,7 +1062,7 @@ export class World {
   // ------------------------------------------------------------ save / load
   serialize(): string {
     return JSON.stringify({
-      v: 2, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
+      v: 3, law: this.law, lawDay: this.lawDay, treasures: this.treasures, caravan: this.caravan, dice: this.dice, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
       rock: Array.from(this.rock), ground: Array.from(this.ground), plots: Array.from(this.plots),
       buildings: [...this.buildings.values()], nextId: this.nextId, res: this.res, pop: this.pop, rank: this.rank,
       happiness: this.happiness, day: this.day, dayT: this.dayT, speed: this.speed,
@@ -910,6 +1078,8 @@ export class World {
     for (const b of d.buildings as Building[]) {
       if (!DEF.get(b.type)) continue;
       if (!b.level) b.level = 1;
+      // Grand Halls from before the hall had stages are City Halls
+      if (b.type === 'grandhall' && d.v < 3) b.level = 3;
       w.buildings.set(b.id, b);
       for (let y = b.ty; y < b.ty + b.d; y++) for (let x = b.tx; x < b.tx + b.w; x++) w.bld[w.idx(x, y)] = b.id;
     }
@@ -918,6 +1088,7 @@ export class World {
     if (d.v === 1) for (const r of [1, 2, 3]) { if (w.pop >= RANKS[r].pop) w.rank = r; }
     else w.rank = d.rank ?? 0;
     w.foodLog = d.foodLog ?? w.foodLog; w.breadLog = d.breadLog ?? w.breadLog; w.diet = d.diet ?? false; w.sells = d.sells ?? w.sells;
+    w.law = d.law ?? null; w.lawDay = d.lawDay ?? -99; w.treasures = d.treasures ?? []; w.caravan = d.caravan ?? null; w.dice = d.dice ?? w.dice;
     w.buffs = d.buffs ?? [];
     w.visitor = d.visitor ?? null;
     w.nextEventDay = d.nextEventDay ?? w.day + 4;

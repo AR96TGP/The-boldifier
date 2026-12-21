@@ -155,3 +155,8 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
   background: rgba(20, 30, 20, 0.35); }
 
 .goods { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 5); }
+
+.hero.dice { background: radial-gradient(circle, #4f8a4a, #2f5c36); align-items: center; gap: calc(var(--u) * 14); }
+.law { gap: calc(var(--u) * 2); padding: calc(var(--u) * 3); }
+.law.on { background: #d9e6b4; box-shadow: 0 0 0 var(--u) #6a9a48; }
+.offer > .row { flex-wrap: wrap; }

@@ -2,13 +2,13 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT,
-  HOME_LEVELS, RANKS, UPGRADES, BELL_DAYS, TRADE_PRICE, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  HOME_LEVELS, RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
 import { FIELD_TYPES } from '../render/renderer';
-import { btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW } from './dom';
+import { px, btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW } from './dom';
 import type { Game } from '../game';
 
 export class Screens {
@@ -209,8 +209,8 @@ export class Screens {
         }))));
     }
     // upgrades you buy (homes grow by themselves)
-    const u = UPGRADES[b.type];
-    if (u && lv < 2) {
+    const u = w.nextUpgrade(b);
+    if (u) {
       const cost = w.price(u.cost);
       const problem = w.buyProblem(b);
       let sure = false;
@@ -221,10 +221,13 @@ export class Screens {
       }, (problem ? 'disabled' : 'green') + ' wide');
       right.unshift(el('div', 'box',
         el('div', 'row', ico('star'), dtxt(`Upgrade to ${u.name}`)),
-        dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${u.happiness ? ` Happiness +${u.happiness}.` : ''}`, { wrap: contentW(), color: '#3c6a2a' }),
+        dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${u.happiness ? ` Happiness +${u.happiness - (w.up(b)?.happiness ?? 0)}.` : ''}`, { wrap: contentW(), color: '#3c6a2a' }),
         costRow(cost, w.res),
         w.rank < u.rank ? el('div', 'row', ico('lock'), dtxt(problem!, { wrap: contentW() - 20, color: '#7a5a3a' })) : go));
-    } else if (u) right.unshift(el('div', 'box', el('div', 'row', ico('star'), dtxt(`Upgraded: ${u.gives.toLowerCase()}`, { wrap: contentW() - 20, color: '#3c6a2a' }))));
+    } else if (w.up(b)) right.unshift(el('div', 'box', el('div', 'row', ico('star'), dtxt(`Upgraded: ${w.up(b)!.gives.toLowerCase()}`, { wrap: contentW() - 20, color: '#3c6a2a' }))));
+
+    if (b.type === 'grandhall') right.unshift(this.lawBox(id));
+    if (b.type === 'tavern') right.unshift(btn([ico('star', 2), ltxt('Play dice')], () => this.dice(id), 'gold wide'));
 
     let armed = false;
     const refund = w.refundOf(b);
@@ -237,6 +240,59 @@ export class Screens {
     right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
     this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(def.desc, { wrap: contentW() }))], right)]);
+  }
+
+  /** the hall's laws: one at a time, changed once a season */
+  private lawBox(id: number): HTMLElement {
+    const w = this.game.world, stage = w.hallStage(), wait = w.lawWait();
+    const now = LAWS.find((l) => w.hasLaw(l.id));
+    const rows = LAWS.map((l) => {
+      const open = l.stage <= stage, on = now?.id === l.id;
+      return el('div', 'col law' + (on ? ' on' : ''),
+        el('div', 'row between', el('div', 'row', ico(open ? l.icon : 'lock'), dtxt(l.name, { color: open ? undefined : '#9a8a6a' })),
+          on ? el('div', 'row', ico('check'), dtxt('In force', { color: '#3c6a2a' }))
+            : open ? btn([txt('Choose')], () => { if (w.chooseLaw(l.id)) { audio.play('bell'); this.building(id); } else audio.play('error'); }, wait ? 'disabled' : 'green')
+              : dtxt(l.stage === 2 ? 'Town Hall' : 'City Hall', { color: '#9a8a6a' })),
+        dtxt(l.desc, { wrap: contentW(), color: open ? '#7a5a3a' : '#9a8a6a' }));
+    });
+    const box = el('div', 'box', el('div', 'row', ico('scroll', 2), dtxt('Laws')),
+      dtxt(!stage ? 'Connect the hall to a road first.' : wait ? `You can change the law in ${wait} day${wait === 1 ? '' : 's'}.` : 'Choose one. You can change it again after a season.', { wrap: contentW() }), ...rows);
+    if (now && !wait) box.appendChild(btn([txt('No law at all')], () => { w.chooseLaw(null); this.building(id); }, 'wide'));
+    return box;
+  }
+
+  // ---------------------------------------------------------------- dice at the tavern
+  private stake = DICE_STAKES[0];
+  dice(id: number, last?: { a: number; b: number; won: number; stake: number }) {
+    const w = this.game.world, left = w.diceLeft();
+    if (w.res.gold < this.stake) this.stake = [...DICE_STAKES].reverse().find((s) => s <= w.res.gold) ?? DICE_STAKES[0];
+    const table = el('div', 'hero dice', px(ART.dieSprite(last?.a ?? 3), 3), px(ART.dieSprite(last?.b ?? 4), 3));
+    const say = !last ? '"Two dice, and you guess the total. Feeling lucky?"' : last.won ? `${last.a + last.b}! You win ${fmt(last.won)} gold.` : `${last.a + last.b}. You lose ${fmt(last.stake)} gold.`;
+    let busy = false;
+    const roll = (bet: Bet) => {
+      if (busy) return;
+      const stake = this.stake, r = w.rollDice(bet, stake);
+      if (!r) { audio.play('error'); return; }
+      busy = true;
+      let n = 0;
+      const spin = window.setInterval(() => {
+        if (this.current !== 'dice') { clearInterval(spin); return; }
+        if (++n > 8) { clearInterval(spin); audio.play(r.won ? 'coin' : 'dig'); this.dice(id, { ...r, stake }); return; }
+        audio.play('road');
+        table.replaceChildren(px(ART.dieSprite(1 + Math.floor(Math.random() * 6)), 3), px(ART.dieSprite(1 + Math.floor(Math.random() * 6)), 3));
+      }, 80);
+    };
+    this.open('dice', 'Dice Night', [this.cols(
+      [table, el('div', 'box', dtxt(say, { wrap: contentW(), color: last ? (last.won ? '#3c6a2a' : '#b4453a') : undefined }), this.line('gold', 'Your gold', fmt(w.res.gold)), this.line('star', 'Rolls left today', `${left}`))],
+      [
+        el('div', 'box', dtxt('How much do you bet?'), el('div', 'goods', ...DICE_STAKES.map((s) =>
+          btn([ico('gold'), txt(fmt(s))], () => { if (busy || w.res.gold < s) { audio.play('error'); return; } this.stake = s; this.dice(id, last); }, s === this.stake ? 'gold' : w.res.gold < s ? 'disabled' : '')))),
+        el('div', 'box', dtxt(left ? 'Tap your guess to roll:' : 'The dice are resting. Come back tomorrow.', { wrap: contentW() }),
+          ...BETS.map((b) => btn([ltxt(`${b.name}  x${b.pays}`)], () => roll(b.id), (left && w.res.gold >= this.stake ? 'green' : 'disabled') + ' wide')),
+          dtxt('The house wins a little more often than you do.', { wrap: contentW(), color: '#7a5a3a' })),
+        btn([ltxt('Back to the tavern')], () => this.building(id), 'wide'),
+      ],
+    )]);
   }
 
   // ---------------------------------------------------------------- forest plots
@@ -300,6 +356,8 @@ export class Screens {
             this.line('home', 'In manors', `${Math.round(s.popL[2])}`),
             this.line('workers', 'Jobs', `${s.jobs}  (${Math.round(s.staffing * 100)}% staffed)`),
             this.line('happy', 'Happiness', `${w.happiness}%`)),
+          ...(w.treasures.length ? [el('div', 'box', el('div', 'row', ico('crown'), dtxt('Treasures')), ...TREASURES.filter((t) => w.hasTreasure(t.id)).map((t) => el('div', 'row', ico(t.icon), dtxt(t.name))))] : []),
+          ...(w.caravan ? [el('div', 'box', this.line('cart', 'Caravan', `${fmt(w.caravan.gold)} gold, back in ${Math.max(1, w.caravan.day - w.day)}d`))] : []),
           el('div', 'box', dtxt(this.tip(), { wrap: contentW() })),
         ],
       ),
@@ -357,23 +415,55 @@ export class Screens {
   }
 
   // ---------------------------------------------------------------- visitors
-  visitor() {
+  visitor(said?: { text: string; good: boolean }) {
     const w = this.game.world, v = w.visitor;
     if (!v) { this.close(); return; }
     if (v.kind === 'merchant') {
-      const hero = el('div', 'hero', fitSprite(ART.merchantSprite().cv, 120, 70, 3));
+      const again = (msg?: { text: string; good: boolean }) => this.visitor(msg);
+      const y = this.root.querySelector('.scr-body')?.scrollTop ?? 0, same = this.current === 'visitor';
+      const pct = (c: number) => `${Math.round(c * 100)}%`;
       const offers = (v.offers ?? []).map((t, i) => {
         const can = t.left > 0 && w.canAfford(t.o.give);
         return el('div', 'box offer',
           el('div', 'row', costRow(t.o.give, w.res), ico('play'), costRow(t.o.get, null)),
+          t.note ? dtxt(t.note, { color: t.note.startsWith('G') ? '#3c6a2a' : '#b4453a' }) : null,
           t.left > 0
-            ? btn([txt(`Trade (${t.left} left)`)], () => { if (w.trade(i)) { audio.play('coin'); this.visitor(); } else audio.play('error'); }, can ? 'green' : 'disabled')
+            ? btn([txt(`Trade (${t.left} left)`)], () => { if (w.trade(i)) { audio.play('coin'); again(); } else audio.play('error'); }, can ? 'green' : 'disabled')
             : dtxt('Sold out', { color: '#7a5a3a' }));
       });
-      this.open('visitor', 'Travelling Merchant', [this.cols(
-        [hero, el('div', 'box', dtxt(`"Fine wares from far away! I'll be in town for ${v.days} more day${v.days === 1 ? '' : 's'}."`, { wrap: contentW() }))],
-        [el('div', 'box', dtxt('What you give, and what you get in return:', { color: '#7a5a3a', wrap: contentW() })), ...offers],
-      )]);
+      const left: HTMLElement[] = [
+        el('div', 'hero', fitSprite(ART.merchantSprite().cv, 120, 70, 3)),
+        el('div', 'box', dtxt(said ? said.text : `"I'll be in town for ${v.days} more day${v.days === 1 ? '' : 's'}. What do you need?"`, { wrap: contentW(), color: said ? (said.good ? '#3c6a2a' : '#7a5a3a') : undefined })),
+      ];
+      const t = TREASURES.find((x) => x.id === v.treasure);
+      if (t) {
+        let sure = false;
+        const buy = btn([ltxt('Buy')], () => {
+          if (w.res.gold < t.price) { audio.play('error'); return; }
+          if (!sure) { sure = true; buy.replaceChildren(ltxt('Tap again to buy')); return; }
+          if (w.buyTreasure()) { audio.play('magic'); again({ text: `The ${t.name} is yours! ${t.id === 'dragon' ? 'It cracks open... look up at the sky.' : t.desc}`, good: true }); }
+        }, (w.res.gold >= t.price ? 'gold' : 'disabled') + ' wide');
+        left.push(el('div', 'box', el('div', 'row', ico(t.icon, 2), dtxt(t.name)), dtxt(t.desc, { wrap: contentW(), color: '#7a5a3a' }), costRow({ gold: t.price }, w.res), buy));
+      }
+      const right: HTMLElement[] = [...offers];
+      if (v.crate) {
+        const c = v.crate;
+        right.push(el('div', 'box', el('div', 'row', ico('lock', 2), dtxt('Mystery crate')),
+          dtxt(`"No peeking!" ${pct(CRATE[0].chance)} are junk, ${pct(CRATE[2].chance + CRATE[3].chance)} are worth twice the price or more.`, { wrap: contentW(), color: '#7a5a3a' }),
+          c.left > 0 ? el('div', 'offer', costRow({ gold: c.price }, w.res), btn([txt(`Open one (${c.left} left)`)], () => { const r = w.openCrate(); if (!r) { audio.play('error'); return; } audio.play(r.good ? 'goal' : 'dig'); again({ text: `You open the crate... ${r.text}`, good: r.good }); }, w.res.gold >= c.price ? 'green' : 'disabled')) : dtxt('No crates left', { color: '#7a5a3a' })));
+      }
+      // the caravan
+      const odds = w.caravanOdds();
+      const van = el('div', 'box', el('div', 'row', ico('cart', 2), dtxt('Send a caravan')));
+      if (w.caravan) van.appendChild(dtxt(`${fmt(w.caravan.gold)} gold is on the road. Back in ${Math.max(1, w.caravan.day - w.day)} day${w.caravan.day - w.day <= 1 ? '' : 's'}.`, { wrap: contentW() }));
+      else {
+        van.appendChild(dtxt(`Gold leaves with my cousin and comes back in ${CARAVAN_DAYS} days. ${pct(odds[0].chance)}: bandits take it all. ${pct(odds[1].chance)}: x${odds[1].mult}. ${pct(odds[2].chance)}: x${odds[2].mult}. ${pct(odds[3].chance)}: x${odds[3].mult}.`, { wrap: contentW(), color: '#7a5a3a' }));
+        const sums = [0.05, 0.15, 0.3].map((f) => { const n = w.res.gold * f, s = n >= 10000 ? 1000 : n >= 1000 ? 100 : 10; return Math.max(20, Math.round(n / s) * s); }).filter((n, k, a) => n <= w.res.gold && a.indexOf(n) === k);
+        van.appendChild(el('div', 'goods', ...sums.map((n) => btn([ico('gold'), txt(fmt(n))], () => { if (w.sendCaravan(n)) { audio.play('coin'); again({ text: `${fmt(n)} gold rolls out of town. Fingers crossed!`, good: true }); } }, 'gold'))));
+      }
+      right.push(van);
+      this.open('visitor', 'Travelling Merchant', [this.cols(left, right)]);
+      if (same && !said) this.root.querySelector('.scr-body')!.scrollTop = y;
     } else {
       const hero = el('div', 'hero gold', fitSprite(ART.wizardSprite().cv, 60, 80, 4));
       const cards = (v.blessings ?? []).map((id) => {

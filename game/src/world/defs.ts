@@ -103,6 +103,8 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Warm hearth, cheerful songs and honey mead. Houses need one within reach to grow into Manors.' },
   { id: 'wizard', gives: 'Farms nearby grow 25% more', name: 'Wizard Tower', category: 'civic', rank: 2, w: 1, d: 1, cost: { stone: 80, planks: 20, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
     desc: 'Home of a kindly old wizard who hums to the crops. Farms within 4 tiles grow 25% more.' },
+  { id: 'grandhall', gives: 'You choose the laws', name: 'Village Hall', category: 'civic', rank: 1, w: 2, d: 2, cost: { wood: 80, stone: 40, gold: 150 }, workers: 2, happiness: 6, needsRoad: true, unique: true,
+    desc: 'Where you decide how the village is run. Pick one law at a time, and change it once a season. It grows into a Town Hall and then a City Hall, with more laws each time.' },
   { id: 'trading', gives: 'Sells what you have too much of', name: 'Trading Post', category: 'civic', rank: 1, w: 2, d: 1, cost: { wood: 50, planks: 10, gold: 80 }, workers: 2, needsRoad: true, unique: true,
     desc: 'Turns piled-up goods into gold. Choose what it may sell on its page. It always leaves you 150 of everything, and never touches the food you need for winter.' },
   { id: 'builder', gives: 'Everything costs 15% less', name: "Builder's Yard", category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 40, stone: 40, gold: 150 }, workers: 3, needsRoad: true, unique: true,
@@ -121,8 +123,6 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'A carved stone fountain. Children dare each other to fish coins out of it.' },
 
   // city
-  { id: 'grandhall', gives: 'Taxes +10%', name: 'Grand Hall', category: 'civic', rank: 3, w: 2, d: 2, cost: { stone: 200, planks: 120, cloth: 30, gold: 600 }, workers: 4, happiness: 18, needsRoad: true,
-    desc: 'A great hall for feasts and councils. Lifts every heart and raises taxes by 10%.' },
   { id: 'library', gives: 'Workshops 10% faster', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true,
     desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster.' },
   { id: 'alchemist', gives: 'Turns stone into gold', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
@@ -169,6 +169,51 @@ export const UPGRADES: Record<string, Upgrade> = {
   chapel: { name: 'Church', rank: 2, cost: { stone: 120, planks: 40, gold: 220 }, gives: 'Donations are doubled, two weddings at a time', happiness: 8 },
   tavern: { name: 'Coaching Inn', rank: 2, cost: { planks: 40, stone: 30, gold: 160 }, gives: 'Reaches 9 tiles, visitors come twice as often', radius: 9, happiness: 4 },
 };
+
+/** the hall's later stages, bought one after another */
+export const HALL_STAGES: Upgrade[] = [
+  { name: 'Town Hall', rank: 2, cost: { planks: 80, stone: 120, gold: 1000 }, gives: 'Two more laws, taxes +5%', happiness: 6 },
+  { name: 'City Hall', rank: 3, cost: { stone: 200, planks: 120, cloth: 30, gold: 4000 }, gives: 'Two more laws, taxes +10%', happiness: 12 },
+];
+export interface Law { id: string; name: string; desc: string; icon: string; stage: number }
+export const LAWS: Law[] = [
+  { id: 'feast', name: 'Feast Days', desc: 'Happiness +15, but everyone eats 15% more.', icon: 'mug', stage: 1 },
+  { id: 'work', name: 'Hard Work', desc: 'Farms and workshops make 20% more, but happiness -15.', icon: 'workers', stage: 1 },
+  { id: 'shares', name: 'Fair Shares', desc: 'Everyone eats 15% less, but happiness -10.', icon: 'food', stage: 2 },
+  { id: 'gates', name: 'Open Gates', desc: 'New villagers move in twice as fast, but taxes are 15% lower.', icon: 'pop', stage: 2 },
+  { id: 'kitchen', name: 'City Kitchens', desc: 'When food runs short, the city buys the missing food for 8 gold each. Nobody goes hungry while there is gold.', icon: 'gold', stage: 3 },
+  { id: 'lowtax', name: 'Low Taxes', desc: 'Happiness +25 and merchants come twice as often, but taxes are halved.', icon: 'happy', stage: 3 },
+];
+export const LAW_DAYS = 8; // days before a law can be changed
+export const KITCHEN_PRICE = 8;
+
+// ---------------------------------------------------------------- the merchant
+/** rough worth of one unit in gold, for making offers */
+export const WORTH: Partial<Res> = { food: 4, meat: 5, wood: 1, stone: 1.4, planks: 2, wheat: 0.7, flour: 1, bread: 2.5, wool: 1.3, cloth: 5 };
+/** one-of-a-kind things that change the village for good */
+export interface Treasure { id: string; name: string; desc: string; icon: string; price: number }
+export const TREASURES: Treasure[] = [
+  { id: 'nets', name: 'Silver Nets', desc: 'Fishing Huts catch 30% more, forever.', icon: 'water', price: 5000 },
+  { id: 'musicbox', name: 'Music Box', desc: 'Happiness +6, forever.', icon: 'music', price: 6000 },
+  { id: 'plough', name: 'Golden Plough', desc: 'Vegetable, Wheat and Cattle Farms make 15% more, forever.', icon: 'wheat', price: 10000 },
+  { id: 'horseshoe', name: 'Lucky Horseshoe', desc: 'Your caravans are lost half as often, forever.', icon: 'star', price: 12000 },
+  { id: 'tools', name: 'Master Tools', desc: 'All workshops make 15% more, forever.', icon: 'workers', price: 14000 },
+  { id: 'recipes', name: 'Old Recipe Book', desc: 'Everyone eats 10% less, forever.', icon: 'book', price: 20000 },
+  { id: 'dragon', name: 'Strange Warm Egg', desc: 'The merchant swears something is moving inside it. Happiness +10, forever. And... something else.', icon: 'star', price: 40000 },
+];
+/** a caravan comes back after this many days with your gold times one of these */
+export const CARAVAN_DAYS = 4;
+export const CARAVAN: { chance: number; mult: number }[] = [{ chance: 0.3, mult: 0 }, { chance: 0.42, mult: 1.1 }, { chance: 0.23, mult: 1.6 }, { chance: 0.05, mult: 3 }];
+/** mystery crates: what is inside is worth this many times the price */
+export const CRATE: { chance: number; mult: number }[] = [{ chance: 0.4, mult: 0 }, { chance: 0.35, mult: 0.9 }, { chance: 0.2, mult: 2 }, { chance: 0.05, mult: 4 }];
+
+// ---------------------------------------------------------------- dice at the tavern
+export const DICE_ROLLS = 5; // a day
+export const DICE_STAKES = [20, 200, 1000, 5000];
+export type Bet = 'under' | 'seven' | 'over';
+export const BETS: { id: Bet; name: string; pays: number }[] = [
+  { id: 'under', name: 'Under 7', pays: 2 }, { id: 'seven', name: 'Exactly 7', pays: 5 }, { id: 'over', name: 'Over 7', pays: 2 },
+];
 
 /** the chapel bell rings every this many days */
 export const BELL_DAYS = 4;

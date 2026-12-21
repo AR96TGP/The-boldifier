@@ -37,6 +37,7 @@ export class Hud {
     this.tracker.addEventListener('click', () => game.screens.goals());
     this.visitorChip = el('div', 'panel hudbox gold');
     this.visitorChip.style.display = 'none';
+    this.tracker.style.display = 'none';
     this.visitorChip.addEventListener('click', () => game.screens.visitor());
     this.left = el('div', 'leftstack', this.cal, this.tracker, this.visitorChip);
     this.bottom = el('div', 'bottombar');
