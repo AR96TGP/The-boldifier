@@ -14,6 +14,9 @@ interface SeasonArt { oaks: Sprite[]; pines: Sprite[]; clumps: Sprite[] }
 export type Hit = { kind: 'visitor' } | { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
 export interface Ghost { def: BuildingDef; tx: number; ty: number; ok: boolean }
 
+/** their ground is part of the map, so previews on pages draw it into the sprite (variant 99) */
+export const FIELD_TYPES = new Set(['farm', 'veg', 'pasture', 'cattle']);
+
 export class Renderer {
   ctx: CanvasRenderingContext2D;
   ground: Ground;
@@ -34,11 +37,14 @@ export class Renderer {
   private tileGrid!: HTMLCanvasElement;
   private tilePlan!: HTMLCanvasElement;
   private tileClear!: HTMLCanvasElement;
+  private tileTaken!: HTMLCanvasElement;
+  private tileSame!: HTMLCanvasElement;
   time = 0;
   private bsprites = new Map<string, Sprite>();
   private seasonArt = new Map<number, SeasonArt>();
   private art!: SeasonArt;
   private sheep: Sprite[] = [];
+  private cows: Sprite[] = [];
   private bubbles = new Map<string, Sprite>();
   private merchant = ART.merchantSprite();
   private wizardNpc = ART.wizardSprite();
@@ -60,6 +66,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
     this.ground = new Ground(world);
     this.useSeason(world.season);
+    this.cows = [...ART.cowFrames(), ...ART.cowFrames().map(ART.flipSprite)];
     this.sheep = [...ART.sheepFrames(), ...ART.sheepFrames().map(ART.flipSprite)];
     for (let i = 0; i < 6; i++) this.rocks.push(ART.rockSprite(4000 + i));
     this.bridgeX = ART.bridgeSprite('x');
@@ -71,6 +78,8 @@ export class Renderer {
     this.tileRoad = this.tileSprite([255, 196, 70], 120);
     this.tilePlan = this.tileSprite([110, 220, 255], 150);
     this.tileClear = this.tileSprite([255, 90, 80], 150);
+    this.tileTaken = this.tileSprite([240, 96, 110], 105);
+    this.tileSame = this.tileSprite([120, 170, 255], 130);
     this.tileGrid = this.gridSprite();
     this.ground.season = world.season;
     this.ground.shadeAll();
@@ -121,12 +130,14 @@ export class Renderer {
   }
 
   buildingSprite(type: string, variant: number, level = 1, winter = false): Sprite {
-    const code = type === 'cottage' ? (level - 1) * 10 + variant : variant;
-    const k = type + ':' + code + (winter ? ':w' : '');
+    const home = type === 'cottage' || type === 'courtyard';
+    const code = home ? (level - 1) * 10 + variant : variant;
+    const up = !home && level >= 2;
+    const k = type + ':' + code + (winter ? ':w' : '') + (up ? ':up' : '');
     let s = this.bsprites.get(k);
     if (!s) {
       const d = DEF.get(type)!;
-      s = ART.buildingSprite(type, d.w, d.d, code, winter);
+      s = ART.buildingSprite(type, d.w, d.d, code, winter, up);
       this.bsprites.set(k, s);
     }
     return s;
@@ -308,15 +319,16 @@ export class Renderer {
         const [bx, by] = g.tileToPx(b.tx + b.w / 2, b.ty + b.d / 2);
         bubbles.push({ s: this.bubble(want), x: bx, y: by - this.spriteTop(s) - 4, id: b.id });
       }
-      if (b.type === 'pasture') {
+      if (b.type === 'pasture' || b.type === 'cattle') {
+        const herd = b.type === 'cattle' ? this.cows : this.sheep;
         for (let k = 0; k < 3; k++) {
           const t = this.time * 0.15 + k * 2.1 + b.id;
           const u = 0.75 + Math.sin(t) * 0.55 + k * 0.15, v = 0.8 + Math.cos(t * 0.8 + k) * 0.5 + (k - 1) * 0.2;
           const grazing = Math.sin(this.time * 0.7 + k * 3) > 0 ? 0 : 1;
           const facing = Math.cos(t) > 0 ? 0 : 2;
-          const sp = this.sheep[grazing + facing];
-          const [sx, sy] = g.tileToPx(b.tx + Math.min(1.75, Math.max(0.35, u)), b.ty + Math.min(1.75, Math.max(0.6, v)));
-          list.push({ key: b.tx + b.ty + (b.w + b.d) / 2 - 0.01, sprite: sp, x: sx - sp.ax, y: sy - sp.ay });
+          const sp = herd[grazing + facing];
+          const [sx, sy] = g.tileToPx(b.tx + Math.min(1.7, Math.max(0.4, u)), b.ty + Math.min(1.75, Math.max(b.type === 'cattle' ? 0.95 : 0.7, v)));
+          list.push({ key: b.tx + b.ty + (b.w + b.d) / 2 - 0.01, sprite: sp, x: sx - sp.ax, y: sy - sp.ay, fade: true });
         }
       }
       // chimney smoke & sparkles
@@ -402,6 +414,12 @@ export class Renderer {
       for (let ty = ty0; ty <= ty1; ty++)
         for (let tx = tx0; tx <= tx1; tx++)
           if (world.isRoad(tx, ty)) this.blitTile(this.tileRoad, tx, ty);
+      // every building's ground: red is taken, blue is the same kind as the one being placed
+      if (this.plan?.tool !== 'bulldoze')
+        for (const b of world.buildings.values()) {
+          const img = this.ghost?.def.id === b.type ? this.tileSame : this.tileTaken;
+          for (let y = b.ty; y < b.ty + b.d; y++) for (let x = b.tx; x < b.tx + b.w; x++) if (x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1) this.blitTile(img, x, y);
+        }
     }
     if (this.plan) {
       const img = this.plan.tool === 'bulldoze' ? this.tileClear : this.plan.tool === 'tree' ? this.tileOk : this.tilePlan;
@@ -525,7 +543,7 @@ export class Renderer {
   previewFor(def: BuildingDef): HTMLCanvasElement {
     if (def.tool === 'tree') return this.artFor(1).oaks[2].cv;
     if (def.tool) return document.createElement('canvas');
-    return this.buildingSprite(def.id, def.id === 'farm' || def.id === 'veg' ? 99 : 0).cv;
+    return this.buildingSprite(def.id, FIELD_TYPES.has(def.id) ? 99 : 0).cv;
   }
 
   /** distance from a sprite's anchor up to its topmost opaque pixel */

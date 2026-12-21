@@ -41,6 +41,19 @@ Build homes → villagers move in → they pay taxes and staff workplaces → go
 
 At most two homes upgrade per day, with a puff of dust and a message. Each home's page shows its checklist for the next level.
 
+## What each building is for
+Every build card shows one line saying what the building does, not only its jobs.
+- **Cattle Farm** (Village): 3 wheat → 5 meat a day, all year. Meat with vegetables or fish is a varied diet: happiness +10.
+- **Greenhouse** (Town): vegetable farms within 4 tiles grow at full speed in winter.
+- **Trading Post** (Village, one only): sells up to 10 a day of each good the player allows, always keeping 150.
+- **Builder's Yard** (Town, one only): all buildings and upgrades cost 15% less.
+- **Chapel** (one only): every 4th day, 0.5 gold donated per villager and a wedding (+2 villagers) if there is room. Manors need one anywhere in the village.
+- **Longhouse → Courtyard House → Estate** (Village, 2×2): homes for 20, 34, 56. Grows like a cottage and counts as four homes for ranks.
+- **Wool → cloth**: 5 cloth turns a House (7 people, 0.9 gold each) into a Manor (12 people, 1.4 gold each).
+
+## Building upgrades
+One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.
+
 ## Ranks
 | Rank | Needs | Unlocks |
 |---|---|---|

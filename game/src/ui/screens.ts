@@ -2,11 +2,12 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT,
-  HOME_LEVELS, RANKS, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  HOME_LEVELS, RANKS, UPGRADES, BELL_DAYS, TRADE_PRICE, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
+import { FIELD_TYPES } from '../render/renderer';
 import { btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW } from './dom';
 import type { Game } from '../game';
 
@@ -95,20 +96,21 @@ export class Screens {
         btn([ico(c.icon), txt(c.name)], () => { this.tab = c.id; fill(); }, 'tab' + (c.id === this.tab ? ' active' : ''))));
       grid.replaceChildren(...BUILDINGS.filter((b) => b.category === this.tab && !b.hidden).map((def) => {
         const locked = def.rank > w.rank;
-        const can = !locked && w.canAfford(def.cost);
+        const built = !!def.unique && w.count(def.id) > 0;
+        const cost = w.price(def.cost);
+        const can = !locked && !built && w.canAfford(cost);
         const pic = el('div', 'pic');
         if (def.tool === 'road' || def.tool === 'bulldoze') pic.appendChild(ico(def.tool === 'road' ? 'road' : 'shovel', 4));
         else pic.appendChild(fitSprite(this.game.renderer.previewFor(def), 74, 46));
         const card = el('div', 'card' + (can ? '' : ' cant'), pic, dtxt(def.name, { center: true }));
         if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
-        else card.appendChild(costRow(def.cost, w.res));
-        const tags: string[] = [];
-        if (def.housing) tags.push(`Homes ${def.housing}+`);
-        if (def.workers) tags.push(`Jobs ${def.workers}`);
-        if (def.happiness) tags.push(`Joy +${def.happiness}`);
-        if (tags.length) card.appendChild(dtxt(tags.join('  '), { color: '#7a5a3a', center: true }));
+        else if (built) card.appendChild(el('div', 'row', ico('check'), dtxt('Built', { color: '#3c6a2a' })));
+        else card.appendChild(costRow(cost, w.res));
+        // what it is for, not just how many jobs it has
+        if (def.gives) card.appendChild(dtxt(def.gives, { color: '#7a5a3a', center: true, wrap: 72 }));
+        if (def.happiness && !/happy/.test(def.gives ?? '')) card.appendChild(el('div', 'row', ico('happy'), dtxt(`+${def.happiness}`, { color: '#7a5a3a' })));
         card.addEventListener('click', () => {
-          if (locked) { this.info(def.id); return; }
+          if (locked || built) { this.info(def.id); return; }
           this.close();
           this.game.setMode(def.tool ? { kind: 'paint', def } : { kind: 'place', def });
         });
@@ -119,15 +121,16 @@ export class Screens {
     this.open('build', 'Build', [grid], { side, wide: true });
   }
 
-  /** read-only info page for a building type (used for locked ones) */
+  /** read-only info page for a building type (locked, or already built when only one is allowed) */
   info(id: string) {
     const def = DEF.get(id)!;
+    const locked = def.rank > this.game.world.rank;
     this.open('info', def.name, [
       this.cols(
         [el('div', 'hero', fitSprite(this.game.renderer.previewFor(def), 150, 80, 3))],
         [
           el('div', 'box', dtxt(def.desc, { wrap: contentW() })),
-          el('div', 'box', el('div', 'row', ico('lock'), dtxt(`Unlocks when your settlement becomes a ${RANKS[def.rank].name}.`, { wrap: contentW() - 20 }))),
+          el('div', 'box', el('div', 'row', ico(locked ? 'lock' : 'check'), dtxt(locked ? `Unlocks when your settlement becomes a ${RANKS[def.rank].name}.` : 'Your village already has one, and one is enough.', { wrap: contentW() - 20 }))),
           btn([ltxt('Back to building')], () => this.build(), 'wide'),
         ],
       ),
@@ -142,8 +145,8 @@ export class Screens {
     const def = DEF.get(b.type)!;
     const lv = w.level(b);
     const isHome = w.isHome(b);
-    const name = b.type === 'cottage' ? HOME_LEVELS[lv - 1].name : def.name;
-    const preview = b.type === 'farm' || b.type === 'veg' ? 99 : b.variant;
+    const name = w.nameOf(b);
+    const preview = FIELD_TYPES.has(b.type) ? 99 : b.variant;
     const hero = el('div', 'hero', fitSprite(this.game.renderer.buildingSprite(b.type, preview, lv).cv, 150, 84, 4));
     const lines: HTMLElement[] = [];
     const L = (i: string, l: string, v: string, c?: string) => lines.push(this.line(i, l, v, c));
@@ -158,32 +161,73 @@ export class Screens {
     const mine = w.staffMap().get(b.id) ?? 0;
     if (def.workers) L('workers', 'Workers', `${Math.round(mine * def.workers)} of ${def.workers}`, mine < 1 ? '#b4453a' : undefined);
     if (def.workers && mine < 1) lines.push(dtxt(w.pop < s.jobs ? 'Not enough villagers for every job. Food is always staffed first.' : 'Connect a road so workers can get here.', { wrap: contentW(), color: '#7a5a3a' }));
-    if (def.happiness) L('happy', 'Happiness', `+${def.happiness}`);
+    if (w.joyOf(b)) L('happy', 'Happiness', `+${w.joyOf(b)}`);
+    if (w.reach(b) && b.type !== 'lumber' && b.type !== 'quarry') L('eye', 'Reaches', `${w.reach(b)} tiles`);
     const out = w.output(b);
     for (const k of RES_KEYS) if (out.consumes[k]) L(k, 'Uses', `${(out.consumes[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`, w.res[k] < 0.5 ? '#b4453a' : undefined);
     for (const k of RES_KEYS) if (out.produces[k]) L(k, 'Makes', `${(out.produces[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`);
     const season = w.season, sIcon = ['flower', 'sun', 'leaf', 'snow'][season];
     if (b.type === 'farm') L(sIcon, `${SEASONS[season]} harvest`, `x${FARM_SEASON_MULT[season]}`);
-    if (b.type === 'veg') L(sIcon, `${SEASONS[season]} harvest`, `x${VEG_SEASON_MULT[season]}`);
+    if (b.type === 'veg') L(sIcon, `${SEASONS[season]} harvest`, `x${w.vegSeason(b)}${w.vegSeason(b) > VEG_SEASON_MULT[season] ? ' (greenhouse)' : ''}`);
     if (b.type === 'fishing') L(sIcon, `${SEASONS[season]} catch`, `x${FISH_SEASON_MULT[season]}`);
-    if ((b.type === 'farm' || b.type === 'veg') && w.near(b, 'wizard', 4)) L('star', 'Wizard magic', '+25%');
+    if ((b.type === 'farm' || b.type === 'veg') && w.near(b, 'wizard')) L('star', 'Wizard magic', '+25%');
     if (b.type === 'lumber') L('tree', 'Trees nearby', `${w.countAround(b, 3, 'tree')}`);
     if (b.type === 'quarry') { const n = w.countAround(b, 3, 'rock'); L('stone', 'Boulders nearby', n ? `${n}` : 'None! Move closer', n ? undefined : '#b4453a'); }
-    if (b.type === 'market') L('gold', 'Tax bonus', '+15%');
+    if (b.type === 'market') L('gold', 'Tax bonus', lv >= 2 ? '+20%' : '+15%');
+    if (b.type === 'chapel') {
+      const next = BELL_DAYS - (w.day % BELL_DAYS);
+      L('bell', 'Bell rings', next === 1 ? 'Tomorrow' : `In ${next} days`);
+      if (w.bellLog) L('gold', 'Last donation', `${w.bellLog} gold`);
+    }
+    if (b.type === 'trading') L('gold', 'Sold yesterday', `${w.tradeLog.toFixed(1)} gold`);
+    if (b.type === 'cattle') {
+      const m = w.meatPlan();
+      L('happy', 'Varied diet', w.diet ? 'Yes, happiness +10' : 'Not yet', w.diet ? '#3c6a2a' : undefined);
+      L('meat', 'Village makes / needs', `${m.made.toFixed(1)} / ${m.need.toFixed(1)} meat`);
+    }
 
     const right: HTMLElement[] = [el('div', 'box', ...lines)];
     const up = w.upgradeChecks(b);
     if (up) {
       right.push(el('div', 'box',
-        el('div', 'row', ico('star'), dtxt(`Grows into a ${up.to} when:`)),
+        el('div', 'row', ico('star'), dtxt(`Grows into ${/^[AE]/.test(up.to) ? 'an' : 'a'} ${up.to} when:`)),
         ...up.checks.map((c) => el('div', 'row between', el('div', 'row', ico(c.icon), dtxt(c.label)), ico(c.ok ? 'check' : 'cross')))));
     } else if (isHome && lv >= 3) {
       right.push(el('div', 'box', el('div', 'row', ico('crown'), dtxt('The finest home in the land!'))));
     }
 
+    // the trading post: tap a good to allow or forbid selling it
+    if (b.type === 'trading') {
+      const goods = (Object.keys(TRADE_PRICE) as (keyof Res)[]).filter((k) => RES_RANK[k] <= w.rank);
+      right.push(el('div', 'box', dtxt('Tap to choose what it may sell. Green is for sale.', { wrap: contentW() }),
+        el('div', 'goods', ...goods.map((k) => {
+          const cell = btn([ico(k), txt(RES_NAMES[k])], () => {
+            w.sells = w.sells.includes(k) ? w.sells.filter((x) => x !== k) : [...w.sells, k];
+            cell.className = 'btn' + (w.sells.includes(k) ? ' green' : '');
+          }, w.sells.includes(k) ? 'green' : '');
+          return cell;
+        }))));
+    }
+    // upgrades you buy (homes grow by themselves)
+    const u = UPGRADES[b.type];
+    if (u && lv < 2) {
+      const cost = w.price(u.cost);
+      const problem = w.buyProblem(b);
+      let sure = false;
+      const go = btn([ltxt('Upgrade')], () => {
+        if (w.buyProblem(b)) { audio.play('error'); return; }
+        if (!sure) { sure = true; go.replaceChildren(ltxt('Tap again to upgrade')); return; }
+        if (w.buyUpgrade(b)) this.building(id);
+      }, (problem ? 'disabled' : 'green') + ' wide');
+      right.unshift(el('div', 'box',
+        el('div', 'row', ico('star'), dtxt(`Upgrade to ${u.name}`)),
+        dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${u.happiness ? ` Happiness +${u.happiness}.` : ''}`, { wrap: contentW(), color: '#3c6a2a' }),
+        costRow(cost, w.res),
+        w.rank < u.rank ? el('div', 'row', ico('lock'), dtxt(problem!, { wrap: contentW() - 20, color: '#7a5a3a' })) : go));
+    } else if (u) right.unshift(el('div', 'box', el('div', 'row', ico('star'), dtxt(`Upgraded: ${u.gives.toLowerCase()}`, { wrap: contentW() - 20, color: '#3c6a2a' }))));
+
     let armed = false;
-    const refund: Partial<Res> = {};
-    for (const k of RES_KEYS) if (def.cost[k]) refund[k] = Math.floor(def.cost[k]! / 2);
+    const refund = w.refundOf(b);
     const demo = btn([ltxt('Demolish')], () => {
       if (!armed) { armed = true; demo.replaceChildren(ltxt('Tap again to demolish')); return; }
       w.demolish(id);
@@ -265,7 +309,7 @@ export class Screens {
   private tip(): string {
     const w = this.game.world, s = w.stats();
     if (s.housing === 0) return 'Tip: build a Cottage next to a road so villagers can move in.';
-    if (w.hungry) return 'Tip: the pantry is empty. Vegetable farms and fishing huts feed the village. Fish keep biting in winter!';
+    if (w.hungry) return 'Tip: the pantry is empty. Vegetable Farms, Fishing Huts and Cattle Farms feed the village. Fish and cattle work in winter too!';
     if (s.staffing < 1) return 'Tip: there are more jobs than villagers. Build more homes so every workplace is staffed.';
     if (w.rank >= 1 && s.houses === 0) return 'Tip: cottages grow into Houses when they have a well and a market nearby, bread in the larder and planks to build with.';
     if (!w.breadOk) return 'Tip: Houses need bread. Wheat farms feed the windmill, the windmill feeds the bakery.';
@@ -404,7 +448,8 @@ export class Screens {
         [
           p('Vegetable farms rest in winter, but fishing huts keep working. Stock up before the snow!'),
           p('Grow your hamlet into a Village to unlock wheat, windmills, bakeries and sawmills.'),
-          p('With a well, a market, bread and planks, cottages grow into Houses that pay more tax.'),
+          p('With a well, a market, bread and planks, cottages grow into Houses that pay more tax. Sheep give wool, wool becomes cloth, and cloth turns Houses into Manors.'),
+          p('Tap a building and choose Upgrade to make it better. Homes grow by themselves.'),
           p('Tap a signpost at the forest edge to clear more land.'),
           p('There is no rush. Hearthwood saves itself every day.'),
         ],

@@ -1,16 +1,16 @@
 // Game data: resources, buildings, ranks, seasons, balancing numbers.
-export type ResKey = 'gold' | 'wood' | 'stone' | 'planks' | 'food' | 'wheat' | 'flour' | 'bread' | 'wool' | 'cloth';
+export type ResKey = 'gold' | 'wood' | 'stone' | 'planks' | 'food' | 'meat' | 'wheat' | 'flour' | 'bread' | 'wool' | 'cloth';
 export type Res = Record<ResKey, number>;
-export const RES_KEYS: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'wheat', 'flour', 'bread', 'wool', 'cloth'];
+export const RES_KEYS: ResKey[] = ['gold', 'food', 'meat', 'wood', 'stone', 'planks', 'wheat', 'flour', 'bread', 'wool', 'cloth'];
 export const RES_NAMES: Record<ResKey, string> = {
-  gold: 'Gold', wood: 'Wood', stone: 'Stone', planks: 'Planks', food: 'Food',
+  gold: 'Gold', wood: 'Wood', stone: 'Stone', planks: 'Planks', food: 'Food', meat: 'Meat',
   wheat: 'Wheat', flour: 'Flour', bread: 'Bread', wool: 'Wool', cloth: 'Cloth',
 };
 /** rank at which each resource starts to matter (controls what the HUD shows) */
-export const RES_RANK: Record<ResKey, number> = { gold: 0, food: 0, wood: 0, stone: 0, planks: 1, wheat: 1, flour: 1, bread: 1, wool: 2, cloth: 2 };
+export const RES_RANK: Record<ResKey, number> = { gold: 0, food: 0, meat: 1, wood: 0, stone: 0, planks: 1, wheat: 1, flour: 1, bread: 1, wool: 2, cloth: 2 };
 /** the resources shown in the top bar (intermediate goods live in the overview) */
 export const HUD_RES: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'bread', 'cloth'];
-export const emptyRes = (): Res => ({ gold: 0, wood: 0, stone: 0, planks: 0, food: 0, wheat: 0, flour: 0, bread: 0, wool: 0, cloth: 0 });
+export const emptyRes = (): Res => ({ gold: 0, wood: 0, stone: 0, planks: 0, food: 0, meat: 0, wheat: 0, flour: 0, bread: 0, wool: 0, cloth: 0 });
 
 export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'decor' | 'tools';
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
@@ -42,6 +42,10 @@ export interface BuildingDef {
   ground?: 'field' | 'plaza' | 'veg' | 'pasture';
   variants?: number;
   hidden?: boolean;
+  /** only one can be built */
+  unique?: boolean;
+  /** one short line: what this building does for the village (shown on the build card) */
+  gives?: string;
   tool?: 'road' | 'bulldoze' | 'tree';
 }
 
@@ -53,67 +57,77 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Drag to remove roads, fell trees (+2 wood) and break rocks (+2 stone).' },
 
   // homes
-  { id: 'cottage', name: 'Cottage', category: 'homes', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 10 }, housing: 4, needsRoad: true, variants: 3,
+  { id: 'cottage', gives: 'Homes for 4, grows by itself', name: 'Cottage', category: 'homes', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 10 }, housing: 4, needsRoad: true, variants: 3,
     desc: 'A snug home for a family. When its needs are met it grows into a House, and later a Manor.' },
   { id: 'townhouse', name: 'Townhouse', category: 'homes', rank: 1, w: 2, d: 1, cost: { wood: 40, stone: 20, gold: 40 }, housing: 10, needsRoad: true, variants: 2, hidden: true,
     desc: 'A tall timber-framed home with flower boxes in every window.' },
+  { id: 'courtyard', gives: 'Homes for 20, grows by itself', name: 'Longhouse', category: 'homes', rank: 1, w: 2, d: 2, cost: { wood: 70, stone: 20, gold: 60 }, housing: 20, happiness: 3, needsRoad: true, variants: 2,
+    desc: 'A big family home with its own garden. It holds more people than four Cottages in the same space, and grows into a Courtyard House and then an Estate. Counts as four homes for your rank.' },
 
   // food
-  { id: 'veg', name: 'Vegetable Farm', category: 'food', rank: 0, w: 2, d: 2, cost: { wood: 15, gold: 15 }, workers: 2, produces: { food: 6 }, needsRoad: true, ground: 'veg',
+  { id: 'veg', gives: 'Makes food', name: 'Vegetable Farm', category: 'food', rank: 0, w: 2, d: 2, cost: { wood: 15, gold: 15 }, workers: 2, produces: { food: 6 }, needsRoad: true, ground: 'veg',
     desc: 'Rows of cabbages and turnips. The main food of the village. Grows slowly in winter.' },
-  { id: 'fishing', name: 'Fishing Hut', category: 'food', rank: 0, w: 1, d: 1, cost: { wood: 25, gold: 15 }, workers: 1, produces: { food: 4 }, needsRoad: true, nearWater: true,
+  { id: 'fishing', gives: 'Makes food, even in winter', name: 'Fishing Hut', category: 'food', rank: 0, w: 1, d: 1, cost: { wood: 25, gold: 15 }, workers: 1, produces: { food: 4 }, needsRoad: true, nearWater: true,
     desc: 'Catches fish all year round, even in winter. Must be built next to water.' },
-  { id: 'farm', name: 'Wheat Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 15, gold: 20 }, workers: 2, produces: { wheat: 8 }, needsRoad: true, ground: 'field',
+  { id: 'farm', gives: 'Makes wheat for bread and cattle', name: 'Wheat Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 15, gold: 20 }, workers: 2, produces: { wheat: 8 }, needsRoad: true, ground: 'field',
     desc: 'Golden fields of wheat for the windmill. Wheat is not eaten as it is: mill it into flour, then bake bread, which villagers love to eat.' },
-  { id: 'windmill', name: 'Windmill', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 40, stone: 10, gold: 30 }, workers: 1, consumes: { wheat: 6 }, produces: { flour: 6 }, needsRoad: true,
+  { id: 'windmill', gives: 'Turns wheat into flour', name: 'Windmill', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 40, stone: 10, gold: 30 }, workers: 1, consumes: { wheat: 6 }, produces: { flour: 6 }, needsRoad: true,
     desc: 'Grinds wheat into flour.' },
-  { id: 'bakery', name: 'Bakery', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 20, stone: 15, gold: 40 }, workers: 2, consumes: { flour: 4 }, produces: { bread: 6 }, needsRoad: true, variants: 1,
+  { id: 'bakery', gives: 'Turns flour into bread for Houses', name: 'Bakery', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 20, stone: 15, gold: 40 }, workers: 2, consumes: { flour: 4 }, produces: { bread: 6 }, needsRoad: true, variants: 1,
     desc: 'Bakes fresh loaves from flour. Houses and Manors need bread, and anyone can eat it when the pantry runs low.' },
+  { id: 'cattle', gives: 'Turns wheat into meat, all year', name: 'Cattle Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 30, stone: 10, gold: 45 }, workers: 2, consumes: { wheat: 3 }, produces: { meat: 5 }, needsRoad: true, ground: 'pasture',
+    desc: 'Cows that eat wheat and give meat, even in winter. Villagers who get meat as well as vegetables or fish have a varied diet, which makes them happier (+10).' },
+  { id: 'greenhouse', gives: 'Vegetables grow in winter', name: 'Greenhouse', category: 'food', rank: 2, w: 1, d: 1, cost: { planks: 20, stone: 25, gold: 90 }, workers: 1, radius: 4, needsRoad: true,
+    desc: 'Warm glass beds full of seedlings. Vegetable Farms within 4 tiles grow at full speed in winter.' },
 
   // crafts
-  { id: 'lumber', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
+  { id: 'lumber', gives: 'Makes wood', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
     desc: 'Woodcutters gather fallen timber. More trees within 3 tiles means more wood.' },
-  { id: 'quarry', name: 'Stone Quarry', category: 'industry', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 2 }, radius: 3, needsRoad: true,
+  { id: 'quarry', gives: 'Makes stone', name: 'Stone Quarry', category: 'industry', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 2 }, radius: 3, needsRoad: true,
     desc: 'Cuts stone from nearby rocks. Build it within 3 tiles of boulders.' },
-  { id: 'sawmill', name: 'Sawmill', category: 'industry', rank: 1, w: 1, d: 1, cost: { wood: 30, stone: 10, gold: 40 }, workers: 2, consumes: { wood: 4 }, produces: { planks: 3 }, needsRoad: true,
+  { id: 'sawmill', gives: 'Turns wood into planks', name: 'Sawmill', category: 'industry', rank: 1, w: 1, d: 1, cost: { wood: 30, stone: 10, gold: 40 }, workers: 2, consumes: { wood: 4 }, produces: { planks: 3 }, needsRoad: true,
     desc: 'Saws logs into planks for finer buildings and home upgrades.' },
-  { id: 'pasture', name: 'Sheep Pasture', category: 'industry', rank: 2, w: 2, d: 2, cost: { wood: 20, gold: 30 }, workers: 1, produces: { wool: 4 }, needsRoad: true, ground: 'pasture',
-    desc: 'Fluffy sheep that give wool. They seem very content.' },
-  { id: 'weaver', name: 'Weaver', category: 'industry', rank: 2, w: 1, d: 1, cost: { planks: 20, gold: 50 }, workers: 2, consumes: { wool: 4 }, produces: { cloth: 3 }, needsRoad: true,
-    desc: 'Spins and weaves wool into cloth. Manors want cloth.' },
+  { id: 'pasture', gives: 'Makes wool for the Weaver', name: 'Sheep Pasture', category: 'industry', rank: 2, w: 2, d: 2, cost: { wood: 20, gold: 30 }, workers: 1, produces: { wool: 4 }, needsRoad: true, ground: 'pasture',
+    desc: 'Fluffy sheep that give wool. The Weaver turns it into cloth, and cloth is what lets a House become a Manor.' },
+  { id: 'weaver', gives: 'Turns wool into cloth for Manors', name: 'Weaver', category: 'industry', rank: 2, w: 1, d: 1, cost: { planks: 20, gold: 50 }, workers: 2, consumes: { wool: 4 }, produces: { cloth: 3 }, needsRoad: true,
+    desc: 'Weaves wool into cloth. A House needs 5 cloth to become a Manor, which holds 12 people instead of 7 and pays over twice the tax. Manors then use a little cloth every day.' },
 
   // village
-  { id: 'well', name: 'Village Well', category: 'civic', rank: 0, w: 1, d: 1, cost: { stone: 15, gold: 5 }, happiness: 4, radius: 4, needsRoad: false,
-    desc: 'Fresh water and a place to share gossip. Cottages within 4 tiles can grow into Houses.' },
-  { id: 'market', name: 'Market', category: 'civic', rank: 1, w: 2, d: 1, cost: { planks: 15, wood: 20, gold: 50 }, workers: 2, happiness: 3, radius: 6, needsRoad: true, ground: 'plaza',
-    desc: 'Colourful stalls full of goods. Raises taxes by 15% (up to 3 markets). Houses want one within 6 tiles.' },
-  { id: 'chapel', name: 'Chapel', category: 'civic', rank: 1, w: 2, d: 1, cost: { stone: 60, planks: 20, gold: 80 }, workers: 1, happiness: 10, radius: 6, needsRoad: true,
-    desc: 'A quiet stone chapel with a bell that rings at dawn. Manors want one within 6 tiles.' },
-  { id: 'tavern', name: 'Tavern', category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 30, stone: 20, gold: 80 }, workers: 2, happiness: 8, radius: 6, needsRoad: true,
-    desc: 'Warm hearth, cheerful songs and honey mead. Manors want one within 6 tiles.' },
-  { id: 'wizard', name: 'Wizard Tower', category: 'civic', rank: 2, w: 1, d: 1, cost: { stone: 80, planks: 20, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
+  { id: 'well', gives: 'Lets Cottages nearby become Houses', name: 'Village Well', category: 'civic', rank: 0, w: 1, d: 1, cost: { stone: 15, gold: 5 }, happiness: 4, radius: 4, needsRoad: false,
+    desc: 'Fresh water and a place to share gossip. Cottages need a well within reach to grow into Houses.' },
+  { id: 'market', gives: 'Taxes +15%, Houses need one near', name: 'Market', category: 'civic', rank: 1, w: 2, d: 1, cost: { planks: 15, wood: 20, gold: 50 }, workers: 2, happiness: 3, radius: 6, needsRoad: true, ground: 'plaza',
+    desc: 'Colourful stalls full of goods. Raises taxes by 15% (up to 3 markets). Cottages need one within reach to grow into Houses.' },
+  { id: 'chapel', gives: 'Donations and weddings', name: 'Chapel', category: 'civic', rank: 1, w: 2, d: 1, cost: { stone: 60, planks: 20, gold: 80 }, workers: 1, happiness: 10, needsRoad: true, unique: true,
+    desc: 'The heart of the village, so there is only one. Every fourth day the bell rings: villagers donate gold, and if there is a free home a couple marries and settles down. Manors need a chapel, anywhere in the village.' },
+  { id: 'tavern', gives: 'Manors need one near', name: 'Tavern', category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 30, stone: 20, gold: 80 }, workers: 2, happiness: 8, radius: 6, needsRoad: true,
+    desc: 'Warm hearth, cheerful songs and honey mead. Houses need one within reach to grow into Manors.' },
+  { id: 'wizard', gives: 'Farms nearby grow 25% more', name: 'Wizard Tower', category: 'civic', rank: 2, w: 1, d: 1, cost: { stone: 80, planks: 20, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
     desc: 'Home of a kindly old wizard who hums to the crops. Farms within 4 tiles grow 25% more.' },
+  { id: 'trading', gives: 'Sells what you have too much of', name: 'Trading Post', category: 'civic', rank: 1, w: 2, d: 1, cost: { wood: 50, planks: 10, gold: 80 }, workers: 2, needsRoad: true, unique: true,
+    desc: 'Turns piled-up goods into gold. Choose what it may sell on its page. It always leaves you 150 of everything, and never touches the food you need for winter.' },
+  { id: 'builder', gives: 'Everything costs 15% less', name: "Builder's Yard", category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 40, stone: 40, gold: 150 }, workers: 3, needsRoad: true, unique: true,
+    desc: 'Master builders who waste nothing. All buildings and upgrades cost 15% less. One is enough for the whole village.' },
 
   // decor
-  { id: 'tree', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
+  { id: 'tree', gives: 'More wood for Lumber Camps', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
     desc: 'A young oak. Trees make lumber camps busier.' },
-  { id: 'garden', name: 'Flower Garden', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 10 }, happiness: 2, needsRoad: false,
+  { id: 'garden', gives: 'Makes villagers happy', name: 'Flower Garden', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 10 }, happiness: 2, needsRoad: false,
     desc: 'A riot of colour. Bees approve.' },
-  { id: 'lantern', name: 'Bench & Lantern', category: 'decor', rank: 0, w: 1, d: 1, cost: { wood: 5, gold: 5 }, happiness: 1, needsRoad: false,
+  { id: 'lantern', gives: 'Makes villagers happy', name: 'Bench & Lantern', category: 'decor', rank: 0, w: 1, d: 1, cost: { wood: 5, gold: 5 }, happiness: 1, needsRoad: false,
     desc: 'A cosy spot to sit and watch the village go by.' },
-  { id: 'shrine', name: 'Fairy Shrine', category: 'decor', rank: 1, w: 1, d: 1, cost: { stone: 20, gold: 20 }, happiness: 3, needsRoad: false,
+  { id: 'shrine', gives: 'Makes villagers happy', name: 'Fairy Shrine', category: 'decor', rank: 1, w: 1, d: 1, cost: { stone: 20, gold: 20 }, happiness: 3, needsRoad: false,
     desc: 'A mossy old shrine. Some say it glows softly at dusk.' },
-  { id: 'fountain', name: 'Fountain', category: 'decor', rank: 2, w: 1, d: 1, cost: { stone: 40, gold: 60 }, happiness: 5, needsRoad: false,
+  { id: 'fountain', gives: 'Makes villagers very happy', name: 'Fountain', category: 'decor', rank: 2, w: 1, d: 1, cost: { stone: 40, gold: 60 }, happiness: 5, needsRoad: false,
     desc: 'A carved stone fountain. Children dare each other to fish coins out of it.' },
 
   // city
-  { id: 'grandhall', name: 'Grand Hall', category: 'civic', rank: 3, w: 2, d: 2, cost: { stone: 200, planks: 120, cloth: 30, gold: 600 }, workers: 4, happiness: 18, needsRoad: true,
+  { id: 'grandhall', gives: 'Taxes +10%', name: 'Grand Hall', category: 'civic', rank: 3, w: 2, d: 2, cost: { stone: 200, planks: 120, cloth: 30, gold: 600 }, workers: 4, happiness: 18, needsRoad: true,
     desc: 'A great hall for feasts and councils. Lifts every heart and raises taxes by 10%.' },
-  { id: 'library', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true,
+  { id: 'library', gives: 'Workshops 10% faster', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true,
     desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster.' },
-  { id: 'alchemist', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
+  { id: 'alchemist', gives: 'Turns stone into gold', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
     desc: 'Bubbling pots, green smoke and the odd small explosion. Somehow turns stone into gold.' },
-  { id: 'statue', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
+  { id: 'statue', gives: 'Makes villagers very happy', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
     desc: 'A bronze statue of the founder of Hearthwood. It looks a little like you.' },
 ];
 export const DEF = new Map(BUILDINGS.map((b) => [b.id, b]));
@@ -125,9 +139,50 @@ export const HOME_LEVELS: HomeLevel[] = [
   { name: 'House', housing: 7, tax: 0.9, upgrade: { planks: 10, stone: 5 } },
   { name: 'Manor', housing: 12, tax: 1.4, upgrade: { planks: 20, stone: 15, cloth: 5 } },
 ];
+/** the big 2x2 home */
+export const COURTYARD_LEVELS: HomeLevel[] = [
+  { name: 'Longhouse', housing: 20, tax: 0.5, upgrade: {} },
+  { name: 'Courtyard House', housing: 34, tax: 0.9, upgrade: { planks: 35, stone: 20 } },
+  { name: 'Estate', housing: 56, tax: 1.4, upgrade: { planks: 70, stone: 50, cloth: 18 } },
+];
 export const BREAD_PER_PERSON = 0.06; // houses & manors
 export const CLOTH_PER_PERSON = 0.03; // manors
 export const FOOD_PER_PERSON = 0.25;
+
+// ---------------------------------------------------------------- building upgrades
+/** one upgrade per building, bought on its page. mult raises what it makes (and uses) with the same workers. */
+export interface Upgrade { name: string; rank: number; cost: Partial<Res>; gives: string; mult?: number; radius?: number; happiness?: number }
+export const UPGRADES: Record<string, Upgrade> = {
+  veg: { name: 'Irrigated Farm', rank: 1, cost: { planks: 10, stone: 15, gold: 50 }, gives: 'Makes 60% more food', mult: 1.6 },
+  fishing: { name: 'Fishing Dock', rank: 1, cost: { planks: 15, gold: 50 }, gives: 'Makes 75% more food', mult: 1.75 },
+  farm: { name: 'Great Wheat Farm', rank: 1, cost: { planks: 10, stone: 10, gold: 50 }, gives: 'Makes 60% more wheat', mult: 1.6 },
+  cattle: { name: 'Big Barn Farm', rank: 2, cost: { planks: 25, stone: 15, gold: 90 }, gives: 'Makes 60% more meat', mult: 1.6 },
+  windmill: { name: 'Great Windmill', rank: 1, cost: { planks: 20, stone: 15, gold: 60 }, gives: 'Mills 75% more flour', mult: 1.75 },
+  bakery: { name: 'Grand Bakery', rank: 1, cost: { planks: 15, stone: 20, gold: 70 }, gives: 'Bakes 75% more bread', mult: 1.75 },
+  lumber: { name: 'Forester Lodge', rank: 1, cost: { planks: 10, stone: 10, gold: 50 }, gives: 'Makes 60% more wood', mult: 1.6 },
+  quarry: { name: 'Deep Quarry', rank: 1, cost: { planks: 20, gold: 60 }, gives: 'Makes 75% more stone', mult: 1.75 },
+  sawmill: { name: 'Water Sawmill', rank: 1, cost: { stone: 25, planks: 10, gold: 70 }, gives: 'Saws 75% more planks', mult: 1.75 },
+  pasture: { name: 'Shearing Farm', rank: 2, cost: { planks: 20, gold: 70 }, gives: 'Makes 60% more wool', mult: 1.6 },
+  weaver: { name: 'Weaving Hall', rank: 2, cost: { planks: 25, stone: 15, gold: 90 }, gives: 'Weaves 60% more cloth', mult: 1.6 },
+  well: { name: 'Deep Well', rank: 1, cost: { stone: 25, gold: 40 }, gives: 'Reaches 7 tiles instead of 4', radius: 7, happiness: 3 },
+  market: { name: 'Market Hall', rank: 2, cost: { planks: 40, stone: 20, gold: 140 }, gives: 'Reaches 9 tiles, taxes +20% instead of +15%', radius: 9, happiness: 3 },
+  chapel: { name: 'Church', rank: 2, cost: { stone: 120, planks: 40, gold: 220 }, gives: 'Donations are doubled, two weddings at a time', happiness: 8 },
+  tavern: { name: 'Coaching Inn', rank: 2, cost: { planks: 40, stone: 30, gold: 160 }, gives: 'Reaches 9 tiles, visitors come twice as often', radius: 9, happiness: 4 },
+};
+
+/** the chapel bell rings every this many days */
+export const BELL_DAYS = 4;
+export const BELL_GOLD = 0.5; // gold per villager
+/** the trading post: what a unit sells for, how much it always leaves you, and how many it sells a day */
+export const TRADE_PRICE: Partial<Res> = { food: 0.5, meat: 1, wood: 0.5, stone: 0.8, planks: 1.2, wheat: 0.4, flour: 0.6, bread: 1, wool: 0.8, cloth: 2.5 };
+/** goods it sells unless the player says otherwise: only the ones nothing is built from */
+export const TRADE_DEFAULT: ResKey[] = ['wheat', 'flour', 'wool'];
+export const TRADE_KEEP = 150;
+export const TRADE_PER_DAY = 10;
+export const BUILDER_DISCOUNT = 0.85;
+/** part of every meal that is meat, when there is some, and the happiness a varied diet gives */
+export const MEAT_SHARE = 0.4;
+export const DIET_JOY = 10;
 
 // ---------------------------------------------------------------- ranks
 export interface Rank { name: string; pop: number; houses?: number; manors?: number; blurb: string }
@@ -181,6 +236,7 @@ export const OFFERS: Offer[] = [
   { give: { bread: 20 }, get: { gold: 60 }, rank: 1 },
   { give: { gold: 90 }, get: { bread: 25 }, rank: 1 },
   { give: { stone: 30 }, get: { planks: 15 }, rank: 1 },
+  { give: { meat: 25 }, get: { gold: 70 }, rank: 1 },
   { give: { gold: 120 }, get: { cloth: 12 }, rank: 2 },
   { give: { cloth: 10 }, get: { gold: 110 }, rank: 2 },
   { give: { planks: 30 }, get: { stone: 45 }, rank: 2 },
@@ -188,6 +244,6 @@ export const OFFERS: Offer[] = [
 
 /** who gets workers first when there are more jobs than villagers (lower = first) */
 export const JOB_PRIORITY: Record<string, number> = {
-  veg: 0, fishing: 0, farm: 1, windmill: 1, bakery: 1, lumber: 2, quarry: 2, sawmill: 2,
-  pasture: 3, weaver: 3, alchemist: 3, market: 4, chapel: 4, tavern: 4, wizard: 4, library: 4, grandhall: 4,
+  veg: 0, fishing: 0, greenhouse: 0, farm: 1, cattle: 1, windmill: 1, bakery: 1, lumber: 2, quarry: 2, sawmill: 2,
+  pasture: 3, weaver: 3, alchemist: 3, market: 4, chapel: 4, tavern: 4, wizard: 4, library: 4, grandhall: 4, trading: 4, builder: 4,
 };

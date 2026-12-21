@@ -110,7 +110,7 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 }
 .card:active { transform: translateY(var(--u)); }
 .card.cant { opacity: 0.55; }
-.card .pic { height: calc(var(--u) * 48); display: flex; align-items: flex-end; justify-content: center; }
+.card .pic { min-height: calc(var(--u) * 48); display: flex; align-items: flex-end; justify-content: center; }
 .costs { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2) calc(var(--u) * 5); justify-content: center; }
 .section { margin: calc(var(--u) * 6) 0; display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
 .box { background: var(--parch-light); padding: calc(var(--u) * 6);
@@ -153,3 +153,5 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 /* title screen */
 .title-scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 10);
   background: rgba(20, 30, 20, 0.35); }
+
+.goods { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 5); }

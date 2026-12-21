@@ -148,7 +148,7 @@ const ART: Record<string, Art> = {
     },
   },
   lumber: {
-    top: 40,
+    top: 50,
     draw: (iso) => {
       iso.box(0.12, 0.1, 0.62, 0.58, 0, 11, null, WOOD[1], WOOD[2]);
       for (let z = 2; z < 11; z += 3) { iso.ln([0.12, 0.58, z], [0.62, 0.58, z], WOOD[2]); iso.ln([0.62, 0.1, z], [0.62, 0.58, z], WOOD[3]); }
@@ -209,7 +209,7 @@ const ART: Record<string, Art> = {
     },
   },
   chapel: {
-    top: 80,
+    top: 100,
     draw: (iso) => {
       const y0 = 0.15, y1 = 0.85;
       iso.stoneBox(0.1, y0, 1.3, y1, 0, 16);
@@ -227,8 +227,8 @@ const ART: Record<string, Art> = {
       iso.window('R', 0.42, a1, 22, 0.14, 7);
       iso.pyramid(a0, b0, a1, b1, 34, 24, ROOF_SLATE, 0.05);
     },
-    overlay: (iso) => {
-      const [ax, ay] = iso.P(1.59, 0.5, 58);
+    overlay: (iso, v) => {
+      const [ax, ay] = iso.P(1.59, 0.5, v >= 1000 ? 76 : 58);
       iso.b.line(ax, ay - 6, ax, ay, C([230, 190, 80])); iso.b.line(ax - 2, ay - 4, ax + 2, ay - 4, C([230, 190, 80]));
     },
   },
@@ -382,7 +382,8 @@ const ART: Record<string, Art> = {
   },
   pasture: {
     top: 30,
-    draw: (iso) => {
+    draw: (iso, v) => {
+      if (v === 99) iso.poly([[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]], PAL.GRASS[3]);
       fence(iso, [0.05, 0.05], [2, 0.05]);
       fence(iso, [0.05, 0.05], [0.05, 1.95]);
       // little shelter
@@ -542,6 +543,263 @@ const ART: Record<string, Art> = {
       iso.b.rect(x - 5, y - 12, x - 4, y - 7, C(BR[2]));
     },
   },
+  cattle: {
+    top: 40,
+    draw: (iso, v) => {
+      if (v === 99) iso.poly([[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]], PAL.GRASS[3]);
+      fence(iso, [0.05, 0.05], [2, 0.05]);
+      fence(iso, [0.05, 0.05], [0.05, 1.95]);
+      redBarn(iso, 0.12, 0.12, 0.85, 0.7, 12, 22);
+      // hay and a feeding trough
+      iso.box(1.05, 0.15, 1.35, 0.35, 0, 5, THATCH[0], THATCH[1], THATCH[2]);
+      iso.box(1.45, 0.18, 1.85, 0.32, 0, 3, PAL.WHEAT[2], WOOD[1], WOOD[2]);
+      fence(iso, [0.05, 1.95], [2, 1.95]);
+      fence(iso, [1.95, 0.05], [1.95, 1.95]);
+    },
+  },
+  greenhouse: {
+    top: 40,
+    draw: (iso) => {
+      const G: RGB[] = [[206, 236, 232], [150, 206, 204], [112, 170, 176], [226, 240, 236]];
+      const F: RGB = [238, 240, 232];
+      iso.stoneBox(0.1, 0.14, 0.9, 0.86, 0, 4);
+      iso.box(0.1, 0.14, 0.9, 0.86, 4, 14, null, G[1], G[2]);
+      // plants behind the glass
+      const r = rng(31);
+      for (let u = 0.16; u < 0.88; u += 0.07) { const h = 2 + r() * 5; iso.ln([u, 0.86, 5], [u, 0.86, 5 + h], LEAF[r() < 0.5 ? 2 : 3]); if (r() < 0.35) iso.pt([u, 0.86, 5 + h], [230, 80, 70]); }
+      for (let u = 0.2; u < 0.84; u += 0.07) { const h = 2 + r() * 5; iso.ln([0.9, u, 5], [0.9, u, 5 + h], LEAF[r() < 0.5 ? 1 : 2]); }
+      for (const u of [0.1, 0.3, 0.5, 0.7, 0.9]) iso.ln([u, 0.86, 4], [u, 0.86, 14], F);
+      for (const u of [0.14, 0.38, 0.62, 0.86]) iso.ln([0.9, u, 4], [0.9, u, 14], [200, 206, 200]);
+      // glass gable roof
+      iso.poly([[0.9, 0.14, 14], [0.9, 0.86, 14], [0.9, 0.5, 24]], G[2]);
+      iso.poly([[0.1, 0.5, 24], [0.9, 0.5, 24], [0.9, 0.86, 14], [0.1, 0.86, 14]], G[0]);
+      for (const u of [0.1, 0.3, 0.5, 0.7, 0.9]) iso.ln([u, 0.5, 24], [u, 0.86, 14], F);
+      iso.ln([0.1, 0.68, 19], [0.9, 0.68, 19], F);
+      iso.ln([0.1, 0.5, 24], [0.9, 0.5, 24], [255, 255, 255]);
+      iso.ln([0.1, 0.86, 14], [0.9, 0.86, 14], F); iso.ln([0.9, 0.14, 14], [0.9, 0.5, 24], F);
+      iso.ln([0.18, 0.62, 20], [0.26, 0.76, 17], [255, 255, 255]);
+    },
+  },
+  trading: {
+    top: 48,
+    draw: (iso) => {
+      // warehouse with a wide open front
+      iso.stoneBox(0.1, 0.1, 1.25, 0.8, 0, 3);
+      iso.box(0.1, 0.1, 1.25, 0.8, 3, 18, null, [184, 132, 82], [146, 100, 62]);
+      for (let z = 6; z < 18; z += 3) { iso.ln([0.1, 0.8, z], [1.25, 0.8, z], [156, 108, 66]); iso.ln([1.25, 0.1, z], [1.25, 0.8, z], [120, 80, 50]); }
+      iso.poly([[0.4, 0.8, 1], [0.95, 0.8, 1], [0.95, 0.8, 13], [0.4, 0.8, 13]], [56, 38, 32]);
+      iso.box(0.5, 0.62, 0.66, 0.8, 1, 6, PAL.WHEAT[2], [214, 174, 72], [178, 136, 52]);
+      iso.box(0.72, 0.62, 0.88, 0.8, 1, 7, [120, 150, 214], [90, 120, 190], [70, 94, 156]);
+      iso.gableRoof(0.1, 0.1, 1.25, 0.8, 18, 29, [[104, 176, 150], [70, 142, 118], [50, 108, 92], [36, 78, 70]], 'x', 0.1, [[184, 132, 82], [146, 100, 62]]);
+      // sign with a gold coin
+      iso.ln([1.4, 0.3, 0], [1.4, 0.3, 24], WOOD[3]);
+      const [x, y] = iso.P(1.4, 0.3, 24); iso.b.ellipse(x - 4, y - 4, x + 4, y + 4, C(GOLD[0])); iso.b.ellipse(x - 3, y - 3, x + 3, y + 3, C(GOLD[2])); iso.b.line(x, y - 2, x, y + 2, C(GOLD[0]));
+      // crates, sacks and barrels in the yard
+      iso.box(1.5, 0.15, 1.72, 0.37, 0, 7, WOOD[0], WOOD[1], WOOD[2]);
+      iso.box(1.52, 0.17, 1.7, 0.35, 7, 12, [226, 210, 170], [206, 188, 146], [176, 158, 120]);
+      iso.box(1.68, 0.5, 1.88, 0.7, 0, 6, WOOD[0], WOOD[1], WOOD[2]);
+      iso.box(1.4, 0.6, 1.58, 0.78, 0, 5, [226, 210, 170], [206, 188, 146], [176, 158, 120]);
+    },
+  },
+  builder: {
+    top: 58,
+    draw: (iso) => {
+      // workshop
+      iso.stoneBox(0.1, 0.12, 0.85, 0.8, 0, 3);
+      iso.timberWalls(0.1, 0.12, 0.85, 0.8, 3, 16);
+      iso.door('L', 0.2, 0.8, 0.2, 9, WOOD[1]);
+      iso.window('L', 0.56, 0.8, 7, 0.18, 5, true);
+      iso.gableRoof(0.1, 0.12, 0.85, 0.8, 16, 27, [[236, 176, 92], [208, 140, 62], [164, 104, 48], [118, 74, 40]], 'x');
+      // half-built stone tower inside scaffolding
+      iso.stoneBox(1.15, 0.2, 1.65, 0.7, 0, 18);
+      iso.stoneBox(1.15, 0.2, 1.42, 0.45, 18, 25);
+      for (const [x, y] of [[1.08, 0.78], [1.4, 0.78], [1.74, 0.78], [1.74, 0.45], [1.74, 0.12]] as const) iso.ln([x, y, 0], [x, y, 32], WOOD[0]);
+      for (const z of [10, 21, 31]) { iso.ln([1.08, 0.78, z], [1.74, 0.78, z], WOOD[1]); iso.ln([1.74, 0.12, z], [1.74, 0.78, z], WOOD[2]); }
+      iso.ln([1.08, 0.78, 0], [1.4, 0.78, 10], WOOD[1]); iso.ln([1.4, 0.78, 10], [1.74, 0.78, 21], WOOD[1]);
+      // stacked planks and blocks
+      for (let z = 0; z < 6; z += 2) iso.box(0.92, 0.82, 1.4, 0.95, z, z + 2, WOOD[0], [196, 150, 96], [170, 126, 80]);
+      iso.box(1.55, 0.84, 1.72, 0.96, 0, 5, STONE[0], STONE[1], STONE[2]);
+    },
+  },
+  courtyard: {
+    top: 84,
+    draw: (iso, code) => courtyardHome(iso, Math.floor(code / 10) + 1, code % 10),
+  },
+};
+
+/** a red barn with a white-trimmed door */
+function redBarn(iso: Iso, x0: number, y0: number, x1: number, y1: number, zw: number, zr: number) {
+  const R: RGB[] = [[184, 72, 54], [142, 52, 42]];
+  iso.box(x0, y0, x1, y1, 0, zw, null, R[0], R[1]);
+  for (let u = x0 + 0.1; u < x1; u += 0.1) iso.ln([u, y1, 0], [u, y1, zw], [160, 60, 48]);
+  for (let u = y0 + 0.1; u < y1; u += 0.1) iso.ln([x1, u, 0], [x1, u, zw], [122, 44, 38]);
+  const a = x0 + (x1 - x0) * 0.3, b = x0 + (x1 - x0) * 0.7, w: RGB = [240, 232, 214];
+  iso.poly([[a, y1, 0], [b, y1, 0], [b, y1, zw - 2], [a, y1, zw - 2]], [112, 42, 36]);
+  iso.ln([a, y1, 0], [a, y1, zw - 2], w); iso.ln([b, y1, 0], [b, y1, zw - 2], w); iso.ln([a, y1, zw - 2], [b, y1, zw - 2], w);
+  iso.ln([a, y1, 0], [b, y1, zw - 2], w); iso.ln([a, y1, zw - 2], [b, y1, 0], w);
+  iso.gableRoof(x0, y0, x1, y1, zw, zr, THATCH, 'y', 0.08, R);
+}
+
+/** the big 2x2 home: a back wing, a side wing and a garden in the corner between them */
+function courtyardHome(iso: Iso, level: number, v: number) {
+  const roof = level === 1 ? THATCH : level === 2 ? (v ? ROOF_BLUE : ROOF_RED) : ROOF_SLATE;
+  // garden floor: lawn and a paved path
+  iso.poly([[0.05, 0.05, 0], [1.95, 0.05, 0], [1.95, 1.95, 0], [0.05, 1.95, 0]], level === 1 ? PAL.GRASS[3] : PAL.COB[2]);
+  if (level > 1) iso.poly([[1.02, 1.0, 0], [1.88, 1.0, 0], [1.88, 1.88, 0], [1.02, 1.88, 0]], PAL.GRASS[3]);
+  // back wing
+  if (level < 3) iso.house(0.1, 0.12, 1.88, 0.85, { floors: level, roof, ridge: 'x', lit: true });
+  else {
+    iso.stoneBox(0.1, 0.12, 1.88, 0.85, 0, 15);
+    for (const x of [0.95, 1.25, 1.55]) iso.window('L', x, 0.85, 5, 0.18, 6, true);
+    iso.window('R', 0.4, 1.88, 5, 0.18, 6);
+    iso.timberWalls(0.1, 0.12, 1.88, 0.85, 15, 29);
+    for (const x of [0.95, 1.25, 1.55]) iso.window('L', x, 0.85, 19, 0.17, 5, false, true);
+    iso.window('R', 0.4, 1.88, 19, 0.17, 5);
+    iso.gableRoof(0.1, 0.12, 1.88, 0.85, 29, 43, roof, 'x');
+    iso.stoneBox(1.3, 0.25, 1.46, 0.41, 38, 50);
+    iso.smoke.push(iso.P(1.38, 0.33, 51));
+  }
+  // side wing, coming forward on the left
+  if (level === 1) {
+    iso.stoneBox(0.12, 1.02, 0.78, 1.82, 0, 3);
+    iso.timberWalls(0.12, 1.02, 0.78, 1.82, 3, 14);
+    iso.window('L', 0.36, 1.82, 6, 0.18, 5, true, true);
+    iso.window('R', 1.3, 0.78, 6, 0.17, 5);
+    iso.gableRoof(0.12, 1.02, 0.78, 1.82, 14, 24, roof, 'y');
+  } else {
+    const h = level === 2 ? 20 : 27;
+    iso.stoneBox(0.12, 0.98, 0.82, 1.84, 0, level === 2 ? 4 : 14);
+    iso.timberWalls(0.12, 0.98, 0.82, 1.84, level === 2 ? 4 : 14, h);
+    iso.door('L', 0.36, 1.84, 0.22, 10, WOOD[1]);
+    iso.window('R', 1.15, 0.82, 6, 0.17, 5, true); iso.window('R', 1.5, 0.82, 6, 0.17, 5, true);
+    if (level === 3) { iso.window('L', 0.38, 1.84, 18, 0.18, 5, false, true); iso.window('R', 1.15, 0.82, 18, 0.17, 5); iso.window('R', 1.5, 0.82, 18, 0.17, 5); }
+    iso.gableRoof(0.12, 0.98, 0.82, 1.84, h, h + 11, roof, 'y');
+  }
+  // the garden
+  if (level === 1) {
+    for (let y = 1.12; y < 1.85; y += 0.2) for (let x = 1.1; x < 1.85; x += 0.14) { iso.pt([x, y, 1], PAL.CABB[1]); iso.pt([x, y, 2], PAL.CABB[2]); }
+    iso.box(1.62, 0.95, 1.8, 1.06, 0, 4, WOOD[0], WOOD[1], WOOD[2]);
+  } else {
+    const r = rng(12);
+    for (let i = 0; i < 26; i++) { const e = i % 2; const x = e ? 1.08 + r() * 0.74 : 1.06 + r() * 0.12, y = e ? 1.06 + r() * 0.12 : 1.08 + r() * 0.74; iso.pt([x, y, 2], FLOWERS[Math.floor(r() * FLOWERS.length)]); iso.pt([x, y, 1], LEAF[2]); }
+    if (level === 2) { const [x, y] = iso.P(1.5, 1.5); drawOak(iso.b, x, y, 0.75, rng(8)); }
+    else {
+      iso.stoneBox(1.32, 1.32, 1.68, 1.68, 0, 4);
+      iso.poly([[1.37, 1.37, 4], [1.63, 1.37, 4], [1.63, 1.63, 4], [1.37, 1.63, 4]], WATER[2]);
+      iso.box(1.46, 1.46, 1.54, 1.54, 4, 11, STONE[0], STONE[1], STONE[2]);
+      const [fx, fy] = iso.P(1.5, 1.5, 13); iso.b.set(fx, fy, C(WATER[5])); iso.b.set(fx - 1, fy + 1, C(WATER[4])); iso.b.set(fx + 1, fy + 1, C(WATER[4]));
+      // hedge along the front
+      iso.box(1.0, 1.84, 1.9, 1.94, 0, 4, LEAF[3], LEAF[2], LEAF[1]);
+      iso.box(1.84, 1.0, 1.94, 1.94, 0, 4, LEAF[3], LEAF[2], LEAF[1]);
+    }
+  }
+}
+
+/** what an upgrade adds to a building's look, drawn over the basic sprite */
+const UP: Record<string, (iso: Iso, v: number) => void> = {
+  veg: (iso) => {
+    // irrigation channels and a water tower
+    for (const y of [0.78, 1.3]) { iso.poly([[0.15, y, 0], [1.85, y, 0], [1.85, y + 0.11, 0], [0.15, y + 0.11, 0]], WATER[3]); iso.ln([0.15, y + 0.11, 0], [1.85, y + 0.11, 0], WOOD[1]); iso.ln([0.15, y, 0], [1.85, y, 0], WOOD[0]); }
+    for (const [x, y] of [[0.74, 0.16], [0.98, 0.16], [0.74, 0.4], [0.98, 0.4]] as const) iso.ln([x, y, 0], [x, y, 13], WOOD[2]);
+    iso.box(0.7, 0.12, 1.02, 0.44, 13, 21, WATER[3], WOOD[0], WOOD[1]);
+    iso.ln([0.7, 0.44, 17], [1.02, 0.44, 17], WOOD[3]); iso.ln([1.02, 0.12, 17], [1.02, 0.44, 17], WOOD[3]);
+  },
+  farm: (iso) => {
+    iso.stoneBox(0.8, 0.14, 1.1, 0.44, 0, 20, [[214, 206, 186], [190, 182, 164], [156, 148, 134], [120, 114, 106]]);
+    iso.pyramid(0.8, 0.14, 1.1, 0.44, 20, 11, ROOF_RED, 0.05);
+    for (const [x, y] of [[1.55, 0.35], [0.45, 1.5], [1.6, 1.55]] as const) { iso.box(x - 0.13, y - 0.13, x + 0.13, y + 0.13, 0, 5, THATCH[0], THATCH[1], THATCH[2]); iso.pyramid(x - 0.13, y - 0.13, x + 0.13, y + 0.13, 5, 5, THATCH, 0.02); }
+  },
+  cattle: (iso) => {
+    iso.stoneBox(1.0, 0.12, 1.32, 0.44, 0, 26, [[196, 192, 180], [172, 168, 160], [138, 134, 132], [108, 104, 108]]);
+    iso.pyramid(1.0, 0.12, 1.32, 0.44, 26, 9, ROOF_RED, 0.04);
+    iso.box(1.45, 0.5, 1.85, 0.62, 0, 4, WATER[3], WOOD[1], WOOD[2]);
+  },
+  fishing: (iso) => {
+    // a sailing boat on the deck's edge and a string of fish
+    const [x, y] = iso.P(0.78, 0.8, 5);
+    iso.b.poly([[x - 9, y - 1], [x + 9, y - 1], [x + 6, y + 4], [x - 6, y + 4]], C([176, 70, 56])); iso.b.line(x - 9, y - 1, x + 9, y - 1, C([240, 232, 214]));
+    iso.b.line(x, y - 18, x, y - 1, C(WOOD[3])); iso.b.poly([[x + 1, y - 17], [x + 8, y - 4], [x + 1, y - 4]], C([244, 238, 220])); iso.b.line(x + 1, y - 8, x + 6, y - 8, C([200, 70, 70]));
+  },
+  windmill: (iso) => {
+    // a gallery round the tower, and a red cap
+    iso.box(0.12, 0.12, 0.88, 0.88, 12, 14, WOOD[0], WOOD[1], WOOD[2]);
+    for (const u of [0.12, 0.37, 0.62, 0.88]) { iso.ln([u, 0.88, 14], [u, 0.88, 18], WOOD[2]); iso.ln([0.88, u, 14], [0.88, u, 18], WOOD[2]); }
+    iso.ln([0.12, 0.88, 18], [0.88, 0.88, 18], WOOD[0]); iso.ln([0.88, 0.12, 18], [0.88, 0.88, 18], WOOD[1]);
+    iso.box(0.7, 0.86, 0.84, 0.99, 0, 5, [236, 226, 200], [214, 200, 170], [184, 170, 142]);
+    iso.box(0.56, 0.88, 0.68, 0.99, 0, 5, [236, 226, 200], [214, 200, 170], [184, 170, 142]);
+  },
+  bakery: (iso) => {
+    // striped awning and a bread table
+    for (let i = 0; i < 6; i++) { const a = 0.14 + i * 0.12, c: RGB = i % 2 ? [244, 236, 214] : [220, 110, 70]; iso.poly([[a, 0.85, 15], [a + 0.12, 0.85, 15], [a + 0.12, 1.02, 10], [a, 1.02, 10]], c); }
+    iso.box(0.5, 0.9, 0.85, 1.0, 0, 4, WOOD[0], WOOD[1], WOOD[2]);
+    for (const x of [0.55, 0.65, 0.75]) { iso.pt([x, 0.95, 5], [206, 140, 66]); iso.pt([x, 0.95, 5], [232, 176, 96], 1, 0); }
+  },
+  lumber: (iso) => {
+    // a watchtower for the forester
+    for (const [x, y] of [[0.7, 0.12], [0.92, 0.12], [0.7, 0.34], [0.92, 0.34]] as const) iso.ln([x, y, 0], [x, y, 22], WOOD[2]);
+    iso.box(0.66, 0.08, 0.96, 0.38, 20, 22, WOOD[0], WOOD[1], WOOD[2]);
+    iso.box(0.7, 0.12, 0.92, 0.34, 22, 29, null, WOOD[0], WOOD[1]);
+    iso.pyramid(0.7, 0.12, 0.92, 0.34, 29, 9, [LEAF[4], LEAF[3], LEAF[2], LEAF[1]], 0.06);
+    iso.window('L', 0.75, 0.34, 23, 0.12, 4, true);
+  },
+  quarry: (iso) => {
+    // rails and a cut stone arch
+    iso.stoneBox(0.62, 0.1, 0.72, 0.2, 0, 16); iso.stoneBox(0.86, 0.1, 0.96, 0.2, 0, 16); iso.stoneBox(0.6, 0.08, 0.98, 0.22, 16, 21);
+    iso.ln([0.1, 0.92, 0], [0.98, 0.92, 0], [70, 66, 74]); iso.ln([0.1, 0.98, 0], [0.98, 0.98, 0], [70, 66, 74]);
+    for (let x = 0.15; x < 0.98; x += 0.12) iso.ln([x, 0.9, 0], [x, 1.0, 0], WOOD[2]);
+    iso.box(0.4, 0.86, 0.62, 1.0, 1, 6, STONE[0], [110, 100, 110], [86, 78, 88]);
+  },
+  sawmill: (iso) => {
+    // a turning water wheel at the side, with its own trough
+    const [x, y] = iso.P(0.92, 0.42, 9);
+    iso.b.ellipse(x - 5, y - 9, x + 5, y + 9, C(WOOD[2])); iso.b.ellipse(x - 3, y - 7, x + 3, y + 7, C(WOOD[0]));
+    iso.b.line(x, y - 8, x, y + 8, C(WOOD[3])); iso.b.line(x - 4, y - 4, x + 4, y + 4, C(WOOD[3])); iso.b.line(x - 4, y + 4, x + 4, y - 4, C(WOOD[3])); iso.b.set(x, y, C(STONE[0]));
+    iso.box(0.84, 0.68, 1.0, 0.98, 0, 2, WATER[3], WOOD[1], WOOD[2]);
+  },
+  pasture: (iso) => {
+    iso.box(0.75, 0.12, 1.2, 0.48, 0, 11, null, [120, 160, 190], [92, 128, 158]);
+    iso.poly([[0.85, 0.48, 0], [1.1, 0.48, 0], [1.1, 0.48, 8], [0.85, 0.48, 8]], [60, 46, 44]);
+    iso.gableRoof(0.75, 0.12, 1.2, 0.48, 11, 18, ROOF_BLUE, 'x', 0.06, [[120, 160, 190], [92, 128, 158]]);
+    for (const x of [1.38, 1.55]) iso.box(x, 0.5, x + 0.14, 0.64, 0, 5, [250, 248, 242], [232, 228, 218], [206, 200, 190]);
+  },
+  weaver: (iso) => {
+    // dye tubs and a banner of finished cloth
+    ([[200, 80, 90], [90, 120, 190], [230, 190, 80]] as RGB[]).forEach((c, i) => iso.box(0.36 + i * 0.2, 0.86, 0.5 + i * 0.2, 0.99, 0, 5, c, WOOD[1], WOOD[2]));
+    iso.ln([0.5, 0.48, 30], [0.5, 0.48, 42], WOOD[3]);
+    const [x, y] = iso.P(0.5, 0.48, 42); iso.b.rect(x + 1, y, x + 8, y + 5, C([200, 80, 90])); iso.b.line(x + 1, y + 2, x + 8, y + 2, C(GOLD[2]));
+  },
+  well: (iso) => {
+    // a stone trough, buckets and flowers round the well
+    iso.box(0.1, 0.8, 0.62, 0.95, 0, 4, WATER[3], STONE[1], STONE[2]);
+    iso.box(0.8, 0.25, 0.93, 0.7, 0, 4, WATER[3], STONE[1], STONE[2]);
+    for (const [u, w] of [[0.7, 0.85], [0.78, 0.78], [0.86, 0.86]] as const) { iso.pt([u, w, 2], FLOWERS[2]); iso.pt([u, w, 1], LEAF[2]); }
+    iso.pyramid(0.24, 0.24, 0.76, 0.74, 18, 13, ROOF_BLUE, 0.05);
+  },
+  market: (iso) => {
+    // a hall roof with bunting over the stalls
+    for (const [x, y] of [[0.05, 0.93], [1.0, 0.93], [1.95, 0.93], [1.95, 0.06]] as const) iso.ln([x, y, 0], [x, y, 21], WOOD[2]);
+    iso.gableRoof(0.05, 0.08, 1.95, 0.9, 21, 32, [[236, 176, 92], [208, 140, 62], [164, 104, 48], [118, 74, 40]], 'x', 0.05, [WOOD[1], WOOD[2]]);
+    const cols: RGB[] = [[220, 70, 70], [250, 214, 90], [90, 140, 210], [120, 190, 90]];
+    for (let i = 0; i < 12; i++) { const p: P3 = [0.1 + i * 0.16, 0.95, 18 - Math.sin((i / 11) * Math.PI) * 2]; iso.pt(p, cols[i % 4]); iso.pt(p, cols[i % 4], 1, 0); iso.pt(p, cols[i % 4], 0, 1); }
+  },
+  tavern: (iso) => {
+    // a stable arch, lanterns and a second sign: travellers stay here
+    iso.box(1.3, 0.88, 1.85, 1.02, 0, 12, null, WOOD[0], WOOD[1]);
+    iso.poly([[1.38, 1.02, 0], [1.76, 1.02, 0], [1.76, 1.02, 7], [1.57, 1.02, 10], [1.38, 1.02, 7]], [52, 36, 32]);
+    iso.poly([[1.25, 0.86, 16], [1.9, 0.86, 16], [1.9, 1.05, 11], [1.25, 1.05, 11]], ROOF_BLUE[1]);
+    iso.ln([1.25, 1.05, 11], [1.9, 1.05, 11], ROOF_BLUE[3]);
+    for (const x of [0.28, 0.62]) { iso.box(x - 0.03, 0.89, x + 0.04, 0.94, 11, 15, [60, 56, 64], GLASS[2], [226, 196, 110]); }
+    const [x, y] = iso.P(0.3, 0.5, 40); iso.b.line(x, y - 12, x, y, C(WOOD[3])); iso.b.rect(x + 1, y - 12, x + 7, y - 7, C([84, 150, 90])); iso.b.set(x + 4, y - 10, C(GOLD[2]));
+  },
+  chapel: (iso) => {
+    // a taller golden-tipped spire, a rose window and a side aisle
+    iso.stoneBox(1.3, 0.22, 1.88, 0.78, 34, 46);
+    iso.poly([[1.47, 0.78, 35], [1.71, 0.78, 35], [1.71, 0.78, 41], [1.59, 0.78, 43], [1.47, 0.78, 41]], [40, 30, 34]);
+    iso.pyramid(1.3, 0.22, 1.88, 0.78, 46, 30, ROOF_SLATE, 0.05);
+    const [x, y] = iso.P(1.6, 0.79, 17); iso.b.ellipse(x - 3, y - 3, x + 3, y + 3, C(TIMBER[1])); iso.b.ellipse(x - 2, y - 2, x + 2, y + 2, C([110, 90, 190])); iso.b.set(x, y, C(GOLD[2])); iso.b.set(x - 1, y - 1, C([230, 90, 80])); iso.b.set(x + 1, y + 1, C([90, 190, 200]));
+    iso.stoneBox(0.2, 0.85, 1.2, 1.0, 0, 7);
+    iso.poly([[0.15, 0.84, 12], [1.25, 0.84, 12], [1.25, 1.03, 7], [0.15, 1.03, 7]], ROOF_SLATE[1]); iso.ln([0.15, 1.03, 7], [1.25, 1.03, 7], ROOF_SLATE[3]);
+  },
 };
 
 function manor(iso: Iso, v: number) {
@@ -570,11 +828,12 @@ const SNOW_MAP = new Map<number, number>();
 for (const pal of [ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, THATCH])
   for (let i = 0; i < 3; i++) SNOW_MAP.set(C(pal[i]), C(SNOW[i]));
 
-/** variant: for cottages it is level*10 + look; winter adds snow on the roofs */
-export function buildingSprite(id: string, w: number, d: number, variant: number, winter = false): Sprite {
+/** variant: for homes it is (level-1)*10 + look; `up` draws the upgraded building; winter adds snow on the roofs */
+export function buildingSprite(id: string, w: number, d: number, variant: number, winter = false, up = false): Sprite {
   const a = ART[id];
+  const extra = up ? UP[id] : undefined;
   const post = winter ? (b: PixelBuffer) => { for (let i = 0; i < b.data.length; i++) { const m = SNOW_MAP.get(b.data[i]); if (m !== undefined) b.data[i] = m; } } : undefined;
-  const s = isoSprite(w, d, a.top, (iso) => a.draw(iso, variant), a.overlay ? (iso) => a.overlay!(iso, variant) : undefined, post);
+  const s = isoSprite(w, d, a.top, (iso) => { a.draw(iso, variant); extra?.(iso, variant); }, a.overlay ? (iso) => a.overlay!(iso, extra ? 1000 + variant : variant) : undefined, post);
   makeGhosts(s);
   return s;
 }
@@ -691,6 +950,26 @@ export function sheepFrames(): Sprite[] {
     b.rect(9, hy - 1, 10, hy + 1, C([70, 60, 70]));
     b.set(9, hy - 2, C([70, 60, 70]));
     out.push(finish(b, 6, 8));
+  }
+  return out;
+}
+
+/** two-frame cow, facing right */
+export function cowFrames(): Sprite[] {
+  const out: Sprite[] = [];
+  for (let f = 0; f < 2; f++) {
+    const b = new PixelBuffer(17, 13);
+    const leg = C([90, 66, 56]), white = C([246, 240, 230]), brown = C([150, 92, 60]);
+    for (const x of [4, 5, 10, 11]) b.line(x, 9, x, 11, leg);
+    b.rect(3, 4, 12, 8, white);
+    b.rect(3, 7, 12, 8, C([222, 214, 202]));
+    b.rect(4, 4, 6, 6, brown); b.rect(9, 5, 11, 7, brown); b.set(7, 4, brown);
+    b.rect(8, 9, 9, 9, C([236, 170, 170]));
+    b.line(2, 4, 2, 7, brown);
+    const hy = f === 0 ? 2 : 6;
+    b.rect(12, hy, 15, hy + 3, brown); b.set(13, hy, white); b.set(13, hy + 1, white); b.rect(14, hy + 2, 15, hy + 3, C([236, 180, 170]));
+    b.set(12, hy - 1, C([236, 226, 200])); b.set(14, hy - 1, C([236, 226, 200]));
+    out.push(finish(b, 8, 11));
   }
   return out;
 }

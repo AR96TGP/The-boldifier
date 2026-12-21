@@ -6,7 +6,7 @@ import { DIRT, COB, WATER, SOIL, WHEAT, CABB } from '../gfx/palette';
 import { World, GROUND_FIELD, GROUND_PLAZA, GROUND_VEG, GROUND_PASTURE } from '../world/world';
 
 const SHADOW_HEIGHT: Record<string, number> = {
-  cottage: 34, townhouse: 46, farm: 10, veg: 8, fishing: 20, windmill: 52, bakery: 34, lumber: 20, quarry: 26, sawmill: 20,
+  cottage: 34, courtyard: 38, cattle: 18, greenhouse: 24, trading: 30, builder: 34, townhouse: 46, farm: 10, veg: 8, fishing: 20, windmill: 52, bakery: 34, lumber: 20, quarry: 26, sawmill: 20,
   pasture: 8, weaver: 30, well: 16, market: 15, chapel: 58, tavern: 46, wizard: 78, garden: 2, lantern: 12, shrine: 20, fountain: 14, grandhall: 60, library: 40, alchemist: 50, statue: 24,
 };
 
@@ -106,7 +106,7 @@ export class Ground {
     };
     for (const b of w.buildings.values()) {
       if (b.tx > tx1 + 1 || b.ty > ty1 + 3 || b.tx + b.w + 3 < tx0 || b.ty + b.d < ty0 - 1) continue;
-      const lvl = b.type === 'cottage' ? (b.level ?? 1) : 1;
+      const lvl = b.type === 'cottage' || b.type === 'courtyard' ? (b.level ?? 1) : 1;
       const s = Math.min(2.4, ((SHADOW_HEIGHT[b.type] ?? 20) + (lvl - 1) * 12) / 22);
       const shape: Shape = { kind: 'b', x0: b.tx + 0.1, y0: b.ty + 0.1, x1: b.tx + b.w - 0.1, y1: b.ty + b.d - 0.1, s };
       for (let y = b.ty - 1; y < b.ty + b.d; y++) for (let x = b.tx + b.w - 1; x <= b.tx + b.w + Math.ceil(s); x++) addTo(x, y, shape);

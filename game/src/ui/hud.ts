@@ -130,7 +130,7 @@ export class Hud {
     } else if (m.kind === 'place') {
       b.append(
         btn([ico('cross', 2)], () => g.setMode({ kind: 'normal' }), 'red bigbtn'),
-        el('div', 'mid', el('div', 'panel hint', el('div', 'row', txt(m.def.name), costRow(m.def.cost, w.res, false)))),
+        el('div', 'mid', el('div', 'panel hint', el('div', 'row', txt(m.def.name), costRow(w.price(m.def.cost), w.res, false)))),
         btn([ico('check', 2)], () => g.confirmPlace(), (g.ghostOk ? 'green' : 'disabled') + ' bigbtn'),
       );
     } else {
