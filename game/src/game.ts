@@ -61,6 +61,7 @@ export class Game {
     w.onPlotUnlocked = (px, py) => { this.renderer.plotCleared(px, py); audio.play('clear'); };
     w.onRankUp = (r) => { this.save(); audio.play('rank'); this.screens.queueRankUp(r); };
     w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); audio.play('upgrade'); };
+    w.onWonder = (b) => { this.save(); audio.play('rank'); this.screens.queueWonder(b); };
     w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
     w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : k === 'caravan' ? 'coin' : k === 'lost' ? 'error' : 'bell');
     w.onChange = () => {

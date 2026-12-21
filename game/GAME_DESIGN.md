@@ -3,7 +3,7 @@
 *Working title.* A cozy, slow-paced, 2.5D isometric pixel-art medieval village builder for **mobile in landscape**, with a light touch of fantasy.
 
 ## Pillars
-- **Cozy, not stressful.** No bankruptcy, no deaths, no raids. Shortages only pause growth or lower taxes. Nothing is ever lost.
+- **Cozy, not stressful.** No bankruptcy (unpaid costs only slow workshops), no deaths, no raids. Shortages only pause growth or lower taxes. Nothing is ever lost.
 - **Slow and relaxing.** A day lasts 15 seconds at normal speed, a season is 8 days, a year is 32 days.
 - **Light fantasy.** A medieval village with gentle magic: a wizard tower, fairy shrines, sparkles. No monsters.
 - **Hand-made look.** All art is 16-bit-style pixel art, drawn procedurally in code. No image files.
@@ -58,6 +58,15 @@ Village Hall (Village rank) → Town Hall → City Hall, one only. One law at a 
 - Offers are sized to the village: a week of food, barter for the biggest pile, and prices that vary by luck and by how rich the player is.
 - Mystery crates (40% junk), caravans (30% lost, 4 days), and seven one-off treasures for 5,000 to 40,000 gold with permanent effects.
 - Dice at the Tavern: 5 rolls a day, returns about 83% on average. In-game gold only.
+
+## Wonders
+City rank, 3×3 tiles, one of each. A foundation, then four paid stages of 4 days. The Trading Post never sells what the next stage needs.
+- **Great Cathedral** (61,000 gold): pilgrims bring 40 food a day, happiness +20 and never below 70.
+- **Royal Castle** (77,000 gold): running costs −40%, caravans never robbed.
+- **Elder Tree** (53,000 gold): farms work at full speed all year and make 20% more.
+
+## Running costs
+Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). A Hamlet pays nothing and a City the most. If the gold runs out, everything except food and bread works at half speed and happiness drops by 10. Nothing is ever lost.
 
 ## Building upgrades
 One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.

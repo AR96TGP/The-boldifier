@@ -4,7 +4,7 @@ import * as ART from '../gfx/art';
 import type { Sprite } from '../gfx/art';
 import { SHIRTS, HAIR, MAGIC } from '../gfx/palette';
 import { icon } from '../gfx/icons';
-import { DEF, PLOT, type BuildingDef } from '../world/defs';
+import { DEF, PLOT, WONDERS, type BuildingDef } from '../world/defs';
 import { World } from '../world/world';
 import { Ground } from './ground';
 
@@ -131,7 +131,7 @@ export class Renderer {
   }
 
   buildingSprite(type: string, variant: number, level = 1, winter = false): Sprite {
-    const home = type === 'cottage' || type === 'courtyard' || type === 'grandhall';
+    const home = type === 'cottage' || type === 'courtyard' || type === 'grandhall' || type in WONDERS;
     const code = home ? (level - 1) * 10 + variant : variant;
     const up = !home && level >= 2;
     const k = type + ':' + code + (winter ? ':w' : '') + (up ? ':up' : '');
@@ -553,7 +553,7 @@ export class Renderer {
   previewFor(def: BuildingDef): HTMLCanvasElement {
     if (def.tool === 'tree') return this.artFor(1).oaks[2].cv;
     if (def.tool) return document.createElement('canvas');
-    return this.buildingSprite(def.id, FIELD_TYPES.has(def.id) ? 99 : 0).cv;
+    return this.buildingSprite(def.id, FIELD_TYPES.has(def.id) ? 99 : 0, def.id in WONDERS ? 5 : 1).cv;
   }
 
   /** distance from a sprite's anchor up to its topmost opaque pixel */

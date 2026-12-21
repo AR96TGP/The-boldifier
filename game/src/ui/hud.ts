@@ -1,5 +1,5 @@
 // Always-visible HUD (landscape): resource bar, calendar, bottom action bar, toast line.
-import { HUD_RES, RES_RANK, RANKS, SEASONS, BLESSINGS } from '../world/defs';
+import { HUD_RES, RES_RANK, RANKS, SEASONS, BLESSINGS, WONDERS } from '../world/defs';
 import { GOALS } from '../world/goals';
 import { btn, el, fmt, ico, txt, costRow, uiScale } from './dom';
 import type { Game } from '../game';
@@ -68,7 +68,7 @@ export class Hud {
     for (const [k, c] of this.chips) {
       if (c.last === vals[k]) continue;
       c.last = vals[k];
-      const warn = (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk);
+      const warn = (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) || (k === 'gold' && w.unpaid);
       const color = warn ? '#ff8a7a' : k === 'happy' ? (w.happiness >= 70 ? '#b6f08e' : w.happiness < 40 ? '#ff8a7a' : '#fbf0d2') : '#fbf0d2';
       c.slot.replaceChildren(txt(vals[k], { color }));
     }
@@ -89,6 +89,7 @@ export class Hud {
     } else {
       const next = RANKS[w.rank + 1];
       if (next) goal = `${next.name}: ${Math.min(w.pop, next.pop)}/${next.pop} villagers` + (next.houses ? `, ${Math.min(s.houses, next.houses)}/${next.houses} houses` : '') + (next.manors ? `, ${Math.min(s.manors, next.manors)}/${next.manors} manors` : '');
+      else goal = this.wonderGoal();
     }
     if (goal !== this.trackerLast) {
       this.trackerLast = goal;
@@ -103,6 +104,15 @@ export class Hud {
       if (v) this.visitorChip.replaceChildren(ico(v.kind === 'merchant' ? 'cart' : 'hat'), txt(v.kind === 'merchant' ? `Merchant · ${v.days} days` : `Wizard · ${v.days} days`));
     }
     this.renderBar();
+  }
+
+  /** in a city the tracker follows the wonders */
+  private wonderGoal(): string {
+    const w = this.game.world;
+    const all = [...w.buildings.values()].filter((b) => w.isWonder(b));
+    const b = all.find((x) => w.nextStage(x));
+    if (b) return `${w.nameOf(b)}: stage ${w.level(b)}/${WONDERS[b.type].length}${b.done !== undefined ? `, ${Math.max(1, b.done - w.day)} day${b.done - w.day <= 1 ? '' : 's'} left` : ' is waiting'}`;
+    return all.length < Object.keys(WONDERS).length ? 'Build a Wonder' : '';
   }
 
   private placeCal() {

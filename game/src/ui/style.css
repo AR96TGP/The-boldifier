@@ -141,7 +141,7 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .hero.forest { background: linear-gradient(#9fc4dc, #c6dbe4 45%, #2f4d33 45%, #22382a); }
 .hero.gold { background: radial-gradient(circle, #fff3c4, #f4d27a 60%, #d9a441); align-items: center; }
 .unlocks { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 6); justify-content: center; }
-.unlock { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); width: calc(var(--u) * 56); }
+.unlock { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); min-width: calc(var(--u) * 56); }
 
 /* portrait phones: ask the player to turn the phone sideways */
 #rotate { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -160,3 +160,6 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .law { gap: calc(var(--u) * 2); padding: calc(var(--u) * 3); }
 .law.on { background: #d9e6b4; box-shadow: 0 0 0 var(--u) #6a9a48; }
 .offer > .row { flex-wrap: wrap; }
+
+.card.big { grid-column: span 2; }
+@media (max-width: 500px) { .card.big { grid-column: auto; } }

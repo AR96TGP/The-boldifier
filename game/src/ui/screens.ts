@@ -2,7 +2,7 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT,
-  HOME_LEVELS, RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  HOME_LEVELS, RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
@@ -29,7 +29,9 @@ export class Screens {
     this.game.hud.setVisible(true);
     this.game.hud.renderBar(true);
     const r = this.pendingRank.shift();
-    if (r !== undefined) this.rankUp(r);
+    if (r !== undefined) { this.rankUp(r); return; }
+    const wo = this.pendingWonder.shift();
+    if (wo !== undefined) this.wonder(wo);
   }
 
   private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean } = {}) {
@@ -102,12 +104,14 @@ export class Screens {
         const pic = el('div', 'pic');
         if (def.tool === 'road' || def.tool === 'bulldoze') pic.appendChild(ico(def.tool === 'road' ? 'road' : 'shovel', 4));
         else pic.appendChild(fitSprite(this.game.renderer.previewFor(def), 74, 46));
-        const card = el('div', 'card' + (can ? '' : ' cant'), pic, dtxt(def.name, { center: true }));
+        const card = el('div', 'card' + (can ? '' : ' cant') + (def.category === 'wonder' ? ' big' : ''), pic, dtxt(def.name, { center: true }));
         if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
         else if (built) card.appendChild(el('div', 'row', ico('check'), dtxt('Built', { color: '#3c6a2a' })));
         else card.appendChild(costRow(cost, w.res));
         // what it is for, not just how many jobs it has
-        if (def.gives) card.appendChild(dtxt(def.gives, { color: '#7a5a3a', center: true, wrap: 72 }));
+        if (def.gives) card.appendChild(dtxt(def.gives, { color: '#7a5a3a', center: true, wrap: def.category === 'wonder' ? 120 : 72 }));
+        const run = w.upkeepFor(def.id);
+        if (run >= 0.05 && !locked) card.appendChild(el('div', 'row', ico('gold'), dtxt(`-${run.toFixed(1)} a day`, { color: '#b4453a' })));
         if (def.happiness && !/happy/.test(def.gives ?? '')) card.appendChild(el('div', 'row', ico('happy'), dtxt(`+${def.happiness}`, { color: '#7a5a3a' })));
         card.addEventListener('click', () => {
           if (locked || built) { this.info(def.id); return; }
@@ -186,6 +190,7 @@ export class Screens {
       L('meat', 'Village makes / needs', `${m.made.toFixed(1)} / ${m.need.toFixed(1)} meat`);
     }
 
+    if (w.upkeepOf(b) >= 0.05) L('gold', 'Running costs', `${w.upkeepOf(b).toFixed(1)} gold / day`);
     const right: HTMLElement[] = [el('div', 'box', ...lines)];
     const up = w.upgradeChecks(b);
     if (up) {
@@ -208,6 +213,7 @@ export class Screens {
           return cell;
         }))));
     }
+    if (w.isWonder(b)) right.unshift(this.wonderBox(id));
     // upgrades you buy (homes grow by themselves)
     const u = w.nextUpgrade(b);
     if (u) {
@@ -240,6 +246,38 @@ export class Screens {
     right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
     this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(def.desc, { wrap: contentW() }))], right)]);
+  }
+
+  /** a wonder's next stage, or what it does now that it stands */
+  private wonderBox(id: number): HTMLElement {
+    const w = this.game.world, b = w.buildings.get(id)!, def = DEF.get(b.type)!, total = WONDERS[b.type].length, lv = w.level(b);
+    const bar = el('div', 'goods', ...WONDERS[b.type].map((_, i) => ico(i < lv - 1 ? 'star' : i === lv - 1 && b.done !== undefined ? 'build' : 'lock')));
+    const st = w.nextStage(b);
+    if (!st) return el('div', 'box', el('div', 'row', ico('crown', 2), dtxt('Finished!')), dtxt(def.gives!, { wrap: contentW(), color: '#3c6a2a' }), w.isActive(b) ? null : dtxt('Needs a road to work!', { color: '#b4453a' }));
+    const box = el('div', 'box', el('div', 'row', ico('crown', 2), dtxt(`Stage ${lv} of ${total}`)), bar, dtxt(st.stage));
+    if (b.done !== undefined) { const d = Math.max(1, b.done - w.day); box.appendChild(dtxt(`The builders are at work: ${d} day${d === 1 ? '' : 's'} left.`, { wrap: contentW(), color: '#3c6a2a' })); return box; }
+    const cost = w.price(st.cost), can = w.canAfford(cost) && w.isActive(b);
+    let sure = false;
+    const go = btn([ltxt('Start this stage')], () => {
+      if (!w.canAfford(cost) || !w.isActive(b)) { audio.play('error'); return; }
+      if (!sure) { sure = true; go.replaceChildren(ltxt('Tap again to start')); return; }
+      if (w.startStage(b)) { audio.play('place'); this.building(id); }
+    }, (can ? 'green' : 'disabled') + ' wide');
+    box.append(costRow(cost, w.res), dtxt(w.isActive(b) ? `Takes ${WONDER_DAYS} days. When it is finished: ${def.gives!.toLowerCase()}.` : 'Connect it to a road first.', { wrap: contentW(), color: '#7a5a3a' }), go);
+    return box;
+  }
+
+  private pendingWonder: number[] = [];
+  queueWonder(b: { id: number }) { if (this.current) this.pendingWonder.push(b.id); else this.wonder(b.id); }
+  /** the full-screen celebration when a wonder is finished */
+  wonder(id: number) {
+    const w = this.game.world, b = w.buildings.get(id);
+    if (!b) return;
+    const def = DEF.get(b.type)!;
+    this.open('wonder', `The ${def.name}!`, [this.cols(
+      [el('div', 'hero gold', fitSprite(this.game.renderer.previewFor(def), 150, 120, 2))],
+      [el('div', 'box', dtxt(def.desc, { wrap: contentW() })), el('div', 'box', el('div', 'row', ico('crown'), dtxt(def.gives!, { wrap: contentW() - 20, color: '#3c6a2a' })), dtxt('The whole city celebrates for three days.', { wrap: contentW(), color: '#7a5a3a' })), btn([ltxt('Magnificent!')], () => this.close(), 'gold wide')],
+    )]);
   }
 
   /** the hall's laws: one at a time, changed once a season */
@@ -334,6 +372,14 @@ export class Screens {
     };
     const food = el('div', 'box', el('div', 'row', ico('food'), dtxt('Food & bread')),
       ...w.foodAdvice().lines.map((l) => dtxt(l.t, { wrap: contentW(), color: l.tone === 'bad' ? '#b4453a' : l.tone === 'good' ? '#3c6a2a' : '#7a5a3a' })));
+    const net = w.moneyLog.tax - w.moneyLog.upkeep;
+    const money = el('div', 'box', el('div', 'row', ico('gold'), dtxt('Money')),
+      this.line('pop', 'Taxes', `+${w.moneyLog.tax.toFixed(0)} a day`, '#3c6a2a'),
+      this.line('workers', 'Running costs', `-${w.upkeep().toFixed(0)} a day`, '#b4453a'),
+      this.line('gold', 'Left over', `${net >= 0 ? '+' : ''}${net.toFixed(0)} a day`, net >= 0 ? '#3c6a2a' : '#b4453a'),
+      ...(w.rank === 0 ? [dtxt('A Hamlet has no running costs. They start when you become a Village.', { wrap: contentW(), color: '#7a5a3a' })]
+        : w.upkeepTop().slice(0, 3).map((t) => dtxt(`${t.n} x ${t.name}: ${t.gold.toFixed(0)} a day`, { color: '#7a5a3a' }))),
+      ...(w.unpaid ? [dtxt('You can not pay! Workshops work at half speed. Build more homes, or demolish what you do not need.', { wrap: contentW(), color: '#b4453a' })] : []));
     const resLines = RES_KEYS.filter((k) => RES_RANK[k] <= w.rank).map((k) =>
       this.line(k, RES_NAMES[k], inc(k), (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) ? '#b4453a' : undefined));
     const next = RANKS[w.rank + 1];
@@ -346,7 +392,7 @@ export class Screens {
     } else rankBox.appendChild(dtxt('The greatest city in the forest!'));
     this.open('overview', 'Village', [
       this.cols(
-        [food, el('div', 'box', ...resLines)],
+        [food, money, el('div', 'box', ...resLines)],
         [
           rankBox,
           el('div', 'box',
@@ -539,6 +585,7 @@ export class Screens {
           p('Vegetable farms rest in winter, but fishing huts keep working. Stock up before the snow!'),
           p('Grow your hamlet into a Village to unlock wheat, windmills, bakeries and sawmills.'),
           p('With a well, a market, bread and planks, cottages grow into Houses that pay more tax. Sheep give wool, wool becomes cloth, and cloth turns Houses into Manors.'),
+          p('Buildings cost a little gold to run every day, more as your village grows. Homes pay for them with taxes.'),
           p('Tap a building and choose Upgrade to make it better. Homes grow by themselves.'),
           p('Tap a signpost at the forest edge to clear more land.'),
           p('There is no rush. Hearthwood saves itself every day.'),

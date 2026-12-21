@@ -626,7 +626,152 @@ const ART: Record<string, Art> = {
     top: 84,
     draw: (iso, code) => courtyardHome(iso, Math.floor(code / 10) + 1, code % 10),
   },
+  cathedral: { top: 150, draw: (iso, code) => cathedral(iso, Math.floor(code / 10) + 1), overlay: (iso, code) => {
+    if (code < 40) return;
+    for (const y of [0.62, 2.38]) { const [x, yy] = iso.P(2.5, y, 126); iso.b.line(x, yy - 8, x, yy, C(GOLD[2])); iso.b.line(x - 2, yy - 5, x + 2, yy - 5, C(GOLD[2])); }
+  } },
+  castle: { top: 130, draw: (iso, code) => castle(iso, Math.floor(code / 10) + 1), overlay: (iso, code) => {
+    if (code < 40) return;
+    const flag = (x: number, y: number, z: number, c: RGB, n = 6) => { const [px, py] = iso.P(x, y, z); iso.b.line(px, py - 9, px, py, C(WOOD[3])); iso.b.rect(px + 1, py - 9, px + n, py - 6, C(c)); iso.b.set(px + n, py - 6, 0); iso.b.set(px + 3, py - 8, C(GOLD[2])); };
+    for (const [x, y] of [[2.58, 0.42], [0.42, 2.58], [2.58, 2.58]] as const) flag(x, y, 70, [200, 50, 60]);
+    flag(1.5, 1.35, 112, [70, 100, 200], 10);
+  } },
+  eldertree: { top: 130, draw: (iso, code) => elderTree(iso, Math.floor(code / 10) + 1) },
 };
+
+const MARBLE: RGB[] = [[236, 230, 214], [212, 204, 186], [176, 168, 154], [140, 134, 128]];
+
+/** wooden scaffolding on the two visible sides of a box */
+function scaffold(iso: Iso, x0: number, y0: number, x1: number, y1: number, h: number) {
+  const g = 0.1;
+  for (let u = x0; u <= x1 + 0.01; u += (x1 - x0) / Math.max(2, Math.round((x1 - x0) / 0.45))) iso.ln([u, y1 + g, 0], [u, y1 + g, h], WOOD[1]);
+  for (let u = y0; u <= y1 + 0.01; u += (y1 - y0) / Math.max(2, Math.round((y1 - y0) / 0.45))) iso.ln([x1 + g, u, 0], [x1 + g, u, h], WOOD[2]);
+  for (let z = 10; z <= h; z += 10) { iso.ln([x0, y1 + g, z], [x1 + g, y1 + g, z], WOOD[0]); iso.ln([x1 + g, y0, z], [x1 + g, y1 + g, z], WOOD[1]); }
+}
+
+/** building site: packed earth, corner stones and piles of material */
+function site(iso: Iso, stage: number) {
+  iso.poly([[0.05, 0.05, 0], [2.95, 0.05, 0], [2.95, 2.95, 0], [0.05, 2.95, 0]], stage >= 5 ? PAL.COB[2] : [150, 126, 92]);
+  if (stage >= 5) for (let u = 0.3; u < 2.95; u += 0.3) { iso.ln([u, 0.05, 0], [u, 2.95, 0], PAL.COB[1]); iso.ln([0.05, u, 0], [2.95, u, 0], PAL.COB[1]); }
+}
+function piles(iso: Iso) {
+  for (let z = 0; z < 6; z += 2) iso.box(0.3, 2.72, 0.95, 2.9, z, z + 2, WOOD[0], [196, 150, 96], [170, 126, 80]);
+  iso.box(1.3, 2.72, 1.52, 2.9, 0, 6, STONE[0], STONE[1], STONE[2]); iso.box(1.56, 2.74, 1.74, 2.9, 0, 5, STONE[0], STONE[1], STONE[2]);
+}
+
+function cathedral(iso: Iso, st: number) {
+  site(iso, st);
+  if (st === 1) {
+    iso.stoneBox(0.2, 0.5, 2.8, 2.5, 0, 4, MARBLE);
+    iso.poly([[0.4, 0.7, 4], [2.6, 0.7, 4], [2.6, 2.3, 4], [0.4, 2.3, 4]], [150, 126, 92]);
+    for (const x of [0.6, 1.1, 1.6, 2.1]) iso.stoneBox(x, 2.1, x + 0.16, 2.26, 4, 12, MARBLE);
+    piles(iso); return;
+  }
+  const aisle = st === 2 ? 14 : 22, nave = st === 2 ? 20 : 42, tw = st === 2 ? 24 : st < 5 ? 58 : 78;
+  const arch = (x: number, y: number, z: number, h: number, w: number, c: RGB) => { iso.poly([[x, y, z], [x + w, y, z], [x + w, y, z + h], [x + w / 2, y, z + h + 4], [x, y, z + h]], TIMBER[1]); iso.poly([[x + 0.03, y, z + 1], [x + w - 0.03, y, z + 1], [x + w - 0.03, y, z + h], [x + 0.03, y, z + h]], c); };
+  const GL: RGB[] = [[120, 90, 200], [210, 90, 100], [90, 150, 220], [240, 190, 90]];
+  const tower = (y0: number) => {
+    iso.stoneBox(2.2, y0, 2.8, y0 + 0.56, 0, tw, MARBLE);
+    if (st >= 3) { arch(2.38, y0 + 0.56, 34, 12, 0.24, [48, 40, 60]); iso.window('R', y0 + 0.18, 2.8, 34, 0.2, 14); }
+    for (const z of [22, 50]) if (z < tw) { iso.ln([2.2, y0 + 0.56, z], [2.8, y0 + 0.56, z], MARBLE[0]); iso.ln([2.8, y0, z], [2.8, y0 + 0.56, z], MARBLE[1]); }
+    if (st >= 5) { iso.merlons(2.2, y0, 2.8, y0 + 0.56, tw, MARBLE, 0.12, 0.24); iso.pyramid(2.24, y0 + 0.04, 2.76, y0 + 0.52, tw, 48, [[120, 196, 176], [82, 156, 140], [58, 120, 112], [40, 88, 86]], 0.02); }
+  };
+  tower(0.34);
+  // nave with a lower aisle in front of it
+  iso.stoneBox(0.2, 0.8, 2.25, 2.0, 0, nave, MARBLE);
+  if (st >= 3) for (let i = 0; i < 5; i++) arch(0.34 + i * 0.37, 2.0, 27, 8, 0.2, GL[i % 4]);
+  if (st >= 4) iso.gableRoof(0.2, 0.8, 2.25, 2.0, nave, nave + 22, ROOF_SLATE, 'x', 0.06, MARBLE);
+  iso.stoneBox(0.2, 2.0, 2.2, 2.42, 0, aisle, MARBLE);
+  for (let i = 0; i < 5; i++) { if (st >= 3) arch(0.32 + i * 0.38, 2.42, 5, 9, 0.2, GL[(i + 2) % 4]); iso.stoneBox(0.2 + i * 0.4, 2.42, 0.28 + i * 0.4, 2.52, 0, aisle + (st >= 3 ? 3 : -2), MARBLE); }
+  if (st >= 4) { iso.poly([[0.16, 2.0, aisle + 7], [2.24, 2.0, aisle + 7], [2.24, 2.47, aisle], [0.16, 2.47, aisle]], ROOF_SLATE[1]); iso.ln([0.16, 2.23, aisle + 3], [2.24, 2.23, aisle + 3], ROOF_SLATE[2]); iso.ln([0.16, 2.47, aisle], [2.24, 2.47, aisle], ROOF_SLATE[3]); }
+  // front between the towers: gate and rose window
+  iso.stoneBox(2.2, 0.9, 2.72, 2.1, 0, Math.min(nave + (st >= 4 ? 8 : 0), 50), MARBLE);
+  iso.poly([[2.72, 1.25, 0], [2.72, 1.75, 0], [2.72, 1.75, 13], [2.72, 1.5, 19], [2.72, 1.25, 13]], TIMBER[1]);
+  iso.poly([[2.72, 1.3, 0], [2.72, 1.7, 0], [2.72, 1.7, 12], [2.72, 1.5, 17], [2.72, 1.3, 12]], WOOD[1]); iso.ln([2.72, 1.5, 0], [2.72, 1.5, 17], WOOD[3]);
+  if (st >= 3) { const [x, y] = iso.P(2.73, 1.5, 33); iso.b.ellipse(x - 6, y - 7, x + 6, y + 7, C(MARBLE[0])); iso.b.ellipse(x - 5, y - 6, x + 5, y + 6, C(GL[0])); iso.b.ellipse(x - 3, y - 4, x + 3, y + 4, C(GL[2])); iso.b.ellipse(x - 1, y - 1, x + 1, y + 1, C(GL[3])); iso.b.line(x, y - 6, x, y + 6, C(MARBLE[1])); iso.b.line(x - 5, y, x + 5, y, C(MARBLE[1])); }
+  tower(2.1);
+  if (st < 5) { scaffold(iso, 2.2, 2.1, 2.8, 2.66, tw + 6); piles(iso); }
+}
+
+function castle(iso: Iso, st: number) {
+  const L: RGB[] = [[222, 216, 204], [190, 184, 174], [154, 148, 144], [118, 112, 114]];
+  site(iso, st);
+  const wallH = st === 1 ? 4 : 24, towerH = st === 1 ? 6 : st === 2 ? 26 : st === 3 ? 34 : 50;
+  const tower = (x: number, y: number) => {
+    iso.stoneBox(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 0, towerH, L);
+    if (st >= 4) { iso.window('L', x - 0.07, y + 0.3, 32, 0.14, 7, true); iso.window('R', y - 0.07, x + 0.3, 32, 0.14, 7, true); iso.merlons(x - 0.34, y - 0.34, x + 0.34, y + 0.34, towerH, L, 0.13, 0.26); }
+    if (st >= 5) iso.pyramid(x - 0.26, y - 0.26, x + 0.26, y + 0.26, towerH, 21, ROOF_BLUE, 0.03);
+  };
+  const wall = (x0: number, y0: number, x1: number, y1: number) => { iso.stoneBox(x0, y0, x1, y1, 0, wallH, L); if (st >= 2) iso.merlons(x0, y0, x1, y1, wallH, L, 0.12, 0.24); };
+  tower(0.42, 0.42);
+  wall(0.7, 0.3, 2.3, 0.5); wall(0.3, 0.7, 0.5, 2.3);
+  // the keep
+  if (st >= 3) {
+    const k = st === 3 ? 44 : 68;
+    iso.stoneBox(0.95, 0.85, 2.05, 1.85, 0, k, L);
+    for (const z of [30, 48]) if (z < k - 8) { for (const x of [1.12, 1.42, 1.72]) iso.window('L', x, 1.85, z, 0.16, 9, true); for (const y of [1.05, 1.45]) iso.window('R', y, 2.05, z, 0.16, 9, true); }
+    if (st >= 4) iso.merlons(0.9, 0.8, 2.1, 1.9, k, L, 0.13, 0.26);
+    if (st >= 5) {
+      iso.pyramid(1.02, 0.92, 1.98, 1.78, k, 22, ROOF_BLUE, 0);
+      iso.stoneBox(1.36, 1.2, 1.64, 1.48, k + 10, k + 28, L); iso.pyramid(1.36, 1.2, 1.64, 1.48, k + 28, 16, [GOLD[3], GOLD[2], GOLD[1], GOLD[0]], 0.03);
+      for (const x of [1.02, 1.86]) { iso.poly([[x, 1.86, 62], [x + 0.12, 1.86, 62], [x + 0.12, 1.86, 44], [x + 0.06, 1.86, 41], [x, 1.86, 44]], [186, 44, 56]); iso.ln([x + 0.06, 1.86, 58], [x + 0.06, 1.86, 47], GOLD[2]); }
+    }
+    if (st < 5) scaffold(iso, 0.95, 0.85, 2.05, 1.85, k + 6);
+  }
+  tower(2.58, 0.42); tower(0.42, 2.58);
+  wall(2.5, 0.7, 2.7, 2.3); wall(0.7, 2.5, 2.3, 2.7);
+  // gatehouse in the front wall
+  if (st >= 2) {
+    iso.stoneBox(1.2, 2.45, 1.8, 2.8, 0, 32, L); iso.merlons(1.2, 2.45, 1.8, 2.8, 32, L, 0.12, 0.24);
+    iso.poly([[1.34, 2.8, 0], [1.66, 2.8, 0], [1.66, 2.8, 14], [1.5, 2.8, 19], [1.34, 2.8, 14]], [40, 30, 34]);
+    for (let x = 1.4; x < 1.66; x += 0.07) iso.ln([x, 2.8, 1], [x, 2.8, 15], [104, 98, 104]);
+    if (st >= 5) for (const x of [1.22, 1.7]) iso.poly([[x, 2.81, 28], [x + 0.08, 2.81, 28], [x + 0.08, 2.81, 14], [x, 2.81, 14]], [186, 44, 56]);
+  }
+  tower(2.58, 2.58);
+  if (st < 5) piles(iso);
+}
+
+function elderTree(iso: Iso, st: number) {
+  iso.poly([[0.05, 0.05, 0], [2.95, 0.05, 0], [2.95, 2.95, 0], [0.05, 2.95, 0]], PAL.GRASS[st >= 4 ? 4 : 3]);
+  const b = iso.b, r = rng(77);
+  // standing stones round the clearing, back ones first
+  const stones: [number, number][] = [[1.5, 0.25], [0.45, 0.5], [2.5, 0.5], [0.25, 1.5], [2.75, 1.5], [0.5, 2.5], [2.5, 2.5], [1.5, 2.75]];
+  const put = (x: number, y: number) => { iso.stoneBox(x - 0.09, y - 0.09, x + 0.09, y + 0.09, 0, 11, [[170, 180, 160], [138, 150, 128], [108, 120, 102], [84, 94, 82]]); if (st >= 2) iso.pt([x, y + 0.09, 6], MAGIC[0]); if (st >= 4) { iso.pt([x, y + 0.09, 7], MAGIC[2]); iso.sparkles.push(iso.P(x, y, 12)); } };
+  for (const [x, y] of stones.slice(0, 5)) put(x, y);
+  const [cx, cy] = iso.P(1.5, 1.5);
+  if (st === 1) {
+    iso.poly([[1.1, 1.1, 0], [1.9, 1.1, 0], [1.9, 1.9, 0], [1.1, 1.9, 0]], PAL.SOIL[1]);
+    b.ellipse(cx - 5, cy - 7, cx + 5, cy + 3, C(GOLD[0])); b.ellipse(cx - 4, cy - 7, cx + 3, cy + 1, C(GOLD[2])); b.set(cx - 2, cy - 5, C(GOLD[3])); iso.sparkles.push([cx, cy - 6]);
+  } else {
+    const size = [0, 0, 0.42, 0.72, 1, 1.12][st], tw = Math.round(9 * size), th = Math.round(44 * size);
+    const bark: RGB[] = [[158, 122, 92], [122, 90, 68], [88, 64, 52]];
+    // roots, trunk and boughs
+    for (const [dx, dy] of [[-22, 5], [-14, 9], [-3, 11], [10, 9], [21, 4]]) b.poly([[cx - tw * 0.6, cy - 6], [cx + tw * 0.6, cy - 6], [cx + dx * size, cy + dy * size]], C(bark[1]));
+    b.poly([[cx - tw, cy + 2], [cx + tw, cy + 2], [cx + tw * 0.55, cy - th], [cx - tw * 0.55, cy - th]], C(bark[1]));
+    b.poly([[cx - tw, cy + 2], [cx - tw * 0.2, cy + 2], [cx - tw * 0.1, cy - th], [cx - tw * 0.55, cy - th]], C(bark[0]));
+    b.poly([[cx + tw * 0.4, cy + 2], [cx + tw, cy + 2], [cx + tw * 0.55, cy - th], [cx + tw * 0.25, cy - th]], C(bark[2]));
+    if (st >= 3) { b.ellipse(cx - 3, cy - 16 * size, cx + 2, cy - 6 * size, C([60, 40, 40])); b.ellipse(cx - 2, cy - 14 * size, cx + 1, cy - 7 * size, C(st >= 4 ? GLASS[2] : [80, 54, 48])); }
+    const F: RGB[] = st >= 5 ? [[52, 110, 96], [70, 150, 116], [112, 194, 132], [170, 228, 150], [226, 250, 180]] : [[36, 84, 48], [50, 112, 58], [78, 148, 68], [118, 182, 82], [166, 212, 108]];
+    const R = 34 * size, my = cy - th - R * 0.45;
+    const blobs: [number, number, number][] = [[0, 0, R]];
+    for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; blobs.push([Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.5 + 2, R * (0.42 + r() * 0.16)]); }
+    for (const [x, y, q] of blobs) b.ellipse(cx + x - q, my + y - q * 0.85, cx + x + q, my + y + q * 0.85, C(F[0]));
+    for (const [x, y, q] of blobs) b.ellipse(cx + x - q * 0.92 - 1, my + y - q * 0.82 - 1, cx + x + q * 0.8 - 1, my + y + q * 0.62 - 1, C(F[1]));
+    for (const [x, y, q] of blobs) b.ellipse(cx + x - q * 0.8 - 2, my + y - q * 0.76 - 2, cx + x + q * 0.55 - 2, my + y + q * 0.3 - 2, C(F[2]));
+    for (const [x, y, q] of blobs) if (y < R * 0.3) b.ellipse(cx + x - q * 0.62 - 3, my + y - q * 0.7 - 2, cx + x + q * 0.2 - 3, my + y - q * 0.05 - 2, C(F[3]));
+    for (let i = 0; i < 130 * size; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * R * 1.25, x = cx + Math.cos(a) * q, y = my + Math.sin(a) * q * 0.72; if (b.alpha(x, y)) { b.set(x, y, C(F[y < my ? 4 : 1])); b.set(x + 1, y, C(F[y < my ? 3 : 0])); } }
+    if (st >= 4) for (let i = 0; i < (st === 5 ? 34 : 16); i++) {
+      // hanging lanterns, and blossom on the finished tree
+      const a = r() * 6.28, q = Math.sqrt(r()) * R * 1.15, x = Math.round(cx + Math.cos(a) * q), y = Math.round(my + Math.sin(a) * q * 0.65);
+      if (!b.alpha(x, y)) continue;
+      if (i % 3 || st < 5) { b.set(x, y - 1, C([120, 80, 50])); b.rect(x - 1, y, x + 1, y + 2, C([240, 170, 60])); b.set(x, y + 1, C([255, 246, 190])); }
+      else { b.rect(x - 1, y - 1, x + 1, y + 1, C([255, 190, 220])); b.set(x, y, C([255, 250, 210])); }
+      if (i % 4 === 0) iso.sparkles.push([x, y]);
+    }
+    if (st >= 3) for (let i = 0; i < 14; i++) { const x = 0.4 + r() * 2.2, y = 2.05 + r() * 0.75; iso.pt([x, y, 1], FLOWERS[Math.floor(r() * FLOWERS.length)]); }
+  }
+  for (const [x, y] of stones.slice(5)) put(x, y);
+}
 
 /** the hall's first two stages: a timber village hall, then a stone and timber town hall */
 function hall(iso: Iso, stage: number) {

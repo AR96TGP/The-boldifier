@@ -12,12 +12,13 @@ export const RES_RANK: Record<ResKey, number> = { gold: 0, food: 0, meat: 1, woo
 export const HUD_RES: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'bread', 'cloth'];
 export const emptyRes = (): Res => ({ gold: 0, wood: 0, stone: 0, planks: 0, food: 0, meat: 0, wheat: 0, flour: 0, bread: 0, wool: 0, cloth: 0 });
 
-export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'decor' | 'tools';
+export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'wonder' | 'decor' | 'tools';
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
   { id: 'homes', name: 'Homes', icon: 'home' },
   { id: 'food', name: 'Food', icon: 'food' },
   { id: 'industry', name: 'Crafts', icon: 'workers' },
   { id: 'civic', name: 'Village', icon: 'star' },
+  { id: 'wonder', name: 'Wonders', icon: 'crown' },
   { id: 'decor', name: 'Decor', icon: 'flower' },
   { id: 'tools', name: 'Tools', icon: 'shovel' },
 ];
@@ -109,6 +110,14 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Turns piled-up goods into gold. Choose what it may sell on its page. It always leaves you 150 of everything, and never touches the food you need for winter.' },
   { id: 'builder', gives: 'Everything costs 15% less', name: "Builder's Yard", category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 40, stone: 40, gold: 150 }, workers: 3, needsRoad: true, unique: true,
     desc: 'Master builders who waste nothing. All buildings and upgrades cost 15% less. One is enough for the whole village.' },
+
+  // wonders: built in stages, see WONDERS
+  { id: 'cathedral', gives: 'Pilgrims bring 40 food a day, happiness +20', name: 'Great Cathedral', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 3000, stone: 300, wood: 300 }, needsRoad: true, unique: true,
+    desc: 'Twin spires that can be seen from three valleys away. Pilgrims come every day with baskets of food, and happiness goes up by 20 and never falls below 70.' },
+  { id: 'castle', gives: 'Running costs 40% lower, caravans never robbed', name: 'Royal Castle', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 4000, stone: 400, wood: 300 }, needsRoad: true, unique: true,
+    desc: 'The king himself moves in. His guards ride with your caravans, so bandits never touch them, and his stewards cut all running costs by 40%.' },
+  { id: 'eldertree', gives: 'No more winter for farms, and 20% more from them', name: 'Elder Tree', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 3000, wood: 500 }, needsRoad: true, unique: true,
+    desc: 'A seed older than the forest itself. When it is fully grown its roots keep the ground warm: every farm grows at full speed all year and makes 20% more.' },
 
   // decor
   { id: 'tree', gives: 'More wood for Lumber Camps', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
@@ -214,6 +223,42 @@ export type Bet = 'under' | 'seven' | 'over';
 export const BETS: { id: Bet; name: string; pays: number }[] = [
   { id: 'under', name: 'Under 7', pays: 2 }, { id: 'seven', name: 'Exactly 7', pays: 5 }, { id: 'over', name: 'Over 7', pays: 2 },
 ];
+
+// ---------------------------------------------------------------- wonders
+/** placing one lays the foundation (level 1); each stage is paid for, takes some days, and adds a level */
+export const WONDER_DAYS = 4;
+export const WONDERS: Record<string, { stage: string; cost: Partial<Res> }[]> = {
+  cathedral: [
+    { stage: 'Raise the walls', cost: { gold: 8000, stone: 800, wood: 800 } },
+    { stage: 'Vaults and stained glass', cost: { gold: 12000, stone: 1400, planks: 600 } },
+    { stage: 'Lift the roof', cost: { gold: 16000, stone: 1000, planks: 1000 } },
+    { stage: 'The twin spires', cost: { gold: 22000, stone: 1200, cloth: 150 } },
+  ],
+  castle: [
+    { stage: 'Outer walls', cost: { gold: 10000, stone: 1200, wood: 800 } },
+    { stage: 'The great keep', cost: { gold: 15000, stone: 1800, planks: 600 } },
+    { stage: 'Four towers', cost: { gold: 20000, stone: 1800, planks: 800 } },
+    { stage: 'Roofs, flags and a throne', cost: { gold: 28000, planks: 1000, cloth: 250 } },
+  ],
+  eldertree: [
+    { stage: 'Wake the seed', cost: { gold: 6000, bread: 100, wheat: 300 } },
+    { stage: 'Feed the roots', cost: { gold: 10000, wood: 1500, wheat: 600 } },
+    { stage: 'Hang a thousand lanterns', cost: { gold: 14000, planks: 800, cloth: 120 } },
+    { stage: 'The night of blooming', cost: { gold: 20000, bread: 250, cloth: 150 } },
+  ],
+};
+export const PILGRIM_FOOD = 40;
+
+// ---------------------------------------------------------------- running costs
+/** gold a day to keep a building going, before the settlement's size is counted. Homes cost nothing. */
+export const UPKEEP: Record<string, number> = {
+  veg: 1.5, fishing: 1.5, farm: 1.5, cattle: 2.5, windmill: 2, bakery: 3, greenhouse: 3,
+  lumber: 2, quarry: 3, sawmill: 3, pasture: 2, weaver: 3, alchemist: 4,
+  well: 0.5, market: 5, chapel: 5, tavern: 6, wizard: 6, library: 10, trading: 4, builder: 8, grandhall: 6,
+  garden: 0.2, lantern: 0.2, shrine: 0.2, fountain: 1, statue: 1,
+};
+/** a hamlet pays nothing; the bigger the settlement, the more people expect to be paid */
+export const UPKEEP_RANK = [0, 0.35, 1.4, 3];
 
 /** the chapel bell rings every this many days */
 export const BELL_DAYS = 4;
