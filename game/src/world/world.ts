@@ -44,6 +44,8 @@ export class World {
   hungry = false;
   /** yesterday's food made and eaten, for the overview */
   foodLog = { made: 0, eaten: 0 };
+  breadLog = { made: 0, need: 0 };
+  private leftMsgDay = -9;
   breadOk = true;
   clothOk = true;
   rank = 0;
@@ -330,7 +332,11 @@ export class World {
       checks.push({ label: `Become a ${RANKS[1].name}`, ok: this.rank >= 1, icon: 'star' });
       checks.push({ label: 'Well within 4 tiles', ok: this.near(b, 'well', 4), icon: 'water' });
       checks.push({ label: 'Market within 6 tiles', ok: this.near(b, 'market', 6), icon: 'gold' });
-      checks.push({ label: 'Bread in the larder', ok: this.res.bread >= 1, icon: 'bread' });
+      // plan for every House being full, plus this one
+      let cap = 0;
+      for (const o of this.buildings.values()) if (this.isHome(o) && this.level(o) >= 2) cap += this.housingOf(o);
+      const want = (cap + HOME_LEVELS[1].housing) * BREAD_PER_PERSON * 1.05;
+      checks.push({ label: 'Bakeries make enough bread for it', ok: this.breadLog.made >= want && this.res.bread >= 1, icon: 'bread' });
     } else {
       checks.push({ label: `Become a ${RANKS[2].name}`, ok: this.rank >= 2, icon: 'star' });
       checks.push({ label: 'Chapel within 6 tiles', ok: this.near(b, 'chapel', 6), icon: 'bell' });
@@ -436,20 +442,27 @@ export class World {
     const before = { ...this.res };
     // population
     if (this.pop > s.housing) this.pop = s.housing;
-    if (this.res.food > 0 && this.pop < s.housing) {
-      const g = Math.max(1, Math.round((s.housing - this.pop) * 0.3 * (0.5 + this.happiness / 100)));
+    // villagers only move in while there is food for them: either farms make more than is eaten,
+    // or the pantry holds a good stock (so a new village, or one saving up for winter, still grows)
+    // keep a fifth spare so the pantry fills up for winter
+    const eatNow = this.pop * FOOD_PER_PERSON;
+    const spare = this.foodLog.made - eatNow * 1.2 + this.res.food / 12;
+    if (this.res.food > 0 && this.pop < s.housing && (spare >= FOOD_PER_PERSON || this.pop < 6)) {
+      const byFood = this.pop < 6 ? 99 : Math.floor(spare / FOOD_PER_PERSON);
+      const g = Math.max(1, Math.min(byFood, Math.round((s.housing - this.pop) * 0.3 * (0.5 + this.happiness / 100))));
       this.pop = Math.min(s.housing, this.pop + g);
     }
     // production, in chain order so fresh wheat can be milled the same day
     const staff = this.staffMap();
     const list = [...this.buildings.values()].sort((a, b) => (DEF_ORDER.get(a.type)! - DEF_ORDER.get(b.type)!));
-    let foodMade = 0;
+    let foodMade = 0, breadMade = 0;
     for (const b of list) {
       const { produces, consumes } = this.output(b);
       const staffing = staff.get(b.id) ?? 0;
       let f = staffing;
       for (const k of Object.keys(consumes) as ResKey[]) { const need = (consumes[k] ?? 0) * staffing; if (need > 0) f = Math.min(f, (this.res[k] / need) * staffing); }
       foodMade += (produces.food ?? 0) * Math.max(0, f);
+      breadMade += (produces.bread ?? 0) * Math.max(0, f);
       if (f <= 0) continue;
       for (const k of Object.keys(consumes) as ResKey[]) this.res[k] -= (consumes[k] ?? 0) * f;
       for (const k of Object.keys(produces) as ResKey[]) this.res[k] += (produces[k] ?? 0) * f;
@@ -457,19 +470,36 @@ export class World {
     // consumption & taxes
     const [p1, p2, p3] = s.popL;
     const breadNeed = (p2 + p3) * BREAD_PER_PERSON, clothNeed = p3 * CLOTH_PER_PERSON;
-    this.breadOk = this.res.bread >= breadNeed;
+    this.breadOk = this.res.bread >= breadNeed * 0.9;
     this.res.bread = Math.max(0, this.res.bread - breadNeed);
     this.clothOk = this.res.cloth >= clothNeed;
     this.res.cloth = Math.max(0, this.res.cloth - clothNeed);
     const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, t3 = this.breadOk && this.clothOk ? HOME_LEVELS[2].tax : t2;
     this.res.gold += (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate();
-    // everyone eats; bread fills the gap when the pantry is empty
+    this.breadLog = { made: breadMade, need: breadNeed };
+    // everyone eats; spare bread (beyond a few days for the Houses) fills the gap when the pantry is empty
     this.res.food -= this.pop * FOOD_PER_PERSON;
-    if (this.res.food < 0) { const fromBread = Math.min(this.res.bread, -this.res.food); this.res.bread -= fromBread; this.res.food += fromBread; }
+    if (this.res.food < 0) {
+      const spareBread = Math.max(0, this.res.bread - breadNeed * 3);
+      const fromBread = Math.min(spareBread, -this.res.food);
+      this.res.bread -= fromBread; this.res.food += fromBread;
+    }
     this.foodLog = { made: foodMade, eaten: this.pop * FOOD_PER_PERSON };
-    this.hungry = this.res.food <= 0 && this.pop > 0;
+    this.hungry = this.res.food < 0.05 && this.pop > 0 && foodMade < this.pop * FOOD_PER_PERSON;
     if (this.res.food < 0) this.res.food = 0;
-    if (this.hungry) this.onMessage(this.hungerHint(foodMade, s.staffing));
+    if (this.hungry && this.season === 3) {
+      // winter: everyone tightens their belts and waits for spring
+      if (this.day - this.leftMsgDay >= 3) { this.leftMsgDay = this.day; this.onMessage(this.hungerHint(foodMade, s.staffing)); }
+    } else if (this.hungry) {
+      // nobody starves: a few villagers stay with relatives until there is enough food again
+      const excess = (this.pop * FOOD_PER_PERSON - foodMade) / FOOD_PER_PERSON;
+      const leave = Math.max(1, Math.round(excess * 0.25));
+      this.pop = Math.max(0, this.pop - leave);
+      if (this.day - this.leftMsgDay >= 3) {
+        this.leftMsgDay = this.day;
+        this.onMessage(`${leave} villager${leave === 1 ? '' : 's'} went to stay with relatives until there is more food. ${this.hungerHint(foodMade, s.staffing)}`);
+      }
+    }
     else if (!this.breadOk && p2 > 0) this.onMessage('Houses are out of bread. Bakeries need flour from a windmill.');
     this.homeUpgrades();
     this.dailyEvents();
@@ -558,11 +588,47 @@ export class World {
   }
 
   /** explain why the village is hungry, so the fix is obvious */
+  /** a plain-language report on food and bread, with what to build next */
+  foodAdvice(): { lines: { t: string; tone: 'good' | 'bad' | 'info' }[]; moreFarms: number } {
+    const lines: { t: string; tone: 'good' | 'bad' | 'info' }[] = [];
+    const made = this.foodLog.made, eaten = this.foodLog.eaten;
+    const staff = this.staffMap();
+    let vegOut = 0, vegN = 0, idle = 0;
+    for (const b of this.buildings.values()) {
+      if (b.type !== 'veg' && b.type !== 'fishing') continue;
+      if (!this.isActive(b)) { idle++; continue; }
+      if ((staff.get(b.id) ?? 0) < 1) idle++;
+      if (b.type === 'veg') { vegN++; vegOut += (this.output(b).produces.food ?? 0); }
+    }
+    const perFarm = vegN ? vegOut / vegN : 6 * VEG_SEASON_MULT[this.season];
+    const moreFarms = made >= eaten ? 0 : Math.ceil((eaten - made) / Math.max(1.5, perFarm - 2 * FOOD_PER_PERSON));
+    if (made >= eaten) lines.push({ t: `Your farms make enough food (${made.toFixed(1)} a day, ${eaten.toFixed(1)} eaten).`, tone: 'good' });
+    else lines.push({ t: `Villagers eat ${eaten.toFixed(1)} food a day, farms make ${made.toFixed(1)}. Build about ${moreFarms} more Vegetable Farm${moreFarms === 1 ? '' : 's'} or Fishing Huts.`, tone: 'bad' });
+    if (idle) lines.push({ t: `${idle} food building${idle === 1 ? ' is' : 's are'} not working fully: check roads and workers.`, tone: 'bad' });
+    if (this.countActive('farm') && !this.countActive('windmill')) lines.push({ t: 'You have Wheat Farms but no Windmill. Wheat is not eaten as it is.', tone: 'bad' });
+    if (this.season === 3) lines.push({ t: 'Vegetables grow slowly in winter. Fishing huts keep working.', tone: 'info' });
+    const s = this.stats();
+    if (s.popL[1] + s.popL[2] > 0) {
+      const b = this.breadLog;
+      if (b.made + 0.01 >= b.need) lines.push({ t: `Bread: bakeries make ${b.made.toFixed(1)} a day, Houses need ${b.need.toFixed(1)}. Plenty!`, tone: 'good' });
+      else {
+        const missing: string[] = [];
+        if (!this.countActive('farm')) missing.push('a Wheat Farm');
+        if (!this.countActive('windmill')) missing.push('a Windmill');
+        if (!this.countActive('bakery')) missing.push('a Bakery');
+        lines.push({ tone: 'bad', t: missing.length
+          ? `Houses want bread. You still need ${missing.join(', ')} (wheat, then flour, then bread).`
+          : `Houses need ${b.need.toFixed(1)} bread a day but bakeries make ${b.made.toFixed(1)}. Add a Bakery, and a Wheat Farm and Windmill to feed it.` });
+      }
+    }
+    return { lines, moreFarms };
+  }
+
   hungerHint(foodMade: number, staffing: number): string {
     const eat = this.pop * FOOD_PER_PERSON;
     if (staffing < 1 && this.countActive('veg') + this.countActive('fishing') > 0 && foodMade < eat)
       return 'The pantry is empty and there are not enough workers. Build more homes, or fewer workshops.';
-    if (this.season === 3) return 'The pantry is empty! Vegetables grow slowly in winter. Fishing huts work all year, and bread can be eaten too.';
+    if (this.season === 3) return 'The pantry is empty, so the village waits for spring. Next year, save food in autumn and build Fishing Huts: they work all winter.';
     if (this.countActive('farm') > 0 && this.countActive('veg') + this.countActive('fishing') < 2)
       return 'The pantry is empty! Wheat is not food on its own. Build Vegetable Farms or Fishing Huts.';
     return `The pantry is empty! Villagers eat ${eat.toFixed(0)} food a day but you make ${foodMade.toFixed(0)}. Build Vegetable Farms or Fishing Huts.`;

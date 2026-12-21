@@ -125,8 +125,8 @@ export const HOME_LEVELS: HomeLevel[] = [
   { name: 'House', housing: 7, tax: 0.9, upgrade: { planks: 10, stone: 5 } },
   { name: 'Manor', housing: 12, tax: 1.4, upgrade: { planks: 20, stone: 15, cloth: 5 } },
 ];
-export const BREAD_PER_PERSON = 0.1; // houses & manors
-export const CLOTH_PER_PERSON = 0.05; // manors
+export const BREAD_PER_PERSON = 0.06; // houses & manors
+export const CLOTH_PER_PERSON = 0.03; // manors
 export const FOOD_PER_PERSON = 0.25;
 
 // ---------------------------------------------------------------- ranks

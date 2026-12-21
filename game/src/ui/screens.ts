@@ -232,10 +232,8 @@ export class Screens {
       const v = w.lastIncome[k];
       return `${fmt(w.res[k])}  (${v >= 0 ? '+' : ''}${v.toFixed(1)} / day)`;
     };
-    const food = el('div', 'box',
-      this.line('food', 'Food made yesterday', w.foodLog.made.toFixed(1)),
-      this.line('pop', 'Food eaten yesterday', w.foodLog.eaten.toFixed(1), w.foodLog.made < w.foodLog.eaten ? '#b4453a' : undefined),
-      dtxt('Vegetable farms and fishing huts make food. Wheat must become bread first.', { wrap: contentW(), color: '#7a5a3a' }));
+    const food = el('div', 'box', el('div', 'row', ico('food'), dtxt('Food & bread')),
+      ...w.foodAdvice().lines.map((l) => dtxt(l.t, { wrap: contentW(), color: l.tone === 'bad' ? '#b4453a' : l.tone === 'good' ? '#3c6a2a' : '#7a5a3a' })));
     const resLines = RES_KEYS.filter((k) => RES_RANK[k] <= w.rank).map((k) =>
       this.line(k, RES_NAMES[k], inc(k), (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) ? '#b4453a' : undefined));
     const next = RANKS[w.rank + 1];
@@ -248,7 +246,7 @@ export class Screens {
     } else rankBox.appendChild(dtxt('The greatest city in the forest!'));
     this.open('overview', 'Village', [
       this.cols(
-        [el('div', 'box', ...resLines), food],
+        [food, el('div', 'box', ...resLines)],
         [
           rankBox,
           el('div', 'box',
