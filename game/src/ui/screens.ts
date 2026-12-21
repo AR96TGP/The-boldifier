@@ -155,11 +155,13 @@ export class Screens {
       if (lv >= 3) L('cloth', 'Cloth', w.clothOk ? 'Well dressed' : 'Out of cloth!', w.clothOk ? '#3c6a2a' : '#b4453a');
     }
     const s = w.stats();
-    if (def.workers) L('workers', 'Workers', `${def.workers}  (${Math.round(s.staffing * 100)}% staffed)`);
+    const mine = w.staffMap().get(b.id) ?? 0;
+    if (def.workers) L('workers', 'Workers', `${Math.round(mine * def.workers)} of ${def.workers}`, mine < 1 ? '#b4453a' : undefined);
+    if (def.workers && mine < 1) lines.push(dtxt(w.pop < s.jobs ? 'Not enough villagers for every job. Food is always staffed first.' : 'Connect a road so workers can get here.', { wrap: contentW(), color: '#7a5a3a' }));
     if (def.happiness) L('happy', 'Happiness', `+${def.happiness}`);
     const out = w.output(b);
-    for (const k of RES_KEYS) if (out.consumes[k]) L(k, 'Uses', `${(out.consumes[k]! * s.staffing).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`, w.res[k] < 0.5 ? '#b4453a' : undefined);
-    for (const k of RES_KEYS) if (out.produces[k]) L(k, 'Makes', `${(out.produces[k]! * s.staffing).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`);
+    for (const k of RES_KEYS) if (out.consumes[k]) L(k, 'Uses', `${(out.consumes[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`, w.res[k] < 0.5 ? '#b4453a' : undefined);
+    for (const k of RES_KEYS) if (out.produces[k]) L(k, 'Makes', `${(out.produces[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`);
     const season = w.season, sIcon = ['flower', 'sun', 'leaf', 'snow'][season];
     if (b.type === 'farm') L(sIcon, `${SEASONS[season]} harvest`, `x${FARM_SEASON_MULT[season]}`);
     if (b.type === 'veg') L(sIcon, `${SEASONS[season]} harvest`, `x${VEG_SEASON_MULT[season]}`);
@@ -230,6 +232,10 @@ export class Screens {
       const v = w.lastIncome[k];
       return `${fmt(w.res[k])}  (${v >= 0 ? '+' : ''}${v.toFixed(1)} / day)`;
     };
+    const food = el('div', 'box',
+      this.line('food', 'Food made yesterday', w.foodLog.made.toFixed(1)),
+      this.line('pop', 'Food eaten yesterday', w.foodLog.eaten.toFixed(1), w.foodLog.made < w.foodLog.eaten ? '#b4453a' : undefined),
+      dtxt('Vegetable farms and fishing huts make food. Wheat must become bread first.', { wrap: contentW(), color: '#7a5a3a' }));
     const resLines = RES_KEYS.filter((k) => RES_RANK[k] <= w.rank).map((k) =>
       this.line(k, RES_NAMES[k], inc(k), (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) ? '#b4453a' : undefined));
     const next = RANKS[w.rank + 1];
@@ -242,7 +248,7 @@ export class Screens {
     } else rankBox.appendChild(dtxt('The greatest city in the forest!'));
     this.open('overview', 'Village', [
       this.cols(
-        [el('div', 'box', ...resLines)],
+        [el('div', 'box', ...resLines), food],
         [
           rankBox,
           el('div', 'box',

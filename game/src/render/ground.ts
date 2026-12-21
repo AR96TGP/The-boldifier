@@ -30,7 +30,13 @@ const FLOWERS_S: RGB[][] = [
 ];
 const SNOWY: RGB = [226, 232, 242];
 
-type Shape = { kind: 'b'; x0: number; y0: number; x1: number; y1: number; s: number } | { kind: 't'; cx: number; cy: number };
+type Shape = { kind: 'b'; x0: number; y0: number; x1: number; y1: number; s: number } | { kind: 't'; cx: number; cy: number }
+  | { kind: 'ao'; x0: number; y0: number; x1: number; y1: number };
+// roads: darker trodden earth with a darker rim, so they read in every season
+const ROAD: RGB[] = [[84, 64, 46], [104, 80, 56], [120, 94, 66], [138, 110, 78]];
+const ROAD_RIM: RGB = [66, 50, 38];
+const SLUSH: RGB[] = [[100, 96, 98], [122, 118, 118], [146, 142, 140]];
+const YARD: RGB[] = [[128, 108, 78], [146, 124, 90], [162, 140, 104]];
 const M = 6; // margin of forest floor shaded around the map
 
 export class Ground {
@@ -101,9 +107,12 @@ export class Ground {
     for (const b of w.buildings.values()) {
       if (b.tx > tx1 + 1 || b.ty > ty1 + 3 || b.tx + b.w + 3 < tx0 || b.ty + b.d < ty0 - 1) continue;
       const lvl = b.type === 'cottage' ? (b.level ?? 1) : 1;
-      const s = Math.min(1.6, ((SHADOW_HEIGHT[b.type] ?? 20) + (lvl - 1) * 12) / 30);
+      const s = Math.min(2.4, ((SHADOW_HEIGHT[b.type] ?? 20) + (lvl - 1) * 12) / 22);
       const shape: Shape = { kind: 'b', x0: b.tx + 0.1, y0: b.ty + 0.1, x1: b.tx + b.w - 0.1, y1: b.ty + b.d - 0.1, s };
       for (let y = b.ty - 1; y < b.ty + b.d; y++) for (let x = b.tx + b.w - 1; x <= b.tx + b.w + Math.ceil(s); x++) addTo(x, y, shape);
+      // soft contact shadow hugging the building's base on every side
+      const ao: Shape = { kind: 'ao', x0: b.tx, y0: b.ty, x1: b.tx + b.w, y1: b.ty + b.d };
+      for (let y = b.ty - 1; y <= b.ty + b.d; y++) for (let x = b.tx - 1; x <= b.tx + b.w; x++) addTo(x, y, ao);
     }
     for (let y = Math.max(0, ty0 - 1); y <= Math.min(w.h - 1, ty1 + 1); y++)
       for (let x = Math.max(0, tx0 - 1); x <= Math.min(w.w - 1, tx1 + 1); x++) {
@@ -114,19 +123,27 @@ export class Ground {
     return map;
   }
 
-  private inShadow(list: Shape[] | undefined, fx: number, fy: number): boolean {
-    if (!list) return false;
+  /** 0 = lit, otherwise how dark (0..1) */
+  private inShadow(list: Shape[] | undefined, fx: number, fy: number): number {
+    if (!list) return 0;
+    let dark = 0;
     for (const s of list) {
+      if (s.kind === 'ao') {
+        const dx = Math.max(s.x0 - fx, 0, fx - s.x1), dy = Math.max(s.y0 - fy, 0, fy - s.y1);
+        const d = Math.max(dx, dy);
+        if (d > 0 && d < 0.16) dark = Math.max(dark, d < 0.08 ? 0.62 : 0.4);
+        continue;
+      }
       if (s.kind === 'b') {
         if (fx < s.x1 || fx > s.x1 + s.s) continue;
         const k = (fx - s.x1) * 0.35;
-        if (fy >= s.y0 - k && fy <= s.y1 - k) return true;
+        if (fy >= s.y0 - k && fy <= s.y1 - k) return 1;
       } else {
         const dx = (fx - s.cx - 0.22) / 0.36, dy = (fy - s.cy + 0.1) / 0.3;
-        if (dx * dx + dy * dy <= 1) return true;
+        if (dx * dx + dy * dy <= 1) dark = Math.max(dark, 0.8);
       }
     }
-    return false;
+    return dark;
   }
 
   /** re-shade the pixels covering tiles [tx0..tx1]×[ty0..ty1] */
@@ -150,8 +167,11 @@ export class Ground {
         const ftx = Math.floor(fx), fty = Math.floor(fy);
         if (rect && (ftx < rect[0] || fty < rect[1] || ftx > rect[2] || fty > rect[3])) continue;
         let col = this.shadePixel(sx, sy, fx, fy);
-        if (w.inside(ftx, fty) && w.unlocked(ftx, fty) && this.inShadow(shapes.get(w.idx(ftx, fty)), fx, fy))
-          col = [Math.round(col[0] * 0.66), Math.round(col[1] * 0.7), Math.round(col[2] * 0.82)];
+        const sh = w.inside(ftx, fty) && w.unlocked(ftx, fty) ? this.inShadow(shapes.get(w.idx(ftx, fty)), fx, fy) : 0;
+        if (sh > 0) {
+          const k = 1 - 0.5 * sh;
+          col = [Math.round(col[0] * k), Math.round(col[1] * (k + 0.04)), Math.round(col[2] * (k + 0.16))];
+        }
         data[sy * this.gw + sx] = pack(col[0], col[1], col[2]);
       }
     }
@@ -212,17 +232,29 @@ export class Ground {
     if (!w.unlocked(tx, ty)) return this.forestFloor(sx, sy, fx, fy);
     const snowPatch = winter && vnoise(fx * 3, fy * 3, 81) > 0.42;
     if (w.road[i]) {
-      if (winter && vnoise(fx * 5, fy * 5, 82) > 0.55) return r < 0.5 ? SNOWY : [206, 212, 224];
+      // darker rim where the road meets something else
+      const rim = this.distTo(gx, gy, (x, y) => w.inside(x, y) && !w.road[w.idx(x, y)] && !w.water[w.idx(x, y)]);
+      if (rim < 0.07) return ROAD_RIM;
       const v = vnoise(fx * 6, fy * 6, 13);
+      if (winter) {
+        if (rim < 0.14 && r > 0.4) return SNOWY;
+        return r < 0.08 ? SNOWY : SLUSH[v < 0.45 ? 0 : v < 0.8 ? 1 : 2];
+      }
       let k = v < 0.45 ? 1 : 2;
       if (r < 0.08) k = 0; else if (r > 0.95) k = 3;
       const alongX = w.isRoad(tx - 1, ty) || w.isRoad(tx + 1, ty);
       const alongY = w.isRoad(tx, ty - 1) || w.isRoad(tx, ty + 1);
       const q = alongX && !alongY ? fy % 1 : !alongX && alongY ? fx % 1 : -1;
       if ((q > 0.3 && q < 0.36) || (q > 0.64 && q < 0.7)) k = Math.max(0, k - 1);
-      return DIRT[k];
+      if (season === 2 && hsh(sx >> 1, sy, 91) > 0.96) return [190, 96, 44];
+      return ROAD[k];
     }
     const g = w.ground[i];
+    if (w.bld[i] && g === 0) {
+      if (winter && r > 0.35) return SNOWY;
+      const v = vnoise(fx * 4, fy * 4, 95);
+      return YARD[v < 0.4 ? 0 : v < 0.75 ? 1 : 2];
+    }
     if (g === GROUND_FIELD) {
       const q = (fy * 5) % 1;
       if (winter) return q < 0.5 ? SNOWY : r < 0.5 ? SOIL[0] : SOIL[1];

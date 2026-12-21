@@ -60,15 +60,15 @@ export const BUILDINGS: BuildingDef[] = [
 
   // food
   { id: 'veg', name: 'Vegetable Farm', category: 'food', rank: 0, w: 2, d: 2, cost: { wood: 15, gold: 15 }, workers: 2, produces: { food: 6 }, needsRoad: true, ground: 'veg',
-    desc: 'Rows of cabbages and turnips. Feeds the village from spring to autumn, then rests in winter.' },
+    desc: 'Rows of cabbages and turnips. The main food of the village. Grows slowly in winter.' },
   { id: 'fishing', name: 'Fishing Hut', category: 'food', rank: 0, w: 1, d: 1, cost: { wood: 25, gold: 15 }, workers: 1, produces: { food: 4 }, needsRoad: true, nearWater: true,
     desc: 'Catches fish all year round, even in winter. Must be built next to water.' },
   { id: 'farm', name: 'Wheat Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 15, gold: 20 }, workers: 2, produces: { wheat: 8 }, needsRoad: true, ground: 'field',
-    desc: 'Golden fields of wheat. The windmill turns it into flour. Harvests peak in summer.' },
+    desc: 'Golden fields of wheat for the windmill. Wheat is not eaten as it is: mill it into flour, then bake bread, which villagers love to eat.' },
   { id: 'windmill', name: 'Windmill', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 40, stone: 10, gold: 30 }, workers: 1, consumes: { wheat: 6 }, produces: { flour: 6 }, needsRoad: true,
     desc: 'Grinds wheat into flour.' },
   { id: 'bakery', name: 'Bakery', category: 'food', rank: 1, w: 1, d: 1, cost: { wood: 20, stone: 15, gold: 40 }, workers: 2, consumes: { flour: 4 }, produces: { bread: 6 }, needsRoad: true, variants: 1,
-    desc: 'Bakes fresh loaves from flour. Houses and Manors need bread.' },
+    desc: 'Bakes fresh loaves from flour. Houses and Manors need bread, and anyone can eat it when the pantry runs low.' },
 
   // crafts
   { id: 'lumber', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
@@ -143,7 +143,7 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export const DAYS_PER_SEASON = 8;
 export const DAY_SECONDS = 15; // real seconds per in-game day at 1x speed
 export const FARM_SEASON_MULT = [1.0, 1.3, 0.8, 0.15];
-export const VEG_SEASON_MULT = [1.0, 1.2, 1.0, 0];
+export const VEG_SEASON_MULT = [1.0, 1.2, 1.0, 0.35];
 export const FISH_SEASON_MULT = [1.0, 1.0, 1.0, 0.75];
 
 // ---------------------------------------------------------------- land
@@ -185,3 +185,9 @@ export const OFFERS: Offer[] = [
   { give: { cloth: 10 }, get: { gold: 110 }, rank: 2 },
   { give: { planks: 30 }, get: { stone: 45 }, rank: 2 },
 ];
+
+/** who gets workers first when there are more jobs than villagers (lower = first) */
+export const JOB_PRIORITY: Record<string, number> = {
+  veg: 0, fishing: 0, farm: 1, windmill: 1, bakery: 1, lumber: 2, quarry: 2, sawmill: 2,
+  pasture: 3, weaver: 3, alchemist: 3, market: 4, chapel: 4, tavern: 4, wizard: 4, library: 4, grandhall: 4,
+};

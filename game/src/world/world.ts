@@ -3,7 +3,7 @@ import { rng } from '../gfx/pixel';
 import {
   BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, SEASONS,
   FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
-  plotCost, RES_KEYS, emptyRes, BLESSINGS, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
+  plotCost, RES_KEYS, emptyRes, BLESSINGS, JOB_PRIORITY, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 
 export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number }
@@ -42,6 +42,8 @@ export class World {
   pop = 0;
   happiness = 50;
   hungry = false;
+  /** yesterday's food made and eaten, for the overview */
+  foodLog = { made: 0, eaten: 0 };
   breadOk = true;
   clothOk = true;
   rank = 0;
@@ -375,6 +377,21 @@ export class World {
     return { housing, jobs, joy, markets, staffing, houses, manors, popL };
   }
 
+  /** workers per building: food first, then bread, materials, crafts and the rest */
+  staffMap(): Map<number, number> {
+    const list = [...this.buildings.values()].filter((b) => (DEF.get(b.type)!.workers ?? 0) > 0 && this.isActive(b))
+      .sort((a, b) => (JOB_PRIORITY[a.type] ?? 5) - (JOB_PRIORITY[b.type] ?? 5) || a.id - b.id);
+    const map = new Map<number, number>();
+    let left = this.pop;
+    for (const b of list) {
+      const need = DEF.get(b.type)!.workers!;
+      const got = Math.max(0, Math.min(need, left));
+      left -= got;
+      map.set(b.id, got / need);
+    }
+    return map;
+  }
+
   /** what one building would yield per day at full staff, given its surroundings and the season */
   output(b: Building): { produces: Partial<Res>; consumes: Partial<Res> } {
     const d = DEF.get(b.type)!;
@@ -424,12 +441,15 @@ export class World {
       this.pop = Math.min(s.housing, this.pop + g);
     }
     // production, in chain order so fresh wheat can be milled the same day
-    const staffing = s.jobs > 0 ? Math.min(1, this.pop / s.jobs) : 1;
+    const staff = this.staffMap();
     const list = [...this.buildings.values()].sort((a, b) => (DEF_ORDER.get(a.type)! - DEF_ORDER.get(b.type)!));
+    let foodMade = 0;
     for (const b of list) {
       const { produces, consumes } = this.output(b);
+      const staffing = staff.get(b.id) ?? 0;
       let f = staffing;
       for (const k of Object.keys(consumes) as ResKey[]) { const need = (consumes[k] ?? 0) * staffing; if (need > 0) f = Math.min(f, (this.res[k] / need) * staffing); }
+      foodMade += (produces.food ?? 0) * Math.max(0, f);
       if (f <= 0) continue;
       for (const k of Object.keys(consumes) as ResKey[]) this.res[k] -= (consumes[k] ?? 0) * f;
       for (const k of Object.keys(produces) as ResKey[]) this.res[k] += (produces[k] ?? 0) * f;
@@ -443,10 +463,13 @@ export class World {
     this.res.cloth = Math.max(0, this.res.cloth - clothNeed);
     const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, t3 = this.breadOk && this.clothOk ? HOME_LEVELS[2].tax : t2;
     this.res.gold += (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate();
+    // everyone eats; bread fills the gap when the pantry is empty
     this.res.food -= this.pop * FOOD_PER_PERSON;
+    if (this.res.food < 0) { const fromBread = Math.min(this.res.bread, -this.res.food); this.res.bread -= fromBread; this.res.food += fromBread; }
+    this.foodLog = { made: foodMade, eaten: this.pop * FOOD_PER_PERSON };
     this.hungry = this.res.food <= 0 && this.pop > 0;
     if (this.res.food < 0) this.res.food = 0;
-    if (this.hungry) this.onMessage('The pantry is empty! Build farms or fishing huts so the village can grow again.');
+    if (this.hungry) this.onMessage(this.hungerHint(foodMade, s.staffing));
     else if (!this.breadOk && p2 > 0) this.onMessage('Houses are out of bread. Bakeries need flour from a windmill.');
     this.homeUpgrades();
     this.dailyEvents();
@@ -532,6 +555,17 @@ export class World {
     this.visitor = null;
     this.updateHappiness();
     this.changed();
+  }
+
+  /** explain why the village is hungry, so the fix is obvious */
+  hungerHint(foodMade: number, staffing: number): string {
+    const eat = this.pop * FOOD_PER_PERSON;
+    if (staffing < 1 && this.countActive('veg') + this.countActive('fishing') > 0 && foodMade < eat)
+      return 'The pantry is empty and there are not enough workers. Build more homes, or fewer workshops.';
+    if (this.season === 3) return 'The pantry is empty! Vegetables grow slowly in winter. Fishing huts work all year, and bread can be eaten too.';
+    if (this.countActive('farm') > 0 && this.countActive('veg') + this.countActive('fishing') < 2)
+      return 'The pantry is empty! Wheat is not food on its own. Build Vegetable Farms or Fishing Huts.';
+    return `The pantry is empty! Villagers eat ${eat.toFixed(0)} food a day but you make ${foodMade.toFixed(0)}. Build Vegetable Farms or Fishing Huts.`;
   }
 
   checkRank() {

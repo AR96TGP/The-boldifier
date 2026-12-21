@@ -8,7 +8,7 @@ import { DEF, PLOT, type BuildingDef } from '../world/defs';
 import { World } from '../world/world';
 import { Ground } from './ground';
 
-interface Drawable { key: number; sprite: Sprite; x: number; y: number; alpha?: number; id?: number }
+interface Drawable { key: number; sprite: Sprite; x: number; y: number; alpha?: number; id?: number; fade?: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB; size: number; kind: 'smoke' | 'spark' | 'leaf' | 'twinkle' | 'snow' | 'petal' | 'firework' }
 interface SeasonArt { oaks: Sprite[]; pines: Sprite[]; clumps: Sprite[] }
 export type Hit = { kind: 'visitor' } | { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
@@ -24,6 +24,16 @@ export class Renderer {
   camY = 0;
   ghost: Ghost | null = null;
   highlight: { tx: number; ty: number; ok: boolean } | null = null;
+  /** build modes: show the ground grid and glowing roads */
+  buildView = false;
+  /** draw buildings and trees see-through */
+  xray = false;
+  /** tiles marked with a tool, waiting for confirmation */
+  plan: { tool: string; tiles: [number, number][] } | null = null;
+  private tileRoad!: HTMLCanvasElement;
+  private tileGrid!: HTMLCanvasElement;
+  private tilePlan!: HTMLCanvasElement;
+  private tileClear!: HTMLCanvasElement;
   time = 0;
   private bsprites = new Map<string, Sprite>();
   private seasonArt = new Map<number, SeasonArt>();
@@ -58,6 +68,10 @@ export class Renderer {
     this.tileOk = this.tileSprite([140, 255, 140], 90);
     this.tileBad = this.tileSprite([255, 110, 100], 110);
     this.tileRange = this.tileSprite([255, 240, 160], 40);
+    this.tileRoad = this.tileSprite([255, 196, 70], 120);
+    this.tilePlan = this.tileSprite([110, 220, 255], 150);
+    this.tileClear = this.tileSprite([255, 90, 80], 150);
+    this.tileGrid = this.gridSprite();
     this.ground.season = world.season;
     this.ground.shadeAll();
     this.world.dirty.length = 0;
@@ -89,6 +103,14 @@ export class Renderer {
     w.dirty.length = 0;
     this.particles = [];
     this.clearing.clear();
+  }
+
+  /** a faint tile outline for the build grid */
+  private gridSprite(): HTMLCanvasElement {
+    const b = new PixelBuffer(33, 17);
+    const c = C([255, 255, 255], 46);
+    for (const [x0, y0, x1, y1] of [[16, 0, 32, 8], [32, 8, 16, 16], [16, 16, 0, 8], [0, 8, 16, 0]]) b.line(x0, y0, x1, y1, c);
+    return b.toCanvas();
   }
 
   private tileSprite(col: RGB, a: number): HTMLCanvasElement {
@@ -258,7 +280,7 @@ export class Renderer {
           const s = (tr % 10 < 6 ? this.art.oaks : this.art.pines)[(tr >> 4) % 8];
           const [wx, wy] = g.tileToPx(tx + 0.5 + ((tr >> 8) % 5 - 2) * 0.05, ty + 0.5 + ((tr >> 11) % 5 - 2) * 0.05);
           const [x, y] = ax(s, wx, wy);
-          list.push({ key: tx + ty + 1, sprite: s, x, y });
+          list.push({ key: tx + ty + 1, sprite: s, x, y, fade: true });
         }
         const rk = world.rock[i];
         if (rk >= 0) {
@@ -279,7 +301,7 @@ export class Renderer {
       const [wx, wy] = g.tileToPx(b.tx, b.ty);
       const [x, y] = ax(s, wx, wy);
       if (x > vx1 || y > vy1 || x + s.cv.width < vx0 || y + s.cv.height < vy0 - 10) continue;
-      list.push({ key: b.tx + b.ty + (b.w + b.d) / 2, sprite: s, x, y, id: b.id });
+      list.push({ key: b.tx + b.ty + (b.w + b.d) / 2, sprite: s, x, y, id: b.id, fade: true });
       const want = world.wants.get(b.id);
       // shortages that affect every home only show on some of them, to keep the view calm
       if (want && !((want === 'bread' || want === 'cloth') && world.isHome(b) && b.id % 4 !== 0)) {
@@ -347,6 +369,16 @@ export class Renderer {
     list.sort((a, b) => a.key - b.key);
     this.lastDrawables = list;
 
+    // build grid on free ground
+    if (this.buildView) {
+      for (let ty = ty0; ty <= ty1; ty++)
+        for (let tx = tx0; tx <= tx1; tx++) {
+          if (!world.inside(tx, ty) || !world.unlocked(tx, ty)) continue;
+          const i = world.idx(tx, ty);
+          if (world.water[i] || world.road[i] || world.bld[i]) continue;
+          this.blitTile(this.tileGrid, tx, ty);
+        }
+    }
     // tiles under ghost go under sprites
     if (this.ghost) {
       const { def, tx, ty, ok } = this.ghost;
@@ -360,8 +392,20 @@ export class Renderer {
 
     for (const d of list) {
       if (d.alpha !== undefined && d.alpha < 1) ctx.globalAlpha = Math.max(0, d.alpha);
+      else if (this.xray && d.fade) ctx.globalAlpha = 0.32;
       ctx.drawImage(d.sprite.cv, Math.round(d.x) * zoom - offX, Math.round(d.y) * zoom - offY, d.sprite.cv.width * zoom, d.sprite.cv.height * zoom);
       ctx.globalAlpha = 1;
+    }
+
+    // in build modes, roads and marked tiles glow on top of everything so nothing hides them
+    if (this.buildView) {
+      for (let ty = ty0; ty <= ty1; ty++)
+        for (let tx = tx0; tx <= tx1; tx++)
+          if (world.isRoad(tx, ty)) this.blitTile(this.tileRoad, tx, ty);
+    }
+    if (this.plan) {
+      const img = this.plan.tool === 'bulldoze' ? this.tileClear : this.plan.tool === 'tree' ? this.tileOk : this.tilePlan;
+      for (const [tx, ty] of this.plan.tiles) this.blitTile(img, tx, ty);
     }
 
     // thought bubbles above buildings that are missing something

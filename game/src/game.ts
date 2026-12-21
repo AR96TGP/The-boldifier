@@ -23,6 +23,12 @@ export class Game {
   ghostTy = 0;
   ghostOk = false;
   private lastPaint: [number, number] | null = null;
+  /** tiles marked with a tool, waiting for the tick (insertion order is kept) */
+  plan = new Map<number, [number, number]>();
+  /** a drag that started on a planned tile removes tiles instead of adding them */
+  private planErase = false;
+  /** see-through buildings outside build modes (eye button) */
+  xray = false;
   private last = performance.now();
   private running = false; // simulation runs only after the title screen
   private saveTimer = 0;
@@ -71,6 +77,8 @@ export class Game {
     this.renderer.setWorld(this.world);
     this.renderer.centerOnTile(24, 24);
     this.mode = { kind: 'normal' };
+    this.plan.clear();
+    this.syncView();
     this.running = true;
     this.startAudio();
     audio.setSeason(this.world.season);
@@ -129,8 +137,10 @@ export class Game {
   // ---------------------------------------------------------------- modes
   setMode(m: Mode) {
     this.mode = m;
+    this.plan.clear();
     this.renderer.ghost = null;
     this.renderer.highlight = null;
+    this.syncView();
     if (m.kind === 'place') {
       const c = this.canvas;
       const [tx, ty] = this.renderer.screenToTile(c.width / 2, c.height / 2);
@@ -182,37 +192,106 @@ export class Game {
     this.refreshGhost();
   }
 
-  private paintAt(tx: number, ty: number) {
+  /** tell the renderer what to show for the current mode */
+  syncView() {
+    const r = this.renderer, m = this.mode;
+    r.buildView = m.kind !== 'normal';
+    r.xray = this.xray || m.kind !== 'normal';
+    r.plan = m.kind === 'paint' ? { tool: m.def.tool!, tiles: [...this.plan.values()] } : null;
+  }
+
+  toggleXray() {
+    this.xray = !this.xray;
+    this.syncView();
+    this.hud.toast(this.xray ? 'See-through view on' : 'See-through view off');
+    this.hud.renderBar(true);
+  }
+
+  /** can this tile be marked with the current tool? (cost is checked when confirming) */
+  private markable(tx: number, ty: number): string | null {
+    if (this.mode.kind !== 'paint') return 'no tool';
+    const w = this.world, tool = this.mode.def.tool;
+    if (!w.inside(tx, ty) || !w.unlocked(tx, ty)) return 'Clear the forest here first';
+    const i = w.idx(tx, ty);
+    if (tool === 'road') {
+      if (w.road[i]) return 'There is already a road here';
+      if (w.bld[i]) return 'Something is already here';
+      return null;
+    }
+    if (tool === 'bulldoze') return w.road[i] || w.tree[i] >= 0 || w.rock[i] >= 0 ? null : 'Nothing to clear here';
+    if (w.water[i] || w.road[i] || w.bld[i] || w.tree[i] >= 0 || w.rock[i] >= 0) return 'No room for a tree here';
+    return null;
+  }
+
+  private paintAt(tx: number, ty: number, mode: 'add' | 'remove' | 'toggle') {
+    if (this.mode.kind !== 'paint' || !this.world.inside(tx, ty)) return;
+    const k = this.world.idx(tx, ty);
+    const has = this.plan.has(k);
+    if (has && (mode === 'remove' || mode === 'toggle')) { this.plan.delete(k); audio.play('click'); }
+    else if (!has && mode !== 'remove') {
+      const p = this.markable(tx, ty);
+      if (p) { if (mode === 'toggle') { this.hud.toast(p); audio.play('error'); } }
+      else { this.plan.set(k, [tx, ty]); audio.play('road'); }
+    }
+    this.syncView();
+    this.hud.renderBar(true);
+  }
+
+  planCost(): Partial<Record<'gold' | 'wood', number>> {
+    if (this.mode.kind !== 'paint') return {};
+    const tool = this.mode.def.tool;
+    let gold = 0, wood = 0;
+    for (const [tx, ty] of this.plan.values()) {
+      if (tool === 'road') { const c = this.world.roadCost(tx, ty); gold += c.gold ?? 0; wood += c.wood ?? 0; }
+      else if (tool === 'tree') gold += this.mode.def.cost.gold ?? 0;
+    }
+    return { gold, wood };
+  }
+
+  /** build / clear / plant everything that was marked */
+  confirmPlan() {
     if (this.mode.kind !== 'paint') return;
     const w = this.world, tool = this.mode.def.tool;
-    if (tool === 'road') {
-      const p = w.buildRoad(tx, ty);
-      if (p && p !== 'already') this.hud.toast(p);
-      if (!p) audio.play('road');
-      this.renderer.highlight = { tx, ty, ok: !p || p === 'already' };
-    } else if (tool === 'bulldoze') {
-      if (w.bulldoze(tx, ty)) { this.renderer.puff(tx, ty); audio.play('dig'); }
-      this.renderer.highlight = { tx, ty, ok: true };
-    } else if (tool === 'tree') {
-      const p = w.plantTree(tx, ty);
-      if (p) this.hud.toast(p); else { this.renderer.puff(tx, ty); audio.play('place'); }
-      this.renderer.highlight = { tx, ty, ok: !p };
+    let done = 0, short = false;
+    for (const [tx, ty] of this.plan.values()) {
+      if (tool === 'road') {
+        const p = w.buildRoad(tx, ty);
+        if (!p) done++; else if (p.startsWith('Not enough')) { short = true; break; }
+      } else if (tool === 'bulldoze') {
+        if (w.bulldoze(tx, ty)) { done++; this.renderer.puff(tx, ty); }
+      } else {
+        const p = w.plantTree(tx, ty);
+        if (!p) { done++; this.renderer.puff(tx, ty); } else if (p.startsWith('Not enough')) { short = true; break; }
+      }
     }
+    const what = tool === 'road' ? 'road' : tool === 'bulldoze' ? 'tile' : 'tree';
+    const verb = tool === 'road' ? 'Built' : tool === 'bulldoze' ? 'Cleared' : 'Planted';
+    if (done) audio.play(tool === 'bulldoze' ? 'dig' : 'place');
+    this.hud.toast(short ? `${verb} ${done} ${what}${done === 1 ? '' : 's'}, then ran out of gold.` : `${verb} ${done} ${what}${done === 1 ? '' : 's'}.`);
+    this.plan.clear();
+    this.syncView();
+    this.hud.renderBar(true);
+  }
+
+  cancelPlan() {
+    if (this.plan.size) { this.plan.clear(); this.syncView(); this.hud.renderBar(true); }
+    else this.setMode({ kind: 'normal' });
   }
 
   /** paint every tile on the line between the last painted tile and this one */
   private paintLine(tx: number, ty: number) {
+    const mode = this.planErase ? 'remove' : 'add';
     const [x0, y0] = this.lastPaint ?? [tx, ty];
     const n = Math.max(Math.abs(tx - x0), Math.abs(ty - y0));
     let px = x0, py = y0;
     for (let i = 1; i <= n; i++) {
       const x = Math.round(x0 + ((tx - x0) * i) / n), y = Math.round(y0 + ((ty - y0) * i) / n);
       // keep roads 4-connected: step in x first, then y
-      if (x !== px && y !== py) this.paintAt(x, py);
-      this.paintAt(x, y);
+      if (x !== px && y !== py) this.paintAt(x, py, mode);
+      this.paintAt(x, y, mode);
       px = x; py = y;
     }
-    if (!this.lastPaint) this.paintAt(tx, ty);
+    if (!this.lastPaint) this.paintAt(tx, ty, mode);
     this.lastPaint = [tx, ty];
   }
 
@@ -233,7 +312,7 @@ export class Game {
         if (m.kind === 'paint') {
           const [tx, ty] = r().screenToTile(x, y);
           this.lastPaint = null;
-          this.paintAt(tx, ty);
+          this.paintAt(tx, ty, 'toggle');
           return;
         }
         const hit = r().hitTest(x, y);
@@ -251,7 +330,12 @@ export class Game {
       },
       dragStart: (x: number, y: number) => {
         const m = this.mode;
-        if (m.kind === 'paint') { this.lastPaint = null; return 'paint' as const; }
+        if (m.kind === 'paint') {
+          this.lastPaint = null;
+          const [tx, ty] = r().screenToTile(x, y);
+          this.planErase = this.world.inside(tx, ty) && this.plan.has(this.world.idx(tx, ty));
+          return 'paint' as const;
+        }
         if (m.kind === 'place') {
           const [tx, ty] = r().screenToTile(x, y);
           if (tx >= this.ghostTx - 1 && tx <= this.ghostTx + m.def.w && ty >= this.ghostTy - 1 && ty <= this.ghostTy + m.def.d) return 'ghost' as const;

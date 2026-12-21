@@ -111,7 +111,7 @@ export class Hud {
   /** rebuild the bottom bar when the mode or speed changes */
   renderBar(force = false) {
     const g = this.game, m = g.mode, w = g.world;
-    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}:${w.goal < 4}`;
+    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}:${w.goal < 4}:${g.plan.size}:${g.xray}:${Math.floor(w.res.gold)}`;
     if (key === this.barKey && !force) return;
     this.barKey = key;
     this.placeCal();
@@ -123,6 +123,7 @@ export class Hud {
         el('div', 'row',
           btn([ico('menu', 2)], () => g.screens.menu(), 'bigbtn'),
           btn([ico(speedIcon, 2)], () => g.cycleSpeed(), 'bigbtn'),
+          btn([ico('eye', 2)], () => g.toggleXray(), (g.xray ? 'gold ' : '') + 'bigbtn'),
         ),
         btn([ico('build', 2), txt('Build', { scale: 2 })], () => g.screens.build(), 'gold bigbtn' + (w.goal < 4 ? ' pulse' : '')),
       );
@@ -133,11 +134,21 @@ export class Hud {
         btn([ico('check', 2)], () => g.confirmPlace(), (g.ghostOk ? 'green' : 'disabled') + ' bigbtn'),
       );
     } else {
-      const hint = m.def.tool === 'road' ? 'Drag to lay roads' : m.def.tool === 'bulldoze' ? 'Drag to clear land' : 'Tap to plant trees';
+      const tool = m.def.tool;
+      const n = g.plan.size;
+      const icon = tool === 'road' ? 'road' : tool === 'tree' ? 'tree' : 'shovel';
+      let hint: HTMLElement;
+      if (!n) hint = el('div', 'row', ico(icon), txt(tool === 'road' ? 'Tap or drag to mark roads' : tool === 'bulldoze' ? 'Tap or drag to mark what to clear' : 'Tap to mark where to plant'));
+      else {
+        const noun = tool === 'road' ? 'road' : tool === 'bulldoze' ? 'tile' : 'tree';
+        const cost = g.planCost();
+        hint = el('div', 'row', ico(icon), txt(`${n} ${noun}${n === 1 ? '' : 's'} marked`), ...(cost.gold || cost.wood ? [costRow(cost, w.res, false)] : []));
+      }
       b.append(
-        el('div', 'row'),
-        el('div', 'mid', el('div', 'panel hint', el('div', 'row', ico(m.def.tool === 'road' ? 'road' : m.def.tool === 'tree' ? 'tree' : 'shovel'), txt(hint)))),
-        btn([ico('check', 2), txt('Done', { scale: 2 })], () => g.setMode({ kind: 'normal' }), 'green bigbtn'),
+        btn([ico('cross', 2), ...(n ? [] : [txt('Done', { scale: 2 })])], () => g.cancelPlan(), (n ? 'red' : '') + ' bigbtn'),
+        el('div', 'mid', el('div', 'panel hint', hint)),
+        n ? btn([ico('check', 2), txt(tool === 'road' ? 'Build' : tool === 'bulldoze' ? 'Clear' : 'Plant', { scale: 2 })], () => g.confirmPlan(), 'green bigbtn')
+          : el('div', 'row'),
       );
     }
   }
