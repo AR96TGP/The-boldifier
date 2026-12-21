@@ -6,9 +6,9 @@ All graphics are drawn in code when the game starts (see `src/gfx`). There are n
 
 ## Play it
 
-Online: https://claude.ai/artifact/SoeYfDEVsGF1nb8nPKSE6V (a Claude artifact; its owner chooses who can open it). Turn your phone sideways.
+**https://ar96tgp.github.io/The-boldifier/hearthwood/**. On iPhone, open it in Safari, tap Share, then Add to Home Screen. It runs full screen and works offline.
 
-To update it after changes: `npm run build`, then upload everything in `dist/` to the same artifact. Inside that viewer, offline play and the Android orientation lock are not available; they work when the `dist/` folder is hosted on its own.
+The site is GitHub Pages, served from branch `claude/brave-feynman-didhm2`, where each game has its own folder. To update it: `npm run build` here, copy `dist/` over `hearthwood/` on that branch, and push.
 
 ## Run it
 
