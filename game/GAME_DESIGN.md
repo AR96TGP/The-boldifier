@@ -166,6 +166,7 @@ A goal tracker under the calendar guides the first minutes with nine small goals
   - Building placement uses a green or red ghost: tap or drag to move it, ✓ to place, ✗ to stop.
   - Tools such as roads paint by dragging. Two fingers pan and pinch to zoom.
   - Zoom levels are whole-number steps so pixels always stay crisp.
+- **Version:** the number on the start page and in the Menu comes from `package.json`. At every start and every time the app comes back to the front, `src/update.ts` compares it with `version.json` online. On the start page a newer version loads by itself; while playing, the bell and the Menu offer it.
 - **Saving:** five villages, each in its own place (`src/store.ts`), with names, pictures and backup files (share sheet → Save to Files on iPhone). The game autosaves every day and when the app goes to the background, and says so when the phone refuses. The single save from before becomes village 1. Saves from earlier versions are upgraded automatically.
 
 ## Roadmap

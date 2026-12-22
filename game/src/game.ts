@@ -8,6 +8,7 @@ import { attachInput } from './ui/input';
 import { uiHooks, keepFitted } from './ui/dom';
 import { audio } from './audio/audio';
 import { store } from './store';
+import { update, watchForUpdates } from './update';
 import { GOALS } from './world/goals';
 import { RES_KEYS, RES_NAMES } from './world/defs';
 
@@ -58,6 +59,13 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(true); });
     window.addEventListener('pagehide', () => this.save());
     this.screens.title();
+    // on the start page nothing can be lost, so just take the new version; while playing, tell and wait
+    watchForUpdates(() => {
+      if (this.running || this.screens.current !== 'title' || !update(false)) {
+        if (this.running) this.world.say('A new version of the game is ready. Open the Menu to get it.', 'good');
+        else if (this.screens.current === 'title') this.screens.title();
+      }
+    });
     requestAnimationFrame(this.frame);
   }
 

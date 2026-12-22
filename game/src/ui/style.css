@@ -156,6 +156,8 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .title-scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 10);
   background: rgba(20, 30, 20, 0.35); }
 
+.version { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-bottom) * 0.5 + var(--u) * 5); display: flex; justify-content: center; }
+
 /* the five villages */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 116), 1fr)); gap: calc(var(--u) * 7); }
 .slots .card { justify-content: flex-start; }

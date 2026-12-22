@@ -5,6 +5,7 @@ import {
   RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
 import { PATHS, MAX_LEVEL, firstPathLevel } from '../world/paths';
+import { VERSION, update, updateReady } from '../update';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
@@ -91,6 +92,7 @@ export class Screens {
           : btn([ltxt('Begin', 40, true)], () => { this.close(); g.newGame(); }, 'gold wide'),
         any ? null : btn([ltxt('Open a backup', 40, true)], () => this.newVillage(1), 'wide'),
       ),
+      el('div', 'version', updateReady() ? btn([txt('Update the game')], () => update()) : txt(`Version ${VERSION}`)),
     );
     this.root.replaceChildren(box);
     this.root.classList.add('open');
@@ -699,6 +701,7 @@ export class Screens {
       saveBtn.replaceChildren(ico(ok ? 'check' : 'warn', 2), ltxt(ok ? 'Saved!' : 'Could not save'));
     }, 'wide');
     this.open('menu', 'Menu', [
+      ...(updateReady() ? [btn([ico('star', 2), ltxt('Update the game')], () => { if (this.game.save(true)) update(); else this.unsaved(() => update(), () => this.menu()); }, 'gold wide')] : []),
       el('div', 'cols',
         btn([ico('play', 2), ltxt('Back to village')], () => this.close(), 'gold wide'),
         btn([ico('pop', 2), ltxt('Overview')], () => this.overview(), 'wide'),
@@ -708,6 +711,7 @@ export class Screens {
         btn([ico('flag', 2), ltxt('Goals')], () => this.goals(), 'wide'),
         btn([ico('music', 2), ltxt('Settings')], () => this.settings(), 'wide'),
       ),
+      el('div', 'center', dtxt(`Version ${VERSION}`, { color: '#7a5a3a' })),
     ]);
   }
 

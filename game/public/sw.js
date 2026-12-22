@@ -17,11 +17,11 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => { if (e.data === 'check') e.waitUntil(missing().then(keep).catch(() => {})); });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin || req.url.includes('version.json')) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (req.mode === 'navigate') {
-      try { const res = await fetch(req); if (res.ok) cache.put('./', res.clone()); return res; }
+      try { const res = await fetch(req.url, { cache: 'no-cache' }); if (res.ok) cache.put('./', res.clone()); return res; }
       catch { return (await cache.match('./')) || Response.error(); }
     }
     const hit = await cache.match(req);
