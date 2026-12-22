@@ -121,7 +121,7 @@ export const PATHS: Record<string, [Path, Path]> = {
 
   // the village's own buildings
   well: [
-    lovely('well', 'Bath House', 'Hot baths and steam. The happiest place in town.', [20, 35, 55]),
+    lovely('well', 'Bath House', 'Hot baths and steam. Everyone goes home smiling.', [20, 35, 55]),
     civic('well', 'Water Tower', 'water', 'Water for homes far away, and for the fields.', (i) => { const r = [9, 11, 13][i], b = [0.1, 0.15, 0.2][i]; return { gives: `Reaches ${r} tiles, and Vegetable and Wheat Farms there grow ${pct(b)} more`, radius: r, boost: b }; }),
   ],
   market: [

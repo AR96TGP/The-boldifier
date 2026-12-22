@@ -166,6 +166,7 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 
 ## UI rules
 - **No pop-ups.** Every page is full screen with a back button: Title, Build (category sidebar plus grid), Building details, Locked building info, Wild Forest, Village overview (all resources with daily change, plus rank progress), Rank-up, Menu, How to play and New village. Pages use two columns in landscape.
+- **Village Book:** one page for every building: what it is, what it does, tips, facts, every level and path with pictures and prices, and what it works together with. The words are in `src/world/book.ts`; all prices and amounts are read from `defs.ts` and `paths.ts`. Opens from the Menu, the book on the Build page, "Read about it" on a building's page, and by tapping a locked building. A new building needs an entry in `BOOK`.
 - **HUD:**
   - The resource bar at the top shows only resources that matter at your current rank. Tap it for the overview.
   - A calendar panel shows the rank, season and day.

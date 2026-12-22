@@ -2,15 +2,16 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, VEG_SEASON_MULT,
-  RANKS, UPGRADES, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  RANKS, UPGRADES, HALL_STAGES, HOME_LEVELS, COURTYARD_LEVELS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type BuildingDef, type Category, type Res,
 } from '../world/defs';
-import { PATHS, MAX_LEVEL, firstPathLevel } from '../world/paths';
+import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from '../world/paths';
+import { BOOK, bookPages, chapterOf } from '../world/book';
 import { VERSION, update, updateReady } from '../update';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
 import { FIELD_TYPES } from '../render/renderer';
-import { px, btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW, tiny } from './dom';
+import { px, btn, uiHooks, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, trimmed, contentW, tiny } from './dom';
 import { report, flowsOf, advise, steps, waitingFor, wonderNeeds, FOR, type Tone } from '../world/report';
 import { store, giveFile, cleanName, NAME_MAX, SLOTS, type Slot } from '../store';
 import type { Game } from '../game';
@@ -52,13 +53,13 @@ export class Screens {
   /** another village is on the map now: nothing is left to celebrate from the old one */
   forget() { this.pendingRank = []; this.pendingWonder = []; }
 
-  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; back?: () => void } = {}) {
+  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; back?: () => void; right?: HTMLElement } = {}) {
     this.current = name;
     this.root.style.background = '';
     const head = el('div', 'scr-head',
       btn([ico('back', 2)], opts.back ?? (() => this.close()), 'bigbtn'),
       el('div', 'title', txt(title, { scale: 2 })),
-      el('div', 'spacer'),
+      opts.right ?? el('div', 'spacer'),
     );
     const scroll = el('div', 'scr-body', el('div', 'stack' + (opts.wide ? ' wide' : ''), ...body));
     const main = opts.side ? el('div', 'scr-split', opts.side, scroll) : scroll;
@@ -273,23 +274,134 @@ export class Screens {
       }));
     };
     fill();
-    this.open('build', 'Build', [grid], { side, wide: true });
+    const book = btn([ico('book', 2)], () => { this.chapter = this.tab === 'tools' ? 'civic' : this.tab; this.book(() => this.build()); }, 'bigbtn');
+    this.open('build', 'Build', [grid], { side, wide: true, right: book });
   }
 
-  /** read-only info page for a building type (locked, or already built when only one is allowed) */
-  info(id: string) {
-    const def = DEF.get(id)!;
-    const locked = def.rank > this.game.world.rank;
-    this.open('info', def.name, [
-      this.cols(
-        [el('div', 'hero', fitSprite(this.game.renderer.previewFor(def), 150, 80, 3))],
-        [
-          el('div', 'box', dtxt(def.desc, { wrap: contentW() })),
-          el('div', 'box', el('div', 'row', ico(locked ? 'lock' : 'check'), dtxt(locked ? `Unlocks when your settlement becomes a ${RANKS[def.rank].name}.` : 'Your village already has one, and one is enough.', { wrap: contentW() - 20 }))),
-          btn([ltxt('Back to building')], () => this.build(), 'wide'),
-        ],
-      ),
-    ]);
+  /** a building you can not place now: its page in the book says why */
+  info(id: string) { this.page(id, () => this.build()); }
+
+  // ---------------------------------------------------------------- the village book
+  private chapter: Category = 'homes';
+  /** every building in the game, by chapter */
+  book(back: () => void = () => this.menu()) {
+    const w = this.game.world, side = el('div', 'tabs'), grid = el('div', 'grid');
+    // back from a page: the same chapter, at the same height
+    let top = 0, from = this.chapter;
+    const again = () => { this.book(back); this.root.querySelector('.scr-body')!.scrollTop = this.chapter === from ? top : 0; };
+    const fill = () => {
+      side.replaceChildren(...CATEGORIES.filter((c) => c.id !== 'tools').map((c) =>
+        btn([ico(c.icon), txt(c.name)], () => { this.chapter = c.id; fill(); }, 'tab' + (c.id === this.chapter ? ' active' : ''))));
+      grid.replaceChildren(...bookPages(this.chapter).map((def) => {
+        const n = w.count(def.id);
+        const card = el('div', 'card' + (def.category === 'wonder' ? ' big' : ''), el('div', 'pic', this.picture(def, 74, 46)), dtxt(def.name, { center: true, wrap: 72 }));
+        if (def.rank > w.rank) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
+        else if (n) card.appendChild(el('div', 'row', ico('check'), dtxt(`You have ${n}`, { color: '#3c6a2a' })));
+        card.addEventListener('click', () => { uiHooks.click(); from = this.chapter; top = this.root.querySelector('.scr-body')!.scrollTop; this.page(def.id, again); });
+        return card;
+      }));
+    };
+    fill();
+    this.open('book', 'Village Book', [grid], { side, wide: true, back });
+  }
+
+  private picture(def: BuildingDef, wide: number, high: number, scale = 3) {
+    return def.tool === 'road' ? ico('road', 4) : fitSprite(this.game.renderer.previewFor(def), wide, high, scale);
+  }
+  /** a building at several levels, all drawn at the same scale so you see it grow */
+  private looks(def: BuildingDef, levels: number[], path: 0 | 1 | undefined, wide: number, high = 84): HTMLElement[] {
+    const all = levels.map((n) => trimmed(this.game.renderer.buildingSprite(def.id, FIELD_TYPES.has(def.id) ? 99 : 0, n, false, path).cv));
+    const scale = all.every((c) => c.width * 2 <= wide && c.height * 2 <= high) ? 2 : 1;
+    return all.map((c) => px(c, scale));
+  }
+  /** what each level of a path gives, one line for each */
+  private pathLines(type: string, p: Path, now?: number): HTMLElement[] {
+    const first = firstPathLevel(type);
+    return p.steps.map((u, k) => dtxt(`Level ${first + k}: ${u.gives.charAt(0).toLowerCase()}${u.gives.slice(1)}${u.happiness && u.happiness !== UPGRADES[type]?.happiness && !/appiness/.test(u.gives) ? `, happiness +${u.happiness}` : ''}.`, { wrap: contentW(), color: first + k === now ? '#3c6a2a' : undefined }));
+  }
+  private pathLooks(def: BuildingDef, i: 0 | 1): HTMLElement {
+    const first = firstPathLevel(def.id), small = def.w === 1 && first === 3, W = contentW();
+    return el('div', 'hero trio', ...this.looks(def, small ? [3, 4, 5] : [first, MAX_LEVEL], i, Math.floor((W - 10) / (small ? 3 : 2))));
+  }
+  /** pictures side by side get the same height, so everything lines up */
+  private even(heroes: HTMLElement[]) {
+    const tall = Math.max(...heroes.map((h) => h.offsetHeight));
+    for (const h of heroes) h.style.height = `${tall}px`;
+  }
+
+  /** one building in the book: what it is, what it does, how it grows and what belongs with it */
+  page(id: string, back: () => void = () => this.book()) {
+    const w = this.game.world, def = DEF.get(id)!, text = BOOK[id];
+    if (!text) return;
+    const W = contentW(), n = w.count(id), locked = def.rank > w.rank, again = () => this.page(id, back);
+    const box = (icon: string, title: string, ...kids: (HTMLElement | null)[]) => el('div', 'box', el('div', 'row', ico(icon), dtxt(title, { color: '#8a5a1c' })), ...kids);
+    const say = (t: string, color?: string) => dtxt(t, { wrap: W, color });
+
+    // left: the picture and the facts
+    const facts: HTMLElement[] = [];
+    const F = (i: string, l: string, v: string, c?: string) => facts.push(this.line(i, l, v, c));
+    if (locked) F('lock', 'Unlocks at', RANKS[def.rank].name, '#b4453a');
+    else if (!def.tool) F('check', def.unique ? 'You need only one' : 'You have', def.unique ? (n ? 'You have it' : 'Not yet') : n ? `${n}` : 'None yet', n ? '#3c6a2a' : undefined);
+    const home = id === 'cottage' ? HOME_LEVELS : id === 'courtyard' ? COURTYARD_LEVELS : null;
+    if (home) { F('pop', 'Homes for', `${home[0].housing} people`); F('gold', 'Tax a day', `${home[0].tax} gold each`); }
+    if (def.workers) F('workers', 'Workers', `${def.workers}`);
+    for (const k of RES_KEYS) if (def.consumes?.[k]) F(k, 'Uses a day', `${def.consumes[k]} ${RES_NAMES[k].toLowerCase()}`);
+    for (const k of RES_KEYS) if (def.produces?.[k]) F(k, 'Makes a day', text.makes ?? `${def.produces[k]} ${RES_NAMES[k].toLowerCase()}`);
+    if (def.happiness) F('happy', 'Happiness', `+${def.happiness}`);
+    if (def.radius) F('eye', 'Reaches', `${def.radius} tiles`);
+    if (!def.tool) { F('home', 'Size', def.w * def.d === 1 ? '1 tile' : `${def.w} by ${def.d} tiles`); F('road', 'Needs a road', def.needsRoad ? 'Yes' : 'No'); }
+    const run = w.upkeepFor(id, id in WONDERS ? WONDERS[id].length + 1 : 1);
+    if (run >= 0.05) F('gold', 'Running costs', `${run.toFixed(1)} gold a day`);
+    facts.push(el('div', 'row between', el('div', 'row', ico('build'), dtxt(id in WONDERS ? 'To begin' : def.tool ? 'Each' : 'Price')), costRow(w.price(def.cost), null)));
+
+    // right: the words
+    const friends = text.with.map(([other, why]) => {
+      const d = DEF.get(other)!, card = el('div', 'card' + (d.category === 'wonder' ? ' big' : ''), el('div', 'pic', this.picture(d, 74, 46)), dtxt(d.name, { center: true, wrap: 72 }), dtxt(why, { center: true, wrap: 72, color: '#7a5a3a' }));
+      card.addEventListener('click', () => { uiHooks.click(); this.page(other, again); });
+      return card;
+    });
+    const parts: HTMLElement[] = [this.cols(
+      [el('div', 'hero', this.picture(def, 150, 84, 4)), el('div', 'box', ...facts)],
+      [box('book', 'What it is', say(text.is)), box('star', 'What it does', say(text.does)), box('hat', 'Good to know', ...text.tips.map((t) => el('div', 'row top', ico('leaf'), dtxt(t, { wrap: W - 16 }))))],
+    )];
+    const heading = (t: string) => el('div', 'center', dtxt(t, { scale: 2 }));
+
+    // how it grows
+    const first = PATHS[id] ? firstPathLevel(id) : 0, stairs: { name: string; gives: string; cost: Partial<Res>; rank?: number }[] = [];
+    if (home) home.forEach((h) => stairs.push({ name: h.name, gives: `${h.housing} people, each pays ${h.tax} gold.`, cost: h.upgrade }));
+    else if (id === 'grandhall') stairs.push({ name: def.name, gives: 'Two laws to choose from.', cost: {} }, ...HALL_STAGES.map((u) => ({ name: u.name, gives: `${u.gives}.`, cost: u.cost, rank: u.rank })));
+    else if (id in WONDERS) WONDERS[id].forEach((s) => stairs.push({ name: s.stage, gives: '', cost: s.cost }));
+    else if (UPGRADES[id]) { const u = UPGRADES[id]; stairs.push({ name: def.name, gives: `${def.gives}.`, cost: {} }, { name: u.name, gives: `${u.gives}.`, cost: u.cost, rank: u.rank }); }
+    const wonder = id in WONDERS, rows: HTMLElement[][] = [];
+    if (stairs.length) {
+      parts.push(heading(wonder ? 'How it is built' : 'How it grows'));
+      const pics = this.looks(def, stairs.map((_, i) => (wonder ? i + 2 : i + 1)), undefined, 90, 90).map((c) => el('div', 'pic', c));
+      const cells = stairs.map((s, i) => el('div', 'box step', pics[i],
+        dtxt(`${wonder ? 'Stage' : 'Level'} ${i + 1}: ${s.name}`, { wrap: 104, center: true }), s.gives ? dtxt(s.gives, { wrap: 104, center: true, color: '#7a5a3a' }) : null,
+        s.rank && s.rank > w.rank ? el('div', 'row', ico('lock'), dtxt(RANKS[s.rank].name, { color: '#7a5a3a' })) : null,
+        Object.keys(s.cost).length ? costRow(w.price(s.cost), null) : null));
+      rows.push(pics);
+      parts.push(el('div', `steps n${cells.length}`, ...cells));
+      if (home) parts.push(el('div', 'box', dtxt('A home pays for this itself, from your stores, as soon as it has everything it needs.', { wrap: contentW(false), color: '#7a5a3a' })));
+    }
+    if (first) {
+      const heroes: HTMLElement[] = [];
+      parts.push(heading('Then you pick a path'));
+      const col = (i: 0 | 1) => { const p = PATHS[id][i]; heroes.push(this.pathLooks(def, i)); return [el('div', 'box', el('div', 'row', ico(p.icon), dtxt(p.name)), say(p.about, '#7a5a3a')), heroes[i], el('div', 'box', ...this.pathLines(id, p))]; };
+      parts.push(this.cols(col(0), col(1)));
+      rows.push(heroes);
+    }
+    parts.push(heading('Works together with'), el('div', 'grid', ...friends));
+
+    // turn the page
+    const all = bookPages(), at = all.findIndex((d) => d.id === id), turn = (d: BuildingDef, next: boolean) => {
+      const name = txt(d.name), arrow = ico('back', 1);
+      if (next) arrow.style.transform = 'scaleX(-1)';
+      return btn(next ? [name, arrow] : [arrow, name], () => { this.chapter = chapterOf(d); this.page(d.id, back); }, 'gold wide');
+    };
+    parts.push(el('div', 'cols turn', turn(all[(at + all.length - 1) % all.length], false), turn(all[(at + 1) % all.length], true)));
+    this.open('page', def.name, parts, { back });
+    for (const x of rows) this.even(x);
   }
 
   // ---------------------------------------------------------------- building details
@@ -392,7 +504,8 @@ export class Screens {
     }, 'red wide');
     right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
-    this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() }))], right)]);
+    this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() })),
+      BOOK[b.type] ? btn([ico('book', 2), ltxt('Read about it')], () => this.page(b.type, () => this.building(id)), 'wide') : el('div')], right)]);
   }
 
   /** two-tap buttons to pay for one building, or for as many of the same kind as you can */
@@ -439,25 +552,20 @@ export class Screens {
   paths(id: number) {
     const w = this.game.world, b = w.buildings.get(id);
     if (!b || !PATHS[b.type]) return;
-    const first = firstPathLevel(b.type), lv = w.level(b), W = contentW(), def = DEF.get(b.type)!, count = w.sameAs(b).length;
-    const preview = FIELD_TYPES.has(b.type) ? 99 : b.variant;
+    const lv = w.level(b), W = contentW(), def = DEF.get(b.type)!, count = w.sameAs(b).length;
     const heroes: HTMLElement[] = [];
     const col = (i: 0 | 1): HTMLElement[] => {
-      const p = PATHS[b.type][i], mine = b.path === i, small = def.w === 1 && first === 3;
-      const shown = (small ? [3, 4, 5] : [first, MAX_LEVEL]).map((n) => fitSprite(this.game.renderer.buildingSprite(b.type, preview, n, false, i).cv, Math.floor((W - 10) / (small ? 3 : 2)), 84, 2));
-      const list = p.steps.map((u, k) => dtxt(`Level ${first + k}: ${u.gives.charAt(0).toLowerCase()}${u.gives.slice(1)}${u.happiness && u.happiness !== UPGRADES[b.type]?.happiness && !/appiness/.test(u.gives) ? `, happiness +${u.happiness}` : ''}.`, { wrap: W, color: mine && first + k === lv ? '#3c6a2a' : undefined }));
+      const p = PATHS[b.type][i], mine = b.path === i, list = this.pathLines(b.type, p, mine ? lv : undefined);
       const box = el('div', 'box', ...list);
       if (mine) box.appendChild(el('div', 'row', ico('check'), dtxt(`This is your path, level ${lv}.`, { color: '#3c6a2a' })));
       else if (w.mustChoose(b)) box.append(costRow(w.price(p.steps[0].cost), w.res), ...this.payButtons(p.steps[0].cost, count, 'Choose', (n) => { if (w.buyMany(b, n, i)) this.building(id); }));
       else if (b.path !== undefined) box.append(dtxt(`Change and stay at level ${lv}:`, { wrap: W }), costRow(w.price(w.switchCost(b)), w.res), ...this.payButtons(w.switchCost(b), count, 'Change', (n) => { if (w.switchPath(b, n)) this.building(id); }));
-      heroes.push(el('div', 'hero trio', ...shown));
+      heroes.push(this.pathLooks(def, i));
       return [el('div', 'box', el('div', 'row', ico(p.icon), dtxt(p.name)), dtxt(p.about, { wrap: W, color: '#7a5a3a' })), heroes[i], box];
     };
     const page = this.cols(col(0), col(1));
     this.open('paths', b.path === undefined ? 'Choose a path' : 'Change path', [page], { back: () => this.building(id) });
-    // both pictures the same height, so the two columns line up
-    const tall = Math.max(...heroes.map((h) => h.offsetHeight));
-    for (const h of heroes) h.style.height = `${tall}px`;
+    this.even(heroes);
   }
 
   /** a wonder's next stage, or what it does now that it stands */
@@ -716,6 +824,7 @@ export class Screens {
         btn([ico('play', 2), ltxt('Back to village')], () => this.close(), 'gold wide'),
         btn([ico('pop', 2), ltxt('Overview')], () => this.overview(), 'wide'),
         btn([ico('star', 2), ltxt('How to play')], () => this.help(), 'wide'),
+        btn([ico('book', 2), ltxt('Village Book')], () => this.book(), 'wide'),
         saveBtn,
         btn([ico('home', 2), ltxt('My villages')], () => this.villages(), 'wide'),
         btn([ico('flag', 2), ltxt('Goals')], () => this.goals(), 'wide'),
@@ -863,6 +972,7 @@ export class Screens {
           p('Most buildings need a road beside them. Lay roads from the Tools tab.'),
           p('Cottages bring villagers. Villagers pay taxes and work in farms and workshops.'),
           p('A thought bubble over a building shows what it is missing.'),
+          p('Want to know what a building does? Open the Village Book in the Menu.'),
           p('Tap any number at the top to see what adds to it, what uses it, and what to do.'),
         ],
         [

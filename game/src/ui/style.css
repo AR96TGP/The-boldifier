@@ -200,3 +200,13 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .total { border-top: var(--u) solid #a88a58; padding-top: calc(var(--u) * 3); }
 .tapline { cursor: pointer; padding: calc(var(--u) * 2) 0; }
 .row.between > .btn { flex: 0 0 auto; min-height: calc(var(--u) * 18); }
+
+/* the village book */
+.row.top { align-items: flex-start; }
+.row.top > canvas:first-child { flex: 0 0 auto; }
+.steps { display: grid; gap: calc(var(--u) * 6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.steps.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.step { align-items: center; padding: calc(var(--u) * 4); }
+.step .pic { min-height: calc(var(--u) * 60); display: flex; align-items: flex-end; justify-content: center; align-self: stretch;
+  background: linear-gradient(#b9d7ef, #dcecf6 60%, #9fc46a 60%, #86b057); padding: calc(var(--u) * 4) 0; }
+.turn { padding-top: calc(var(--u) * 4); }
