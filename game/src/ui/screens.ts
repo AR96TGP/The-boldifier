@@ -8,8 +8,11 @@ import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
 import { FIELD_TYPES } from '../render/renderer';
-import { px, btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW } from './dom';
+import { px, btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW, tiny } from './dom';
+import { report, flowsOf, advise, steps, waitingFor, wonderNeeds, FOR, type Tone } from '../world/report';
 import type { Game } from '../game';
+
+const TONE: Record<Tone, string> = { good: '#3c6a2a', bad: '#b4453a', info: '#7a5a3a' };
 
 export class Screens {
   root: HTMLElement;
@@ -366,10 +369,6 @@ export class Screens {
   overview() {
     const w = this.game.world;
     const s = w.stats();
-    const inc = (k: keyof Res) => {
-      const v = w.lastIncome[k];
-      return `${fmt(w.res[k])}  (${v >= 0 ? '+' : ''}${v.toFixed(1)} / day)`;
-    };
     const food = el('div', 'box', el('div', 'row', ico('food'), dtxt('Food & bread')),
       ...w.foodAdvice().lines.map((l) => dtxt(l.t, { wrap: contentW(), color: l.tone === 'bad' ? '#b4453a' : l.tone === 'good' ? '#3c6a2a' : '#7a5a3a' })));
     const net = w.moneyLog.tax - w.moneyLog.upkeep;
@@ -380,8 +379,12 @@ export class Screens {
       ...(w.rank === 0 ? [dtxt('A Hamlet has no running costs. They start when you become a Village.', { wrap: contentW(), color: '#7a5a3a' })]
         : w.upkeepTop().slice(0, 3).map((t) => dtxt(`${t.n} x ${t.name}: ${t.gold.toFixed(0)} a day`, { color: '#7a5a3a' }))),
       ...(w.unpaid ? [dtxt('You can not pay! Workshops work at half speed. Build more homes, or demolish what you do not need.', { wrap: contentW(), color: '#b4453a' })] : []));
-    const resLines = RES_KEYS.filter((k) => RES_RANK[k] <= w.rank).map((k) =>
-      this.line(k, RES_NAMES[k], inc(k), (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) ? '#b4453a' : undefined));
+    const resLines = [dtxt('Tap one to see why it goes up or down:', { wrap: contentW(), color: '#7a5a3a' }), ...RES_KEYS.filter((k) => RES_RANK[k] <= w.rank).map((k) => {
+      const r = report(w, k);
+      const row = el('div', 'row between tapline', el('div', 'row', ico(k), dtxt(`${RES_NAMES[k]} ${tiny(w.res[k])}`)), el('div', 'row', dtxt(r.word, { color: TONE[r.tone] }), ico('play')));
+      row.addEventListener('click', () => { audio.play('click'); this.resource(k); });
+      return row;
+    })];
     const next = RANKS[w.rank + 1];
     const rankBox = el('div', 'box', el('div', 'row', ico('crown'), dtxt(`${RANKS[w.rank].name}`)));
     if (next) {
@@ -408,6 +411,51 @@ export class Screens {
         ],
       ),
     ]);
+  }
+
+  /** one resource, explained: is there enough, what adds and takes, what holds it up, and what to do */
+  resource(k: keyof Res) {
+    const w = this.game.world, r = report(w, k), f = flowsOf(w, k), W = contentW() - 22;
+    const side = el('div', 'tabs', ...RES_KEYS.filter((x) => RES_RANK[x] <= w.rank).map((x) => {
+      const t = report(w, x).tone;
+      return btn([ico(x), txt(tiny(w.res[x]), { color: t === 'bad' ? '#ff8a7a' : undefined })], () => this.resource(x), 'tab' + (x === k ? ' active' : ''));
+    }));
+    const num = (n: number) => `${n > 0 ? '+' : '-'}${Math.abs(n) >= 100 ? Math.abs(n).toFixed(0) : Math.abs(n).toFixed(1)}`;
+    const big = Math.max(1, ...f.in.map((x) => x.n), ...f.out.map((x) => -x.n));
+    const bar = (x: { label: string; n: number }) => {
+      const b = el('div', 'flowbar'); b.style.width = `${Math.max(2, (Math.abs(x.n) / big) * 100)}%`; b.style.background = x.n > 0 ? '#6a9a48' : '#c8665a';
+      return el('div', 'col tight', el('div', 'row between', dtxt(x.label), dtxt(num(x.n), { color: x.n > 0 ? '#3c6a2a' : '#b4453a' })), b);
+    };
+    const left = [
+      el('div', 'box', el('div', 'row between', el('div', 'row', ico(k, 2), dtxt(fmt(w.res[k]), { scale: 2 })), dtxt(r.word, { color: TONE[r.tone] })), dtxt(r.text, { wrap: W, color: TONE[r.tone] })),
+      el('div', 'box', dtxt('Every day'), ...(f.in.length || f.out.length ? [...f.in, ...f.out].map(bar) : [dtxt('Nothing comes in or goes out.', { color: '#7a5a3a' })]),
+        el('div', 'row between total', dtxt('Together'), dtxt(Math.abs(f.net) < 0.05 ? '0' : num(f.net), { color: f.net < -0.05 ? '#b4453a' : '#3c6a2a' }))),
+    ];
+    const right: HTMLElement[] = [];
+    if (k !== 'gold') {
+      if (r.tone !== 'good' && r.word !== 'Plenty') right.push(el('div', 'box', el('div', 'row', ico('star'), dtxt('What to do')), ...advise(w, k).slice(0, 4).map((a) => {
+        const go = a.build ? btn([txt('Build')], () => { this.close(); this.game.setMode({ kind: 'place', def: DEF.get(a.build!)! }); }, 'gold')
+          : a.show ? btn([txt('Show')], () => this.building(a.show!), '') : null;
+        return el('div', 'row between', dtxt(a.t, { wrap: go ? W - 44 : W }), go);
+      })));
+      right.push(el('div', 'box', dtxt('How it is made'), ...steps(w, k).map((s) => el('div', 'row', ico(s.k), dtxt(s.t, { wrap: W - 16, color: TONE[s.tone] })))));
+    }
+    const waits = k === 'gold' ? 0 : waitingFor(w, k), need = wonderNeeds(w, k);
+    right.push(el('div', 'box', dtxt('What it is for'), dtxt(FOR[k], { wrap: W, color: '#7a5a3a' }),
+      waits ? dtxt(`${waits} home${waits === 1 ? ' is' : 's are'} ready to grow and only wait${waits === 1 ? 's' : ''} for this.`, { wrap: W, color: '#b4453a' }) : null,
+      need ? dtxt(`Your wonder needs ${fmt(need)} for its next stage.`, { wrap: W, color: '#7a5a3a' }) : null));
+    this.open('resource', RES_NAMES[k], [this.cols(left, right)], { side });
+  }
+
+  /** what makes people happy, point by point */
+  happiness() {
+    const w = this.game.world, parts = w.joyParts(), sum = parts.reduce((a, p) => a + p.n, 0);
+    this.open('happiness', 'Happiness', [this.cols(
+      [el('div', 'box', el('div', 'row', ico('happy', 2), dtxt(`${w.happiness}%`, { scale: 2 })), ...parts.map((p) => this.line(p.icon, p.label, `${p.n >= 0 ? '+' : ''}${Math.round(p.n)}`, p.n >= 0 ? '#3c6a2a' : '#b4453a')),
+        sum > 100 ? dtxt('It can not go above 100%.', { color: '#7a5a3a' }) : null)],
+      [el('div', 'box', dtxt('What it does'), dtxt('Happy villagers pay more tax, and new ones move in faster.', { wrap: contentW(), color: '#7a5a3a' })),
+        el('div', 'box', dtxt('How to raise it'), dtxt('Nice places count against how many people share them, so a growing city needs more wells, gardens, chapels and taverns.', { wrap: contentW(), color: '#7a5a3a' }))],
+    )]);
   }
 
   private tip(): string {

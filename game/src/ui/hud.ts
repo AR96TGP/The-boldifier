@@ -1,6 +1,6 @@
 // Always-visible HUD (landscape): a one-row strip of resources, small icons for goals, visitors and
 // news at the edges, the bottom buttons, and a short answer line for things the player just did.
-import { HUD_RES, RES_RANK, RANKS, WONDERS } from '../world/defs';
+import { HUD_RES, RES_RANK, RANKS, WONDERS, type Res } from '../world/defs';
 import { GOALS } from '../world/goals';
 import { btn, el, ico, tiny, txt, costRow, uiScale } from './dom';
 import type { Game } from '../game';
@@ -33,6 +33,7 @@ export class Hud {
     for (const k of [...HUD_RES, 'pop', 'happy']) {
       const slot = el('span');
       const chip = el('div', 'chip', ico(k === 'pop' ? 'pop' : k === 'happy' ? 'happy' : k), slot);
+      chip.addEventListener('click', (e) => { e.stopPropagation(); if (k === 'pop') game.screens.overview(); else if (k === 'happy') game.screens.happiness(); else game.screens.resource(k as keyof Res); });
       this.top.appendChild(chip);
       this.chips.set(k, { chip, slot, last: '' });
     }
