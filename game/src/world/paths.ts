@@ -36,9 +36,9 @@ const step = (name: string, cost: Cost, gives: string, rest: Partial<Upgrade> = 
 const base = (type: string): [ResKey, number] => Object.entries(DEF.get(type)!.produces!)[0] as [ResKey, number];
 
 /** the same work, but much more of it */
-const more = (type: string, name: string, icon: string, about: string, extra = ''): Path => {
+const more = (type: string, name: string, icon: string, about: string): Path => {
   const [k, n] = base(type);
-  return { name, icon, about, steps: MORE.map((m, i) => step(name, (PRICE[type] ?? SKILLED)[i], `Makes ${Math.round(n * m)} ${RES_NAMES[k].toLowerCase()} a day${extra}`, { mult: m, use: 1 + (m - 1) / 2 })) };
+  return { name, icon, about, steps: MORE.map((m, i) => step(name, (PRICE[type] ?? SKILLED)[i], `Makes ${Math.round(n * m)} ${RES_NAMES[k].toLowerCase()} a day`, { mult: m, use: 1 + (m - 1) / 2 })) };
 };
 /** keeps making what it makes at level 2, and earns gold with something special */
 const shop = (type: string, name: string, goods: string, icon: string, about: string, rest: Partial<Upgrade> = {}): Path => {
@@ -95,11 +95,11 @@ export const PATHS: Record<string, [Path, Path]> = {
     shop('bakery', 'Pastry Shop', 'cakes', 'gold', 'Still bakes bread, and sells sweet cakes.'),
   ],
   lumber: [
-    more('lumber', 'Timber Yard', 'wood', 'Much more wood, best with trees all around.', ', and more with trees nearby'),
-    custom('lumber', 'Forest Keeper', 'tree', 'Cares for the forest. Needs no trees nearby and makes people happy.', [1.6, 2, 2.5].map((m, i) => ({ gives: `Makes ${Math.round(7 * m)} wood a day anywhere`, rest: { mult: m, trees: true, happiness: [2, 4, 7][i] } }))),
+    more('lumber', 'Timber Yard', 'wood', 'More saws, more carts and much more wood.'),
+    custom('lumber', 'Forest Keeper', 'tree', 'A little less wood, but a green and lovely place that makes people happy.', [1.6, 2, 2.5].map((m, i) => ({ gives: `Makes ${Math.round(7 * m)} wood a day`, rest: { mult: m, happiness: [6, 12, 20][i] } }))),
   ],
   quarry: [
-    more('quarry', 'Great Quarry', 'stone', 'Cuts much more stone from the same rocks.', ', and more with boulders nearby'),
+    more('quarry', 'Great Quarry', 'stone', 'Bigger cranes cut much more stone.'),
     shop('quarry', 'Gem Mine', 'gems', 'gold', 'Still cuts stone, and digs up gems to sell.'),
   ],
   sawmill: [

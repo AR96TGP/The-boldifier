@@ -25,7 +25,7 @@ Build homes → villagers move in → they pay taxes and staff workplaces → go
 | Bread | Wheat Farm → **wheat** → Windmill → **flour** → Bakery → **bread** |
 | Planks | Lumber Camp → **wood** → Sawmill → **planks** |
 | Cloth | Sheep Pasture → **wool** → Weaver → **cloth** |
-| Stone | Quarry next to boulders |
+| Stone | Quarry (anywhere: trees and rocks on the map are only for looks, and buildings can go on top of them) |
 | Gold | Taxes |
 
 - Workplaces are staffed from the population. If there are more jobs than villagers, every workplace runs at reduced capacity.
@@ -96,7 +96,7 @@ From level 3 to 5 every home, food, craft and village building takes one of **tw
 | Cattle Farm | Ranch: more meat | Dairy: sells cheese |
 | Windmill | Tall Mill: more flour | Stone Mill: little wheat needed |
 | Bakery | Bread Hall: more bread | Pastry Shop: sells cakes |
-| Lumber Camp | Timber Yard: more wood | Forest Keeper: needs no trees, happiness |
+| Lumber Camp | Timber Yard: more wood | Forest Keeper: a little less wood, happiness 6 / 12 / 20 |
 | Stone Quarry | Great Quarry: more stone | Gem Mine: sells gems |
 | Sawmill | Great Sawmill: more planks | Carpenter: sells furniture |
 | Sheep Pasture | Wool Farm: more wool | Fine Fleece: sells soft wool |
@@ -160,7 +160,7 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 - **Settings:** music and sounds each have an on/off toggle, remembered on the device. Audio starts on the first tap (Begin or Continue) and pauses when the app is in the background.
 
 ## Feedback
-- **Thought bubbles** over buildings show what they are missing: a road, an input good, bread, cloth or boulders. Shortages that affect every home only show on some homes, so the view stays calm.
+- **Thought bubbles** over buildings show what they are missing: a road, an input good, bread or cloth. Shortages that affect every home only show on some homes, so the view stays calm.
 - **Villagers** walk real routes along the roads between homes and workplaces, found with path-finding, then step inside. Sheep graze in pastures, and chimneys, bakeries and taverns smoke.
 - Toast messages announce seasons, upgrades and shortages.
 

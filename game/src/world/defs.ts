@@ -82,10 +82,10 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Warm glass beds full of seedlings. Vegetable Farms nearby grow at full speed in winter.' },
 
   // crafts
-  { id: 'lumber', gives: 'Makes wood', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
-    desc: 'Woodcutters gather fallen timber. More trees within 3 tiles means more wood.' },
-  { id: 'quarry', gives: 'Makes stone', name: 'Stone Quarry', category: 'industry', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 2 }, radius: 3, needsRoad: true,
-    desc: 'Cuts stone from nearby rocks. Build it within 3 tiles of boulders.' },
+  { id: 'lumber', gives: 'Makes wood', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 7 }, needsRoad: true,
+    desc: 'Woodcutters bring timber from the deep forest. It works just as well anywhere in your village.' },
+  { id: 'quarry', gives: 'Makes stone', name: 'Stone Quarry', category: 'industry', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 30 }, workers: 3, produces: { stone: 5 }, needsRoad: true,
+    desc: 'Cuts stone that carts bring in from the hills. It works just as well anywhere in your village.' },
   { id: 'sawmill', gives: 'Turns wood into planks', name: 'Sawmill', category: 'industry', rank: 1, w: 1, d: 1, cost: { wood: 30, stone: 10, gold: 40 }, workers: 2, consumes: { wood: 4 }, produces: { planks: 3 }, needsRoad: true,
     desc: 'Saws logs into planks for finer buildings and home upgrades.' },
   { id: 'pasture', gives: 'Makes wool for the Weaver', name: 'Sheep Pasture', category: 'industry', rank: 2, w: 2, d: 2, cost: { wood: 20, gold: 30 }, workers: 1, produces: { wool: 4 }, needsRoad: true, ground: 'pasture',
@@ -120,8 +120,8 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'A seed older than the forest itself. When it is fully grown its roots keep the ground warm: every farm grows at full speed all year and makes 20% more.' },
 
   // decor
-  { id: 'tree', gives: 'More wood for Lumber Camps', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
-    desc: 'A young oak. Trees make lumber camps busier.' },
+  { id: 'tree', gives: 'Just for looks', name: 'Plant a Tree', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 5 }, needsRoad: false, tool: 'tree',
+    desc: 'A young oak, to make the village prettier. You can always build on top of trees and rocks.' },
   { id: 'garden', gives: 'Makes villagers happy', name: 'Flower Garden', category: 'decor', rank: 0, w: 1, d: 1, cost: { gold: 10 }, happiness: 2, needsRoad: false,
     desc: 'A riot of colour. Bees approve.' },
   { id: 'lantern', gives: 'Makes villagers happy', name: 'Bench & Lantern', category: 'decor', rank: 0, w: 1, d: 1, cost: { wood: 5, gold: 5 }, happiness: 1, needsRoad: false,
@@ -171,8 +171,6 @@ export interface Upgrade {
   housing?: number; tax?: number;
   /** no season slows it down */
   always?: boolean;
-  /** works as if there were plenty of trees around */
-  trees?: boolean;
   /** farms in reach grow this much more */
   boost?: number;
   /** made every day out of nothing, in any season */

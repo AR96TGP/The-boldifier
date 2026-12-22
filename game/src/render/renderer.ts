@@ -287,6 +287,9 @@ export class Renderer {
           list.push({ key: tx + ty + 1, sprite: s, x, y, alpha });
           continue;
         }
+        // trees and rocks make way for the building you are placing
+        const gh = this.ghost;
+        if (gh?.ok && tx >= gh.tx && ty >= gh.ty && tx < gh.tx + gh.def.w && ty < gh.ty + gh.def.d) continue;
         const tr = world.tree[i];
         if (tr >= 0) {
           const s = (tr % 10 < 6 ? this.art.oaks : this.art.pines)[(tr >> 4) % 8];

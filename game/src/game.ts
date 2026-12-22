@@ -212,7 +212,8 @@ export class Game {
       for (let j = y; j < y + def.d; j++) for (let i = x; i < x + def.w; i++) {
         if (!w.inside(i, j) || !w.unlocked(i, j)) return false;
         const k = w.idx(i, j);
-        if (w.water[k] || w.road[k] || w.bld[k] || w.tree[k] >= 0 || w.rock[k] >= 0) return false;
+        // trees and rocks are only for looks: they make room by themselves
+        if (w.water[k] || w.road[k] || w.bld[k]) return false;
       }
       return !def.nearWater || w.touchesWater(x, y, def.w, def.d);
     };

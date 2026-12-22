@@ -546,14 +546,6 @@ export class World {
   }
   isActive(b: Building) { const d = DEF.get(b.type)!; return !d.needsRoad || this.hasRoadAccess(b); }
 
-  countAround(b: Building, rad: number, what: 'tree' | 'rock'): number {
-    const arr = what === 'tree' ? this.tree : this.rock;
-    let n = 0;
-    for (let y = b.ty - rad; y < b.ty + b.d + rad; y++)
-      for (let x = b.tx - rad; x < b.tx + b.w + rad; x++)
-        if (this.inside(x, y) && this.unlocked(x, y) && arr[this.idx(x, y)] >= 0) n++;
-    return n;
-  }
   near(b: Building, type: string): boolean {
     for (const o of this.buildings.values()) if (o.type === type && this.isActive(o) && this.reaches(o, b)) return true;
     return false;
@@ -666,8 +658,6 @@ export class World {
       case 'farm': r = { produces: { wheat: 8 * this.farmSeason(b) * grow }, consumes: {} }; break;
       case 'veg': r = { produces: { food: 6 * this.vegSeason(b) * grow }, consumes: {} }; break;
       case 'fishing': r = { produces: { food: 4 * this.fishSeason(b) }, consumes: {} }; break;
-      case 'lumber': r = { produces: { wood: 3 + (u?.trees ? 4 : Math.min(4, this.countAround(b, 3, 'tree') * 0.5)) }, consumes: {} }; break;
-      case 'quarry': { const n = this.countAround(b, 3, 'rock'); if (!n) return { produces: {}, consumes: {}, sells: 0 }; r = { produces: { stone: 2 + Math.min(3, n * 0.5) }, consumes: {} }; break; }
       default: r = { produces: { ...(d.produces ?? {}) }, consumes: { ...(d.consumes ?? {}) } };
     }
     // blessings and city buildings
@@ -1226,7 +1216,7 @@ export class World {
         else if (lv >= 3 && !this.clothOk) want = 'cloth';
       } else if (d.consumes) {
         for (const k of Object.keys(d.consumes) as ResKey[]) if (this.res[k] < 0.5) { want = k; break; }
-      } else if (b.type === 'quarry' && this.countAround(b, 3, 'rock') === 0) want = 'stone';
+      }
       if (want) this.wants.set(b.id, want);
     }
   }

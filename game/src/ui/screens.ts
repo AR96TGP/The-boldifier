@@ -346,7 +346,7 @@ export class Screens {
     if (home) { F('pop', 'Homes for', `${home[0].housing} people`); F('gold', 'Tax a day', `${home[0].tax} gold each`); }
     if (def.workers) F('workers', 'Workers', `${def.workers}`);
     for (const k of RES_KEYS) if (def.consumes?.[k]) F(k, 'Uses a day', `${def.consumes[k]} ${RES_NAMES[k].toLowerCase()}`);
-    for (const k of RES_KEYS) if (def.produces?.[k]) F(k, 'Makes a day', text.makes ?? `${def.produces[k]} ${RES_NAMES[k].toLowerCase()}`);
+    for (const k of RES_KEYS) if (def.produces?.[k]) F(k, 'Makes a day', `${def.produces[k]} ${RES_NAMES[k].toLowerCase()}`);
     if (def.happiness) F('happy', 'Happiness', `+${def.happiness}`);
     if (def.radius) F('eye', 'Reaches', `${def.radius} tiles`);
     if (!def.tool) { F('home', 'Size', def.w * def.d === 1 ? '1 tile' : `${def.w} by ${def.d} tiles`); F('road', 'Needs a road', def.needsRoad ? 'Yes' : 'No'); }
@@ -429,7 +429,7 @@ export class Screens {
     if (def.workers) L('workers', 'Workers', `${Math.round(mine * def.workers)} of ${def.workers}`, mine < 1 ? '#b4453a' : undefined);
     if (def.workers && mine < 1) lines.push(dtxt(w.pop < s.jobs ? 'Not enough villagers for every job. Food is always staffed first.' : 'Connect a road so workers can get here.', { wrap: contentW(), color: '#7a5a3a' }));
     if (w.joyOf(b)) L('happy', 'Happiness', `+${w.joyOf(b)}`);
-    if (w.reach(b) && b.type !== 'lumber' && b.type !== 'quarry') L('eye', 'Reaches', `${w.reach(b)} tiles`);
+    if (w.reach(b)) L('eye', 'Reaches', `${w.reach(b)} tiles`);
     const out = w.output(b);
     for (const k of RES_KEYS) if (out.consumes[k]) L(k, 'Uses', `${(out.consumes[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`, w.res[k] < 0.5 ? '#b4453a' : undefined);
     for (const k of RES_KEYS) if (out.produces[k]) L(k, 'Makes', `${(out.produces[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`);
@@ -450,8 +450,6 @@ export class Screens {
     if (b.type === 'wizard' || b.type === 'greenhouse' || u?.boost) L('wheat', b.type === 'greenhouse' ? 'Vegetable Farms in reach' : 'Farms in reach', `${w.farmsNear(b)}`, w.farmsNear(b) ? undefined : '#b4453a');
     if (b.type === 'library') { L('workers', 'All workshops', pct(u?.workshops ?? 0.1)); if (u?.farms) L('wheat', 'All farms', pct(u.farms)); }
     if (u?.trade) { L('cart', 'Better prices', pct(u.trade)); L('hat', 'Visitors come sooner', pct(u.visits!)); }
-    if (b.type === 'lumber') L('tree', 'Trees nearby', w.up(b)?.trees ? 'Not needed' : `${w.countAround(b, 3, 'tree')}`);
-    if (b.type === 'quarry') { const n = w.countAround(b, 3, 'rock'); L('stone', 'Boulders nearby', n ? `${n}` : 'None! Move closer', n ? undefined : '#b4453a'); }
     if (b.type === 'market') L('gold', 'Tax bonus', pct(u?.taxes ?? 0.15));
     if (b.type === 'chapel') {
       const next = BELL_DAYS - (w.day % BELL_DAYS);

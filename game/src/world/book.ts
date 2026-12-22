@@ -15,8 +15,6 @@ export interface BookPage {
   tips: string[];
   /** other buildings it belongs with, and why */
   with: [string, string][];
-  /** what it makes a day when that depends on the place */
-  makes?: string;
 }
 
 const makes = (id: string, k: ResKey) => DEF.get(id)!.produces![k]!;
@@ -85,18 +83,16 @@ export const BOOK: Record<string, BookPage> = {
 
   // ---------------------------------------------------------------- crafts
   lumber: {
-    is: 'Woodcutters who gather fallen timber and know every tree by name.',
+    is: 'Woodcutters who go deep into the forest and come home with full carts.',
     does: 'Makes wood, which you need for almost every building.',
-    tips: ['More trees within 3 tiles means more wood. With 8 trees it is as good as it gets.', 'They never cut your trees down. Plant new ones if there are too few.'],
-    with: [['tree', 'More trees, more wood'], ['sawmill', 'Turns wood into planks']],
-    makes: '3 to 7 wood',
+    tips: ['It works just as well anywhere. The trees in your village are only for looks.', 'You can build on top of trees. They are cleared away and give you a little wood.'],
+    with: [['sawmill', 'Turns wood into planks'], ['cottage', 'Homes are built of wood']],
   },
   quarry: {
     is: 'Strong arms, sharp chisels and a lot of dust.',
-    does: 'Cuts stone from the rocks around it. You need stone for better buildings, upgrades and most of all for wonders.',
-    tips: ['It must have boulders within 3 tiles, or it makes nothing.', 'More boulders means more stone. With 6 it is as good as it gets.', 'The boulders never run out. Just do not clear them away.'],
+    does: 'Cuts the stone that carts bring from the hills. You need stone for better buildings, upgrades and most of all for wonders.',
+    tips: ['It works just as well anywhere. The rocks in your village are only for looks.', 'You can build on top of rocks. They are cleared away and give you a little stone.'],
     with: [['alchemist', 'Turns stone into gold'], ['cathedral', 'Wonders need much stone']],
-    makes: '2.5 to 5 stone',
   },
   sawmill: {
     is: 'A big round saw that sings all day.',
@@ -208,9 +204,9 @@ export const BOOK: Record<string, BookPage> = {
   // ---------------------------------------------------------------- decor
   tree: {
     is: 'A young oak with a lot of growing to do.',
-    does: 'Lumber Camps within 3 tiles make more wood.',
-    tips: ['Plant them close around your Lumber Camps.', 'They are pretty too, but they do not make people happier.'],
-    with: [['lumber', 'More trees, more wood']],
+    does: 'It makes your village look nice. That is all, and that is enough.',
+    tips: ['You can build on top of a tree later. It gives back a little wood.', 'For happier people, plant a Flower Garden instead.'],
+    with: [['garden', 'Makes people happy']],
   },
   garden: {
     is: 'Flowers in every colour. The bees like it too.',
