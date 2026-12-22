@@ -33,5 +33,8 @@ Object.assign(window, { game: new Game(canvas), __defs: DEF, __audio: audio });
 // offline support once built (not during development)
 // (skipped when embedded in another page, e.g. a sandboxed viewer, where it is not allowed)
 if ('serviceWorker' in navigator && import.meta.env.PROD && window.top === window) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.ready.then((r) => r.active?.postMessage('check')).catch(() => {});
+  });
 }

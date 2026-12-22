@@ -7,11 +7,11 @@ import { Screens } from './ui/screens';
 import { attachInput } from './ui/input';
 import { uiHooks, keepFitted } from './ui/dom';
 import { audio } from './audio/audio';
+import { store } from './store';
 import { GOALS } from './world/goals';
 import { RES_KEYS, RES_NAMES } from './world/defs';
 
 export type Mode = { kind: 'normal' } | { kind: 'place'; def: BuildingDef } | { kind: 'paint'; def: BuildingDef };
-const SAVE_KEY = 'hearthwood-save-v1';
 
 export class Game {
   world: World;
@@ -31,15 +31,18 @@ export class Game {
   xray = false;
   private last = performance.now();
   private running = false; // simulation runs only after the title screen
-  private saveTimer = 0;
+  /** which of the five places this village is kept in (0 = none yet) */
+  slot = 0;
+  /** the last save did not work */
+  saveBad = false;
   private lastSavedDay = -1;
 
   constructor(private canvas: HTMLCanvasElement) {
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(SAVE_KEY); } catch { /* storage unavailable: play without saving */ }
-    let w: World | null = null;
-    if (saved) { try { w = World.deserialize(saved); } catch { w = null; } }
-    if (!w) { w = new World(); w.generate(); }
+    store.start();
+    const last = store.last();
+    let w = last ? store.load(last) : null;
+    if (w) this.slot = last;
+    else { w = new World(); w.generate(); }
     this.world = w;
     this.hookWorld();
     this.renderer = new Renderer(canvas, w);
@@ -52,8 +55,9 @@ export class Game {
     attachInput(canvas, this.inputHandlers());
     uiHooks.click = () => audio.play('click');
     window.addEventListener('resize', () => this.hud.resized());
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.running) this.save(); });
-    this.screens.title(!!saved && !!w);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(true); });
+    window.addEventListener('pagehide', () => this.save());
+    this.screens.title();
     requestAnimationFrame(this.frame);
   }
 
@@ -73,22 +77,54 @@ export class Game {
     };
   }
 
-  newGame() {
-    this.world = new World();
-    this.world.generate();
+  /** start a new village in an empty place */
+  newGame(slot = 1, name = store.freshName()) {
+    const w = new World();
+    w.generate();
+    this.enter(w, slot);
+    store.write(slot, w.serialize(), { name });
+    this.save();
+    this.hud.toast(`Welcome to ${name}! Tap Build to begin.`);
+  }
+
+  /** play the village in another place; false when it can't be opened */
+  openSlot(slot: number): boolean {
+    if (slot === this.slot) { this.resume(); return true; }
+    const w = store.load(slot);
+    if (!w) return false;
+    this.enter(w, slot);
+    store.setLast(slot);
+    this.hud.toast(`Welcome back to ${store.name(slot)}!`);
+    return true;
+  }
+
+  /** the village on the map was deleted: show another one behind the title */
+  leave() {
+    this.running = false;
+    this.slot = store.last();
+    let w = this.slot ? store.load(this.slot) : null;
+    if (!w) { this.slot = 0; w = new World(); w.generate(); }
+    else store.setLast(this.slot);
+    this.show(w);
+  }
+
+  private show(w: World) {
+    this.world = w;
     this.hookWorld();
     this.renderer.setWorld(this.world);
     this.renderer.centerOnTile(24, 24);
     this.mode = { kind: 'normal' };
     this.plan.clear();
     this.syncView();
-    this.running = true;
-    this.startAudio();
-    audio.setSeason(this.world.season);
-    if (matchMedia('(pointer: coarse)').matches) this.goFullscreen();
-    this.save();
-    this.hud.renderBar(true);
-    this.hud.toast('Welcome to Hearthwood! Tap Build to begin.');
+    this.lastSavedDay = w.day;
+    this.screens.forget();
+  }
+
+  private enter(w: World, slot: number) {
+    this.slot = slot;
+    this.show(w);
+    this.resume();
+    audio.setSeason(w.season);
   }
 
   checkGoals() {
@@ -126,9 +162,15 @@ export class Game {
     this.hud.renderBar(true);
   }
 
-  save() {
-    try { localStorage.setItem(SAVE_KEY, this.world.serialize()); } catch { /* storage full or disabled */ }
+  /** returns whether the device really kept it */
+  save(picture = false): boolean {
+    if (!this.running || !this.slot) return false;
+    const ok = store.write(this.slot, this.world.serialize(), picture ? { pic: this.renderer.snapshot() } : {});
+    if (!ok && !this.saveBad) this.world.say('Your phone could not save the village. Open Menu, then My villages, and keep a backup file.', 'bad');
+    this.saveBad = !ok;
+    return ok;
   }
+  get playing() { return this.running; }
 
   cycleSpeed() {
     const w = this.world;
@@ -377,7 +419,8 @@ export class Game {
       this.renderer.camX += Math.sin(now / 9000) * dt * 6;
     }
     try {
-      this.renderer.draw(dt);
+      // full-screen pages cover the map, so there is nothing to draw behind them
+      if (!this.screens.current || this.screens.current === 'title') this.renderer.draw(dt);
       if (!this.screens.current || this.screens.current === 'title') this.hud.update();
     } catch (e) {
       console.error(e);

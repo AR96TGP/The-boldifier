@@ -56,13 +56,13 @@ Village Hall (Village rank) → Town Hall → City Hall, one only. One law at a 
 
 ## Merchant, caravans, treasures and dice
 - Offers are sized to the village: a week of food, barter for the biggest pile, and prices that vary by luck and by how rich the player is.
-- Mystery crates (40% junk), caravans (30% lost, 4 days), and seven one-off treasures for 5,000 to 40,000 gold with permanent effects.
+- Mystery crates (40% junk), caravans (30% lost, 4 days, up to 10 gold for each villager), and seven one-off treasures for 5,000 to 40,000 gold with permanent effects.
 - Dice at the Tavern: 5 rolls a day, returns about 83% on average. In-game gold only.
 
 ## Wonders
 City rank, 3×3 tiles, one of each. A foundation, then four paid stages of 4 days. The Trading Post never sells what the next stage needs.
 - **Great Cathedral** (61,000 gold): pilgrims bring 40 food a day, happiness +20 and never below 70.
-- **Royal Castle** (77,000 gold): running costs −40%, caravans never robbed.
+- **Royal Castle** (77,000 gold): running costs −40%, and robbed caravans still bring home half.
 - **Elder Tree** (53,000 gold): farms work at full speed all year and make 20% more.
 
 ## Running costs
@@ -90,7 +90,7 @@ One upgrade per building, bought on its page with two taps. Producers make 60–
 | Hamlet | — | Cottage, Vegetable Farm, Fishing Hut, Lumber Camp, Quarry, Well, Garden, Bench & Lantern, Trees, Roads |
 | Village | 30 villagers | Wheat Farm, Windmill, Bakery, Sawmill, Market, Chapel, Fairy Shrine |
 | Town | 80 villagers, 8 Houses | Sheep Pasture, Weaver, Tavern, Wizard Tower, Fountain |
-| City | 180 villagers, 8 Manors | Library (+10% to all workshops), Alchemist (stone → gold), Hero Statue |
+| City | 180 villagers, 8 Manors | Library (+10% to all workshops, one is enough), Alchemist (stone → gold), Hero Statue |
 
 Each rank-up opens a full-screen celebration page that shows the new buildings. Locked buildings appear in the build catalogue with a padlock.
 
@@ -140,7 +140,7 @@ A goal tracker under the calendar guides the first minutes with nine small goals
   - Building placement uses a green or red ghost: tap or drag to move it, ✓ to place, ✗ to stop.
   - Tools such as roads paint by dragging. Two fingers pan and pinch to zoom.
   - Zoom levels are whole-number steps so pixels always stay crisp.
-- **Saving:** the game autosaves every day and when the app goes to the background. Saves from earlier versions are upgraded automatically.
+- **Saving:** five villages, each in its own place (`src/store.ts`), with names, pictures and backup files (share sheet → Save to Files on iPhone). The game autosaves every day and when the app goes to the background, and says so when the phone refuses. The single save from before becomes village 1. Saves from earlier versions are upgraded automatically.
 
 ## Roadmap
 1. **Playable base** ✅
@@ -148,4 +148,4 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 3. **Home levels and ranks** ✅
 4. **Seasons** ✅ visual and economic, plus **events** ✅ (merchant, wizard, festival, travellers)
 5. **City rank buildings** ✅. *Next:* special forest plots (crystal glade, old ruins) with their own resources, and seasonal decorations.
-6. **Polish:** sound and music ✅, settings ✅, getting-started goals ✅, offline play once installed (service worker) ✅. *Next:* hosting and more music variety.
+6. **Polish:** sound and music ✅, settings ✅, getting-started goals ✅, offline play after one visit (service worker, file list written by the build) ✅. *Next:* hosting and more music variety.

@@ -5,7 +5,7 @@ import {
   FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
   plotCost, RES_KEYS, RES_RANK, emptyRes, BLESSINGS, JOB_PRIORITY, COURTYARD_LEVELS, UPGRADES, BELL_DAYS, BELL_GOLD,
   TRADE_PRICE, TRADE_DEFAULT, TRADE_KEEP, TRADE_PER_DAY, BUILDER_DISCOUNT, MEAT_SHARE, DIET_JOY, type HomeLevel,
-  HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
+  HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 
 export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number;
@@ -378,14 +378,17 @@ export class World {
     return b;
   }
 
-  /** half of what the building and its upgrade cost */
+  /** a second one of something the village needs only one of (possible in older saves) */
+  isExtra(b: Building): boolean { return !!DEF.get(b.type)!.unique && this.count(b.type) > 1; }
+  /** half of what the building and its upgrade cost; all of it for an extra one that does nothing */
   refundOf(b: Building): Partial<Res> {
     const cost = DEF.get(b.type)!.cost;
+
     const up: Partial<Res> = {};
     if (this.isWonder(b)) for (const st of WONDERS[b.type].slice(0, this.level(b) - 1 + (b.done !== undefined ? 1 : 0))) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (st.cost[k] ?? 0);
     for (const u of b.type === 'grandhall' ? HALL_STAGES.slice(0, this.level(b) - 1) : this.up(b) ? [this.up(b)!] : []) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (u.cost[k] ?? 0);
     const out: Partial<Res> = {};
-    for (const k of RES_KEYS) { const v = Math.floor(((cost[k] ?? 0) + (up[k] ?? 0)) / 2); if (v) out[k] = v; }
+    for (const k of RES_KEYS) { const v = Math.floor(((cost[k] ?? 0) + (up[k] ?? 0)) / (this.isExtra(b) ? 1 : 2)); if (v) out[k] = v; }
     return out;
   }
 
@@ -932,27 +935,28 @@ export class World {
   }
 
   sendCaravan(gold: number): boolean {
-    if (this.caravan || gold <= 0 || this.res.gold < gold) return false;
+    if (this.caravan || gold <= 0 || gold > this.caravanMax() || this.res.gold < gold) return false;
     this.res.gold -= gold;
     this.caravan = { gold, day: this.day + CARAVAN_DAYS };
     this.changed();
     return true;
   }
-  /** the caravan's odds, better with the lucky horseshoe */
+  /** the caravan's odds: the lucky horseshoe halves the robberies, the castle's guards save half the gold */
   caravanOdds() {
-    const safe = this.hasWonder('castle');
-    if (!safe && !this.hasTreasure('horseshoe')) return CARAVAN;
-    const lost = safe ? CARAVAN[0].chance : CARAVAN[0].chance / 2;
-    return CARAVAN.map((c, i) => ({ ...c, chance: i === 0 ? c.chance - lost : i === 1 ? c.chance + lost : c.chance }));
+    const lucky = this.hasTreasure('horseshoe') ? CARAVAN[0].chance / 2 : 0, kept = this.hasWonder('castle') ? 0.5 : 0;
+    return CARAVAN.map((c, i) => (i === 0 ? { chance: c.chance - lucky, mult: kept } : i === 1 ? { ...c, chance: c.chance + lucky } : c));
   }
+  /** the most gold the carts can carry: a bigger village sends bigger caravans */
+  caravanMax(): number { return Math.max(1000, Math.floor(this.pop * CARAVAN_LOAD / 100) * 100); }
   private caravanHome() {
     if (!this.caravan || this.day < this.caravan.day) return;
     const { mult } = World.roll(this.caravanOdds());
     const back = Math.round(this.caravan.gold * mult);
     this.res.gold += back;
     this.flow('gold', 'caravan', back);
-    this.say(back ? `Your caravan is back! You sent ${this.caravan.gold} gold and got ${back}${mult >= 3 ? '. What a trip!' : '.'}` : `Bandits! Your caravan came home empty. ${this.caravan.gold} gold is gone.`, back ? 'good' : 'bad');
-    this.onEvent(back ? 'caravan' : 'lost');
+    if (mult < 1 && back) this.say(`Bandits! Your guards saved half: ${back} of ${this.caravan.gold} gold came home.`, 'bad');
+    else this.say(back ? `Your caravan is back! You sent ${this.caravan.gold} gold and got ${back}${mult >= 3 ? '. What a trip!' : '.'}` : `Bandits! Your caravan came home empty. ${this.caravan.gold} gold is gone.`, back ? 'good' : 'bad');
+    this.onEvent(mult >= 1 ? 'caravan' : 'lost');
     this.caravan = null;
   }
 

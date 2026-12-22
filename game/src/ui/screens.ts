@@ -10,7 +10,17 @@ import * as ART from '../gfx/art';
 import { FIELD_TYPES } from '../render/renderer';
 import { px, btn, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, contentW, tiny } from './dom';
 import { report, flowsOf, advise, steps, waitingFor, wonderNeeds, FOR, type Tone } from '../world/report';
+import { store, giveFile, cleanName, NAME_MAX, SLOTS, type Slot } from '../store';
 import type { Game } from '../game';
+
+/** how long ago, in plain words */
+function ago(at: number): string {
+  const m = Math.floor((Date.now() - at) / 60000);
+  if (m < 2) return 'Just now';
+  if (m < 60) return `${m} minutes ago`;
+  if (m < 1440) return m < 120 ? '1 hour ago' : `${Math.floor(m / 60)} hours ago`;
+  return m < 2880 ? 'Yesterday' : `${Math.floor(m / 1440)} days ago`;
+}
 
 const TONE: Record<Tone, string> = { good: '#3c6a2a', bad: '#b4453a', info: '#7a5a3a' };
 
@@ -37,11 +47,14 @@ export class Screens {
     if (wo !== undefined) this.wonder(wo);
   }
 
-  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean } = {}) {
+  /** another village is on the map now: nothing is left to celebrate from the old one */
+  forget() { this.pendingRank = []; this.pendingWonder = []; }
+
+  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; back?: () => void } = {}) {
     this.current = name;
     this.root.style.background = '';
     const head = el('div', 'scr-head',
-      btn([ico('back', 2)], () => this.close(), 'bigbtn'),
+      btn([ico('back', 2)], opts.back ?? (() => this.close()), 'bigbtn'),
       el('div', 'title', txt(title, { scale: 2 })),
       el('div', 'spacer'),
     );
@@ -62,19 +75,20 @@ export class Screens {
   }
 
   // ---------------------------------------------------------------- title
-  title(hasSave: boolean) {
+  title() {
+    const g = this.game, any = store.any();
     this.current = 'title';
-    this.game.hud.setVisible(false);
+    g.hud.setVisible(false);
     const small = window.innerHeight < 500;
     const box = el('div', 'title-scr',
       txt('Hearthwood', { scale: small ? 4 : 6, color: '#f4d27a' }),
-      txt('a cozy village in the woods', { scale: small ? 1 : 2 }),
+      txt(g.slot && store.name(g.slot) !== 'Hearthwood' ? store.name(g.slot) : 'a cozy village in the woods', { scale: small ? 1 : 2 }),
       el('div', 'stack narrow',
-        hasSave ? btn([ltxt('Continue', 40, true)], () => { this.close(); this.game.resume(); }, 'gold wide') : null,
-        btn([ltxt(hasSave ? 'New village' : 'Begin', 40, true)], () => {
-          if (hasSave) return this.confirmNew();
-          this.close(); this.game.newGame();
-        }, (hasSave ? '' : 'gold ') + 'wide'),
+        g.slot ? btn([ltxt('Continue', 40, true)], () => { this.close(); g.resume(); }, 'gold wide') : null,
+        any
+          ? btn([ltxt('My villages', 40, true)], () => this.villages(), (g.slot ? '' : 'gold ') + 'wide')
+          : btn([ltxt('Begin', 40, true)], () => { this.close(); g.newGame(); }, 'gold wide'),
+        any ? null : btn([ltxt('Open a backup', 40, true)], () => this.newVillage(1), 'wide'),
       ),
     );
     this.root.replaceChildren(box);
@@ -82,13 +96,144 @@ export class Screens {
     this.root.style.background = 'transparent';
   }
 
-  private confirmNew() {
-    this.open('confirm', 'New village', [
-      el('div', 'box', dtxt('Start a brand new village? Your current village will be lost.', { wrap: contentW(false) })),
+  // ---------------------------------------------------------------- the five villages
+  private home() { if (this.game.playing) this.menu(); else this.title(); }
+
+  villages() {
+    const g = this.game;
+    if (g.playing) g.save(true);
+    const cards = store.list().map((s) => {
+      const now = g.playing && s.n === g.slot;
+      const card = el('div', 'card' + (now ? ' now' : ''));
+      if (s.state === 'empty') card.append(el('div', 'view none', ico('plus', 2)), dtxt('New village'), dtxt('Empty place', { color: '#7a5a3a' }));
+      else card.append(this.shot(s), dtxt(s.name), ...(s.state === 'bad'
+        ? [dtxt('Can\'t be opened', { color: '#b4453a' })]
+        : [dtxt(`${RANKS[s.rank].name}, ${fmt(s.pop)} people`, { color: '#7a5a3a' }), dtxt(now ? 'Playing now' : `Year ${s.year}, ${SEASONS[s.season].toLowerCase()}`, { color: now ? '#3c6a2a' : '#7a5a3a' })]));
+      card.addEventListener('click', () => { audio.play('click'); if (s.state === 'empty') this.newVillage(s.n); else this.village(s.n); });
+      return card;
+    });
+    this.open('villages', 'My villages', [
+      g.saveBad ? el('div', 'box', dtxt('Your phone could not save your village just now. Open it below and keep a backup file.', { wrap: contentW(false), color: '#b4453a' })) : null,
+      el('div', 'slots', ...cards),
+      el('div', 'center', dtxt('Every village is saved on its own. Tap one to play it, rename it or keep a backup.', { wrap: contentW(false), color: '#7a5a3a', center: true })),
+    ].filter((x): x is HTMLDivElement => !!x), { wide: true, back: () => this.home() });
+  }
+
+  private shot(s: Slot, cls = 'view'): HTMLElement {
+    if (!s.pic) return el('div', cls === 'view' ? 'view none' : 'hero', ico('home', 3));
+    const img = el('img');
+    img.src = s.pic; img.alt = ''; img.draggable = false;
+    return el('div', cls, img);
+  }
+
+  /** one village: play, back up, rename, delete */
+  village(n: number, said?: { text: string; good: boolean }) {
+    const g = this.game, s = store.list()[n - 1];
+    if (s.state === 'empty') { this.villages(); return; }
+    const now = g.playing && n === g.slot;
+    const back = () => this.villages();
+    const left: HTMLElement[] = [this.shot(s, 'hero shot')];
+    if (s.state === 'ok') left.push(el('div', 'box',
+      this.line('crown', RANKS[s.rank].name, `Year ${s.year}, ${SEASONS[s.season].toLowerCase()}`),
+      this.line('pop', 'People', fmt(s.pop)), this.line('gold', 'Gold', fmt(s.gold)),
+      ...(s.at ? [this.line('save', 'Last saved', ago(s.at))] : [])));
+    const right: HTMLElement[] = [];
+    if (said) right.push(el('div', 'box', dtxt(said.text, { wrap: contentW(), color: said.good ? '#3c6a2a' : '#b4453a' })));
+    if (s.state === 'bad') right.push(el('div', 'box', dtxt('This save is damaged and can\'t be opened. It is still here, and nothing will write over it.', { wrap: contentW(), color: '#b4453a' })));
+    else right.push(btn([ico('play', 2), ltxt(now ? 'Back to village' : 'Play')], () => {
+      if (now) { this.close(); return; }
+      if (g.playing && !g.save(true)) { this.unsaved(() => this.play(n), back); return; }
+      this.play(n);
+    }, 'gold wide'));
+    right.push(
+      btn([ico('save', 2), ltxt('Keep a backup')], () => {
+        if (now) g.save(true);
+        const f = store.backup(n);
+        if (!f) return;
+        giveFile(f).then((r) => {
+          if (this.current !== 'village') return;
+          if (r === 'cancelled') this.village(n, { text: 'No backup was kept.', good: false });
+          else this.village(n, r === 'done' ? { text: 'The backup file is on its way. If you chose Save to Files, you will find it there. To bring it back, open it from an empty place.', good: true } : { text: 'The backup did not work on this device.', good: false });
+        });
+      }, 'wide'),
+      btn([ico('scroll', 2), ltxt('Rename')], () => this.rename(n), 'wide'),
+      btn([ltxt('Delete village')], () => this.remove(n), 'red wide'));
+    this.open('village', s.name, [this.cols(left, right)], { back });
+  }
+
+  private play(n: number) {
+    this.close();
+    if (!this.game.openSlot(n)) this.village(n);
+  }
+
+  /** moving to another village while the phone refuses to save this one */
+  private unsaved(go: () => void, back: () => void) {
+    const g = this.game;
+    this.open('unsaved', 'Not saved', [
+      el('div', 'box', dtxt(`Your phone could not save ${store.name(g.slot)} just now. If you leave, what you did since the last save is lost.`, { wrap: contentW(false), color: '#b4453a' })),
+      el('div', 'cols', btn([ltxt('Stay here')], () => this.villages(), 'gold wide'), btn([ltxt('Leave anyway')], go, 'red wide')),
+    ], { back });
+  }
+
+  private remove(n: number) {
+    const g = this.game, name = store.name(n);
+    this.open('confirm', 'Delete village', [
+      el('div', 'box', dtxt(`Delete ${name} for good? This can't be undone. Your other villages stay as they are.`, { wrap: contentW(false) })),
       el('div', 'cols',
-        btn([ltxt('Yes, start fresh')], () => { this.close(); this.game.newGame(); }, 'red wide'),
-        btn([ltxt('Keep my village')], () => this.close(), 'wide')),
-    ]);
+        btn([ltxt('Keep it')], () => this.village(n), 'gold wide'),
+        btn([ltxt('Yes, delete it')], () => {
+          store.remove(n);
+          if (n === g.slot) g.leave();
+          this.villages();
+        }, 'red wide')),
+    ], { back: () => this.village(n) });
+  }
+
+  /** a field for a name and a button for another idea */
+  private nameField(value: string): { box: HTMLElement; get: () => string } {
+    const input = el('input', 'name');
+    input.type = 'text'; input.maxLength = NAME_MAX; input.value = value; input.autocomplete = 'off'; input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'words'); input.setAttribute('autocorrect', 'off'); input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Name of the village');
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+    // iPhone slides the page up for the keyboard: put it back
+    input.addEventListener('blur', () => { input.value = cleanName(input.value) || value; window.scrollTo(0, 0); });
+    const box = el('div', 'box', dtxt('Name'), input, btn([ico('star'), txt('Another idea')], () => { value = store.freshName(input.value); input.value = value; }));
+    return { box, get: () => cleanName(input.value) || value };
+  }
+
+  private rename(n: number) {
+    const f = this.nameField(store.name(n));
+    this.open('rename', 'Rename village', [this.cols([f.box], [btn([ico('check', 2), ltxt('Save name')], () => { store.rename(n, f.get()); this.village(n); }, 'gold wide')])], { back: () => this.village(n) });
+  }
+
+  /** an empty place: start fresh, or bring back a backup */
+  newVillage(n: number, problem?: string) {
+    const g = this.game;
+    if (store.has(n)) { this.villages(); return; }
+    const f = this.nameField(store.freshName());
+    const file = el('input');
+    file.type = 'file'; file.style.display = 'none';
+    file.addEventListener('change', async () => {
+      const got = file.files?.[0];
+      if (!got) return;
+      let text = '';
+      try { if (got.size < 5e6) text = await got.text(); } catch { /* unreadable: reported below */ }
+      if (this.current !== 'newvillage') return;
+      const r = store.restore(n, text);
+      if (!r.ok) { audio.play('error'); this.newVillage(n, r.why === 'room' ? 'There is no room left on your phone for this village.' : 'That file is not a Hearthwood backup.'); return; }
+      if (!g.playing) { g.leave(); }
+      this.village(n, { text: `${r.name} is back!`, good: true });
+    });
+    this.open('newvillage', 'New village', [
+      problem ? el('div', 'box', dtxt(problem, { wrap: contentW(false), color: '#b4453a' })) : null,
+      this.cols([f.box], [
+        btn([ico('play', 2), ltxt('Start')], () => {
+          const name = f.get(), go = () => { this.close(); g.newGame(n, name); };
+          if (g.playing && !g.save(true)) this.unsaved(go, () => this.villages()); else go();
+        }, 'gold wide'),
+        btn([ico('save', 2), ltxt('Open a backup')], () => file.click(), 'wide'), file,
+      ]),
+    ].filter((x): x is HTMLDivElement => !!x), { back: () => (store.any() ? this.villages() : this.title()) });
   }
 
   // ---------------------------------------------------------------- build catalogue
@@ -240,6 +385,7 @@ export class Screens {
 
     let armed = false;
     const refund = w.refundOf(b);
+    if (w.isExtra(b)) right.unshift(el('div', 'box', dtxt(`You have ${w.count(b.type)}, but one is enough: the others only make people happy and cost gold. Demolish an extra one and you get everything you paid back.`, { wrap: contentW(), color: '#7a5a3a' })));
     const demo = btn([ltxt('Demolish')], () => {
       if (!armed) { armed = true; demo.replaceChildren(ltxt('Tap again to demolish')); return; }
       w.demolish(id);
@@ -494,10 +640,11 @@ export class Screens {
 
   // ---------------------------------------------------------------- menu
   menu() {
-    let saved = false;
     const saveBtn = btn([ico('save', 2), ltxt('Save village')], () => {
-      this.game.save();
-      if (!saved) { saved = true; saveBtn.replaceChildren(ico('check', 2), ltxt('Saved!')); }
+      const ok = this.game.save(true);
+      if (!ok) audio.play('error');
+      saveBtn.className = 'btn wide' + (ok ? '' : ' red');
+      saveBtn.replaceChildren(ico(ok ? 'check' : 'warn', 2), ltxt(ok ? 'Saved!' : 'Could not save'));
     }, 'wide');
     this.open('menu', 'Menu', [
       el('div', 'cols',
@@ -505,7 +652,7 @@ export class Screens {
         btn([ico('pop', 2), ltxt('Overview')], () => this.overview(), 'wide'),
         btn([ico('star', 2), ltxt('How to play')], () => this.help(), 'wide'),
         saveBtn,
-        btn([ico('home', 2), ltxt('New village')], () => this.confirmNew(), 'wide'),
+        btn([ico('home', 2), ltxt('My villages')], () => this.villages(), 'wide'),
         btn([ico('flag', 2), ltxt('Goals')], () => this.goals(), 'wide'),
         btn([ico('music', 2), ltxt('Settings')], () => this.settings(), 'wide'),
       ),
@@ -555,8 +702,9 @@ export class Screens {
       const van = el('div', 'box', el('div', 'row', ico('cart', 2), dtxt('Send a caravan')));
       if (w.caravan) van.appendChild(dtxt(`${fmt(w.caravan.gold)} gold is on the road. Back in ${Math.max(1, w.caravan.day - w.day)} day${w.caravan.day - w.day <= 1 ? '' : 's'}.`, { wrap: contentW() }));
       else {
-        van.appendChild(dtxt(`Gold leaves with my cousin and comes back in ${CARAVAN_DAYS} days. ${pct(odds[0].chance)}: bandits take it all. ${pct(odds[1].chance)}: x${odds[1].mult}. ${pct(odds[2].chance)}: x${odds[2].mult}. ${pct(odds[3].chance)}: x${odds[3].mult}.`, { wrap: contentW(), color: '#7a5a3a' }));
-        const sums = [0.05, 0.15, 0.3].map((f) => { const n = w.res.gold * f, s = n >= 10000 ? 1000 : n >= 1000 ? 100 : 10; return Math.max(20, Math.round(n / s) * s); }).filter((n, k, a) => n <= w.res.gold && a.indexOf(n) === k);
+        van.appendChild(dtxt(`Gold leaves with my cousin and comes back in ${CARAVAN_DAYS} days. ${pct(odds[0].chance)}: bandits take ${odds[0].mult ? 'half' : 'it all'}. ${pct(odds[1].chance)}: x${odds[1].mult}. ${pct(odds[2].chance)}: x${odds[2].mult}. ${pct(odds[3].chance)}: x${odds[3].mult}. The carts hold up to ${fmt(w.caravanMax())} gold, and more as your village grows.`, { wrap: contentW(), color: '#7a5a3a' }));
+        const most = Math.min(w.res.gold * 0.3, w.caravanMax());
+        const sums = [1 / 6, 1 / 2, 1].map((f) => { const n = most * f, s = n >= 10000 ? 1000 : n >= 1000 ? 100 : 10; return Math.max(20, Math.floor(n / s) * s); }).filter((n, k, a) => n <= w.res.gold && a.indexOf(n) === k);
         van.appendChild(el('div', 'goods', ...sums.map((n) => btn([ico('gold'), txt(fmt(n))], () => { if (w.sendCaravan(n)) { audio.play('coin'); again({ text: `${fmt(n)} gold rolls out of town. Fingers crossed!`, good: true }); } }, 'gold'))));
       }
       right.push(van);
@@ -658,7 +806,7 @@ export class Screens {
           p('Buildings cost a little gold to run every day, more as your village grows. Homes pay for them with taxes.'),
           p('Tap a building and choose Upgrade to make it better. Homes grow by themselves.'),
           p('Tap a signpost at the forest edge to clear more land.'),
-          p('There is no rush. Hearthwood saves itself every day.'),
+          p('There is no rush. Hearthwood saves itself every day. In Menu, My villages, you can keep five villages and a backup file of each.'),
         ],
       ),
     ]);

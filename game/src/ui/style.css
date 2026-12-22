@@ -155,6 +155,21 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .title-scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 10);
   background: rgba(20, 30, 20, 0.35); }
 
+/* the five villages */
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 116), 1fr)); gap: calc(var(--u) * 7); }
+.slots .card { justify-content: flex-start; }
+.slots .card.now { background: #d9e6b4; box-shadow: 0 0 0 var(--u) #6a9a48, 0 0 0 calc(var(--u) * 2) var(--ink), 0 calc(var(--u) * 3) 0 calc(var(--u) * 1) rgba(60, 40, 20, 0.25); }
+.view { width: 100%; height: calc(var(--u) * 48); overflow: hidden; display: flex; align-items: center; justify-content: center; background: #2f4d33; box-shadow: 0 0 0 var(--u) var(--ink); }
+.view.none { background: var(--parch-dark); }
+.view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero.shot { padding: 0; overflow: hidden; align-items: center; background: #2f4d33; }
+.hero.shot { height: calc(var(--u) * 100); min-height: 0; }
+.hero.shot img { width: 100%; height: 100%; object-fit: cover; }
+/* the page itself is not selectable, but iPhone only types into a field that is */
+.name { width: 100%; border: none; border-radius: 0; outline: none; background: #fffaf0; color: #3a2618; font: bold max(18px, calc(var(--u) * 11)) ui-monospace, Menlo, monospace;
+  padding: calc(var(--u) * 4) calc(var(--u) * 5); box-shadow: 0 0 0 var(--u) var(--ink); user-select: text; -webkit-user-select: text; touch-action: auto; -webkit-appearance: none; }
+.name:focus { box-shadow: 0 0 0 var(--u) var(--gold), 0 0 0 calc(var(--u) * 2) var(--ink); }
+
 .goods { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 5); }
 
 .hero.dice { background: radial-gradient(circle, #4f8a4a, #2f5c36); align-items: center; gap: calc(var(--u) * 14); }

@@ -549,6 +549,17 @@ export class Renderer {
     return { kind: 'tile', tx: Math.floor(fx), ty: Math.floor(fy) };
   }
 
+  /** a small picture of what is in the middle of the view, for the list of villages */
+  snapshot(w = 264, h = 116): string | undefined {
+    this.draw(0); // the map is not drawn behind pages, so make sure this is the village on it now
+    const c = this.canvas, cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const x = cv.getContext('2d')!;
+    const k = Math.min(Math.max(this.zoom, 1), c.width / w, c.height / h);
+    x.drawImage(c, Math.round((c.width - w * k) / 2), Math.round((c.height - h * k) / 2), w * k, h * k, 0, 0, w, h);
+    try { return cv.toDataURL('image/jpeg', 0.85); } catch { return undefined; }
+  }
+
   /** sprite canvas for UI previews */
   previewFor(def: BuildingDef): HTMLCanvasElement {
     if (def.tool === 'tree') return this.artFor(1).oaks[2].cv;

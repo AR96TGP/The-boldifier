@@ -114,8 +114,8 @@ export const BUILDINGS: BuildingDef[] = [
   // wonders: built in stages, see WONDERS
   { id: 'cathedral', gives: 'Pilgrims bring 40 food a day, happiness +20', name: 'Great Cathedral', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 3000, stone: 300, wood: 300 }, needsRoad: true, unique: true,
     desc: 'Twin spires that can be seen from three valleys away. Pilgrims come every day with baskets of food, and happiness goes up by 20 and never falls below 70.' },
-  { id: 'castle', gives: 'Running costs 40% lower, caravans never robbed', name: 'Royal Castle', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 4000, stone: 400, wood: 300 }, needsRoad: true, unique: true,
-    desc: 'The king himself moves in. His guards ride with your caravans, so bandits never touch them, and his stewards cut all running costs by 40%.' },
+  { id: 'castle', gives: 'Running costs 40% lower, caravans never lose everything', name: 'Royal Castle', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 4000, stone: 400, wood: 300 }, needsRoad: true, unique: true,
+    desc: 'The king himself moves in. His guards ride with your caravans, so bandits get away with half the gold at most, and his stewards cut all running costs by 40%.' },
   { id: 'eldertree', gives: 'No more winter for farms, and 20% more from them', name: 'Elder Tree', category: 'wonder', rank: 3, w: 3, d: 3, cost: { gold: 3000, wood: 500 }, needsRoad: true, unique: true,
     desc: 'A seed older than the forest itself. When it is fully grown its roots keep the ground warm: every farm grows at full speed all year and makes 20% more.' },
 
@@ -132,8 +132,8 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'A carved stone fountain. Children dare each other to fish coins out of it.' },
 
   // city
-  { id: 'library', gives: 'Workshops 10% faster', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true,
-    desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster.' },
+  { id: 'library', gives: 'Workshops 10% faster', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true, unique: true,
+    desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster. One is enough for the whole city.' },
   { id: 'alchemist', gives: 'Turns stone into gold', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
     desc: 'Bubbling pots, green smoke and the odd small explosion. Somehow turns stone into gold.' },
   { id: 'statue', gives: 'Makes villagers very happy', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
@@ -205,13 +205,15 @@ export const TREASURES: Treasure[] = [
   { id: 'nets', name: 'Silver Nets', desc: 'Fishing Huts catch 30% more, forever.', icon: 'water', price: 5000 },
   { id: 'musicbox', name: 'Music Box', desc: 'Happiness +6, forever.', icon: 'music', price: 6000 },
   { id: 'plough', name: 'Golden Plough', desc: 'Vegetable, Wheat and Cattle Farms make 15% more, forever.', icon: 'wheat', price: 10000 },
-  { id: 'horseshoe', name: 'Lucky Horseshoe', desc: 'Your caravans are lost half as often, forever.', icon: 'star', price: 12000 },
+  { id: 'horseshoe', name: 'Lucky Horseshoe', desc: 'Your caravans are robbed half as often, forever.', icon: 'star', price: 12000 },
   { id: 'tools', name: 'Master Tools', desc: 'All workshops make 15% more, forever.', icon: 'workers', price: 14000 },
   { id: 'recipes', name: 'Old Recipe Book', desc: 'Everyone eats 10% less, forever.', icon: 'book', price: 20000 },
   { id: 'dragon', name: 'Strange Warm Egg', desc: 'The merchant swears something is moving inside it. Happiness +10, forever. And... something else.', icon: 'star', price: 40000 },
 ];
 /** a caravan comes back after this many days with your gold times one of these */
 export const CARAVAN_DAYS = 4;
+/** gold the carts can carry, for each villager */
+export const CARAVAN_LOAD = 10;
 export const CARAVAN: { chance: number; mult: number }[] = [{ chance: 0.3, mult: 0 }, { chance: 0.42, mult: 1.1 }, { chance: 0.23, mult: 1.6 }, { chance: 0.05, mult: 3 }];
 /** mystery crates: what is inside is worth this many times the price */
 export const CRATE: { chance: number; mult: number }[] = [{ chance: 0.4, mult: 0 }, { chance: 0.35, mult: 0.9 }, { chance: 0.2, mult: 2 }, { chance: 0.05, mult: 4 }];
