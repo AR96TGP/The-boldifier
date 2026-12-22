@@ -1,13 +1,13 @@
-// Always-visible HUD (landscape): resource bar, calendar, bottom action bar, toast line.
-import { HUD_RES, RES_RANK, RANKS, SEASONS, BLESSINGS, WONDERS } from '../world/defs';
+// Always-visible HUD (landscape): a one-row strip of resources, small icons for goals, visitors and
+// news at the edges, the bottom buttons, and a short answer line for things the player just did.
+import { HUD_RES, RES_RANK, RANKS, WONDERS } from '../world/defs';
 import { GOALS } from '../world/goals';
-import { btn, el, fmt, ico, txt, costRow, uiScale } from './dom';
+import { btn, el, ico, tiny, txt, costRow, uiScale } from './dom';
 import type { Game } from '../game';
 
 export class Hud {
   root: HTMLElement;
   private top: HTMLElement;
-  private cal: HTMLElement;
   private left: HTMLElement;
   private tracker: HTMLElement;
   private visitorChip: HTMLElement;
@@ -17,13 +17,19 @@ export class Hud {
   private toastEl: HTMLElement;
   private toastTimer = 0;
   private chips = new Map<string, { chip: HTMLElement; slot: HTMLElement; last: string }>();
-  private calLast = '';
+  private season: HTMLElement;
+  private seasonLast = -1;
+  private bell: HTMLElement;
+  private bellLast = '';
+  private barWidth = '';
   private barKey = '';
   private rankShown = -1;
 
   constructor(private game: Game) {
     this.root = document.getElementById('hud')!;
     this.top = el('div', 'topbar panel');
+    this.season = el('div', 'chip');
+    this.top.appendChild(this.season);
     for (const k of [...HUD_RES, 'pop', 'happy']) {
       const slot = el('span');
       const chip = el('div', 'chip', ico(k === 'pop' ? 'pop' : k === 'happy' ? 'happy' : k), slot);
@@ -31,28 +37,28 @@ export class Hud {
       this.chips.set(k, { chip, slot, last: '' });
     }
     this.top.addEventListener('click', () => game.screens.overview());
-    this.cal = el('div', 'panel hudbox');
-    this.cal.addEventListener('click', () => game.screens.overview());
     this.tracker = el('div', 'panel hudbox');
-    this.tracker.addEventListener('click', () => game.screens.goals());
+    this.tracker.addEventListener('click', () => this.openGoal());
+    this.bell = el('div', 'panel hudbox bell');
+    this.bell.addEventListener('click', () => game.screens.news());
     this.visitorChip = el('div', 'panel hudbox gold');
     this.visitorChip.style.display = 'none';
     this.tracker.style.display = 'none';
     this.visitorChip.addEventListener('click', () => game.screens.visitor());
-    this.left = el('div', 'leftstack', this.cal, this.tracker, this.visitorChip);
+    this.left = el('div', 'leftstack', this.tracker, this.visitorChip);
     this.bottom = el('div', 'bottombar');
     this.toastEl = el('div', 'toast panel');
     this.toastEl.style.opacity = '0';
-    this.root.append(this.top, this.left, this.bottom, this.toastEl);
+    this.root.append(this.top, this.left, this.bell, this.bottom, this.toastEl);
   }
 
   setVisible(v: boolean) { this.root.style.display = v ? '' : 'none'; }
 
   toast(msg: string) {
-    this.toastEl.replaceChildren(txt(msg, { wrap: Math.min(260, Math.floor((window.innerWidth * 0.7) / uiScale())), center: true }));
+    this.toastEl.replaceChildren(txt(msg, { wrap: Math.floor((window.innerWidth * 0.55) / uiScale()) }));
     this.toastEl.style.opacity = '1';
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => (this.toastEl.style.opacity = '0'), 2800);
+    this.toastTimer = window.setTimeout(() => (this.toastEl.style.opacity = '0'), 2200);
   }
 
   update() {
@@ -61,25 +67,27 @@ export class Hud {
     if (this.rankShown !== w.rank) {
       this.rankShown = w.rank;
       for (const k of HUD_RES) this.chips.get(k)!.chip.style.display = RES_RANK[k] <= w.rank ? '' : 'none';
-      this.calLast = '';
     }
-    const vals: Record<string, string> = { pop: `${w.pop}/${s.housing}`, happy: `${w.happiness}%` };
-    for (const k of HUD_RES) vals[k] = fmt(w.res[k]);
+    const vals: Record<string, string> = { pop: tiny(w.pop), happy: `${w.happiness}%` };
+    for (const k of HUD_RES) vals[k] = tiny(w.res[k]);
     for (const [k, c] of this.chips) {
-      if (c.last === vals[k]) continue;
-      c.last = vals[k];
       const warn = (k === 'food' && w.hungry) || (k === 'bread' && !w.breadOk) || (k === 'cloth' && !w.clothOk) || (k === 'gold' && w.unpaid);
+      const key = vals[k] + (warn ? '!' : '');
+      if (c.last === key) continue;
+      c.last = key;
       const color = warn ? '#ff8a7a' : k === 'happy' ? (w.happiness >= 70 ? '#b6f08e' : w.happiness < 40 ? '#ff8a7a' : '#fbf0d2') : '#fbf0d2';
       c.slot.replaceChildren(txt(vals[k], { color }));
     }
-    const buffKey = w.buffs.map((b) => b.id + b.days).join(',');
-    const cal = `${RANKS[w.rank].name} · ${SEASONS[w.season]} ${w.dayOfSeason} · Year ${w.year}|${buffKey}`;
-    if (cal !== this.calLast) {
-      this.calLast = cal;
-      const kids: Node[] = [ico(['flower', 'sun', 'leaf', 'snow'][w.season]), txt(cal.split('|')[0])];
-      for (const b of w.buffs) kids.push(ico(b.id === 'festival' ? 'star' : BLESSINGS.find((x) => x.id === b.id)?.icon ?? 'star'));
-      this.cal.replaceChildren(...kids);
-      this.placeCal();
+    if (this.seasonLast !== w.season) { this.seasonLast = w.season; this.season.replaceChildren(ico(['flower', 'sun', 'leaf', 'snow'][w.season])); }
+    this.fitTop([...this.chips.values()].map((c) => c.last.length).join() + w.rank);
+    const bk = `${w.unread}${w.unreadBad}`;
+    if (bk !== this.bellLast) {
+      // a new number makes the bell swing once
+      const more = this.bellLast !== '' && w.unread > 0;
+      this.bellLast = bk;
+      this.bell.replaceChildren(ico('bell', 2), ...(w.unread ? [el('div', 'badge' + (w.unreadBad ? ' bad' : ''), txt(w.unreadBad ? '!' : `${Math.min(99, w.unread)}`, { shadow: null }))] : []));
+      this.bell.classList.remove('ring');
+      if (more) { void this.bell.offsetWidth; this.bell.classList.add('ring'); }
     }
     // goal tracker
     let goal = '';
@@ -91,17 +99,21 @@ export class Hud {
       if (next) goal = `${next.name}: ${Math.min(w.pop, next.pop)}/${next.pop} villagers` + (next.houses ? `, ${Math.min(s.houses, next.houses)}/${next.houses} houses` : '') + (next.manors ? `, ${Math.min(s.manors, next.manors)}/${next.manors} manors` : '');
       else goal = this.wonderGoal();
     }
-    if (goal !== this.trackerLast) {
-      this.trackerLast = goal;
+    // new players see the goal in words; later it is just an icon, with a mark when something can be done
+    const words = w.goal < GOALS.length, ready = !words && this.wonderReady();
+    const gk = `${words ? goal : !!goal}${ready}`;
+    if (gk !== this.trackerLast) {
+      this.trackerLast = gk;
       this.tracker.style.display = goal ? '' : 'none';
-      this.tracker.replaceChildren(ico(w.goal < GOALS.length ? 'flag' : 'crown'), txt(goal, { color: '#f4d27a' }));
+      this.tracker.replaceChildren(...(words ? [ico('flag'), txt(goal, { color: '#f4d27a' })] : [ico('crown', 2), ...(ready ? [el('div', 'badge', txt('!', { shadow: null }))] : [])]));
+      this.tracker.classList.toggle('icon', !words);
     }
     const v = w.visitor;
     const vk = v ? `${v.kind}${v.days}` : '';
     if (vk !== this.visitorLast) {
       this.visitorLast = vk;
       this.visitorChip.style.display = v ? '' : 'none';
-      if (v) this.visitorChip.replaceChildren(ico(v.kind === 'merchant' ? 'cart' : 'hat'), txt(v.kind === 'merchant' ? `Merchant · ${v.days} days` : `Wizard · ${v.days} days`));
+      if (v) this.visitorChip.replaceChildren(ico(v.kind === 'merchant' ? 'cart' : 'hat', 2));
     }
     this.renderBar();
   }
@@ -110,13 +122,36 @@ export class Hud {
   private wonderGoal(): string {
     const w = this.game.world;
     const all = [...w.buildings.values()].filter((b) => w.isWonder(b));
-    const b = all.find((x) => w.nextStage(x));
-    if (b) return `${w.nameOf(b)}: stage ${w.level(b)}/${WONDERS[b.type].length}${b.done !== undefined ? `, ${Math.max(1, b.done - w.day)} day${b.done - w.day <= 1 ? '' : 's'} left` : ' is waiting'}`;
-    return all.length < Object.keys(WONDERS).length ? 'Build a Wonder' : '';
+    return all.some((x) => w.nextStage(x)) || all.length < Object.keys(WONDERS).length ? 'wonder' : '';
+  }
+  /** a wonder's next stage can be paid for right now */
+  private wonderReady(): boolean {
+    const w = this.game.world;
+    for (const b of w.buildings.values()) { const st = w.isWonder(b) && b.done === undefined && w.nextStage(b); if (st && w.isActive(b) && w.canAfford(w.price(st.cost))) return true; }
+    return false;
+  }
+  private openGoal() {
+    const w = this.game.world;
+    const b = w.goal >= GOALS.length && !RANKS[w.rank + 1] ? [...w.buildings.values()].find((x) => w.isWonder(x) && w.nextStage(x)) : undefined;
+    if (b) this.game.screens.building(b.id); else this.game.screens.goals();
   }
 
-  private placeCal() {
-    this.left.style.top = `calc(${this.top.getBoundingClientRect().height}px + var(--u) * 4)`;
+  /** the strip always stays on one row: it is drawn smaller, a screen pixel at a time, until it fits */
+  private fitTop(key: string) {
+    if (key === this.barWidth || !this.top.clientWidth) return;
+    this.barWidth = key;
+    const dpr = window.devicePixelRatio || 1, step = 1 / dpr;
+    for (let u = uiScale() - (dpr > 1 ? step : 0); ; u -= step) {
+      this.top.style.setProperty('--u', u + 'px');
+      if (u - step < 0.9 || this.top.scrollWidth <= this.top.clientWidth) break;
+    }
+    this.placeSides();
+  }
+  resized() { this.barWidth = ''; this.renderBar(true); }
+
+  private placeSides() {
+    const h = `calc(${this.top.getBoundingClientRect().height}px + var(--u) * 5)`;
+    this.left.style.top = this.bell.style.top = this.toastEl.style.top = h;
   }
 
   /** rebuild the bottom bar when the mode or speed changes */
@@ -125,7 +160,7 @@ export class Hud {
     const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}:${w.goal < 4}:${g.plan.size}:${g.xray}:${Math.floor(w.res.gold)}`;
     if (key === this.barKey && !force) return;
     this.barKey = key;
-    this.placeCal();
+    this.placeSides();
     const b = this.bottom;
     b.replaceChildren();
     if (m.kind === 'normal') {

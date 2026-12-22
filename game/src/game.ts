@@ -5,7 +5,7 @@ import { Renderer } from './render/renderer';
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
 import { attachInput } from './ui/input';
-import { uiHooks } from './ui/dom';
+import { uiHooks, keepFitted } from './ui/dom';
 import { audio } from './audio/audio';
 import { GOALS } from './world/goals';
 import { RES_KEYS, RES_NAMES } from './world/defs';
@@ -45,11 +45,13 @@ export class Game {
     this.renderer = new Renderer(canvas, w);
     this.hud = new Hud(this);
     this.screens = new Screens(this);
+    keepFitted(this.hud.root);
+    keepFitted(this.screens.root);
     this.renderer.resize();
     this.renderer.centerOnTile(24, 24);
     attachInput(canvas, this.inputHandlers());
     uiHooks.click = () => audio.play('click');
-    window.addEventListener('resize', () => this.hud.renderBar(true));
+    window.addEventListener('resize', () => this.hud.resized());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.running) this.save(); });
     this.screens.title(!!saved && !!w);
     requestAnimationFrame(this.frame);
@@ -96,7 +98,7 @@ export class Game {
       w.gain(g.reward);
       w.goal++;
       const gift = RES_KEYS.filter((k) => g.reward[k]).map((k) => `+${g.reward[k]} ${RES_NAMES[k].toLowerCase()}`).join(', ');
-      this.hud?.toast(`Goal complete: ${g.text}! ${gift}`);
+      w.say(`Goal complete: ${g.text}! ${gift}`, 'good');
       audio.play('goal');
     }
   }
@@ -131,7 +133,6 @@ export class Game {
   cycleSpeed() {
     const w = this.world;
     w.speed = w.speed === 1 ? 2 : w.speed === 2 ? 0 : 1;
-    this.hud.toast(w.speed === 0 ? 'Paused' : w.speed === 1 ? 'Normal speed' : 'Double speed');
     this.hud.renderBar(true);
   }
 
@@ -204,7 +205,6 @@ export class Game {
   toggleXray() {
     this.xray = !this.xray;
     this.syncView();
-    this.hud.toast(this.xray ? 'See-through view on' : 'See-through view off');
     this.hud.renderBar(true);
   }
 

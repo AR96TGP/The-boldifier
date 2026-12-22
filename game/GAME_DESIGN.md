@@ -68,6 +68,13 @@ City rank, 3×3 tiles, one of each. A foundation, then four paid stages of 4 day
 ## Running costs
 Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). A Hamlet pays nothing and a City the most. If the gold runs out, everything except food and bread works at half speed and happiness drops by 10. Nothing is ever lost.
 
+## Screen layout
+- One thin row of resources at the top, always on one row (it shrinks to fit). Tap it for the Village page.
+- Small icons at the edges: goal or wonder (left), visitor (left), news bell (right).
+- Nothing pops up over the map by itself. Events go to the **News** page and light up the bell: a number for new things, a red ! for problems. Routine news (seasons, donations) is listed but does not light the bell.
+- Only the answer to something the player just tapped shows as a short line under the top row.
+- Text can never leave its box: `fitText` in `ui/dom.ts` re-wraps anything too wide, and widths count the iPhone's side insets.
+
 ## Building upgrades
 One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.
 

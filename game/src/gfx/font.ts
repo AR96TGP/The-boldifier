@@ -97,7 +97,7 @@ export function wrap(s: string, maxW: number): string[] {
 /** Render text to a canvas (1 canvas px = 1 art px). maxW enables word-wrap. */
 export function renderText(s: string, color = '#fbf0d2', shadow: string | null = '#2a1c16', maxW = 0, align: 'left' | 'center' = 'left'): HTMLCanvasElement {
   const lines = maxW ? wrap(s, maxW) : [s];
-  const w = Math.max(1, maxW || 0, ...lines.map(textWidth)) + (shadow ? 1 : 0);
+  const w = Math.max(1, align === 'center' ? maxW : 0, ...lines.map(textWidth)) + (shadow ? 1 : 0);
   const h = lines.length * LINE_H - 2 + (shadow ? 1 : 0);
   const buf = new PixelBuffer(w, h);
   const [r, g, b] = hexToRgb(color);

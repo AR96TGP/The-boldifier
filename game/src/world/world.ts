@@ -16,6 +16,13 @@ export interface Villager {
   path: [number, number][] | null; pi: number;
   shirt: number; hair: number; speed: number; idle: number; lane: number; anim: number; life: number;
 }
+/** what one kind of building did yesterday: how many there are, how many buildings' worth of work got done,
+    how many had their workers, and which input ran short */
+export interface Work { n: number; done: number; staffed: number; noRoad: number; short?: ResKey }
+/** resource -> reason -> amount, for one day */
+export type Ledger = Partial<Record<ResKey, Record<string, number>>>;
+/** 'info' is routine news: listed on the News page, but it does not light up the bell */
+export interface News { day: number; t: string; tone: 'good' | 'bad' | 'info'; n: number; told: number }
 export interface Check { label: string; ok: boolean; icon: string }
 export interface Buff { id: string; days: number }
 export interface Visitor {
@@ -90,7 +97,30 @@ export class World {
   wants = new Map<number, string>();
   dirty: Rect[] = [];
   onChange: () => void = () => {};
+  /** a short answer to something the player just did; everything else goes to say() */
   onMessage: (msg: string) => void = () => {};
+  /** the last eight days of comings and goings, newest last */
+  ledger: Ledger[] = [];
+  work: Record<string, Work> = {};
+  private led: Ledger = {};
+  private lastEnd: Res | null = null;
+  /** things that happened, newest first, and how many the player has not read */
+  news: News[] = [];
+  unread = 0;
+  unreadBad = false;
+  say(t: string, tone: News['tone'] = 'info') {
+    // the same news again moves to the top instead of filling the list, and only rings again after a season
+    const i = this.news.findIndex((x) => x.t === t), old = i >= 0 ? this.news.splice(i, 1)[0] : null;
+    const again = !old || this.day - old.told >= 8;
+    this.news.unshift({ day: this.day, t, tone, n: (old?.n ?? 0) + 1, told: again ? this.day : old!.told });
+    if (this.news.length > 40) this.news.length = 40;
+    if (tone === 'info' || !again) return;
+    this.unread = Math.min(40, this.unread + 1);
+    if (tone === 'bad') this.unreadBad = true;
+  }
+  readNews() { this.unread = 0; this.unreadBad = false; }
+  /** write down why a resource went up or down today */
+  private flow(k: ResKey, why: string, n: number) { if (Math.abs(n) < 1e-6) return; const r = (this.led[k] ??= {}); r[why] = (r[why] ?? 0) + n; }
   onPlotUnlocked: (px: number, py: number) => void = () => {};
   onRankUp: (rank: number) => void = () => {};
   onUpgrade: (b: Building) => void = () => {};
@@ -152,9 +182,9 @@ export class World {
       this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
       this.onUpgrade(b);
       const name = DEF.get(b.type)!.name;
-      if (this.nextStage(b)) this.onMessage(`${name}: "${WONDERS[b.type][b.level - 2].stage}" is finished!`);
+      if (this.nextStage(b)) this.say(`${name}: "${WONDERS[b.type][b.level - 2].stage}" is finished!`, 'good');
       else {
-        this.onMessage(`The ${name} is finished! The whole city celebrates.`);
+        this.say(`The ${name} is finished! The whole city celebrates.`, 'good');
         this.buffs = this.buffs.filter((x) => x.id !== 'festival');
         this.buffs.push({ id: 'festival', days: FESTIVAL_DAYS });
         this.onWonder(b);
@@ -506,11 +536,13 @@ export class World {
       if (n >= 2) break;
       const u = this.upgradeChecks(b);
       if (!u || !u.checks.every((c) => c.ok)) continue;
-      this.pay(this.price(this.homeLevels(b)![this.level(b)].upgrade));
+      const cost = this.price(this.homeLevels(b)![this.level(b)].upgrade);
+      this.pay(cost);
+      for (const k of RES_KEYS) this.flow(k, 'upgrades', -(cost[k] ?? 0));
       b.level = this.level(b) + 1;
       n++;
       this.onUpgrade(b);
-      this.onMessage(`A home grew into ${b.type === 'courtyard' && b.level === 3 ? 'an' : 'a'} ${this.nameOf(b)}!`);
+      this.say(`A home grew into ${b.type === 'courtyard' && b.level === 3 ? 'an' : 'a'} ${this.nameOf(b)}!`);
     }
   }
 
@@ -608,6 +640,9 @@ export class World {
     this.day++;
     const s = this.stats();
     const before = { ...this.res };
+    this.led = {};
+    if (this.lastEnd) for (const k of RES_KEYS) this.flow(k, 'you', this.res[k] - this.lastEnd[k]);
+    const work: Record<string, Work> = {};
     // population
     if (this.pop > s.housing) this.pop = s.housing;
     // villagers only move in while there is food for them: either farms make more than is eaten,
@@ -631,18 +666,26 @@ export class World {
       // when the running costs are not paid, everyone but the food and bread makers works half as fast
       const slow = this.unpaid && (JOB_PRIORITY[b.type] ?? 5) > 1 ? 0.5 : 1;
       const staffing = (staff.get(b.id) ?? 0) * slow;
-      let f = staffing;
-      for (const k of Object.keys(consumes) as ResKey[]) { const need = (consumes[k] ?? 0) * staffing; if (need > 0) f = Math.min(f, (this.res[k] / need) * staffing); }
+      let f = staffing, short: ResKey | undefined;
+      for (const k of Object.keys(consumes) as ResKey[]) { const need = (consumes[k] ?? 0) * staffing; if (need > 0 && this.res[k] / need < 1) { const g = (this.res[k] / need) * staffing; if (g < f) { f = g; short = k; } } }
+      if (DEF.get(b.type)!.produces) {
+        const wk = (work[b.type] ??= { n: 0, done: 0, staffed: 0, noRoad: 0 });
+        wk.n++; wk.done += Math.max(0, f); wk.staffed += staffing;
+        if (!this.isActive(b)) wk.noRoad++;
+        if (short) wk.short = short;
+      }
       foodMade += ((produces.food ?? 0) + (produces.meat ?? 0)) * Math.max(0, f);
       breadMade += (produces.bread ?? 0) * Math.max(0, f);
       if (f <= 0) continue;
-      for (const k of Object.keys(consumes) as ResKey[]) this.res[k] -= (consumes[k] ?? 0) * f;
-      for (const k of Object.keys(produces) as ResKey[]) this.res[k] += (produces[k] ?? 0) * f;
+      for (const k of Object.keys(consumes) as ResKey[]) { this.res[k] -= (consumes[k] ?? 0) * f; this.flow(k, b.type, -(consumes[k] ?? 0) * f); }
+      for (const k of Object.keys(produces) as ResKey[]) { this.res[k] += (produces[k] ?? 0) * f; this.flow(k, b.type, (produces[k] ?? 0) * f); }
     }
-    if (this.hasWonder('cathedral')) { this.res.food += PILGRIM_FOOD; foodMade += PILGRIM_FOOD; }
+    if (this.hasWonder('cathedral')) { this.res.food += PILGRIM_FOOD; foodMade += PILGRIM_FOOD; this.flow('food', 'pilgrims', PILGRIM_FOOD); }
     // consumption & taxes
     const [p1, p2, p3] = s.popL;
     const breadNeed = (p2 + p3) * BREAD_PER_PERSON, clothNeed = p3 * CLOTH_PER_PERSON;
+    this.flow('bread', 'houses', -Math.min(this.res.bread, breadNeed));
+    this.flow('cloth', 'manors', -Math.min(this.res.cloth, clothNeed));
     this.breadOk = this.res.bread >= breadNeed * 0.9;
     this.res.bread = Math.max(0, this.res.bread - breadNeed);
     this.clothOk = this.res.cloth >= clothNeed;
@@ -651,15 +694,19 @@ export class World {
     const tax = (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate(), costs = this.upkeep();
     this.res.gold += tax - costs;
     this.moneyLog = { tax, upkeep: costs };
+    this.flow('gold', 'tax', tax);
+    this.flow('gold', 'upkeep', -costs);
     const was = this.unpaid;
     this.unpaid = this.res.gold < 0;
     if (this.unpaid) {
+      this.flow('gold', 'upkeep', -this.res.gold);
       this.res.gold = 0;
-      if (!was || this.day % 4 === 0) this.onMessage('You can not pay the running costs! Workshops slow down until there is gold again. Tap the top bar to see what costs the most.');
+      if (!was || this.day % 4 === 0) this.say('You can not pay the running costs! Workshops slow down until there is gold again. Tap the bar at the top to see what costs the most.', 'bad');
     }
     this.breadLog = { made: breadMade, need: breadNeed };
     // everyone eats; spare bread (beyond a few days for the Houses) fills the gap when the pantry is empty
     const eat = this.pop * this.appetite;
+    const f0 = this.res.food, m0 = this.res.meat, b0 = this.res.bread;
     const meatMeal = Math.min(this.res.meat, eat * MEAT_SHARE);
     // a varied diet: meat with every meal, and something from the fields or the river beside it
     this.diet = this.pop > 0 && meatMeal >= eat * MEAT_SHARE * 0.6 && this.res.food >= eat * 0.3;
@@ -677,12 +724,16 @@ export class World {
     if (this.res.food < 0 && this.hasLaw('kitchen')) {
       const n = Math.min(-this.res.food, Math.max(0, this.res.gold) / KITCHEN_PRICE);
       this.res.food += n; this.res.gold -= n * KITCHEN_PRICE; this.kitchenLog = n;
+      this.flow('food', 'kitchen', n); this.flow('gold', 'kitchen', -n * KITCHEN_PRICE);
     }
     this.hungry = this.res.food < -0.01;
     if (this.res.food < 0) this.res.food = 0;
+    this.flow('food', 'people', this.res.food - f0 - this.kitchenLog);
+    this.flow('meat', 'people', this.res.meat - m0);
+    this.flow('bread', 'people', this.res.bread - b0);
     if (this.hungry && this.season === 3) {
       // winter: everyone tightens their belts and waits for spring
-      if (this.day - this.leftMsgDay >= 3) { this.leftMsgDay = this.day; this.onMessage(this.hungerHint(foodMade, s.staffing)); }
+      if (this.day - this.leftMsgDay >= 3) { this.leftMsgDay = this.day; this.say(this.hungerHint(foodMade, s.staffing), 'bad'); }
     } else if (this.hungry) {
       // nobody starves: a few villagers stay with relatives until there is enough food again
       const excess = (this.pop * this.appetite - foodMade) / this.appetite;
@@ -690,19 +741,24 @@ export class World {
       this.pop = Math.max(0, this.pop - leave);
       if (this.day - this.leftMsgDay >= 3) {
         this.leftMsgDay = this.day;
-        this.onMessage(`${leave} villager${leave === 1 ? '' : 's'} went to stay with relatives until there is more food. ${this.hungerHint(foodMade, s.staffing)}`);
+        this.say(`${leave} villager${leave === 1 ? '' : 's'} went to stay with relatives until there is more food. ${this.hungerHint(foodMade, s.staffing)}`, 'bad');
       }
     }
-    else if (!this.breadOk && p2 > 0) this.onMessage('Houses are out of bread. Bakeries need flour from a windmill.');
+    else if (!this.breadOk && p2 > 0) this.say('Houses are out of bread. Tap the bar at the top to see why.', 'bad');
+    if (!this.clothOk && p3 > 0 && !this.hungry) this.say('Manors are out of cloth. Weavers make it from wool, and Sheep Pastures give wool.', 'bad');
     this.homeUpgrades();
     this.wonderDay();
     this.sellSurplus();
     this.ringBell();
     this.dailyEvents();
     for (const k of RES_KEYS) { this.res[k] = Math.round(this.res[k] * 10) / 10; this.lastIncome[k] = this.res[k] - before[k]; }
+    this.ledger.push(this.led);
+    if (this.ledger.length > 8) this.ledger.shift();
+    this.lastEnd = { ...this.res };
+    this.work = work;
     this.updateHappiness();
     this.checkRank();
-    if (this.season !== prevSeason) { this.onSeason(this.season); this.onMessage(`${SEASONS[this.season]} has arrived.`); }
+    if (this.season !== prevSeason) { this.onSeason(this.season); this.say(`${SEASONS[this.season]} has arrived.`); }
     this.changed();
   }
 
@@ -718,9 +774,11 @@ export class World {
       const keep = k === 'food' || k === 'meat' ? Math.max(TRADE_KEEP, this.foodLog.eaten * 14) : k === 'bread' ? Math.max(TRADE_KEEP, this.breadLog.need * 14) : TRADE_KEEP;
       const n = Math.min(TRADE_PER_DAY, Math.max(0, this.res[k] - keep - hold));
       this.res[k] -= n;
+      this.flow(k, 'sold', -n);
       this.tradeLog += n * TRADE_PRICE[k]!;
     }
     this.res.gold += this.tradeLog;
+    this.flow('gold', 'sold', this.tradeLog);
   }
 
   /** every fourth day the chapel bell rings: donations, and a wedding if there is a free home */
@@ -731,9 +789,10 @@ export class World {
     const gold = Math.round(this.pop * BELL_GOLD * (church ? 2 : 1));
     this.bellLog = gold;
     this.res.gold += gold;
+    this.flow('gold', 'donations', gold);
     const couples = this.hungry ? 0 : Math.min(church ? 2 : 1, Math.floor((this.stats().housing - this.pop) / 2));
     this.pop += couples * 2;
-    this.onMessage(`The chapel bell rings! ${gold} gold donated${couples ? `, and ${couples === 1 ? 'a couple' : 'two couples'} got married and settled here` : ''}.`);
+    this.say(`The chapel bell rings! ${gold} gold donated${couples ? `, and ${couples === 1 ? 'a couple' : 'two couples'} got married and settled here` : ''}.`);
     this.onEvent('bell');
   }
 
@@ -743,11 +802,11 @@ export class World {
     for (const b of this.buffs) b.days--;
     const ended = this.buffs.filter((b) => b.days <= 0);
     this.buffs = this.buffs.filter((b) => b.days > 0);
-    for (const e of ended) this.onMessage(e.id === 'festival' ? 'The festival is over. What a lovely time!' : `The ${BLESSINGS.find((x) => x.id === e.id)?.name ?? 'blessing'} has faded.`);
+    for (const e of ended) this.say(e.id === 'festival' ? 'The festival is over. What a lovely time!' : `The ${BLESSINGS.find((x) => x.id === e.id)?.name ?? 'blessing'} has faded.`);
     if (this.visitor) {
       this.visitor.days--;
       if (this.visitor.days <= 0 || !this.isRoad(this.visitor.tx, this.visitor.ty)) {
-        this.onMessage(this.visitor.kind === 'merchant' ? 'The merchant has packed up and moved on.' : 'The wizard has vanished in a puff of smoke.');
+        this.say(this.visitor.kind === 'merchant' ? 'The merchant has packed up and moved on.' : 'The wizard has vanished in a puff of smoke.');
         this.visitor = null;
       }
     }
@@ -755,7 +814,7 @@ export class World {
     if (this.season === 2 && this.dayOfSeason === 4 && this.pop >= 10 && this.festivalYear !== this.year) {
       this.festivalYear = this.year;
       this.buffs.push({ id: 'festival', days: FESTIVAL_DAYS });
-      this.onMessage('The Harvest Festival has begun! Lanterns, music and fireworks at dusk.');
+      this.say('The Harvest Festival has begun! Lanterns, music and fireworks at dusk.', 'good');
       this.onEvent('festival');
     }
     if (this.visitor || this.day < this.nextEventDay) return;
@@ -772,7 +831,7 @@ export class World {
     if (pick === 'travellers') {
       const n = Math.min(5, s.housing - this.pop);
       this.pop += n;
-      this.onMessage(`A family of ${n} travellers has settled in your village!`);
+      this.say(`A family of ${n} travellers has settled in your village!`);
       this.onEvent('travellers');
       return;
     }
@@ -780,11 +839,11 @@ export class World {
     if (!spot) return;
     if (pick === 'merchant') {
       this.visitor = { kind: 'merchant', tx: spot[0], ty: spot[1], days: 4, ...this.merchantStock() };
-      this.onMessage('A travelling merchant has arrived! Tap the cart to trade.');
+      this.say('A travelling merchant has arrived! Tap the cart to trade.', 'good');
     } else {
       const pool = BLESSINGS.map((b) => b.id).sort(() => Math.random() - 0.5);
       this.visitor = { kind: 'wizard', tx: spot[0], ty: spot[1], days: 3, blessings: pool.slice(0, 2) };
-      this.onMessage('A wandering wizard is visiting! Tap them to receive a blessing.');
+      this.say('A wandering wizard is visiting! Tap them to receive a blessing.', 'good');
     }
     this.onEvent(pick);
   }
@@ -891,7 +950,8 @@ export class World {
     const { mult } = World.roll(this.caravanOdds());
     const back = Math.round(this.caravan.gold * mult);
     this.res.gold += back;
-    this.onMessage(back ? `Your caravan is back! You sent ${this.caravan.gold} gold and got ${back}${mult >= 3 ? '. What a trip!' : '.'}` : `Bandits! Your caravan came home empty. ${this.caravan.gold} gold is gone.`);
+    this.flow('gold', 'caravan', back);
+    this.say(back ? `Your caravan is back! You sent ${this.caravan.gold} gold and got ${back}${mult >= 3 ? '. What a trip!' : '.'}` : `Bandits! Your caravan came home empty. ${this.caravan.gold} gold is gone.`, back ? 'good' : 'bad');
     this.onEvent(back ? 'caravan' : 'lost');
     this.caravan = null;
   }
@@ -1006,15 +1066,33 @@ export class World {
     }
   }
 
-  updateHappiness() {
+  /** everything that makes people happy or unhappy, in points */
+  joyParts(): { label: string; n: number; icon: string }[] {
     const s = this.stats();
     const need = 4 + this.pop * 0.2;
-    const ratio = Math.min(1.25, s.joy / need);
-    const bonus = (this.hasBuff('joy') ? 15 : 0) + (this.hasBuff('festival') ? 12 : 0) + (this.diet ? DIET_JOY : 0)
-      + (this.hasLaw('feast') ? 15 : 0) - (this.hasLaw('work') ? 15 : 0) - (this.hasLaw('shares') ? 10 : 0) + (this.hasLaw('lowtax') ? 25 : 0)
-      + (this.hasTreasure('musicbox') ? 6 : 0) + (this.hasTreasure('dragon') ? 10 : 0)
-      + (this.hasWonder('cathedral') ? 20 : 0) - (this.unpaid ? 10 : 0);
-    this.happiness = Math.round(Math.max(this.hasWonder('cathedral') ? 70 : 0, Math.min(100, 35 + 52 * ratio - (this.hungry ? 15 : 0) + bonus)));
+    const parts: { label: string; n: number; icon: string }[] = [
+      { label: 'Just living here', n: 35, icon: 'home' },
+      { label: 'Nice places (wells, gardens, chapel...)', n: 52 * Math.min(1.25, s.joy / need), icon: 'flower' },
+    ];
+    const add = (on: boolean, label: string, n: number, icon: string) => { if (on) parts.push({ label, n, icon }); };
+    add(this.diet, 'Meat and vegetables to eat', DIET_JOY, 'meat');
+    add(this.hungry, 'Not enough food', -15, 'food');
+    add(this.unpaid, 'Wages are not paid', -10, 'gold');
+    add(this.hasLaw('feast'), 'Law: Feast Days', 15, 'mug');
+    add(this.hasLaw('work'), 'Law: Hard Work', -15, 'workers');
+    add(this.hasLaw('shares'), 'Law: Fair Shares', -10, 'food');
+    add(this.hasLaw('lowtax'), 'Law: Low Taxes', 25, 'gold');
+    add(this.hasBuff('joy'), 'Blessing: Joyful Hearts', 15, 'hat');
+    add(this.hasBuff('festival'), 'Festival', 12, 'star');
+    add(this.hasTreasure('musicbox'), 'Music Box', 6, 'music');
+    add(this.hasTreasure('dragon'), 'A little dragon', 10, 'star');
+    add(this.hasWonder('cathedral'), 'Great Cathedral', 20, 'crown');
+    return parts;
+  }
+
+  updateHappiness() {
+    const sum = this.joyParts().reduce((a, b) => a + b.n, 0);
+    this.happiness = Math.round(Math.max(this.hasWonder('cathedral') ? 70 : 0, Math.min(100, sum)));
   }
 
   /** recompute thought bubbles */
@@ -1143,7 +1221,7 @@ export class World {
   // ------------------------------------------------------------ save / load
   serialize(): string {
     return JSON.stringify({
-      v: 3, law: this.law, lawDay: this.lawDay, treasures: this.treasures, caravan: this.caravan, dice: this.dice, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
+      v: 3, ledger: this.ledger, work: this.work, lastEnd: this.lastEnd, news: this.news, unread: this.unread, unreadBad: this.unreadBad, law: this.law, lawDay: this.lawDay, treasures: this.treasures, caravan: this.caravan, dice: this.dice, seed: this.seed, water: Array.from(this.water), road: Array.from(this.road), tree: Array.from(this.tree),
       rock: Array.from(this.rock), ground: Array.from(this.ground), plots: Array.from(this.plots),
       buildings: [...this.buildings.values()], nextId: this.nextId, res: this.res, pop: this.pop, rank: this.rank,
       happiness: this.happiness, day: this.day, dayT: this.dayT, speed: this.speed,
@@ -1169,6 +1247,7 @@ export class World {
     if (d.v === 1) for (const r of [1, 2, 3]) { if (w.pop >= RANKS[r].pop) w.rank = r; }
     else w.rank = d.rank ?? 0;
     w.foodLog = d.foodLog ?? w.foodLog; w.breadLog = d.breadLog ?? w.breadLog; w.diet = d.diet ?? false; w.sells = d.sells ?? w.sells; w.moneyLog = d.moneyLog ?? w.moneyLog; w.unpaid = d.unpaid ?? false;
+    w.ledger = d.ledger ?? []; w.work = d.work ?? {}; w.lastEnd = d.lastEnd ?? null; w.news = d.news ?? []; w.unread = d.unread ?? 0; w.unreadBad = d.unreadBad ?? false;
     w.law = d.law ?? null; w.lawDay = d.lawDay ?? -99; w.treasures = d.treasures ?? []; w.caravan = d.caravan ?? null; w.dice = d.dice ?? w.dice;
     w.buffs = d.buffs ?? [];
     w.visitor = d.visitor ?? null;

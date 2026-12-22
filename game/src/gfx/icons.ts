@@ -89,6 +89,7 @@ const D: Record<string, Draw> = {
   sound: (b) => { b.rect(1, 4, 3, 7, C(P.PLASTER[0])); b.poly([[3, 4], [6, 1], [6, 10], [3, 7]], C(P.PLASTER[0])); b.line(8, 3, 9, 5, C(P.PLASTER[0])); b.line(9, 6, 8, 8, C(P.PLASTER[0])); b.line(10, 2, 11, 5, C(P.PLASTER[0])); b.line(11, 6, 10, 9, C(P.PLASTER[0])); },
   hat: (b) => { b.poly([[1, 10], [10, 10], [6, 0]], C([90, 70, 170])); b.line(5, 2, 3, 9, C([120, 100, 200])); b.set(6, 5, C(P.GOLD[3])); b.line(0, 10, 11, 10, C([60, 46, 120])); },
   cart: (b) => { b.rect(1, 4, 10, 7, C(P.WOOD[1])); b.ellipse(2, 7, 5, 10, C(P.WOOD[3])); b.ellipse(6, 7, 9, 10, C(P.WOOD[3])); for (let x = 1; x < 11; x += 2) b.rect(x, 1, x, 3, C(x % 4 === 1 ? P.GOLD[2] : [240, 232, 214])); },
+  warn: (b) => { b.poly([[5, 0], [6, 0], [11, 10], [0, 10]], C([200, 70, 60])); b.rect(5, 3, 6, 6, C([255, 246, 220])); b.rect(5, 8, 6, 9, C([255, 246, 220])); },
   flag: (b) => { b.line(2, 0, 2, 11, C(P.WOOD[2])); b.poly([[3, 1], [10, 3], [3, 6]], C([220, 70, 70])); },
   book: (b) => { b.rect(2, 1, 9, 10, C([160, 60, 60])); b.rect(3, 2, 9, 9, C([190, 80, 80])); b.line(2, 10, 9, 10, C([236, 224, 192])); b.line(5, 4, 8, 4, C(P.GOLD[2])); },
   meat: (b) => {

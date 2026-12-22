@@ -526,6 +526,23 @@ export class Screens {
     }
   }
 
+  // ---------------------------------------------------------------- news
+  /** everything that happened, newest first, and what is going on right now */
+  news() {
+    const w = this.game.world, fresh = w.news.filter((n) => n.tone !== 'info').slice(0, w.unread);
+    w.readNews();
+    const ago = (d: number) => (d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`);
+    const now: HTMLElement[] = [this.line(['flower', 'sun', 'leaf', 'snow'][w.season], RANKS[w.rank].name, `${SEASONS[w.season]} ${w.dayOfSeason}, year ${w.year}`)];
+    for (const b of w.buffs) { const bl = BLESSINGS.find((x) => x.id === b.id); now.push(this.line(bl?.icon ?? 'star', bl?.name ?? 'Festival', `${b.days} day${b.days === 1 ? '' : 's'} left`)); }
+    if (w.caravan) { const d = Math.max(1, w.caravan.day - w.day); now.push(this.line('cart', `Caravan with ${fmt(w.caravan.gold)} gold`, `back in ${d} day${d === 1 ? '' : 's'}`)); }
+    for (const b of w.buildings.values()) if (w.isWonder(b) && b.done !== undefined) { const d = Math.max(1, b.done - w.day); now.push(this.line('crown', w.nameOf(b), `${d} day${d === 1 ? '' : 's'} left`)); }
+    const left: HTMLElement[] = [el('div', 'box', ...now)];
+    if (w.visitor) left.push(btn([ico(w.visitor.kind === 'merchant' ? 'cart' : 'hat', 2), ltxt(w.visitor.kind === 'merchant' ? 'See the merchant' : 'See the wizard')], () => this.visitor(), 'gold wide'));
+    const list = w.news.map((n) => el('div', 'row newsline' + (fresh.includes(n) ? ' new' : ''), ico(n.tone === 'bad' ? 'warn' : n.tone === 'good' ? 'star' : 'scroll'),
+      el('div', 'col tight', dtxt(n.t, { wrap: contentW() - 20, color: n.tone === 'bad' ? '#b4453a' : undefined }), dtxt(ago(w.day - n.day), { color: '#7a5a3a' }))));
+    this.open('news', 'News', [this.cols(left, [el('div', 'box', ...(list.length ? list : [dtxt('Nothing has happened yet. News about your village will show up here.', { wrap: contentW() })]))])]);
+  }
+
   // ---------------------------------------------------------------- goals
   goals() {
     const w = this.game.world, s = w.stats();

@@ -26,7 +26,75 @@ export function px(cv: HTMLCanvasElement, scale = 1): HTMLCanvasElement {
 
 export function txt(s: string, opts: { color?: string; shadow?: string | null; scale?: number; wrap?: number; center?: boolean } = {}): HTMLCanvasElement {
   const cv = renderText(s, opts.color ?? LIGHT, opts.shadow === undefined ? INK : opts.shadow, opts.wrap ?? 0, opts.center ? 'center' : 'left');
+  texts.set(cv, { s, opts });
   return px(cv, opts.scale ?? 1);
+}
+type TxtOpts = { color?: string; shadow?: string | null; scale?: number; wrap?: number; center?: boolean };
+/** what each text canvas says, so it can be drawn again narrower */
+const texts = new WeakMap<HTMLCanvasElement, { s: string; opts: TxtOpts }>();
+const CONTAINERS = '.btn, .card, .box, .unlock, .title, .hudbox, .hint, .toast, .title-scr';
+
+/** how far a text sticks out of the box it is in, in CSS px */
+export function overflowOf(cv: Element): number {
+  const c = cv.closest(CONTAINERS);
+  if (!c) return 0;
+  const r = cv.getBoundingClientRect(), b = c.getBoundingClientRect(), st = getComputedStyle(c);
+  if (!r.width || !b.width) return 0;
+  return Math.max(0, r.right - (b.right - parseFloat(st.paddingRight))) + Math.max(0, b.left + parseFloat(st.paddingLeft) - r.left);
+}
+
+/** safety net for every page: any text wider than its box is wrapped (or drawn smaller) until it fits */
+export function fitText(root: HTMLElement) {
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false;
+    for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas.px')) {
+      const over = overflowOf(cv);
+      if (over < 0.6) continue;
+      // in a row the longest text gives way, not simply the last one
+      const box = cv.closest(CONTAINERS)!;
+      let row: Element = cv;
+      while (row.parentElement && row.parentElement !== box && !row.classList.contains('between')) row = row.parentElement;
+      const all = [...row.querySelectorAll('canvas')].concat(row === cv ? [cv] : []).filter((x) => texts.has(x));
+      const t = (row.classList.contains('row') || row.classList.contains('between') ? all : all.filter((x) => x === cv)).sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+      if (!t) continue;
+      const m = texts.get(t)!, scale = m.opts.scale ?? 1;
+      const next: TxtOpts = { ...m.opts };
+      if (scale > 1) next.scale = scale - 1;
+      else {
+        const w = Math.floor((t.getBoundingClientRect().width - over) / uiScaleOf(t)) - 1;
+        if (w < 24 || (m.opts.wrap && w >= m.opts.wrap)) continue;
+        next.wrap = w;
+      }
+      const n = txt(m.s, next);
+      if (n.width === t.width && next.scale === m.opts.scale) continue;
+      t.width = n.width; t.height = n.height;
+      t.getContext('2d')!.drawImage(n, 0, 0);
+      px(t, next.scale ?? 1);
+      texts.set(t, { s: m.s, opts: next });
+      changed = true;
+    }
+    if (!changed) return;
+  }
+}
+const uiScaleOf = (e: Element) => parseFloat(getComputedStyle(e).getPropertyValue('--u')) || 2;
+/** keep everything inside root fitted, also after it changes */
+export function keepFitted(root: HTMLElement) {
+  new MutationObserver(() => fitText(root)).observe(root, { childList: true, subtree: true });
+}
+
+/** the notch and rounded corners take space on both sides of an iPhone held sideways */
+let probe: HTMLElement | null = null;
+export function sideInsets(): number {
+  if (!probe) { probe = el('div', 'probe'); document.body.appendChild(probe); }
+  const s = getComputedStyle(probe);
+  return (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0);
+}
+
+/** short number for the strip at the top: 950, 4.6k, 76k, 1.2M */
+export function tiny(n: number): string {
+  n = Math.floor(n);
+  const cut = (v: number, d: string) => (v < 10 ? (Math.floor(v * 10) / 10).toFixed(1).replace('.0', '') : Math.floor(v).toString()) + d;
+  return n < 1000 ? `${n}` : n < 1e6 ? cut(n / 1000, 'k') : cut(n / 1e6, 'M');
 }
 /** dark text for parchment */
 export const dtxt = (s: string, opts: { scale?: number; wrap?: number; center?: boolean; color?: string } = {}) =>
@@ -75,7 +143,8 @@ export function costRow(cost: Partial<Res>, have: Res | null, dark = true): HTML
 /** label that uses double size when it fits on screen, else normal size */
 export function ltxt(s: string, reserve = 60, full = false): HTMLCanvasElement {
   const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 2;
-  const avail = window.innerWidth > window.innerHeight && !full ? window.innerWidth / 2 : window.innerWidth;
+  const width = window.innerWidth - sideInsets();
+  const avail = window.innerWidth > window.innerHeight && !full ? width / 2 : width;
   const fits = textWidth(s) * 2 * u + reserve * u <= Math.min(avail, 800);
   return txt(s, { scale: fits ? 2 : 1 });
 }
@@ -110,7 +179,7 @@ export const isWide = () => window.innerWidth > window.innerHeight;
 /** usable text width (art px) inside a box; halves in two-column (landscape) layouts */
 export function contentW(twoCols = true): number {
   const u = uiScale();
-  const stack = Math.min(window.innerWidth / u - 14, isWide() ? 420 : 210);
+  const stack = Math.min((window.innerWidth - sideInsets()) / u - 14, isWide() ? 420 : 210);
   const col = twoCols && isWide() ? (stack - 6) / 2 : stack;
   return Math.max(80, Math.floor(col - 18));
 }
