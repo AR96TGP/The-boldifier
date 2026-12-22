@@ -945,6 +945,23 @@ const UP: Record<string, (iso: Iso, v: number) => void> = {
     const [p, q] = iso.P(0.66, 0.96, 3);
     iso.b.ellipse(p - 3, q - 2, p + 3, q + 2, C([50, 46, 54])); iso.b.ellipse(p - 2, q - 2, p + 2, q, C(GOLD[2]));
   },
+  library: (iso) => {
+    // two reading towers with golden tips, and steps up to the door
+    for (const x of [0.1, 1.6]) { iso.stoneBox(x, 0.6, x + 0.3, 0.92, 0, 36, [[206, 196, 176], [190, 180, 160], [150, 140, 126], [112, 104, 96]]); iso.window('L', x + 0.08, 0.92, 9, 0.14, 8, true); iso.window('L', x + 0.08, 0.92, 24, 0.14, 7, true); iso.pyramid(x, 0.6, x + 0.3, 0.92, 36, 13, ROOF_BLUE, 0.04); const [px, py] = iso.P(x + 0.15, 0.76, 50); iso.b.set(px, py, C(GOLD[2])); iso.b.set(px, py - 1, C(GOLD[3])); }
+    iso.box(0.8, 0.88, 1.2, 0.98, 0, 2, [226, 218, 200], [200, 190, 172], [166, 156, 140]);
+  },
+  wizard: (iso) => {
+    // a second, smaller turret on the side with its own hat, and a lit orb by the door
+    iso.stoneBox(0.6, 0.62, 0.88, 0.9, 16, 40, [[176, 168, 190], [156, 148, 174], [120, 112, 140], [90, 82, 110]]); iso.pyramid(0.63, 0.65, 0.85, 0.87, 40, 18, ROOF_PURPLE, 0.06); iso.window('L', 0.68, 0.9, 26, 0.12, 6, true);
+    iso.ln([0.74, 0.76, 9], [0.74, 0.76, 16], [100, 92, 120]); iso.box(0.14, 0.84, 0.24, 0.94, 0, 6, STONE[0], STONE[1], STONE[2]);
+    const [x, y] = iso.P(0.19, 0.89, 9); iso.b.ellipse(x - 2, y - 2, x + 2, y + 2, C([150, 210, 250])); iso.b.set(x - 1, y - 1, C([240, 250, 255]));
+  },
+  greenhouse: (iso) => {
+    // a raised glass lantern on the roof and flower boxes along the front
+    iso.box(0.3, 0.38, 0.7, 0.62, 21, 27, null, [170, 220, 216], [120, 178, 184]); for (const u of [0.3, 0.5, 0.7]) iso.ln([u, 0.62, 21], [u, 0.62, 27], [238, 240, 232]);
+    iso.poly([[0.26, 0.34, 27], [0.74, 0.34, 27], [0.74, 0.66, 27], [0.26, 0.66, 27]], [226, 240, 236]); iso.poly([[0.26, 0.5, 32], [0.74, 0.5, 32], [0.74, 0.66, 27], [0.26, 0.66, 27]], [206, 236, 232]); iso.ln([0.26, 0.5, 32], [0.74, 0.5, 32], [255, 255, 255]); iso.ln([0.26, 0.66, 27], [0.74, 0.66, 27], [238, 240, 232]);
+    iso.box(0.12, 0.88, 0.88, 0.98, 0, 3, [104, 70, 46], WOOD[1], WOOD[2]); for (let u = 0.16, i = 0; u < 0.88; u += 0.08, i++) { iso.pt([u, 0.93, 4], LEAF[3]); iso.pt([u, 0.93, 5], FLOWERS[i % FLOWERS.length]); }
+  },
   well: (iso) => {
     // a stone trough, buckets and flowers round the well
     iso.box(0.1, 0.8, 0.62, 0.95, 0, 4, WATER[3], STONE[1], STONE[2]);

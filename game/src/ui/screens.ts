@@ -2,7 +2,7 @@
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
   BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, VEG_SEASON_MULT,
-  RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  RANKS, UPGRADES, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
 import { PATHS, MAX_LEVEL, firstPathLevel } from '../world/paths';
 import { VERSION, update, updateReady } from '../update';
@@ -326,11 +326,21 @@ export class Screens {
     if (b.type === 'farm') L(sIcon, `${SEASONS[season]} harvest`, `x${w.farmSeason(b)}`);
     if (b.type === 'veg') L(sIcon, `${SEASONS[season]} harvest`, `x${w.vegSeason(b)}${w.vegSeason(b) > VEG_SEASON_MULT[season] ? ' (greenhouse)' : ''}`);
     if (b.type === 'fishing') L(sIcon, `${SEASONS[season]} catch`, `x${w.fishSeason(b)}`);
-    if ((b.type === 'farm' || b.type === 'veg') && w.near(b, 'wizard')) L('star', 'Wizard magic', '+25%');
-    if ((b.type === 'farm' || b.type === 'veg') && w.potion(b)) L('leaf', 'Growing potions', `+${Math.round(w.potion(b) * 100)}%`);
+    const pct = (n: number) => `+${Math.round(n * 100)}%`, u = w.up(b);
+    if (b.type === 'farm' || b.type === 'veg') {
+      const g = w.growth(b);
+      if (g.wizard) L('star', 'Wizard magic', pct(g.wizard));
+      if (g.potion) L('leaf', 'Growing potions', pct(g.potion));
+      if (g.water) L('water', 'Water Tower', pct(g.water));
+      if (g.glass) L('leaf', 'Glass Garden', pct(g.glass));
+    }
+    if ((b.type === 'farm' || b.type === 'veg' || b.type === 'cattle') && w.best('farms')) L('book', 'Farm School', pct(w.best('farms')));
+    if (b.type === 'wizard' || b.type === 'greenhouse' || u?.boost) L('wheat', b.type === 'greenhouse' ? 'Vegetable Farms in reach' : 'Farms in reach', `${w.farmsNear(b)}`, w.farmsNear(b) ? undefined : '#b4453a');
+    if (b.type === 'library') { L('workers', 'All workshops', pct(u?.workshops ?? 0.1)); if (u?.farms) L('wheat', 'All farms', pct(u.farms)); }
+    if (u?.trade) { L('cart', 'Better prices', pct(u.trade)); L('hat', 'Visitors come sooner', pct(u.visits!)); }
     if (b.type === 'lumber') L('tree', 'Trees nearby', w.up(b)?.trees ? 'Not needed' : `${w.countAround(b, 3, 'tree')}`);
     if (b.type === 'quarry') { const n = w.countAround(b, 3, 'rock'); L('stone', 'Boulders nearby', n ? `${n}` : 'None! Move closer', n ? undefined : '#b4453a'); }
-    if (b.type === 'market') L('gold', 'Tax bonus', lv >= 2 ? '+20%' : '+15%');
+    if (b.type === 'market') L('gold', 'Tax bonus', pct(u?.taxes ?? 0.15));
     if (b.type === 'chapel') {
       const next = BELL_DAYS - (w.day % BELL_DAYS);
       L('bell', 'Bell rings', next === 1 ? 'Tomorrow' : `In ${next} days`);
@@ -419,7 +429,7 @@ export class Screens {
     const joy = (u.happiness ?? 0) - (now?.happiness ?? 0), problem = w.rank < u.rank ? w.buyProblem(b) : null;
     return el('div', 'box', level(lv),
       dtxt(now?.name === u.name ? `Upgrade to level ${lv + 1}` : `Upgrade to ${u.name}`),
-      dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${joy ? ` Happiness +${joy}.` : ''}`, { wrap: W, color: '#3c6a2a' }),
+      dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${joy > 0 && !/appiness/.test(u.gives) ? ` Happiness +${joy}.` : ''}`, { wrap: W, color: '#3c6a2a' }),
       costRow(w.price(u.cost), w.res),
       ...(problem ? [el('div', 'row', ico('lock'), dtxt(problem, { wrap: W - 20, color: '#7a5a3a' }))] : this.payButtons(u.cost, w.sameAs(b).length, 'Upgrade', (n) => { if (w.buyMany(b, n)) this.building(id); })),
       change);
@@ -435,7 +445,7 @@ export class Screens {
     const col = (i: 0 | 1): HTMLElement[] => {
       const p = PATHS[b.type][i], mine = b.path === i, small = def.w === 1 && first === 3;
       const shown = (small ? [3, 4, 5] : [first, MAX_LEVEL]).map((n) => fitSprite(this.game.renderer.buildingSprite(b.type, preview, n, false, i).cv, Math.floor((W - 10) / (small ? 3 : 2)), 84, 2));
-      const list = p.steps.map((u, k) => dtxt(`Level ${first + k}: ${u.gives.charAt(0).toLowerCase()}${u.gives.slice(1)}${u.happiness ? `, happiness +${u.happiness}` : ''}.`, { wrap: W, color: mine && first + k === lv ? '#3c6a2a' : undefined }));
+      const list = p.steps.map((u, k) => dtxt(`Level ${first + k}: ${u.gives.charAt(0).toLowerCase()}${u.gives.slice(1)}${u.happiness && u.happiness !== UPGRADES[b.type]?.happiness && !/appiness/.test(u.gives) ? `, happiness +${u.happiness}` : ''}.`, { wrap: W, color: mine && first + k === lv ? '#3c6a2a' : undefined }));
       const box = el('div', 'box', ...list);
       if (mine) box.appendChild(el('div', 'row', ico('check'), dtxt(`This is your path, level ${lv}.`, { color: '#3c6a2a' })));
       else if (w.mustChoose(b)) box.append(costRow(w.price(p.steps[0].cost), w.res), ...this.payButtons(p.steps[0].cost, count, 'Choose', (n) => { if (w.buyMany(b, n, i)) this.building(id); }));
@@ -573,7 +583,7 @@ export class Screens {
     const sold = w.moneyLog.sold ?? 0, net = w.moneyLog.tax + sold - w.moneyLog.upkeep;
     const money = el('div', 'box', el('div', 'row', ico('gold'), dtxt('Money')),
       this.line('pop', 'Taxes', `+${w.moneyLog.tax.toFixed(0)} a day`, '#3c6a2a'),
-      ...(sold >= 0.5 ? [this.line('cart', 'Workshops and farms', `+${sold.toFixed(0)} a day`, '#3c6a2a')] : []),
+      ...(sold >= 0.5 ? [this.line('cart', 'Goods and guests', `+${sold.toFixed(0)} a day`, '#3c6a2a')] : []),
       this.line('workers', 'Running costs', `-${w.upkeep().toFixed(0)} a day`, '#b4453a'),
       this.line('gold', 'Left over', `${net >= 0 ? '+' : ''}${net.toFixed(0)} a day`, net >= 0 ? '#3c6a2a' : '#b4453a'),
       ...(w.rank === 0 ? [dtxt('A Hamlet has no running costs. They start when you become a Village.', { wrap: contentW(), color: '#7a5a3a' })]

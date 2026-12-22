@@ -79,7 +79,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'cattle', gives: 'Turns wheat into meat, all year', name: 'Cattle Farm', category: 'food', rank: 1, w: 2, d: 2, cost: { wood: 30, stone: 10, gold: 45 }, workers: 2, consumes: { wheat: 3 }, produces: { meat: 5 }, needsRoad: true, ground: 'pasture',
     desc: 'Cows that eat wheat and give meat, even in winter. Villagers who get meat as well as vegetables or fish have a varied diet, which makes them happier (+10).' },
   { id: 'greenhouse', gives: 'Vegetables grow in winter', name: 'Greenhouse', category: 'food', rank: 2, w: 1, d: 1, cost: { planks: 20, stone: 25, gold: 90 }, workers: 1, radius: 4, needsRoad: true,
-    desc: 'Warm glass beds full of seedlings. Vegetable Farms within 4 tiles grow at full speed in winter.' },
+    desc: 'Warm glass beds full of seedlings. Vegetable Farms nearby grow at full speed in winter.' },
 
   // crafts
   { id: 'lumber', gives: 'Makes wood', name: 'Lumber Camp', category: 'industry', rank: 0, w: 1, d: 1, cost: { gold: 25 }, workers: 2, produces: { wood: 3 }, radius: 3, needsRoad: true,
@@ -103,7 +103,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'tavern', gives: 'Manors need one near', name: 'Tavern', category: 'civic', rank: 2, w: 2, d: 1, cost: { planks: 30, stone: 20, gold: 80 }, workers: 2, happiness: 8, radius: 6, needsRoad: true,
     desc: 'Warm hearth, cheerful songs and honey mead. Houses need one within reach to grow into Manors.' },
   { id: 'wizard', gives: 'Farms nearby grow 25% more', name: 'Wizard Tower', category: 'civic', rank: 2, w: 1, d: 1, cost: { stone: 80, planks: 20, gold: 150 }, workers: 1, happiness: 8, radius: 4, needsRoad: true,
-    desc: 'Home of a kindly old wizard who hums to the crops. Farms within 4 tiles grow 25% more.' },
+    desc: 'Home of a kindly old wizard who hums to the crops. Vegetable and Wheat Farms nearby grow 25% more.' },
   { id: 'grandhall', gives: 'You choose the laws', name: 'Village Hall', category: 'civic', rank: 1, w: 2, d: 2, cost: { wood: 80, stone: 40, gold: 150 }, workers: 2, happiness: 6, needsRoad: true, unique: true,
     desc: 'Where you decide how the village is run. Pick one law at a time, and change it once a season. It grows into a Town Hall and then a City Hall, with more laws each time.' },
   { id: 'trading', gives: 'Sells what you have too much of', name: 'Trading Post', category: 'civic', rank: 1, w: 2, d: 1, cost: { wood: 50, planks: 10, gold: 80 }, workers: 2, needsRoad: true, unique: true,
@@ -133,7 +133,7 @@ export const BUILDINGS: BuildingDef[] = [
 
   // city
   { id: 'library', gives: 'Workshops 10% faster', name: 'Library', category: 'civic', rank: 3, w: 2, d: 1, cost: { stone: 100, planks: 60, gold: 300 }, workers: 2, happiness: 10, needsRoad: true, unique: true,
-    desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop 10% faster. One is enough for the whole city.' },
+    desc: 'Shelves of old books and one very sleepy cat. Clever villagers make every workshop faster. One is enough for the whole city.' },
   { id: 'alchemist', gives: 'Turns stone into gold', name: 'Alchemist', category: 'industry', rank: 3, w: 1, d: 1, cost: { stone: 60, planks: 40, gold: 250 }, workers: 2, consumes: { stone: 4 }, produces: { gold: 14 }, needsRoad: true,
     desc: 'Bubbling pots, green smoke and the odd small explosion. Somehow turns stone into gold.' },
   { id: 'statue', gives: 'Makes villagers very happy', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
@@ -175,6 +175,18 @@ export interface Upgrade {
   trees?: boolean;
   /** farms in reach grow this much more */
   boost?: number;
+  /** made every day out of nothing, in any season */
+  makes?: Partial<Res>;
+  /** the whole village: workshops and farms make this much more (only the best building counts) */
+  workshops?: number; farms?: number;
+  /** taxes go up by this much (the best three markets count) */
+  taxes?: number;
+  /** merchant and Trading Post prices are this much better, and visitors come this much sooner */
+  trade?: number; visits?: number;
+  /** donations are this many times bigger */
+  donations?: number;
+  /** a free blessing for this many days at the start of every season */
+  moon?: number;
 }
 export const UPGRADES: Record<string, Upgrade> = {
   veg: { name: 'Irrigated Farm', rank: 1, cost: { planks: 10, stone: 15, gold: 50 }, gives: 'Makes 60% more food', mult: 1.6 },
@@ -190,9 +202,12 @@ export const UPGRADES: Record<string, Upgrade> = {
   weaver: { name: 'Weaving Hall', rank: 2, cost: { planks: 25, stone: 15, gold: 90 }, gives: 'Weaves 60% more cloth', mult: 1.6 },
   alchemist: { name: 'Great Laboratory', rank: 3, cost: { planks: 40, stone: 40, gold: 300 }, gives: 'Makes 75% more gold', mult: 1.75 },
   well: { name: 'Deep Well', rank: 1, cost: { stone: 25, gold: 40 }, gives: 'Reaches 7 tiles instead of 4', radius: 7, happiness: 3 },
-  market: { name: 'Market Hall', rank: 2, cost: { planks: 40, stone: 20, gold: 140 }, gives: 'Reaches 9 tiles, taxes +20% instead of +15%', radius: 9, happiness: 3 },
-  chapel: { name: 'Church', rank: 2, cost: { stone: 120, planks: 40, gold: 220 }, gives: 'Donations are doubled, two weddings at a time', happiness: 8 },
+  market: { name: 'Market Hall', rank: 2, cost: { planks: 40, stone: 20, gold: 140 }, gives: 'Reaches 9 tiles, taxes +20% instead of +15%', radius: 9, happiness: 3, taxes: 0.2 },
+  chapel: { name: 'Church', rank: 2, cost: { stone: 120, planks: 40, gold: 220 }, gives: 'Donations are doubled, two weddings at a time', happiness: 8, donations: 2 },
   tavern: { name: 'Coaching Inn', rank: 2, cost: { planks: 40, stone: 30, gold: 160 }, gives: 'Reaches 9 tiles, visitors come twice as often', radius: 9, happiness: 4 },
+  library: { name: 'Grand Library', rank: 3, cost: { planks: 50, stone: 50, gold: 400 }, gives: 'Workshops 15% faster instead of 10%', happiness: 5, workshops: 0.15 },
+  wizard: { name: 'High Wizard Tower', rank: 2, cost: { planks: 30, stone: 40, gold: 200 }, gives: 'Reaches 6 tiles instead of 4', radius: 6 },
+  greenhouse: { name: 'Grand Greenhouse', rank: 2, cost: { planks: 25, stone: 25, gold: 120 }, gives: 'Reaches 6 tiles instead of 4', radius: 6 },
 };
 
 /** the hall's later stages, bought one after another */

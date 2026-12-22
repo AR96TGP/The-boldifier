@@ -44,7 +44,7 @@ At most two homes upgrade per day, with a puff of dust and a message. Each home'
 ## What each building is for
 Every build card shows one line saying what the building does, not only its jobs.
 - **Cattle Farm** (Village): 3 wheat → 5 meat a day, all year. Meat with vegetables or fish is a varied diet: happiness +10.
-- **Greenhouse** (Town): vegetable farms within 4 tiles grow at full speed in winter.
+- **Greenhouse** (Town): vegetable farms within 4 tiles (more when upgraded) grow at full speed in winter.
 - **Trading Post** (Village, one only): sells up to 10 a day of each good the player allows, always keeping 150.
 - **Builder's Yard** (Town, one only): all buildings and upgrades cost 15% less.
 - **Chapel** (one only): every 4th day, 0.5 gold donated per villager and a wedding (+2 villagers) if there is room. Manors need one anywhere in the village.
@@ -82,9 +82,9 @@ Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). Upgrad
 - Happiness has its own page built from `joyParts()`, the same list the game uses to work it out.
 
 ## Building upgrades
-Level 2 is one simple upgrade: producers make 60-75% more with the same workers, the Well, Market and Tavern reach further, the Chapel becomes a Church (`UPGRADES` in `src/world/defs.ts`).
+Level 2 is one simple upgrade: producers make 60-75% more with the same workers, the Well, Market and Tavern reach further, the Chapel becomes a Church, the Library speeds workshops up by 15%, the Wizard Tower and Greenhouse reach 6 tiles (`UPGRADES` in `src/world/defs.ts`).
 
-From level 3 to 5 every home, food and craft building takes one of **two paths** (homes: from level 4, after Manor). All of it is data in `src/world/paths.ts`; the drawings are in `src/gfx/looks.ts`.
+From level 3 to 5 every home, food, craft and village building takes one of **two paths** (homes: from level 4, after Manor). All of it is data in `src/world/paths.ts`; the drawings are in `src/gfx/looks.ts`.
 
 | Building | First path | Second path |
 |---|---|---|
@@ -102,12 +102,20 @@ From level 3 to 5 every home, food and craft building takes one of **two paths**
 | Sheep Pasture | Wool Farm: more wool | Fine Fleece: sells soft wool |
 | Weaver | Cloth Hall: more cloth | Tailor: sells fine clothes |
 | Alchemist | Gold Maker: more gold | Potion Shop: farms nearby grow faster |
+| Well | Bath House: happiness 20 / 35 / 55 | Water Tower: reaches 9 / 11 / 13 tiles, farms there +10 / 15 / 20% |
+| Market | Grand Bazaar: taxes +22 / 25 / 30% (best three markets count) | Merchants' Guild: prices 10 / 20 / 35% better, visitors 15 / 30 / 50% sooner |
+| Tavern | Theatre: happiness 30 / 50 / 80 | Grand Inn: guests pay 12 / 32 / 62 gold a day |
+| Church | Minster: donations 2.5 / 3 / 4 times a Chapel's | Monastery: 10 / 20 / 35 food and 5 / 10 / 18 bread a day, all year |
+| Library | University: workshops +20 / 27 / 35% | Farm School: all farms +10 / 16 / 25% |
+| Wizard Tower | Harvest Magic: farms in 6 / 7 / 8 tiles +35 / 45 / 60% | Moon Magic: a free blessing of 3 / 4 / 6 days every season |
+| Greenhouse | Glass Garden: 8 / 10 / 12 tiles, vegetables +5 / 10 / 15% | Orangery: 8 / 14 / 22 food a day, all year |
 
 Rules:
 - Any mix is fine. Nothing locks a village into a style.
 - Changing path costs the path's first step again and keeps the level.
 - The building page can pay for all buildings of the same kind, level and path at once. The full price shows first; the second tap pays.
 - "Sells" paths earn 12 / 32 / 62 gold a day and keep making their level 2 goods.
+- A path keeps everything the building did at level 2. Of helpers of the same kind only the best one counts for a farm or the village.
 - Prices never rise with the number of buildings. In gold, a level pays itself back in about 10, 30 and 75 minutes.
 
 ## Ranks

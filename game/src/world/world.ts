@@ -9,6 +9,11 @@ import {
 } from './defs';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from './paths';
 
+/** buildings that make the farms around them grow more */
+const GROWERS: Record<string, 'wizard' | 'potion' | 'water' | 'glass'> = { wizard: 'wizard', alchemist: 'potion', well: 'water', greenhouse: 'glass' };
+/** buildings that help the whole village */
+const HELPERS = new Set(['library', 'chapel', 'market', 'wizard']);
+
 export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number; /** which of the two paths it took, from paths.ts */ path?: 0 | 1;
   /** a wonder's builders finish the stage on this day */
   done?: number }
@@ -621,7 +626,7 @@ export class World {
       if (this.isHome(b)) { const lv = this.level(b); capL[Math.min(3, lv) - 1] += h; if (lv >= 3) fine += h * this.taxOf(b); const n = b.type === 'courtyard' ? 4 : 1; if (lv >= 2) houses += n; if (lv >= 3) manors += n; }
       jobs += d.workers ?? 0;
       joy += this.joyOf(b);
-      if (b.type === 'market') marketTax.push(this.level(b) >= 2 ? 0.2 : 0.15);
+      if (b.type === 'market') marketTax.push(this.up(b)?.taxes ?? 0.15);
     }
     const staffing = jobs > 0 ? Math.min(1, this.pop / jobs) : 1;
     const popL = capL.map((c) => (housing ? (this.pop * c) / housing : 0));
@@ -650,14 +655,16 @@ export class World {
   /** what one building would yield per day at full staff, given its surroundings and the season */
   output(b: Building): { produces: Partial<Res>; consumes: Partial<Res>; sells: number } {
     const d = DEF.get(b.type)!;
-    if (!this.isActive(b) || (!d.produces && !d.consumes)) return { produces: {}, consumes: {}, sells: 0 };
+    if (!this.isActive(b)) return { produces: {}, consumes: {}, sells: 0 };
     const u = this.up(b);
-    const wiz = this.near(b, 'wizard') ? 1.25 : 1;
+    // village buildings: some paths make a little of something, or have paying guests
+    if (!d.produces && !d.consumes) return { produces: { ...(u?.makes ?? {}) }, consumes: {}, sells: u?.sells ?? 0 };
+    const grow = b.type === 'farm' || b.type === 'veg' ? this.growth(b).all : 1;
     const elder = this.hasWonder('eldertree');
     let r: { produces: Partial<Res>; consumes: Partial<Res> };
     switch (b.type) {
-      case 'farm': r = { produces: { wheat: 8 * this.farmSeason(b) * wiz * (1 + this.potion(b)) }, consumes: {} }; break;
-      case 'veg': r = { produces: { food: 6 * this.vegSeason(b) * wiz * (1 + this.potion(b)) }, consumes: {} }; break;
+      case 'farm': r = { produces: { wheat: 8 * this.farmSeason(b) * grow }, consumes: {} }; break;
+      case 'veg': r = { produces: { food: 6 * this.vegSeason(b) * grow }, consumes: {} }; break;
       case 'fishing': r = { produces: { food: 4 * this.fishSeason(b) }, consumes: {} }; break;
       case 'lumber': r = { produces: { wood: 3 + (u?.trees ? 4 : Math.min(4, this.countAround(b, 3, 'tree') * 0.5)) }, consumes: {} }; break;
       case 'quarry': { const n = this.countAround(b, 3, 'rock'); if (!n) return { produces: {}, consumes: {}, sells: 0 }; r = { produces: { stone: 2 + Math.min(3, n * 0.5) }, consumes: {} }; break; }
@@ -668,13 +675,14 @@ export class World {
     const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing' || b.type === 'cattle';
     if (food && this.hasBuff('harvest')) m *= 1.5;
     if (elder && food && b.type !== 'fishing') m *= 1.2;
+    if (food && b.type !== 'fishing') m *= 1 + this.best('farms');
     if (this.hasLaw('work')) m *= 1.2;
     if (b.type === 'fishing' && this.hasTreasure('nets')) m *= 1.3;
     if (food && b.type !== 'fishing' && this.hasTreasure('plough')) m *= 1.15;
     if (!food && this.hasTreasure('tools')) m *= 1.15;
     if (!food) {
       if (this.hasBuff('crafts')) m *= 1.4;
-      if (this.countActive('library') > 0) m *= 1.1;
+      m *= 1 + this.best('workshops');
     }
     // an upgraded building makes more with the same workers, and uses more to do it
     const makes = u?.mult ?? 1, uses = u?.use ?? makes;
@@ -683,11 +691,42 @@ export class World {
     return { ...r, sells: u?.sells ?? 0 };
   }
 
-  /** how much more this farm grows thanks to the best Potion Shop in reach */
-  potion(b: Building): number {
-    let best = 0;
-    for (const o of this.buildings.values()) if (o.type === 'alchemist' && o.path === 1) { const n = this.up(o)?.boost ?? 0; if (n > best && this.isActive(o) && this.reaches(o, b)) best = n; }
-    return best;
+  /** what the buildings around a Vegetable or Wheat Farm add to it; of each kind only the best one in reach counts */
+  growth(b: Building): { wizard: number; potion: number; water: number; glass: number; all: number } {
+    const g = { wizard: 0, potion: 0, water: 0, glass: 0, all: 1 };
+    for (const o of this.buildings.values()) {
+      const kind = GROWERS[o.type];
+      if (!kind || (kind === 'glass' && b.type !== 'veg')) continue;
+      const n = this.up(o)?.boost ?? (kind === 'wizard' ? 0.25 : 0);
+      if (n > g[kind] && this.reaches(o, b) && this.isActive(o)) g[kind] = n;
+    }
+    g.all = (1 + g.wizard) * (1 + g.potion + g.water + g.glass);
+    return g;
+  }
+  /** the best this kind of help gets anywhere in the village (0 when there is none) */
+  best(what: 'workshops' | 'farms' | 'trade' | 'visits' | 'moon' | 'donations'): number {
+    let n = 0;
+    for (const b of this.buildings.values()) {
+      if (!HELPERS.has(b.type)) continue;
+      const v = this.up(b)?.[what] ?? (what === 'workshops' && b.type === 'library' ? 0.1 : what === 'donations' && b.type === 'chapel' ? 1 : 0);
+      if (v > n && this.isActive(b)) n = v;
+    }
+    return n;
+  }
+  /** how many of the farms it helps are in reach */
+  farmsNear(o: Building): number {
+    let n = 0;
+    for (const b of this.buildings.values()) if ((b.type === 'veg' || (b.type === 'farm' && o.type !== 'greenhouse')) && this.reaches(o, b)) n++;
+    return n;
+  }
+  /** Moon Magic: a surprise blessing when a season begins */
+  private moonMagic() {
+    const days = this.best('moon');
+    if (!days) return;
+    const pool = BLESSINGS.filter((x) => !this.hasBuff(x.id)), from = pool.length ? pool : BLESSINGS;
+    const bl = from[Math.floor(Math.random() * from.length)], old = this.buffs.find((x) => x.id === bl.id);
+    if (old) old.days += days; else this.buffs.push({ id: bl.id, days });
+    this.say(`Moon Magic: ${bl.name} for ${days} days. ${bl.desc}`);
   }
 
   /** how fast wheat grows here now, and how well the fish bite; some buildings never slow down */
@@ -832,6 +871,7 @@ export class World {
     if (this.ledger.length > 8) this.ledger.shift();
     this.lastEnd = { ...this.res };
     this.work = work;
+    if (this.season !== prevSeason) this.moonMagic();
     this.updateHappiness();
     this.checkRank();
     if (this.season !== prevSeason) { this.onSeason(this.season); this.say(`${SEASONS[this.season]} has arrived.`); }
@@ -853,6 +893,7 @@ export class World {
       this.flow(k, 'sold', -n);
       this.tradeLog += n * TRADE_PRICE[k]!;
     }
+    this.tradeLog *= 1 + this.best('trade');
     this.res.gold += this.tradeLog;
     this.flow('gold', 'sold', this.tradeLog);
   }
@@ -860,9 +901,8 @@ export class World {
   /** every fourth day the chapel bell rings: donations, and a wedding if there is a free home */
   private ringBell() {
     if (this.day % BELL_DAYS !== 0 || this.pop < 4 || !this.countActive('chapel')) return;
-    let church = false;
-    for (const b of this.buildings.values()) if (b.type === 'chapel' && this.isActive(b) && this.level(b) >= 2) church = true;
-    const gold = Math.round(this.pop * BELL_GOLD * (church ? 2 : 1));
+    const times = this.best('donations'), church = times >= 2;
+    const gold = Math.round(this.pop * BELL_GOLD * times);
     this.bellLog = gold;
     this.res.gold += gold;
     this.flow('gold', 'donations', gold);
@@ -897,7 +937,7 @@ export class World {
     let inn = false;
     for (const b of this.buildings.values()) if (b.type === 'tavern' && this.isActive(b) && this.level(b) >= 2) inn = true;
     const open = this.hasLaw('lowtax');
-    this.nextEventDay = this.day + Math.max(4, Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1) * (open ? 0.5 : 1)));
+    this.nextEventDay = this.day + Math.max(3, Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1) * (open ? 0.5 : 1) * (1 - this.best('visits'))));
     const s = this.stats();
     const options: string[] = ['merchant', 'merchant'];
     if (open) options.push('merchant', 'merchant');
@@ -937,7 +977,8 @@ export class World {
   merchantStock(): Pick<Visitor, 'offers' | 'crate' | 'treasure'> {
     const nice = (n: number) => { const s = n >= 2000 ? 100 : n >= 500 ? 50 : n >= 100 ? 10 : 5; return Math.max(s, Math.round(n / s) * s); };
     const pick = <T,>(a: T[]) => a.splice(Math.floor(Math.random() * a.length), 1)[0];
-    const luck = () => 0.7 + Math.random() * 0.8; // some days he pays well, some days he doesn't
+    const guild = 1 + this.best('trade');
+    const luck = () => (0.7 + Math.random() * 0.8) * guild; // some days he pays well, some days he doesn't
     const note = (l: number) => (l > 1.25 ? 'Great price!' : l < 0.85 ? 'Poor price' : '');
     // rich villages pay more: he can see your purse
     const purse = 1 + Math.min(2, this.res.gold / 40000);

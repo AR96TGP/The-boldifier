@@ -51,6 +51,15 @@ const rich = (name: string, about: string, people: number, n: number): Path =>
   ({ name, icon: 'gold', about, steps: [1.9, 2.6].map((t, i) => step(name, times(HOME[i], n), `Everyone here pays ${t} gold tax`, { tax: t, housing: people })) });
 const custom = (type: string, name: string, icon: string, about: string, list: { gives: string; rest: Partial<Upgrade> }[]): Path =>
   ({ name, icon, about, steps: list.map((l, i) => step(name, (PRICE[type] ?? SKILLED)[i], l.gives, l.rest)) });
+/** a village building: keeps everything it could do at level 2, and adds to it. `make` gets 0, 1, 2 for levels 3, 4, 5 */
+const civic = (type: string, name: string, icon: string, about: string, make: (i: number) => { gives: string } & Partial<Upgrade>, goods?: string): Path => {
+  const { radius, happiness, taxes, donations, workshops } = UPGRADES[type];
+  return { name, icon, about, goods, steps: [0, 1, 2].map((i) => { const { gives, ...rest } = make(i); return step(name, SKILLED[i], gives, { radius, happiness, taxes, donations, workshops, ...rest }); }) };
+};
+/** a place people love: `total` is the happiness it gives altogether */
+const lovely = (type: string, name: string, about: string, total: number[]): Path =>
+  civic(type, name, 'happy', about, (i) => ({ gives: `Happiness +${total[i]}`, happiness: total[i] - DEF.get(type)!.happiness! }));
+const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 export const PATHS: Record<string, [Path, Path]> = {
   cottage: [
@@ -108,5 +117,35 @@ export const PATHS: Record<string, [Path, Path]> = {
   alchemist: [
     more('alchemist', 'Gold Maker', 'gold', 'Turns stone into much more gold.'),
     custom('alchemist', 'Potion Shop', 'food', 'Growing potions for the farms around it.', [[4, 0.2], [5, 0.3], [6, 0.45]].map(([r, b]) => ({ gives: `Vegetable and Wheat Farms within ${r} tiles grow ${Math.round(b * 100)}% more`, rest: { mult: 1.75, radius: r, boost: b } }))),
+  ],
+
+  // the village's own buildings
+  well: [
+    lovely('well', 'Bath House', 'Hot baths and steam. The happiest place in town.', [20, 35, 55]),
+    civic('well', 'Water Tower', 'water', 'Water for homes far away, and for the fields.', (i) => { const r = [9, 11, 13][i], b = [0.1, 0.15, 0.2][i]; return { gives: `Reaches ${r} tiles, and Vegetable and Wheat Farms there grow ${pct(b)} more`, radius: r, boost: b }; }),
+  ],
+  market: [
+    civic('market', 'Grand Bazaar', 'gold', 'So much to buy that taxes rise. Your best 3 markets count.', (i) => { const t = [0.22, 0.25, 0.3][i]; return { gives: `Taxes +${pct(t)}`, taxes: t }; }),
+    civic('market', "Merchants' Guild", 'cart', 'Better deals, and more visitors on the road. One is enough.', (i) => { const t = [0.1, 0.2, 0.35][i], v = [0.15, 0.3, 0.5][i]; return { gives: `Merchant and Trading Post prices ${pct(t)} better, visitors come ${pct(v)} sooner`, trade: t, visits: v }; }),
+  ],
+  tavern: [
+    lovely('tavern', 'Theatre', 'Plays, songs and laughter every evening.', [30, 50, 80]),
+    civic('tavern', 'Grand Inn', 'gold', 'Soft beds for travellers, who pay well for them.', (i) => ({ gives: `Guests pay ${SELLS[i]} gold a day`, sells: SELLS[i] }), 'rooms to guests'),
+  ],
+  chapel: [
+    civic('chapel', 'Minster', 'bell', 'Great bells that open hearts and purses.', (i) => { const d = [2.5, 3, 4][i]; return { gives: `Donations are ${d} times those of a Chapel`, donations: d }; }),
+    civic('chapel', 'Monastery', 'bread', 'Quiet gardens and warm ovens that feed the village.', (i) => { const food = [10, 20, 35][i], bread = [5, 10, 18][i]; return { gives: `Makes ${food} food and ${bread} bread a day, all year`, makes: { food, bread } }; }),
+  ],
+  library: [
+    civic('library', 'University', 'workers', 'Clever minds make every workshop faster.', (i) => { const n = [0.2, 0.27, 0.35][i]; return { gives: `All workshops ${pct(n)} faster`, workshops: n }; }),
+    civic('library', 'Farm School', 'wheat', 'Teaches every farmer in the land. Workshops stay 15% faster.', (i) => { const n = [0.1, 0.16, 0.25][i]; return { gives: `All Vegetable, Wheat and Cattle Farms make ${pct(n)} more`, farms: n }; }),
+  ],
+  wizard: [
+    civic('wizard', 'Harvest Magic', 'leaf', 'Stronger spells for the farms around the tower.', (i) => { const r = [6, 7, 8][i], b = [0.35, 0.45, 0.6][i]; return { gives: `Vegetable and Wheat Farms within ${r} tiles grow ${pct(b)} more`, radius: r, boost: b }; }),
+    civic('wizard', 'Moon Magic', 'hat', 'A free blessing when each season begins. One is enough.', (i) => { const n = [3, 4, 6][i]; return { gives: `A surprise blessing for ${n} days, every season`, moon: n }; }),
+  ],
+  greenhouse: [
+    civic('greenhouse', 'Glass Garden', 'leaf', 'A palace of glass that warms the farms all around.', (i) => { const r = [8, 10, 12][i], b = [0.05, 0.1, 0.15][i]; return { gives: `Vegetable Farms within ${r} tiles have no winter, and grow ${pct(b)} more all year`, radius: r, boost: b }; }),
+    civic('greenhouse', 'Orangery', 'food', 'Oranges and lemons, even in the snow.', (i) => { const food = [8, 14, 22][i]; return { gives: `Makes ${food} food a day, all year`, makes: { food } }; }),
   ],
 };
