@@ -1,7 +1,8 @@
 // Always-visible HUD (landscape): a one-row strip of resources, small icons for goals, visitors and
 // news at the edges, the bottom buttons, and a short answer line for things the player just did.
-import { HUD_RES, RES_RANK, RANKS, WONDERS, type Res } from '../world/defs';
+import { HUD_RES, RES_RANK, type Res } from '../world/defs';
 import { GOALS } from '../world/goals';
+import { askReady } from '../world/requests';
 import { btn, el, ico, tiny, txt, costRow, uiScale } from './dom';
 import type { Game } from '../game';
 
@@ -39,7 +40,7 @@ export class Hud {
     }
     this.top.addEventListener('click', () => game.screens.overview());
     this.tracker = el('div', 'panel hudbox');
-    this.tracker.addEventListener('click', () => this.openGoal());
+    this.tracker.addEventListener('click', () => game.screens.goals());
     this.bell = el('div', 'panel hudbox bell');
     this.bell.addEventListener('click', () => game.screens.news());
     this.visitorChip = el('div', 'panel hudbox gold');
@@ -64,7 +65,6 @@ export class Hud {
 
   update() {
     const w = this.game.world;
-    const s = w.stats();
     if (this.rankShown !== w.rank) {
       this.rankShown = w.rank;
       for (const k of HUD_RES) this.chips.get(k)!.chip.style.display = RES_RANK[k] <= w.rank ? '' : 'none';
@@ -95,17 +95,13 @@ export class Hud {
     if (w.goal < GOALS.length) {
       const g = GOALS[w.goal];
       goal = `${g.text}${g.progress ? '  ' + g.progress(w) : ''}`;
-    } else {
-      const next = RANKS[w.rank + 1];
-      if (next) goal = `${next.name}: ${Math.min(w.pop, next.pop)}/${next.pop} villagers` + (next.houses ? `, ${Math.min(s.houses, next.houses)}/${next.houses} houses` : '') + (next.manors ? `, ${Math.min(s.manors, next.manors)}/${next.manors} manors` : '');
-      else goal = this.wonderGoal();
     }
-    // new players see the goal in words; later it is just an icon, with a mark when something can be done
-    const words = w.goal < GOALS.length, ready = !words && this.wonderReady();
-    const gk = `${words ? goal : !!goal}${ready}`;
+    // new players see the goal in words; later it is just a crown, with a mark when somebody can be helped
+    const words = w.goal < GOALS.length, ready = !words && (askReady(w) || this.wonderReady());
+    const gk = `${words ? goal : ''}${ready}`;
     if (gk !== this.trackerLast) {
       this.trackerLast = gk;
-      this.tracker.style.display = goal ? '' : 'none';
+      this.tracker.style.display = '';
       this.tracker.replaceChildren(...(words ? [ico('flag'), txt(goal, { color: '#f4d27a' })] : [ico('crown', 2), ...(ready ? [el('div', 'badge', txt('!', { shadow: null }))] : [])]));
       this.tracker.classList.toggle('icon', !words);
     }
@@ -119,24 +115,12 @@ export class Hud {
     this.renderBar();
   }
 
-  /** in a city the tracker follows the wonders */
-  private wonderGoal(): string {
-    const w = this.game.world;
-    const all = [...w.buildings.values()].filter((b) => w.isWonder(b));
-    return all.some((x) => w.nextStage(x)) || all.length < Object.keys(WONDERS).length ? 'wonder' : '';
-  }
   /** a wonder's next stage can be paid for right now */
   private wonderReady(): boolean {
     const w = this.game.world;
     for (const b of w.buildings.values()) { const st = w.isWonder(b) && b.done === undefined && w.nextStage(b); if (st && w.isActive(b) && w.canAfford(w.price(st.cost))) return true; }
     return false;
   }
-  private openGoal() {
-    const w = this.game.world;
-    const b = w.goal >= GOALS.length && !RANKS[w.rank + 1] ? [...w.buildings.values()].find((x) => w.isWonder(x) && w.nextStage(x)) : undefined;
-    if (b) this.game.screens.building(b.id); else this.game.screens.goals();
-  }
-
   /** the strip always stays on one row: it is drawn smaller, a screen pixel at a time, until it fits */
   private fitTop(key: string) {
     if (key === this.barWidth || !this.top.clientWidth) return;

@@ -125,8 +125,20 @@ Rules:
 | Village | 30 villagers | Wheat Farm, Windmill, Bakery, Sawmill, Market, Chapel, Fairy Shrine |
 | Town | 80 villagers, 8 Houses | Sheep Pasture, Weaver, Tavern, Wizard Tower, Fountain |
 | City | 180 villagers, 8 Manors | Library (+10% to all workshops, one is enough), Alchemist (stone → gold), Hero Statue |
+| Great City | 400 villagers, 6 requests done, 10 buildings at level 4 or 5 | Bank (0.5% of saved gold a day, at most 0.25 per villager), Triumph Arch |
+| Capital | 900 villagers, 18 requests, 20 buildings at level 5, 1 wonder | Embassy (requests come daily and pay 50% more), Clock Tower |
+| Kingdom | 1500 villagers, 36 requests, 50 buildings at level 5, 2 wonders | Skyship Dock (every 4th day a load of the scarcest goods), Moon Gate |
+
+Which buildings and which wonders is always the player's choice. Running costs do not go up after City.
 
 Each rank-up opens a full-screen celebration page that shows the new buildings. Locked buildings appear in the build catalogue with a padlock.
+
+## Requests and thank-you gifts
+- They start when the nine getting-started goals are done and never end. Up to three villagers ask for something at a time; a new one comes two days after the last (every day with an Embassy).
+- They ask for goods, a building, a building at a higher level (either path), planted trees or more happiness. Nothing runs out of time, and "Not now" has no penalty.
+- The gold is worth more than what was asked, about 10% on top of a village's income.
+- Every fifth thank-you is a gift to choose: taxes, workshops or farms +2%, or happiness +2, each up to ten times.
+- The crown on the map opens the page (`src/world/requests.ts`), with the next rank beside it. It shows a mark when somebody can be helped.
 
 ## Seasons
 - They change how much you produce: wheat is ×1.3 in summer and ×0.15 in winter, vegetables stop in winter, and fish slow down.
@@ -144,7 +156,7 @@ Each rank-up opens a full-screen celebration page that shows the new buildings. 
 - An event happens every 7–12 days. While a visitor is in town, a glowing chip in the HUD shows them and a bubble floats over the wagon or the wizard.
 
 ## Getting started goals
-A goal tracker under the calendar guides the first minutes with nine small goals: lay a road, build a cottage, a vegetable farm, a lumber camp, 3 cottages, a fishing hut and a well, reach 20 villagers, and clear a patch of forest. Each gives a small gift. The Build button pulses until the first few are done. After that, the tracker shows progress towards the next rank. The full-screen Goals page lists everything along with a hint for the current goal. Saves from before goals existed skip them if the village is already under way.
+A goal tracker under the calendar guides the first minutes with nine small goals: lay a road, build a cottage, a vegetable farm, a lumber camp, 3 cottages, a fishing hut and a well, reach 20 villagers, and clear a patch of forest. Each gives a small gift. The Build button pulses until the first few are done. After that, the tracker becomes a crown that opens the requests and the next rank. The full-screen Goals page lists everything along with a hint for the current goal. Saves from before goals existed skip them if the village is already under way.
 
 ## Sound
 - Everything is synthesised with the Web Audio API. There are no audio files.

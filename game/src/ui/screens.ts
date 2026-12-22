@@ -10,6 +10,8 @@ import { VERSION, update, updateReady } from '../update';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
+import { face } from '../gfx/faces';
+import { askName, askState, askTarget, askText, asksOpen, rankChecks, GIFTS, GIFT_EVERY, GIFT_MAX, type Ask } from '../world/requests';
 import { FIELD_TYPES } from '../render/renderer';
 import { px, btn, uiHooks, costRow, dtxt, el, fmt, ico, txt, ltxt, fitSprite, trimmed, contentW, tiny } from './dom';
 import { report, flowsOf, advise, steps, waitingFor, wonderNeeds, FOR, type Tone } from '../world/report';
@@ -32,6 +34,8 @@ export class Screens {
   private tab: Category = 'homes';
   current: string | null = null;
   private pendingRank: number[] = [];
+  /** pages opened from the requests page go back there */
+  private returnTo: (() => void) | null = null;
 
   constructor(private game: Game) {
     this.root = document.getElementById('screen')!;
@@ -42,6 +46,7 @@ export class Screens {
     this.root.style.background = '';
     this.root.replaceChildren();
     this.current = null;
+    this.returnTo = null;
     this.game.hud.setVisible(true);
     this.game.hud.renderBar(true);
     const r = this.pendingRank.shift();
@@ -57,7 +62,7 @@ export class Screens {
     this.current = name;
     this.root.style.background = '';
     const head = el('div', 'scr-head',
-      btn([ico('back', 2)], opts.back ?? (() => this.close()), 'bigbtn'),
+      btn([ico('back', 2)], opts.back ?? this.returnTo ?? (() => this.close()), 'bigbtn'),
       el('div', 'title', txt(title, { scale: 2 })),
       opts.right ?? el('div', 'spacer'),
     );
@@ -701,14 +706,7 @@ export class Screens {
       row.addEventListener('click', () => { audio.play('click'); this.resource(k); });
       return row;
     })];
-    const next = RANKS[w.rank + 1];
-    const rankBox = el('div', 'box', el('div', 'row', ico('crown'), dtxt(`${RANKS[w.rank].name}`)));
-    if (next) {
-      rankBox.appendChild(dtxt(`To become a ${next.name}:`, { color: '#7a5a3a' }));
-      rankBox.appendChild(el('div', 'row between', el('div', 'row', ico('pop'), dtxt(`${next.pop} villagers`)), ico(w.pop >= next.pop ? 'check' : 'cross')));
-      if (next.houses) rankBox.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${next.houses} Houses (${s.houses} now)`)), ico(s.houses >= next.houses ? 'check' : 'cross')));
-      if (next.manors) rankBox.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${next.manors} Manors (${s.manors} now)`)), ico(s.manors >= next.manors ? 'check' : 'cross')));
-    } else rankBox.appendChild(dtxt('The greatest city in the forest!'));
+    const rankBox = this.rankBox((n) => `${RANKS[w.rank].name}. To become a ${n}:`) ?? el('div', 'box', this.line('crown', RANKS[w.rank].name, 'Highest rank'), dtxt('The greatest place in the whole land!', { wrap: contentW() }));
     this.open('overview', 'Village', [
       this.cols(
         [food, money, el('div', 'box', ...resLines)],
@@ -825,7 +823,7 @@ export class Screens {
         btn([ico('book', 2), ltxt('Village Book')], () => this.book(), 'wide'),
         saveBtn,
         btn([ico('home', 2), ltxt('My villages')], () => this.villages(), 'wide'),
-        btn([ico('flag', 2), ltxt('Goals')], () => this.goals(), 'wide'),
+        btn([ico('flag', 2), ltxt(asksOpen(this.game.world) ? 'Requests' : 'Goals')], () => this.goals(), 'wide'),
         btn([ico('music', 2), ltxt('Settings')], () => this.settings(), 'wide'),
       ),
       el('div', 'center', dtxt(`Version ${VERSION}`, { color: '#7a5a3a' })),
@@ -916,9 +914,80 @@ export class Screens {
     this.open('news', 'News', [this.cols(left, [el('div', 'box', ...(list.length ? list : [dtxt('Nothing has happened yet. News about your village will show up here.', { wrap: contentW() })]))])]);
   }
 
+  // ---------------------------------------------------------------- what villagers ask for
+  /** one request: who asks, what they say, how far it is and what they give */
+  private askCard(a: Ask, i: number): HTMLElement {
+    const w = this.game.world, st = askState(w, a), W = contentW();
+    const act = () => {
+      if (st.ok) {
+        const done = w.finishAsk(i);
+        if (!done) return;
+        audio.play('goal');
+        // a new rank or a finished gift comes first; otherwise say thank you on the same page
+        this.goals(done);
+        return;
+      }
+      this.returnTo = () => this.goals();
+      if (a.kind === 'bring') this.resource(a.item as keyof Res);
+      else if (a.kind === 'build') this.page(a.item, () => this.goals());
+      else if (a.kind === 'raise') { const b = askTarget(w, a); if (b) this.building(b.id); }
+      else if (a.kind === 'plant') { this.close(); this.game.setMode({ kind: 'paint', def: DEF.get('tree')! }); }
+      else this.happiness();
+    };
+    const word = st.ok ? (a.kind === 'bring' ? 'Give' : 'Done!') : a.kind === 'plant' ? 'Plant' : a.kind === 'raise' || a.kind === 'build' ? 'Show me' : 'How?';
+    return el('div', 'box' + (st.ok ? ' ready' : ''),
+      el('div', 'row top', el('div', 'face', px(face(a.who), 1)), el('div', 'col tight', dtxt(askName(a), { color: '#8a5a1c' }), dtxt(askText(a), { wrap: W - 34 }))),
+      el('div', 'row between', el('div', 'row', ico(st.icon), dtxt(st.todo, { wrap: W - 74 })), el('div', 'row', dtxt(st.need > 1 ? `${fmt(st.have)}/${fmt(st.need)}` : '', { color: st.ok ? '#3c6a2a' : '#b4453a' }), ico(st.ok ? 'check' : 'cross'))),
+      el('div', 'row between', costRow({ gold: a.gold }, null), el('div', 'row', btn([txt('Not now')], () => { w.passAsk(i); this.goals(); }), btn([W < 180 ? txt(word) : ltxt(word)], act, st.ok ? 'green' : ''))));
+  }
+
+  /** a thank-you gift: pick one of four, they add up */
+  gift() {
+    const w = this.game.world, W = contentW();
+    if (!w.giftsWaiting()) { this.goals(); return; }
+    const cards = GIFTS.map((g) => {
+      const n = w.gift(g.id), full = n >= GIFT_MAX;
+      return el('div', 'box', el('div', 'row between', el('div', 'row', ico(g.icon, 2), dtxt(g.name)), dtxt(n ? g.total(n) : 'None yet', { color: '#7a5a3a' })), dtxt(g.each, { wrap: W }),
+        btn([ltxt(full ? 'You have them all' : 'Choose this')], () => { if (!w.takeGift(g.id)) { audio.play('error'); return; } audio.play('magic'); if (w.giftsWaiting()) this.gift(); else this.goals(); }, full ? 'disabled wide' : 'gold wide'));
+    });
+    this.open('gift', 'A gift from everyone', [
+      el('div', 'box', dtxt(`You helped ${w.asksDone} times! Your villagers want to give something back. Choose what you like best. Gifts add up, and you can pick the same one up to ${GIFT_MAX} times.`, { wrap: W * 2 })),
+      this.cols([cards[0], cards[2]], [cards[1], cards[3]]),
+    ], { back: () => this.goals() });
+  }
+
+  /** what is still needed for the next rank */
+  private rankBox(title: (name: string) => string): HTMLElement | null {
+    const w = this.game.world, list = rankChecks(w);
+    if (!list) return null;
+    return el('div', 'box', el('div', 'row', ico('crown'), dtxt(title(RANKS[w.rank + 1].name))),
+      ...list.map((c) => el('div', 'row between', el('div', 'row', ico(c.icon), dtxt(`${fmt(Math.min(c.have, c.need))}/${fmt(c.need)} ${c.label}`)), ico(c.ok ? 'check' : 'cross'))));
+  }
+
   // ---------------------------------------------------------------- goals
-  goals() {
-    const w = this.game.world, s = w.stats();
+  /** the crown on the map: the first goals, and later what villagers ask for and the next rank */
+  goals(thanks?: Ask) {
+    const w = this.game.world;
+    this.returnTo = null;
+    // a new rank is celebrated right away
+    if (this.pendingRank.length) { this.close(); return; }
+    if (asksOpen(w)) {
+      const left: HTMLElement[] = [], right: HTMLElement[] = [];
+      if (thanks) left.push(el('div', 'box ready', el('div', 'row top', el('div', 'face', px(face(thanks.who), 1)), el('div', 'col tight', dtxt(`${askName(thanks)}: Thank you so much!`, { wrap: contentW() - 34, color: '#3c6a2a' }), costRow({ gold: thanks.gold }, null)))));
+      left.push(...w.asks.map((a, i) => this.askCard(a, i)));
+      if (!w.asks.length) left.push(el('div', 'box', dtxt('Everybody is happy with you! Somebody will think of something new very soon.', { wrap: contentW() })));
+      const got = GIFTS.filter((g) => w.gift(g.id)), wait = w.giftsWaiting(), all = GIFTS.length * GIFT_MAX * GIFT_EVERY;
+      if (wait) right.push(btn([ico('star', 2), ltxt(wait > 1 ? `Choose ${wait} gifts` : 'Choose your gift')], () => this.gift(), 'gold wide'));
+      right.push(el('div', 'box', el('div', 'row', ico('star'), dtxt('Thank-you gifts')),
+        ...(w.asksDone < all ? [el('div', 'row between', dtxt('Until the next gift'), dtxt(`${w.asksDone % GIFT_EVERY}/${GIFT_EVERY}`)), el('div', 'dots', ...Array.from({ length: GIFT_EVERY }, (_, i) => el('div', 'dot' + (i < w.asksDone % GIFT_EVERY ? ' on' : ''))))] : [dtxt('You have every gift there is!', { wrap: contentW() })]),
+        ...got.map((g) => el('div', 'row', ico(g.icon), dtxt(g.total(w.gift(g.id)))))));
+      right.push(this.rankBox((n) => `Next: become a ${n}`) ?? el('div', 'box', el('div', 'row', ico('crown'), dtxt(`${RANKS[w.rank].name}: the highest rank`)), dtxt('There is no greater place in the whole land. Your villagers still have plenty of wishes, though.', { wrap: contentW() })));
+      const wo = [...w.buildings.values()].filter((b) => w.isWonder(b) && w.nextStage(b));
+      for (const b of wo) right.push(btn([ico('crown', 2), ltxt(w.nameOf(b))], () => { this.returnTo = () => this.goals(); this.building(b.id); }, 'wide'));
+      right.push(...this.blessingBox());
+      this.open('goals', 'Requests', [this.cols(left, right)]);
+      return;
+    }
     const list = GOALS.map((g, i) => {
       const done = i < w.goal, now = i === w.goal;
       const row = el('div', 'row between', el('div', 'row', ico(done ? 'check' : now ? 'flag' : 'lock'), dtxt(g.text + (now && g.progress ? '  ' + g.progress(w) : ''), { color: done ? '#7a8a6a' : undefined })),
@@ -926,20 +995,17 @@ export class Screens {
       return now ? el('div', 'col', row, dtxt(g.hint, { wrap: contentW(), color: '#7a5a3a' })) : row;
     });
     const right: HTMLElement[] = [];
-    const next = RANKS[w.rank + 1];
-    if (next) {
-      const box = el('div', 'box', el('div', 'row', ico('crown'), dtxt(`Next: become a ${next.name}`)));
-      box.appendChild(el('div', 'row between', el('div', 'row', ico('pop'), dtxt(`${w.pop}/${next.pop} villagers`)), ico(w.pop >= next.pop ? 'check' : 'cross')));
-      if (next.houses) box.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${s.houses}/${next.houses} Houses`)), ico(s.houses >= next.houses ? 'check' : 'cross')));
-      if (next.manors) box.appendChild(el('div', 'row between', el('div', 'row', ico('home'), dtxt(`${s.manors}/${next.manors} Manors`)), ico(s.manors >= next.manors ? 'check' : 'cross')));
-      right.push(box);
-    }
-    if (w.buffs.length) right.push(el('div', 'box', dtxt('Blessings & events:'), ...w.buffs.map((b) => {
-      const bl = BLESSINGS.find((x) => x.id === b.id);
-      return this.line(bl?.icon ?? 'star', bl?.name ?? 'Harvest Festival', `${b.days} day${b.days === 1 ? '' : 's'} left`);
-    })));
+    right.push(...[this.rankBox((n) => `Next: become a ${n}`)].filter((x) => !!x), ...this.blessingBox());
     right.push(el('div', 'box', dtxt(this.tip(), { wrap: contentW() })));
     this.open('goals', 'Goals', [this.cols([el('div', 'box', dtxt('Getting started'), ...list)], right)]);
+  }
+
+  private blessingBox(): HTMLElement[] {
+    const w = this.game.world;
+    return w.buffs.length ? [el('div', 'box', dtxt('Blessings & events:'), ...w.buffs.map((b) => {
+      const bl = BLESSINGS.find((x) => x.id === b.id);
+      return this.line(bl?.icon ?? 'star', bl?.name ?? 'Harvest Festival', `${b.days} day${b.days === 1 ? '' : 's'} left`);
+    }))] : [];
   }
 
   // ---------------------------------------------------------------- settings
@@ -979,6 +1045,7 @@ export class Screens {
           p('With a well, a market, bread and planks, cottages grow into Houses that pay more tax. Sheep give wool, wool becomes cloth, and cloth turns Houses into Manors.'),
           p('Buildings cost a little gold to run every day, more as your village grows. Homes pay for them with taxes.'),
           p('Tap a building to upgrade it. At level 3 it picks one of two paths, up to level 5. Homes grow into Manors by themselves and then pick a path too.'),
+          p('Tap the crown to see what villagers ask for. They pay you, and every fifth time you pick a gift that lasts forever.'),
           p('Tap a signpost at the forest edge to clear more land.'),
           p('There is no rush. Hearthwood saves itself every day. In Menu, My villages, you can keep five villages and a backup file of each.'),
         ],

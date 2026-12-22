@@ -3,10 +3,11 @@ import { rng } from '../gfx/pixel';
 import {
   BUILDINGS, DEF, MAP_W, MAP_H, PLOT, START_PLOTS, START_RES, DAY_SECONDS, DAYS_PER_SEASON, SEASONS,
   FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT, HOME_LEVELS, RANKS, BREAD_PER_PERSON, CLOTH_PER_PERSON, FOOD_PER_PERSON,
-  plotCost, RES_KEYS, RES_RANK, emptyRes, BLESSINGS, JOB_PRIORITY, COURTYARD_LEVELS, UPGRADES, BELL_DAYS, BELL_GOLD,
+  plotCost, RES_KEYS, RES_NAMES, RES_RANK, emptyRes, BLESSINGS, JOB_PRIORITY, COURTYARD_LEVELS, UPGRADES, BELL_DAYS, BELL_GOLD,
   TRADE_PRICE, TRADE_DEFAULT, TRADE_KEEP, TRADE_PER_DAY, BUILDER_DISCOUNT, MEAT_SHARE, DIET_JOY, type HomeLevel,
-  HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
+  HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, BANK_RATE, BANK_CAP, SKYSHIP_DAYS, SKYSHIP_LOAD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
+import { newAsk, askState, asksOpen, rankChecks, ASKS_OPEN, ASK_GAP, GIFTS, GIFT_EVERY, GIFT_MAX, type Ask } from './requests';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from './paths';
 
 /** buildings that make the farms around them grow more */
@@ -99,6 +100,14 @@ export class World {
   festivalYear = 0;
   /** index of the current getting-started goal */
   goal = 0;
+  /** what villagers are asking for now, how many were helped so far, and the day the next one may come */
+  asks: Ask[] = [];
+  asksDone = 0;
+  askNext = -1;
+  /** thank-you gifts chosen so far, by kind */
+  gifts: Record<string, number> = {};
+  /** trees planted by hand, ever */
+  planted = 0;
   villagers: Villager[] = [];
   /** icon of what each building is missing, shown as a thought bubble */
   wants = new Map<number, string>();
@@ -534,6 +543,7 @@ export class World {
     if (!this.canAfford(def.cost)) return 'Not enough gold';
     this.pay(def.cost);
     this.tree[i] = Math.floor(Math.random() * 1e6);
+    this.planted++;
     this.markDirty(tx, ty, tx, ty);
     this.changed();
     return null;
@@ -663,6 +673,7 @@ export class World {
     // blessings and city buildings
     let m = 1;
     const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing' || b.type === 'cattle';
+    m *= 1 + 0.02 * this.gift(food ? 'soil' : 'hands');
     if (food && this.hasBuff('harvest')) m *= 1.5;
     if (elder && food && b.type !== 'fishing') m *= 1.2;
     if (food && b.type !== 'fishing') m *= 1 + this.best('farms');
@@ -735,7 +746,7 @@ export class World {
 
   taxRate() {
     const s = this.stats();
-    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * [1, 1, 1.05, 1.1][this.hallStage()] * (this.hasLaw('gates') ? 0.85 : 1) * (this.hasLaw('lowtax') ? 0.5 : 1);
+    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * [1, 1, 1.05, 1.1][this.hallStage()] * (1 + 0.02 * this.gift('purse')) * (this.hasLaw('gates') ? 0.85 : 1) * (this.hasLaw('lowtax') ? 0.5 : 1);
   }
 
   dayTick() {
@@ -854,6 +865,7 @@ export class World {
     this.homeUpgrades();
     this.wonderDay();
     this.sellSurplus();
+    this.bankAndSkyship();
     this.ringBell();
     this.dailyEvents();
     for (const k of RES_KEYS) { this.res[k] = Math.round(this.res[k] * 10) / 10; this.lastIncome[k] = this.res[k] - before[k]; }
@@ -864,6 +876,7 @@ export class World {
     if (this.season !== prevSeason) this.moonMagic();
     this.updateHappiness();
     this.checkRank();
+    this.newAsks();
     if (this.season !== prevSeason) { this.onSeason(this.season); this.say(`${SEASONS[this.season]} has arrived.`); }
     this.changed();
   }
@@ -886,6 +899,55 @@ export class World {
     this.tradeLog *= 1 + this.best('trade');
     this.res.gold += this.tradeLog;
     this.flow('gold', 'sold', this.tradeLog);
+  }
+
+  /** the Bank adds to what is saved; the Skyship Dock brings what is scarce */
+  private bankAndSkyship() {
+    if (this.countActive('bank')) { const n = Math.min(this.pop * BANK_CAP, this.res.gold * BANK_RATE); this.res.gold += n; this.flow('gold', 'bank', n); }
+    if (this.day % SKYSHIP_DAYS !== 0 || !this.countActive('skydock')) return;
+    const k = (['food', 'meat', 'wood', 'stone', 'planks', 'bread', 'cloth'] as ResKey[]).sort((a, b) => this.res[a] - this.res[b])[0];
+    const n = Math.max(10, Math.round((this.pop * SKYSHIP_LOAD) / WORTH[k]! / 5) * 5);
+    this.res[k] += n;
+    this.flow(k, 'skydock', n);
+    this.say(`The skyship has landed with ${n} ${RES_NAMES[k].toLowerCase()}.`);
+  }
+
+  // ------------------------------------------------------------ requests and gifts
+  gift(id: string): number { return this.gifts[id] ?? 0; }
+  private newAsks() {
+    if (!asksOpen(this) || this.asks.length >= ASKS_OPEN || this.day < this.askNext) return;
+    // the first morning everybody has something on their mind
+    const first = this.askNext < 0;
+    do this.asks.push(newAsk(this)); while (first && this.asks.length < ASKS_OPEN);
+    this.askNext = this.day + (this.countActive('embassy') ? 1 : ASK_GAP);
+    this.say(first ? 'Your villagers have some requests. Tap the crown to read them.' : 'Someone has a new request. Tap the crown to read it.', first ? 'good' : 'info');
+  }
+  /** hand over what was asked, or show what was done: they say thank you */
+  finishAsk(i: number): Ask | null {
+    const a = this.asks[i];
+    if (!a || !askState(this, a).ok) return null;
+    if (a.kind === 'bring') this.res[a.item as ResKey] -= a.n;
+    this.res.gold += a.gold;
+    this.asks.splice(i, 1);
+    this.asksDone++;
+    if (this.askNext <= this.day) this.askNext = this.day + 1;
+    this.checkRank();
+    this.changed();
+    return a;
+  }
+  /** no thank you: they are not upset, and somebody else comes along */
+  passAsk(i: number) { this.asks.splice(i, 1); if (this.askNext <= this.day) this.askNext = this.day + 1; this.changed(); }
+  /** gifts that can be chosen now */
+  giftsWaiting(): number {
+    const got = GIFTS.reduce((n, g) => n + this.gift(g.id), 0);
+    return Math.max(0, Math.min(GIFTS.length * GIFT_MAX, Math.floor(this.asksDone / GIFT_EVERY)) - got);
+  }
+  takeGift(id: string): boolean {
+    if (!this.giftsWaiting() || !GIFTS.some((g) => g.id === id) || this.gift(id) >= GIFT_MAX) return false;
+    this.gifts[id] = this.gift(id) + 1;
+    this.updateHappiness();
+    this.changed();
+    return true;
   }
 
   /** every fourth day the chapel bell rings: donations, and a wedding if there is a free home */
@@ -1165,13 +1227,8 @@ export class World {
   }
 
   checkRank() {
-    const next = RANKS[this.rank + 1];
-    if (!next) return;
-    const s = this.stats();
-    if (this.pop >= next.pop && s.houses >= (next.houses ?? 0) && s.manors >= (next.manors ?? 0)) {
-      this.rank++;
-      this.onRankUp(this.rank);
-    }
+    // a big village that was far ahead goes up more than one step at a time
+    for (let c = rankChecks(this); c && c.every((x) => x.ok); c = rankChecks(this)) { this.rank++; this.onRankUp(this.rank); }
   }
 
   /** everything that makes people happy or unhappy, in points */
@@ -1195,6 +1252,7 @@ export class World {
     add(this.hasTreasure('musicbox'), 'Music Box', 6, 'music');
     add(this.hasTreasure('dragon'), 'A little dragon', 10, 'star');
     add(this.hasWonder('cathedral'), 'Great Cathedral', 20, 'crown');
+    add(this.gift('smiles') > 0, 'Gift: Warm Smiles', 2 * this.gift('smiles'), 'happy');
     return parts;
   }
 
@@ -1335,6 +1393,7 @@ export class World {
       happiness: this.happiness, day: this.day, dayT: this.dayT, speed: this.speed,
       foodLog: this.foodLog, breadLog: this.breadLog, diet: this.diet, sells: this.sells, moneyLog: this.moneyLog, unpaid: this.unpaid,
       buffs: this.buffs, visitor: this.visitor, nextEventDay: this.nextEventDay, festivalYear: this.festivalYear, goal: this.goal,
+      asks: this.asks, asksDone: this.asksDone, askNext: this.askNext, gifts: this.gifts, planted: this.planted,
     });
   }
 
@@ -1366,6 +1425,7 @@ export class World {
     w.festivalYear = d.festivalYear ?? 0;
     // older saves skip the getting-started goals if the village is already going
     w.goal = d.goal ?? (w.buildings.size > 6 ? 99 : 0);
+    w.asks = d.asks ?? []; w.asksDone = d.asksDone ?? 0; w.askNext = d.askNext ?? -1; w.gifts = d.gifts ?? {}; w.planted = d.planted ?? 0;
     w.updateWants();
     w.markDirty(0, 0, w.w - 1, w.h - 1);
     return w;

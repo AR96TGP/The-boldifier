@@ -528,6 +528,131 @@ export const ART: Record<string, Art> = {
       iso.sparkles.push([x, y - 3]);
     },
   },
+  bank: {
+    top: 62,
+    draw: (iso) => {
+      const M: RGB[] = [[248, 242, 228], [226, 218, 200], [190, 180, 164], [150, 142, 132]];
+      iso.box(0.04, 0.08, 1.96, 0.98, 0, 3, M[0], M[1], M[2]);
+      iso.stoneBox(0.14, 0.14, 1.86, 0.76, 3, 27, M);
+      // dark hall behind the columns, with the big door
+      iso.poly([[0.2, 0.76, 4], [1.8, 0.76, 4], [1.8, 0.76, 23], [0.2, 0.76, 23]], [120, 104, 104]);
+      iso.poly([[0.86, 0.76, 4], [1.14, 0.76, 4], [1.14, 0.76, 17], [0.86, 0.76, 17]], [58, 84, 74]); iso.ln([1, 0.76, 4], [1, 0.76, 17], GOLD[1]);
+      for (const x of [0.4, 1.46]) iso.window('L', x, 0.76, 9, 0.14, 9, true);
+      iso.window('R', 0.36, 1.86, 9, 0.16, 9, true);
+      for (const x of [0.2, 0.56, 1.24, 1.62]) { iso.box(x, 0.84, x + 0.12, 0.95, 3, 24, M[0], M[0], M[2]); iso.box(x - 0.02, 0.82, x + 0.14, 0.97, 22, 24, M[0], M[0], M[2]); }
+      iso.box(0.08, 0.1, 1.92, 0.98, 24, 28, M[0], M[1], M[2]);
+      iso.gableRoof(0.08, 0.1, 1.92, 0.98, 28, 40, [[116, 186, 160], [82, 150, 128], [58, 116, 102], [42, 84, 78]], 'x', 0.04, [M[1], M[2]]);
+      // a gold coin over the door
+      const [x, y] = iso.P(1, 0.98, 30);
+      iso.b.ellipse(x - 6, y - 7, x + 6, y + 5, C(GOLD[0])); iso.b.ellipse(x - 5, y - 6, x + 5, y + 4, C(GOLD[2])); iso.b.ellipse(x - 3, y - 4, x + 3, y + 2, C(GOLD[1])); iso.b.line(x - 3, y - 4, x - 1, y - 5, C(GOLD[3])); iso.b.line(x, y - 3, x, y + 1, C(GOLD[3]));
+      iso.sparkles.push([x + 3, y - 5]);
+    },
+  },
+  arch: {
+    top: 52,
+    draw: (iso) => {
+      const M: RGB[] = [[250, 246, 236], [232, 226, 212], [192, 184, 172], [152, 144, 138]];
+      iso.box(0, 0.3, 1, 0.7, 0, 2, M[1], M[2], M[3]);
+      // two pillars with the road going through between them
+      for (const x of [0.04, 0.7]) { iso.box(x, 0.38, x + 0.26, 0.62, 2, 26, M[0], M[1], M[2]); iso.box(x - 0.02, 0.36, x + 0.28, 0.64, 2, 5, M[0], M[0], M[2]); iso.ln([x + 0.07, 0.62, 7], [x + 0.07, 0.62, 23], M[2]); iso.ln([x + 0.18, 0.62, 7], [x + 0.18, 0.62, 23], M[2]); }
+      iso.poly([[0.3, 0.62, 18], [0.36, 0.62, 23], [0.5, 0.62, 25], [0.64, 0.62, 23], [0.7, 0.62, 18], [0.7, 0.62, 27], [0.3, 0.62, 27]], M[1]);
+      iso.box(0.02, 0.36, 0.98, 0.64, 26, 34, M[0], M[1], M[2]);
+      iso.ln([0.02, 0.64, 26], [0.98, 0.64, 26], M[2]); iso.ln([0.12, 0.64, 30], [0.88, 0.64, 30], GOLD[2]); iso.box(-0.02, 0.32, 1.02, 0.68, 34, 36, M[0], M[1], M[2]);
+      // laurel and a gold star on top
+      const [x, y] = iso.P(0.5, 0.5, 37);
+      iso.b.line(x - 5, y - 1, x - 3, y - 5, C(LEAF[3])); iso.b.line(x + 5, y - 1, x + 3, y - 5, C(LEAF[3])); iso.b.line(x - 4, y, x + 4, y, C(LEAF[2]));
+      iso.b.poly([[x, y - 9], [x + 2, y - 5], [x + 4, y - 4], [x + 1, y - 2], [x, y], [x - 1, y - 2], [x - 4, y - 4], [x - 2, y - 5]], C(GOLD[2])); iso.b.set(x, y - 6, C(GOLD[3]));
+    },
+  },
+  embassy: {
+    top: 82,
+    draw: (iso) => {
+      const W: RGB[] = [[250, 238, 214], [234, 214, 180], [198, 174, 142], [156, 134, 112]];
+      // garden with hedges and a path
+      iso.poly([[0.02, 0.02, 0], [1.98, 0.02, 0], [1.98, 1.98, 0], [0.02, 1.98, 0]], PAL.GRASS[3]);
+      iso.poly([[0.84, 1.3, 0], [1.16, 1.3, 0], [1.16, 1.98, 0], [0.84, 1.98, 0]], [222, 206, 170]);
+      // wings, then the taller middle with its dome
+      iso.box(0.14, 0.24, 1.86, 1.1, 0, 26, null, W[1], W[2]); iso.box(0.12, 0.22, 1.88, 1.12, 13, 15, null, W[0], W[1]);
+      for (const x of [0.22, 0.46, 1.36, 1.6]) { iso.window('L', x, 1.1, 4, 0.14, 7, true, true); iso.window('L', x, 1.1, 17, 0.14, 6, true); }
+      for (const y of [0.36, 0.72]) { iso.window('R', y, 1.86, 4, 0.15, 7, true); iso.window('R', y, 1.86, 17, 0.15, 6, true); }
+      iso.pyramid(0.14, 0.24, 1.86, 1.1, 26, 14, ROOF_BLUE, 0.07);
+      iso.box(0.7, 0.5, 1.3, 1.26, 0, 34, W[0], W[1], W[2]);
+      for (const x of [0.72, 1.18]) iso.box(x, 1.24, x + 0.1, 1.34, 0, 28, W[0], [255, 250, 238], W[2]);
+      iso.door('L', 0.9, 1.26, 0.2, 13, [96, 50, 70]); iso.window('L', 0.86, 1.26, 18, 0.28, 8, true);
+      iso.box(0.66, 0.46, 1.34, 1.36, 28, 31, W[0], [255, 250, 238], W[2]);
+      const [x, y] = iso.P(1, 0.88, 36);
+      iso.b.ellipse(x - 13, y - 13, x + 13, y + 6, C(ROOF_BLUE[2])); iso.b.ellipse(x - 13, y - 13, x + 8, y + 4, C(ROOF_BLUE[1])); iso.b.ellipse(x - 10, y - 11, x - 2, y - 4, C(ROOF_BLUE[0]));
+      iso.b.rect(x - 1, y - 18, x, y - 13, C(GOLD[2])); iso.b.line(x, y - 28, x, y - 18, C(WOOD[3])); iso.b.rect(x + 1, y - 28, x + 8, y - 24, C([200, 70, 80])); iso.b.line(x + 1, y - 26, x + 8, y - 26, C(GOLD[3]));
+      // flags of three far countries
+      ([[0.3, [90, 150, 110]], [1.7, [230, 180, 70]]] as [number, RGB][]).forEach(([u, c]) => { const [fx, fy] = iso.P(u, 1.5, 0); iso.b.line(fx, fy - 26, fx, fy, C(WOOD[3])); iso.b.rect(fx + 1, fy - 26, fx + 9, fy - 21, C(c)); iso.b.line(fx + 1, fy - 24, fx + 9, fy - 24, C([250, 246, 236])); });
+      for (const [a, b2] of [[0.06, 0.78], [1.22, 1.94]] as const) { iso.box(a, 1.78, b2, 1.92, 0, 5, LEAF[4], LEAF[3], LEAF[2]); for (let u = a + 0.06, i = 0; u < b2 - 0.02; u += 0.12, i++) iso.pt([u, 1.92, 3], FLOWERS[i % FLOWERS.length]); }
+    },
+  },
+  clocktower: {
+    top: 92,
+    draw: (iso) => {
+      const W: RGB[] = [[226, 206, 176], [200, 172, 138], [164, 134, 106], [122, 98, 82]];
+      iso.stoneBox(0.14, 0.14, 0.86, 0.86, 0, 8);
+      iso.stoneBox(0.22, 0.22, 0.78, 0.78, 8, 40, W); iso.door('L', 0.4, 0.86, 0.2, 9, [80, 60, 90]);
+      iso.window('L', 0.42, 0.78, 20, 0.15, 7, true); iso.window('R', 0.42, 0.78, 20, 0.15, 7, true);
+      iso.box(0.16, 0.16, 0.84, 0.84, 40, 43, W[0], W[1], W[2]);
+      iso.stoneBox(0.2, 0.2, 0.8, 0.8, 43, 60, W);
+      // a clock on both sides
+      for (const f of ['L', 'R'] as const) {
+        const [x, y] = f === 'L' ? iso.P(0.5, 0.8, 52) : iso.P(0.8, 0.5, 52);
+        iso.b.ellipse(x - 5, y - 6, x + 5, y + 6, C(GOLD[0])); iso.b.ellipse(x - 4, y - 5, x + 4, y + 5, C([252, 248, 234]));
+        iso.b.line(x, y, x, y - 3, C([50, 40, 60])); iso.b.line(x, y, x + 2, y + 1, C([50, 40, 60]));
+      }
+      iso.box(0.14, 0.14, 0.86, 0.86, 60, 62, W[0], W[1], W[2]);
+      iso.pyramid(0.18, 0.18, 0.82, 0.82, 62, 20, PAL.ROOF_GREEN, 0.06);
+      const [x, y] = iso.P(0.5, 0.5, 82); iso.b.line(x, y - 5, x, y, C(GOLD[1])); iso.b.set(x, y - 6, C(GOLD[3]));
+    },
+  },
+  skydock: {
+    top: 112,
+    draw: (iso) => {
+      // a stone foot, a tall timber dock with stairs, and a ship tied up beside it
+      iso.poly([[0.04, 0.04, 0], [1.96, 0.04, 0], [1.96, 1.96, 0], [0.04, 1.96, 0]], PAL.COB[2]);
+      iso.stoneBox(0.14, 0.14, 1.0, 1.0, 0, 6);
+      for (const [x, y] of [[0.2, 0.2], [0.86, 0.2], [0.2, 0.86], [0.86, 0.86]] as const) iso.box(x, y, x + 0.08, y + 0.08, 6, 44, WOOD[0], WOOD[1], WOOD[2]);
+      iso.box(0.32, 0.32, 0.8, 0.8, 6, 24, null, PLASTER[1], PLASTER[2]); iso.door('L', 0.44, 0.8, 0.18, 9); iso.window('R', 0.46, 0.8, 11, 0.16, 6, true);
+      iso.box(0.24, 0.24, 0.9, 0.9, 24, 26, WOOD[0], WOOD[1], WOOD[2]);
+      iso.ln([0.24, 0.94, 6], [0.9, 0.94, 24], WOOD[3]); iso.ln([0.94, 0.9, 26], [0.94, 0.24, 43], WOOD[3]); iso.ln([0.24, 0.94, 43], [0.9, 0.94, 26], WOOD[3]);
+      iso.box(0.12, 0.12, 1.7, 1.0, 44, 47, [198, 148, 94], WOOD[0], WOOD[1]);
+      for (let u = 0.3; u < 1.7; u += 0.2) iso.ln([u, 0.12, 47], [u, 1.0, 47], WOOD[1]);
+      fence(iso, [0.12, 0.12], [1.7, 0.12]);
+      iso.box(1.56, 0.5, 1.64, 0.58, 0, 44, WOOD[0], WOOD[1], WOOD[2]);
+      // the ship: hull, ropes and a striped balloon
+      const [x, y] = iso.P(1.2, 1.36, 42);
+      const HULL: RGB = [168, 92, 58];
+      iso.b.poly([[x - 21, y - 5], [x + 21, y - 5], [x + 15, y + 6], [x - 13, y + 6]], C(HULL)); iso.b.poly([[x - 17, y + 1], [x + 18, y + 1], [x + 15, y + 6], [x - 13, y + 6]], C([124, 64, 46]));
+      iso.b.line(x - 21, y - 5, x + 21, y - 5, C(GOLD[2])); for (const d of [-10, -2, 6]) iso.b.rect(x + d, y - 2, x + d + 2, y, C(GLASS[2]));
+      for (const d of [-15, 0, 15]) iso.b.line(x + d, y - 5, x + Math.round(d * 0.8), y - 20, C(WOOD[3]));
+      iso.b.ellipse(x - 27, y - 50, x + 27, y - 16, C([206, 86, 92])); iso.b.ellipse(x - 17, y - 50, x + 17, y - 16, C([244, 230, 204])); iso.b.ellipse(x - 7, y - 50, x + 7, y - 16, C([206, 86, 92]));
+      iso.b.ellipse(x - 20, y - 46, x - 8, y - 38, C([255, 246, 228])); iso.b.line(x - 27, y - 32, x + 26, y - 32, C(GOLD[1])); iso.b.line(x - 22, y - 24, x + 22, y - 24, C([160, 62, 72]));
+      iso.b.poly([[x - 26, y - 34], [x - 34, y - 42], [x - 34, y - 25]], C([90, 130, 180])); iso.b.line(x - 34, y - 42, x - 34, y - 25, C([66, 98, 144]));
+      // crates below
+      for (const [u, v] of [[1.3, 0.2], [1.5, 0.24], [0.2, 1.5]] as const) iso.box(u, v, u + 0.17, v + 0.17, 0, 6, WOOD[0], WOOD[1], WOOD[2]);
+      iso.sparkles.push([x + 18, y - 4]);
+    },
+  },
+  moongate: {
+    top: 54,
+    draw: (iso) => {
+      const R: RGB[] = [[190, 190, 210], [150, 150, 178], [110, 110, 142], [78, 78, 110]];
+      iso.stoneBox(0.14, 0.14, 0.86, 0.86, 0, 4, R);
+      const [x, y] = iso.P(0.5, 0.5, 21);
+      iso.b.ellipse(x - 14, y - 17, x + 14, y + 17, C(R[3])); iso.b.ellipse(x - 14, y - 17, x + 11, y + 15, C(R[1])); iso.b.ellipse(x - 13, y - 16, x + 2, y, C(R[0])); iso.b.ellipse(x - 12, y - 14, x + 11, y + 14, C(R[2]));
+      // the night sky inside
+      iso.b.ellipse(x - 10, y - 13, x + 10, y + 13, C([38, 32, 84])); iso.b.ellipse(x - 9, y - 1, x + 9, y + 12, C([70, 54, 134])); iso.b.ellipse(x - 6, y + 4, x + 7, y + 11, C([122, 84, 176]));
+      iso.b.ellipse(x - 1, y - 9, x + 6, y - 2, C([255, 246, 200])); iso.b.ellipse(x + 1, y - 10, x + 8, y - 4, C([38, 32, 84]));
+      for (const [a, b2] of [[-5, -7], [-7, -1], [4, 2], [-3, 3], [0, -11], [6, 6], [-5, 8]] as const) iso.b.set(x + a, y + b2, C([240, 236, 255]));
+      // runes and moss
+      for (const [a, b2] of [[-12, -4], [-12, 5], [12, -4], [12, 5], [0, -15]] as const) { iso.b.set(x + a, y + b2, C(PAL.MAGIC[0])); iso.b.set(x + a, y + b2 + 1, C(PAL.MAGIC[0])); }
+      for (const [a, b2] of [[-10, 13], [-8, 15], [8, 15], [10, 12]] as const) iso.b.rect(x + a, y + b2, x + a + 2, y + b2 + 1, C(LEAF[3]));
+      iso.sparkles.push([x - 5, y - 7], [x + 5, y + 5]);
+    },
+  },
   statue: {
     top: 50,
     draw: (iso) => {

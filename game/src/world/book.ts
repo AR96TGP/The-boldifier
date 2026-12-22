@@ -3,7 +3,7 @@
 // so they are always right. Numbers inside a sentence are worked out from the same data.
 import {
   BUILDINGS, DEF, HOME_LEVELS, BREAD_PER_PERSON, FOOD_PER_PERSON, BELL_DAYS, TRADE_KEEP, TRADE_PER_DAY, DICE_ROLLS, WONDER_DAYS, LAWS, LAW_DAYS,
-  DIET_JOY, PILGRIM_FOOD, BUILDER_DISCOUNT, type BuildingDef, type Category, type ResKey,
+  DIET_JOY, PILGRIM_FOOD, BANK_RATE, BANK_CAP, SKYSHIP_DAYS, BUILDER_DISCOUNT, type BuildingDef, type Category, type ResKey,
 } from './defs';
 
 export interface BookPage {
@@ -230,13 +230,51 @@ export const BOOK: Record<string, BookPage> = {
     is: 'Carved stone and splashing water. Children fish the coins out again.',
     does: 'Makes people much happier for such a small spot.',
     tips: ['It works anywhere: it needs no road and no workers.', JOY],
-    with: [['statue', 'The happiest decoration'], ['well', 'Can become a Bath House']],
+    with: [['statue', 'Happier still'], ['well', 'Can become a Bath House']],
   },
   statue: {
     is: 'A bronze statue of the founder of Hearthwood. It looks a little like you.',
-    does: 'Makes people very happy: more than any other decoration.',
+    does: 'Makes people very happy.',
     tips: ['It works anywhere: it needs no road and no workers.', JOY],
-    with: [['fountain', 'Cheaper'], ['tavern', 'Its Theatre makes people happiest of all']],
+    with: [['fountain', 'Cheaper'], ['arch', 'Happier still'], ['tavern', 'Its Theatre makes people happiest of all']],
+  },
+
+  // ---------------------------------------------------------------- great city, capital, kingdom
+  bank: {
+    is: 'Marble steps, brass scales and a very thick door.',
+    does: `Every day it adds ${BANK_RATE * 100}% to the gold you have saved, up to ${BANK_CAP * 100} gold for every 100 villagers.`,
+    tips: ['It is worth more when you save up for something big.', 'The more people live here, the more it can add.'],
+    with: [['alchemist', 'Another way to more gold'], ['trading', 'Sells what you have too much of']],
+  },
+  arch: {
+    is: 'A proud white arch for a proud city.',
+    does: 'Makes people very happy.',
+    tips: ['It works anywhere: it needs no road and no workers.', JOY],
+    with: [['statue', 'Its smaller friend'], ['clocktower', 'Happier still']],
+  },
+  embassy: {
+    is: 'A grand house where guests from far away stay, and where every villager is heard.',
+    does: 'New requests come every day, and everyone pays half more for your help. It makes people happy too.',
+    tips: ['Requests that were already open keep their old reward.', 'More requests means more thank-you gifts to choose.'],
+    with: [['skydock', 'For guests who arrive by air'], ['grandhall', 'Where laws are made']],
+  },
+  clocktower: {
+    is: 'A tall tower with a clock that is always two minutes late.',
+    does: 'Makes people very happy.',
+    tips: ['It works anywhere: it needs no road and no workers.', JOY],
+    with: [['arch', 'Cheaper'], ['moongate', 'Happier still']],
+  },
+  skydock: {
+    is: 'A high wooden dock where ships that sail the clouds tie up.',
+    does: `Every ${SKYSHIP_DAYS} days a skyship brings a big load of whatever your village has the least of. It makes people happy too.`,
+    tips: ['It can bring food, meat, wood, stone, planks, bread or cloth.', 'The more people live here, the bigger the load.'],
+    with: [['trading', 'Sells what you have too much of'], ['embassy', 'For the guests on board']],
+  },
+  moongate: {
+    is: 'A ring of old stone with a piece of the night sky inside. Everybody has a theory about it.',
+    does: 'Makes people happier than any other decoration.',
+    tips: ['It works anywhere: it needs no road and no workers.', JOY],
+    with: [['clocktower', 'Cheaper'], ['wizard', 'Has a theory too']],
   },
 };
 

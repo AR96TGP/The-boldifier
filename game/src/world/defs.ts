@@ -138,6 +138,22 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Bubbling pots, green smoke and the odd small explosion. Somehow turns stone into gold.' },
   { id: 'statue', gives: 'Makes villagers very happy', name: 'Hero Statue', category: 'decor', rank: 3, w: 1, d: 1, cost: { stone: 80, gold: 150 }, happiness: 7, needsRoad: false,
     desc: 'A bronze statue of the founder of Hearthwood. It looks a little like you.' },
+
+  // great city
+  { id: 'bank', gives: 'Your gold earns more gold', name: 'Bank', category: 'civic', rank: 4, w: 2, d: 1, cost: { gold: 2500, stone: 300, planks: 150 }, workers: 4, needsRoad: true, unique: true,
+    desc: 'Marble, brass scales and a very thick door. Every day it adds a little to the gold you have saved.' },
+  { id: 'arch', gives: 'Makes villagers very happy', name: 'Triumph Arch', category: 'decor', rank: 4, w: 1, d: 1, cost: { stone: 200, gold: 600 }, happiness: 11, needsRoad: false,
+    desc: 'A proud white arch for a proud city. Everyone walks a little taller past it.' },
+  // capital
+  { id: 'embassy', gives: 'Requests come every day and pay half more', name: 'Embassy', category: 'civic', rank: 5, w: 2, d: 2, cost: { gold: 6000, stone: 500, planks: 300, cloth: 60 }, workers: 6, happiness: 12, needsRoad: true, unique: true,
+    desc: 'Guests from far away, and a kind ear for everyone who lives here. Requests come twice as often, and people are half again as generous.' },
+  { id: 'clocktower', gives: 'Makes villagers very happy', name: 'Clock Tower', category: 'decor', rank: 5, w: 1, d: 1, cost: { stone: 300, planks: 100, gold: 1200 }, happiness: 15, needsRoad: false,
+    desc: 'It is always two minutes late. Nobody would have it any other way.' },
+  // kingdom
+  { id: 'skydock', gives: 'A skyship brings what you have least of', name: 'Skyship Dock', category: 'civic', rank: 6, w: 2, d: 2, cost: { gold: 12000, planks: 800, cloth: 150 }, workers: 6, happiness: 10, needsRoad: true, unique: true,
+    desc: 'Ships that sail the clouds tie up here. Every fourth day one brings a big load of whatever your village has the least of.' },
+  { id: 'moongate', gives: 'Makes villagers incredibly happy', name: 'Moon Gate', category: 'decor', rank: 6, w: 1, d: 1, cost: { stone: 400, gold: 2500 }, happiness: 20, needsRoad: false,
+    desc: 'A ring of old stone with a piece of the night sky inside. Nobody knows where it leads. Everybody has a theory.' },
 ];
 export const DEF = new Map(BUILDINGS.map((b) => [b.id, b]));
 
@@ -285,11 +301,18 @@ export const PILGRIM_FOOD = 40;
 export const UPKEEP: Record<string, number> = {
   veg: 1.5, fishing: 1.5, farm: 1.5, cattle: 2.5, windmill: 2, bakery: 3, greenhouse: 3,
   lumber: 2, quarry: 3, sawmill: 3, pasture: 2, weaver: 3, alchemist: 4,
-  well: 0.5, market: 5, chapel: 5, tavern: 6, wizard: 6, library: 10, trading: 4, builder: 8, grandhall: 6,
-  garden: 0.2, lantern: 0.2, shrine: 0.2, fountain: 1, statue: 1,
+  well: 0.5, market: 5, chapel: 5, tavern: 6, wizard: 6, library: 10, bank: 10, embassy: 12, skydock: 14, trading: 4, builder: 8, grandhall: 6,
+  garden: 0.2, lantern: 0.2, shrine: 0.2, fountain: 1, statue: 1, arch: 1, clocktower: 1.5, moongate: 1.5,
 };
-/** a hamlet pays nothing; the bigger the settlement, the more people expect to be paid */
-export const UPKEEP_RANK = [0, 0.35, 1.4, 3];
+/** a hamlet pays nothing; the bigger the settlement, the more people expect to be paid. After City it never goes up again. */
+export const UPKEEP_RANK = [0, 0.35, 1.4, 3, 3, 3, 3];
+
+/** the bank adds this part of your gold every day, but never more than so much for each villager */
+export const BANK_RATE = 0.005;
+export const BANK_CAP = 0.25;
+/** the skyship comes every so many days with goods worth this much gold for each villager */
+export const SKYSHIP_DAYS = 4;
+export const SKYSHIP_LOAD = 0.6;
 
 /** the chapel bell rings every this many days */
 export const BELL_DAYS = 4;
@@ -306,12 +329,17 @@ export const MEAT_SHARE = 0.4;
 export const DIET_JOY = 10;
 
 // ---------------------------------------------------------------- ranks
-export interface Rank { name: string; pop: number; houses?: number; manors?: number; blurb: string }
+export interface Rank { name: string; pop: number; houses?: number; manors?: number;
+  /** requests done, buildings raised to a level, finished wonders: always the player's own choice which */
+  thanks?: number; high?: { lv: number; n: number }; wonders?: number; blurb: string }
 export const RANKS: Rank[] = [
   { name: 'Hamlet', pop: 0, blurb: 'A handful of cottages in a forest clearing.' },
   { name: 'Village', pop: 30, blurb: 'Word has spread of a friendly place in the woods. Millers, bakers and sawyers are moving in.' },
   { name: 'Town', pop: 80, houses: 8, blurb: 'Your village has become a proper town, with weavers, shepherds and even a wizard.' },
   { name: 'City', pop: 180, manors: 8, blurb: 'Hearthwood is now a city! Its name is known far beyond the forest. Scholars, alchemists and sculptors arrive.' },
+  { name: 'Great City', pop: 400, thanks: 6, high: { lv: 4, n: 10 }, blurb: 'Travellers now plan their journeys around Hearthwood. Bankers open their doors, and the streets shine. Running costs stay as they are.' },
+  { name: 'Capital', pop: 900, thanks: 18, high: { lv: 5, n: 20 }, wonders: 1, blurb: 'All roads lead to Hearthwood. Guests from far away want to see how you did it. Running costs stay as they are.' },
+  { name: 'Kingdom', pop: 1500, thanks: 36, high: { lv: 5, n: 50 }, wonders: 2, blurb: 'It began with one cottage in a clearing. Now they draw it in the middle of every map, and even ships from the clouds stop by.' },
 ];
 
 // ---------------------------------------------------------------- time & seasons
