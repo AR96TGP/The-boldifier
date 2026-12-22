@@ -7,8 +7,9 @@ import {
   TRADE_PRICE, TRADE_DEFAULT, TRADE_KEEP, TRADE_PER_DAY, BUILDER_DISCOUNT, MEAT_SHARE, DIET_JOY, type HomeLevel,
   HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
+import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from './paths';
 
-export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number;
+export interface Building { id: number; type: string; tx: number; ty: number; w: number; d: number; variant: number; level?: number; /** which of the two paths it took, from paths.ts */ path?: 0 | 1;
   /** a wonder's builders finish the stage on this day */
   done?: number }
 export interface Villager {
@@ -69,7 +70,8 @@ export class World {
   kitchenLog = 0;
   treasures: string[] = [];
   /** yesterday's taxes and running costs, and whether the costs could not be paid */
-  moneyLog = { tax: 0, upkeep: 0 };
+  /** yesterday's gold: taxes, running costs, and what workshops and farms sold */
+  moneyLog: { tax: number; upkeep: number; sold?: number } = { tax: 0, upkeep: 0 };
   unpaid = false;
   onWonder: (b: Building) => void = () => {};
   /** gold travelling with a caravan */
@@ -151,13 +153,33 @@ export class World {
   homeLevels(b: Building): HomeLevel[] | null { return b.type === 'cottage' ? HOME_LEVELS : b.type === 'courtyard' ? COURTYARD_LEVELS : null; }
   /** the name of a building at its current level */
   nameOf(b: Building): string {
-    const h = this.homeLevels(b);
-    if (h) return h[this.level(b) - 1].name;
-    return this.up(b)?.name ?? DEF.get(b.type)!.name;
+    return this.up(b)?.name ?? this.homeLevels(b)?.[this.level(b) - 1].name ?? DEF.get(b.type)!.name;
+  }
+  /** the path a building took, once it has one */
+  pathOf(b: Building): Path | undefined { return b.path === undefined ? undefined : PATHS[b.type]?.[b.path]; }
+  /** the next step means picking a path first */
+  mustChoose(b: Building): boolean { return !!PATHS[b.type] && b.path === undefined && this.level(b) === firstPathLevel(b.type) - 1; }
+  /** the highest level this building can reach */
+  maxLevel(b: Building): number { return b.type === 'grandhall' ? 3 : PATHS[b.type] ? MAX_LEVEL : UPGRADES[b.type] ? 2 : 1; }
+  private stepAt(b: Building, lv: number, path = b.path): Upgrade | undefined {
+    if (b.type === 'grandhall') return HALL_STAGES[lv - 2];
+    const first = firstPathLevel(b.type);
+    if (lv >= first) return path === undefined ? undefined : PATHS[b.type]?.[path].steps[lv - first];
+    return lv === 2 ? UPGRADES[b.type] : undefined;
   }
   /** the upgrade a building has now, and the next one it can get */
-  up(b: Building): Upgrade | undefined { const lv = this.level(b); return lv < 2 ? undefined : b.type === 'grandhall' ? HALL_STAGES[lv - 2] : UPGRADES[b.type]; }
-  nextUpgrade(b: Building): Upgrade | undefined { const lv = this.level(b); return b.type === 'grandhall' ? HALL_STAGES[lv - 1] : lv < 2 ? UPGRADES[b.type] : undefined; }
+  up(b: Building): Upgrade | undefined { return this.stepAt(b, this.level(b)); }
+  nextUpgrade(b: Building, path = b.path): Upgrade | undefined {
+    const lv = this.level(b);
+    // homes reach level 3 by themselves
+    return this.homeLevels(b) && lv < 3 ? undefined : this.stepAt(b, lv + 1, path);
+  }
+  /** every upgrade that was bought for this building, first one first */
+  private bought(b: Building): Upgrade[] {
+    const out: Upgrade[] = [];
+    for (let lv = 2; lv <= this.level(b); lv++) { const u = this.stepAt(b, lv); if (u) out.push(u); }
+    return out;
+  }
   // ------------------------------------------------------------ wonders
   isWonder(b: Building) { return b.type in WONDERS; }
   /** the wonder is finished and connected, so its effect counts */
@@ -198,7 +220,8 @@ export class World {
   upkeepFor(type: string, level = 1): number {
     const wonder = type in WONDERS;
     const base = wonder ? (level > WONDERS[type].length ? 12 : 0) : UPKEEP[type] ?? 0;
-    const size = type === 'grandhall' ? [1, 2, 3.5][level - 1] : !wonder && level >= 2 ? 1.6 : 1;
+    // upgrading never raises what a building costs to run; only the hall grows into a bigger job
+    const size = type === 'grandhall' ? [1, 2, 3.5][level - 1] : 1;
     return base * size * UPKEEP_RANK[this.rank] * (this.hasWonder('castle') ? 0.6 : 1);
   }
   upkeep(): number { let n = 0; for (const b of this.buildings.values()) n += this.upkeepOf(b); return n; }
@@ -241,7 +264,9 @@ export class World {
     for (const k of RES_KEYS) if (cost[k]) out[k] = Math.max(1, Math.round(cost[k]! * BUILDER_DISCOUNT));
     return out;
   }
-  housingOf(b: Building) { const h = this.homeLevels(b); return h ? h[this.level(b) - 1].housing : DEF.get(b.type)!.housing ?? 0; }
+  housingOf(b: Building): number { return this.up(b)?.housing ?? this.homeLevels(b)?.[this.level(b) - 1].housing ?? DEF.get(b.type)!.housing ?? 0; }
+  /** gold each villager in this home pays a day, before taxes are raised by markets and happiness */
+  taxOf(b: Building): number { return this.up(b)?.tax ?? HOME_LEVELS[Math.min(3, this.level(b)) - 1].tax; }
 
   canAfford(cost: Partial<Res>) { return RES_KEYS.every((k) => (cost[k] ?? 0) <= this.res[k]); }
   pay(cost: Partial<Res>) { for (const k of RES_KEYS) this.res[k] -= cost[k] ?? 0; }
@@ -380,35 +405,69 @@ export class World {
 
   /** a second one of something the village needs only one of (possible in older saves) */
   isExtra(b: Building): boolean { return !!DEF.get(b.type)!.unique && this.count(b.type) > 1; }
-  /** half of what the building and its upgrade cost; all of it for an extra one that does nothing */
+  /** half of what the building and its upgrades cost; all of it for an extra one that does nothing */
   refundOf(b: Building): Partial<Res> {
     const cost = DEF.get(b.type)!.cost;
 
     const up: Partial<Res> = {};
     if (this.isWonder(b)) for (const st of WONDERS[b.type].slice(0, this.level(b) - 1 + (b.done !== undefined ? 1 : 0))) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (st.cost[k] ?? 0);
-    for (const u of b.type === 'grandhall' ? HALL_STAGES.slice(0, this.level(b) - 1) : this.up(b) ? [this.up(b)!] : []) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (u.cost[k] ?? 0);
+    for (const u of this.bought(b)) for (const k of RES_KEYS) up[k] = (up[k] ?? 0) + (u.cost[k] ?? 0);
     const out: Partial<Res> = {};
     for (const k of RES_KEYS) { const v = Math.floor(((cost[k] ?? 0) + (up[k] ?? 0)) / (this.isExtra(b) ? 1 : 2)); if (v) out[k] = v; }
     return out;
   }
 
   /** why a building can't be upgraded right now, or null if it can */
-  buyProblem(b: Building): string | null {
-    const u = this.nextUpgrade(b);
+  buyProblem(b: Building, path = b.path): string | null {
+    const u = this.nextUpgrade(b, path);
     if (!u) return 'Nothing to upgrade';
     if (this.rank < u.rank) return `Unlocks when you become a ${RANKS[u.rank].name}`;
     if (!this.canAfford(this.price(u.cost))) return 'Not enough resources';
     return null;
   }
-  buyUpgrade(b: Building): boolean {
-    if (this.buyProblem(b)) return false;
-    this.pay(this.price(this.nextUpgrade(b)!.cost));
-    b.level = this.level(b) + 1;
+  private raise(b: Building) {
     this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
     this.onUpgrade(b);
+  }
+  buyUpgrade(b: Building, path = b.path): boolean {
+    if (this.buyProblem(b, path)) return false;
+    this.pay(this.price(this.nextUpgrade(b, path)!.cost));
+    b.level = this.level(b) + 1;
+    if (path !== undefined) b.path = path;
+    this.raise(b);
     this.updateHappiness();
     this.changed();
     return true;
+  }
+  /** all the buildings just like this one: same kind, same level, same path. This one comes first. */
+  sameAs(b: Building): Building[] {
+    const lv = this.level(b);
+    return [b, ...[...this.buildings.values()].filter((o) => o !== b && o.type === b.type && this.level(o) === lv && o.path === b.path)];
+  }
+  /** what upgrading n of them costs, and how many you can pay for */
+  costOf(cost: Partial<Res>, n: number): Partial<Res> { const one = this.price(cost), out: Partial<Res> = {}; for (const k of RES_KEYS) if (one[k]) out[k] = one[k]! * n; return out; }
+  affords(cost: Partial<Res>, most: number): number { const one = this.price(cost); return Math.max(0, Math.min(most, ...RES_KEYS.filter((k) => one[k]).map((k) => Math.floor(this.res[k] / one[k]!)))); }
+  /** upgrade this building and others just like it, n in total; returns how many were done */
+  buyMany(b: Building, n: number, path = b.path): number {
+    const u = this.nextUpgrade(b, path);
+    if (!u || this.rank < u.rank) return 0;
+    const list = this.sameAs(b).slice(0, this.affords(u.cost, n)), lv = this.level(b) + 1;
+    this.pay(this.costOf(u.cost, list.length));
+    for (const o of list) { o.level = lv; if (path !== undefined) o.path = path; this.raise(o); }
+    this.updateHappiness();
+    this.changed();
+    return list.length;
+  }
+  /** changing your mind: pay the first step of the other path again and keep every level */
+  switchCost(b: Building): Partial<Res> { return PATHS[b.type][b.path === 0 ? 1 : 0].steps[0].cost; }
+  switchPath(b: Building, n = 1): number {
+    if (b.path === undefined || !PATHS[b.type]) return 0;
+    const cost = this.switchCost(b), list = this.sameAs(b).slice(0, this.affords(cost, n)), to = b.path === 0 ? 1 : 0;
+    this.pay(this.costOf(cost, list.length));
+    for (const o of list) { o.path = to; this.raise(o); }
+    this.updateHappiness();
+    this.changed();
+    return list.length;
   }
 
   demolish(id: number) {
@@ -491,13 +550,13 @@ export class World {
     return n;
   }
   near(b: Building, type: string): boolean {
-    for (const o of this.buildings.values()) {
-      if (o.type !== type || !this.isActive(o)) continue;
-      const dx = Math.max(o.tx - (b.tx + b.w - 1), b.tx - (o.tx + o.w - 1), 0);
-      const dy = Math.max(o.ty - (b.ty + b.d - 1), b.ty - (o.ty + o.d - 1), 0);
-      if (Math.max(dx, dy) <= this.reach(o)) return true;
-    }
+    for (const o of this.buildings.values()) if (o.type === type && this.isActive(o) && this.reaches(o, b)) return true;
     return false;
+  }
+  private reaches(o: Building, b: Building): boolean {
+    const dx = Math.max(o.tx - (b.tx + b.w - 1), b.tx - (o.tx + o.w - 1), 0);
+    const dy = Math.max(o.ty - (b.ty + b.d - 1), b.ty - (o.ty + o.d - 1), 0);
+    return Math.max(dx, dy) <= this.reach(o);
   }
 
   // ------------------------------------------------------------ homes
@@ -551,7 +610,7 @@ export class World {
 
   // ------------------------------------------------------------ economy
   stats() {
-    let housing = 0, jobs = 0, joy = 0, houses = 0, manors = 0;
+    let housing = 0, jobs = 0, joy = 0, houses = 0, manors = 0, fine = 0;
     const marketTax: number[] = [];
     const capL = [0, 0, 0];
     for (const b of this.buildings.values()) {
@@ -559,7 +618,7 @@ export class World {
       if (!this.isActive(b)) continue;
       const h = this.housingOf(b);
       housing += h;
-      if (this.isHome(b)) { const lv = this.level(b); capL[lv - 1] += h; const n = b.type === 'courtyard' ? 4 : 1; if (lv >= 2) houses += n; if (lv >= 3) manors += n; }
+      if (this.isHome(b)) { const lv = this.level(b); capL[Math.min(3, lv) - 1] += h; if (lv >= 3) fine += h * this.taxOf(b); const n = b.type === 'courtyard' ? 4 : 1; if (lv >= 2) houses += n; if (lv >= 3) manors += n; }
       jobs += d.workers ?? 0;
       joy += this.joyOf(b);
       if (b.type === 'market') marketTax.push(this.level(b) >= 2 ? 0.2 : 0.15);
@@ -568,7 +627,9 @@ export class World {
     const popL = capL.map((c) => (housing ? (this.pop * c) / housing : 0));
     // the best three markets count
     const marketBonus = marketTax.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
-    return { housing, jobs, joy, marketBonus, staffing, houses, manors, popL };
+    // what everyone in Manors and better pays together when they have bread and cloth
+    const fineTax = housing ? (this.pop * fine) / housing : 0;
+    return { housing, jobs, joy, marketBonus, staffing, houses, manors, popL, fineTax };
   }
 
   /** workers per building: food first, then bread, materials, crafts and the rest */
@@ -587,19 +648,19 @@ export class World {
   }
 
   /** what one building would yield per day at full staff, given its surroundings and the season */
-  output(b: Building): { produces: Partial<Res>; consumes: Partial<Res> } {
+  output(b: Building): { produces: Partial<Res>; consumes: Partial<Res>; sells: number } {
     const d = DEF.get(b.type)!;
-    if (!this.isActive(b) || (!d.produces && !d.consumes)) return { produces: {}, consumes: {} };
-    const s = this.season;
+    if (!this.isActive(b) || (!d.produces && !d.consumes)) return { produces: {}, consumes: {}, sells: 0 };
+    const u = this.up(b);
     const wiz = this.near(b, 'wizard') ? 1.25 : 1;
     const elder = this.hasWonder('eldertree');
     let r: { produces: Partial<Res>; consumes: Partial<Res> };
     switch (b.type) {
-      case 'farm': r = { produces: { wheat: 8 * (elder ? Math.max(1, FARM_SEASON_MULT[s]) : FARM_SEASON_MULT[s]) * wiz }, consumes: {} }; break;
-      case 'veg': r = { produces: { food: 6 * this.vegSeason(b) * wiz }, consumes: {} }; break;
-      case 'fishing': r = { produces: { food: 4 * FISH_SEASON_MULT[s] }, consumes: {} }; break;
-      case 'lumber': r = { produces: { wood: 3 + Math.min(4, this.countAround(b, 3, 'tree') * 0.5) }, consumes: {} }; break;
-      case 'quarry': { const n = this.countAround(b, 3, 'rock'); r = { produces: n ? { stone: 2 + Math.min(3, n * 0.5) } : {}, consumes: {} }; break; }
+      case 'farm': r = { produces: { wheat: 8 * this.farmSeason(b) * wiz * (1 + this.potion(b)) }, consumes: {} }; break;
+      case 'veg': r = { produces: { food: 6 * this.vegSeason(b) * wiz * (1 + this.potion(b)) }, consumes: {} }; break;
+      case 'fishing': r = { produces: { food: 4 * this.fishSeason(b) }, consumes: {} }; break;
+      case 'lumber': r = { produces: { wood: 3 + (u?.trees ? 4 : Math.min(4, this.countAround(b, 3, 'tree') * 0.5)) }, consumes: {} }; break;
+      case 'quarry': { const n = this.countAround(b, 3, 'rock'); if (!n) return { produces: {}, consumes: {}, sells: 0 }; r = { produces: { stone: 2 + Math.min(3, n * 0.5) }, consumes: {} }; break; }
       default: r = { produces: { ...(d.produces ?? {}) }, consumes: { ...(d.consumes ?? {}) } };
     }
     // blessings and city buildings
@@ -616,12 +677,22 @@ export class World {
       if (this.countActive('library') > 0) m *= 1.1;
     }
     // an upgraded building makes more with the same workers, and uses more to do it
-    const up = this.up(b)?.mult ?? 1;
-    for (const k of Object.keys(r.produces) as ResKey[]) r.produces[k] = (r.produces[k] ?? 0) * m * up;
-    for (const k of Object.keys(r.consumes) as ResKey[]) r.consumes[k] = (r.consumes[k] ?? 0) * up;
-    return r;
+    const makes = u?.mult ?? 1, uses = u?.use ?? makes;
+    for (const k of Object.keys(r.produces) as ResKey[]) r.produces[k] = (r.produces[k] ?? 0) * m * makes;
+    for (const k of Object.keys(r.consumes) as ResKey[]) r.consumes[k] = (r.consumes[k] ?? 0) * uses;
+    return { ...r, sells: u?.sells ?? 0 };
   }
 
+  /** how much more this farm grows thanks to the best Potion Shop in reach */
+  potion(b: Building): number {
+    let best = 0;
+    for (const o of this.buildings.values()) if (o.type === 'alchemist' && o.path === 1) { const n = this.up(o)?.boost ?? 0; if (n > best && this.isActive(o) && this.reaches(o, b)) best = n; }
+    return best;
+  }
+
+  /** how fast wheat grows here now, and how well the fish bite; some buildings never slow down */
+  farmSeason(b: Building): number { const m = FARM_SEASON_MULT[this.season]; return this.up(b)?.always || this.hasWonder('eldertree') ? Math.max(1, m) : m; }
+  fishSeason(b: Building): number { const m = FISH_SEASON_MULT[this.season]; return this.up(b)?.always ? Math.max(1, m) : m; }
   /** how fast vegetables grow at this farm now; a greenhouse nearby keeps winter away */
   vegSeason(b: Building): number {
     const m = VEG_SEASON_MULT[this.season];
@@ -663,9 +734,9 @@ export class World {
     // production, in chain order so fresh wheat can be milled the same day
     const staff = this.staffMap();
     const list = [...this.buildings.values()].sort((a, b) => (DEF_ORDER.get(a.type)! - DEF_ORDER.get(b.type)!));
-    let foodMade = 0, breadMade = 0;
+    let foodMade = 0, breadMade = 0, sold = 0;
     for (const b of list) {
-      const { produces, consumes } = this.output(b);
+      const { produces, consumes, sells } = this.output(b);
       // when the running costs are not paid, everyone but the food and bread makers works half as fast
       const slow = this.unpaid && (JOB_PRIORITY[b.type] ?? 5) > 1 ? 0.5 : 1;
       const staffing = (staff.get(b.id) ?? 0) * slow;
@@ -682,6 +753,8 @@ export class World {
       if (f <= 0) continue;
       for (const k of Object.keys(consumes) as ResKey[]) { this.res[k] -= (consumes[k] ?? 0) * f; this.flow(k, b.type, -(consumes[k] ?? 0) * f); }
       for (const k of Object.keys(produces) as ResKey[]) { this.res[k] += (produces[k] ?? 0) * f; this.flow(k, b.type, (produces[k] ?? 0) * f); }
+      sold += produces.gold ? produces.gold * f : 0;
+      if (sells) { this.res.gold += sells * f; sold += sells * f; this.flow('gold', `sells-${b.type}`, sells * f); }
     }
     if (this.hasWonder('cathedral')) { this.res.food += PILGRIM_FOOD; foodMade += PILGRIM_FOOD; this.flow('food', 'pilgrims', PILGRIM_FOOD); }
     // consumption & taxes
@@ -693,10 +766,10 @@ export class World {
     this.res.bread = Math.max(0, this.res.bread - breadNeed);
     this.clothOk = this.res.cloth >= clothNeed;
     this.res.cloth = Math.max(0, this.res.cloth - clothNeed);
-    const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, t3 = this.breadOk && this.clothOk ? HOME_LEVELS[2].tax : t2;
-    const tax = (p1 * t1 + p2 * t2 + p3 * t3) * this.taxRate(), costs = this.upkeep();
+    const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, fine = this.breadOk && this.clothOk ? s.fineTax : p3 * t2;
+    const tax = (p1 * t1 + p2 * t2 + fine) * this.taxRate(), costs = this.upkeep();
     this.res.gold += tax - costs;
-    this.moneyLog = { tax, upkeep: costs };
+    this.moneyLog = { tax, upkeep: costs, sold };
     this.flow('gold', 'tax', tax);
     this.flow('gold', 'upkeep', -costs);
     const was = this.unpaid;
@@ -1241,6 +1314,9 @@ export class World {
     for (const b of d.buildings as Building[]) {
       if (!DEF.get(b.type)) continue;
       if (!b.level) b.level = 1;
+      if (b.path !== undefined && !PATHS[b.type]?.[b.path]) b.path = undefined;
+      // never trust a level the building can not have
+      if (PATHS[b.type]) b.level = Math.min(b.level, b.path === undefined ? firstPathLevel(b.type) - 1 : MAX_LEVEL);
       // Grand Halls from before the hall had stages are City Halls
       if (b.type === 'grandhall' && d.v < 3) b.level = 3;
       w.buildings.set(b.id, b);

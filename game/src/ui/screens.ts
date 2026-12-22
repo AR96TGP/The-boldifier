@@ -1,9 +1,10 @@
 // Full-screen pages (no pop-ups): title, build catalogue, building details, forest plots,
 // village overview, rank-up celebration, menu, help. Laid out for landscape phones.
 import {
-  BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, FARM_SEASON_MULT, VEG_SEASON_MULT, FISH_SEASON_MULT,
-  HOME_LEVELS, RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
+  BUILDINGS, CATEGORIES, DEF, RES_KEYS, RES_NAMES, RES_RANK, SEASONS, VEG_SEASON_MULT,
+  RANKS, BELL_DAYS, TRADE_PRICE, LAWS, TREASURES, CARAVAN_DAYS, CRATE, BETS, DICE_STAKES, WONDERS, WONDER_DAYS, type Bet, BLESSINGS, BLESSING_DAYS, type Category, type Res,
 } from '../world/defs';
+import { PATHS, MAX_LEVEL, firstPathLevel } from '../world/paths';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
 import * as ART from '../gfx/art';
@@ -299,13 +300,13 @@ export class Screens {
     const isHome = w.isHome(b);
     const name = w.nameOf(b);
     const preview = FIELD_TYPES.has(b.type) ? 99 : b.variant;
-    const hero = el('div', 'hero', fitSprite(this.game.renderer.buildingSprite(b.type, preview, lv).cv, 150, 84, 4));
+    const hero = el('div', 'hero', fitSprite(this.game.renderer.buildingSprite(b.type, preview, lv, false, b.path).cv, 150, 84, 4));
     const lines: HTMLElement[] = [];
     const L = (i: string, l: string, v: string, c?: string) => lines.push(this.line(i, l, v, c));
     if (def.needsRoad) L('road', 'Road access', w.hasRoadAccess(b) ? 'Connected' : 'Needs a road!', w.hasRoadAccess(b) ? '#3c6a2a' : '#b4453a');
     if (isHome) {
       L('home', 'Homes for', `${w.housingOf(b)} villagers`);
-      L('gold', 'Taxes', `${HOME_LEVELS[lv - 1].tax} gold each`);
+      L('gold', 'Taxes', `${w.taxOf(b)} gold each`);
       if (lv >= 2) L('bread', 'Bread', w.breadOk ? 'Well fed' : 'Out of bread!', w.breadOk ? '#3c6a2a' : '#b4453a');
       if (lv >= 3) L('cloth', 'Cloth', w.clothOk ? 'Well dressed' : 'Out of cloth!', w.clothOk ? '#3c6a2a' : '#b4453a');
     }
@@ -318,12 +319,14 @@ export class Screens {
     const out = w.output(b);
     for (const k of RES_KEYS) if (out.consumes[k]) L(k, 'Uses', `${(out.consumes[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`, w.res[k] < 0.5 ? '#b4453a' : undefined);
     for (const k of RES_KEYS) if (out.produces[k]) L(k, 'Makes', `${(out.produces[k]! * (def.workers ? mine : 1)).toFixed(1)} ${RES_NAMES[k].toLowerCase()} / day`);
+    if (out.sells) L('gold', `Sells ${w.pathOf(b)!.goods}`, `${(out.sells * mine).toFixed(0)} gold / day`, '#3c6a2a');
     const season = w.season, sIcon = ['flower', 'sun', 'leaf', 'snow'][season];
-    if (b.type === 'farm') L(sIcon, `${SEASONS[season]} harvest`, `x${FARM_SEASON_MULT[season]}`);
+    if (b.type === 'farm') L(sIcon, `${SEASONS[season]} harvest`, `x${w.farmSeason(b)}`);
     if (b.type === 'veg') L(sIcon, `${SEASONS[season]} harvest`, `x${w.vegSeason(b)}${w.vegSeason(b) > VEG_SEASON_MULT[season] ? ' (greenhouse)' : ''}`);
-    if (b.type === 'fishing') L(sIcon, `${SEASONS[season]} catch`, `x${FISH_SEASON_MULT[season]}`);
+    if (b.type === 'fishing') L(sIcon, `${SEASONS[season]} catch`, `x${w.fishSeason(b)}`);
     if ((b.type === 'farm' || b.type === 'veg') && w.near(b, 'wizard')) L('star', 'Wizard magic', '+25%');
-    if (b.type === 'lumber') L('tree', 'Trees nearby', `${w.countAround(b, 3, 'tree')}`);
+    if ((b.type === 'farm' || b.type === 'veg') && w.potion(b)) L('leaf', 'Growing potions', `+${Math.round(w.potion(b) * 100)}%`);
+    if (b.type === 'lumber') L('tree', 'Trees nearby', w.up(b)?.trees ? 'Not needed' : `${w.countAround(b, 3, 'tree')}`);
     if (b.type === 'quarry') { const n = w.countAround(b, 3, 'rock'); L('stone', 'Boulders nearby', n ? `${n}` : 'None! Move closer', n ? undefined : '#b4453a'); }
     if (b.type === 'market') L('gold', 'Tax bonus', lv >= 2 ? '+20%' : '+15%');
     if (b.type === 'chapel') {
@@ -345,8 +348,6 @@ export class Screens {
       right.push(el('div', 'box',
         el('div', 'row', ico('star'), dtxt(`Grows into ${/^[AE]/.test(up.to) ? 'an' : 'a'} ${up.to} when:`)),
         ...up.checks.map((c) => el('div', 'row between', el('div', 'row', ico(c.icon), dtxt(c.label)), ico(c.ok ? 'check' : 'cross')))));
-    } else if (isHome && lv >= 3) {
-      right.push(el('div', 'box', el('div', 'row', ico('crown'), dtxt('The finest home in the land!'))));
     }
 
     // the trading post: tap a good to allow or forbid selling it
@@ -362,23 +363,8 @@ export class Screens {
         }))));
     }
     if (w.isWonder(b)) right.unshift(this.wonderBox(id));
-    // upgrades you buy (homes grow by themselves)
-    const u = w.nextUpgrade(b);
-    if (u) {
-      const cost = w.price(u.cost);
-      const problem = w.buyProblem(b);
-      let sure = false;
-      const go = btn([ltxt('Upgrade')], () => {
-        if (w.buyProblem(b)) { audio.play('error'); return; }
-        if (!sure) { sure = true; go.replaceChildren(ltxt('Tap again to upgrade')); return; }
-        if (w.buyUpgrade(b)) this.building(id);
-      }, (problem ? 'disabled' : 'green') + ' wide');
-      right.unshift(el('div', 'box',
-        el('div', 'row', ico('star'), dtxt(`Upgrade to ${u.name}`)),
-        dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${u.happiness ? ` Happiness +${u.happiness - (w.up(b)?.happiness ?? 0)}.` : ''}`, { wrap: contentW(), color: '#3c6a2a' }),
-        costRow(cost, w.res),
-        w.rank < u.rank ? el('div', 'row', ico('lock'), dtxt(problem!, { wrap: contentW() - 20, color: '#7a5a3a' })) : go));
-    } else if (w.up(b)) right.unshift(el('div', 'box', el('div', 'row', ico('star'), dtxt(`Upgraded: ${w.up(b)!.gives.toLowerCase()}`, { wrap: contentW() - 20, color: '#3c6a2a' }))));
+    const upgrade = this.upgradeBox(id);
+    if (upgrade) right.unshift(upgrade);
 
     if (b.type === 'grandhall') right.unshift(this.lawBox(id));
     if (b.type === 'tavern') right.unshift(btn([ico('star', 2), ltxt('Play dice')], () => this.dice(id), 'gold wide'));
@@ -394,7 +380,72 @@ export class Screens {
     }, 'red wide');
     right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
-    this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(def.desc, { wrap: contentW() }))], right)]);
+    this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() }))], right)]);
+  }
+
+  /** two-tap buttons to pay for one building, or for as many of the same kind as you can */
+  private payButtons(cost: Partial<Res>, count: number, words: string, run: (n: number) => void): HTMLElement[] {
+    const w = this.game.world, can = w.affords(cost, count);
+    let sure = false;
+    const one = btn([ltxt(words)], () => {
+      if (!w.affords(cost, 1)) { audio.play('error'); return; }
+      if (!sure) { sure = true; one.replaceChildren(ltxt('Tap again to pay')); return; }
+      run(1);
+    }, (can ? 'green' : 'disabled') + ' wide');
+    if (count < 2) return [one];
+    // the full price shows first; the second tap pays it
+    const n = can || count, note = el('div', 'col tight');
+    let shown = false;
+    const all = btn([ltxt(can && can < count ? `${words} ${can} of ${count}` : `${words} all ${count}`)], () => {
+      if (!shown) { shown = true; note.replaceChildren(dtxt(can ? `${n} together cost:` : `All ${n} together cost:`, { color: '#7a5a3a' }), costRow(w.costOf(cost, n), w.res)); if (can) all.replaceChildren(ltxt(`Tap again to pay for ${n}`)); return; }
+      const now = w.affords(cost, n);
+      if (!now) { audio.play('error'); return; }
+      run(n);
+    }, (can ? 'gold' : 'disabled') + ' wide');
+    return [one, note, all];
+  }
+
+  /** the next level of a building, or the way to its two paths */
+  private upgradeBox(id: number): HTMLElement | null {
+    const w = this.game.world, b = w.buildings.get(id)!, lv = w.level(b), max = w.maxLevel(b), W = contentW();
+    if (max < 2 || w.isWonder(b)) return null;
+    const now = w.up(b), level = (n: number) => el('div', 'row', ico('star'), dtxt(`Level ${n} of ${max}`)), other = w.pathOf(b) ? PATHS[b.type][b.path ? 0 : 1] : null;
+    const change = other && btn([txt(`Change to ${other.name}`)], () => this.paths(id), 'wide');
+    if (w.mustChoose(b)) return el('div', 'box', level(lv), dtxt('Ready for something bigger. Pick one of two paths. You can change it later.', { wrap: W, color: '#3c6a2a' }), btn([ltxt('Choose a path')], () => this.paths(id), 'gold wide'));
+    const u = w.nextUpgrade(b);
+    if (!u) return now && lv >= max ? el('div', 'box', level(lv), dtxt(now.sells ? `${now.gives}.` : `${now.gives}. It can not get any better!`, { wrap: W, color: '#3c6a2a' }), change) : null;
+    const joy = (u.happiness ?? 0) - (now?.happiness ?? 0), problem = w.rank < u.rank ? w.buyProblem(b) : null;
+    return el('div', 'box', level(lv),
+      dtxt(now?.name === u.name ? `Upgrade to level ${lv + 1}` : `Upgrade to ${u.name}`),
+      dtxt(`${u.gives}${u.mult ? ', with the same workers.' : '.'}${joy ? ` Happiness +${joy}.` : ''}`, { wrap: W, color: '#3c6a2a' }),
+      costRow(w.price(u.cost), w.res),
+      ...(problem ? [el('div', 'row', ico('lock'), dtxt(problem, { wrap: W - 20, color: '#7a5a3a' }))] : this.payButtons(u.cost, w.sameAs(b).length, 'Upgrade', (n) => { if (w.buyMany(b, n)) this.building(id); })),
+      change);
+  }
+
+  /** the two paths of a building side by side: what each does at every level, and what it costs to take it */
+  paths(id: number) {
+    const w = this.game.world, b = w.buildings.get(id);
+    if (!b || !PATHS[b.type]) return;
+    const first = firstPathLevel(b.type), lv = w.level(b), W = contentW(), def = DEF.get(b.type)!, count = w.sameAs(b).length;
+    const preview = FIELD_TYPES.has(b.type) ? 99 : b.variant;
+    const heroes: HTMLElement[] = [];
+    const col = (i: 0 | 1): HTMLElement[] => {
+      const p = PATHS[b.type][i], mine = b.path === i, small = def.w === 1 && first === 3;
+      const shown = (small ? [3, 4, 5] : [first, MAX_LEVEL]).map((n) => fitSprite(this.game.renderer.buildingSprite(b.type, preview, n, false, i).cv, Math.floor((W - 10) / (small ? 3 : 2)), 84, 2));
+      const list = p.steps.map((u, k) => dtxt(`Level ${first + k}: ${u.gives.charAt(0).toLowerCase()}${u.gives.slice(1)}${u.happiness ? `, happiness +${u.happiness}` : ''}.`, { wrap: W, color: mine && first + k === lv ? '#3c6a2a' : undefined }));
+      const box = el('div', 'box', ...list);
+      if (mine) box.appendChild(el('div', 'row', ico('check'), dtxt(`This is your path, level ${lv}.`, { color: '#3c6a2a' })));
+      else if (w.mustChoose(b)) box.append(costRow(w.price(p.steps[0].cost), w.res), ...this.payButtons(p.steps[0].cost, count, 'Choose', (n) => { if (w.buyMany(b, n, i)) this.building(id); }));
+      else if (b.path !== undefined) box.append(dtxt(`Change and stay at level ${lv}:`, { wrap: W }), costRow(w.price(w.switchCost(b)), w.res), ...this.payButtons(w.switchCost(b), count, 'Change', (n) => { if (w.switchPath(b, n)) this.building(id); }));
+      heroes.push(el('div', 'hero trio', ...shown));
+      return [el('div', 'box', el('div', 'row', ico(p.icon), dtxt(p.name)), dtxt(p.about, { wrap: W, color: '#7a5a3a' })), heroes[i], box];
+    };
+    const page = this.cols(col(0), col(1));
+    this.open('paths', b.path === undefined ? 'Choose a path' : 'Change path', [page], { back: () => this.building(id) });
+    // both pictures the same height, so the two columns line up
+    const tall = Math.max(...heroes.map((h) => h.offsetHeight));
+    for (const h of heroes) h.style.height = `${tall}px`;
   }
 
   /** a wonder's next stage, or what it does now that it stands */
@@ -517,9 +568,10 @@ export class Screens {
     const s = w.stats();
     const food = el('div', 'box', el('div', 'row', ico('food'), dtxt('Food & bread')),
       ...w.foodAdvice().lines.map((l) => dtxt(l.t, { wrap: contentW(), color: l.tone === 'bad' ? '#b4453a' : l.tone === 'good' ? '#3c6a2a' : '#7a5a3a' })));
-    const net = w.moneyLog.tax - w.moneyLog.upkeep;
+    const sold = w.moneyLog.sold ?? 0, net = w.moneyLog.tax + sold - w.moneyLog.upkeep;
     const money = el('div', 'box', el('div', 'row', ico('gold'), dtxt('Money')),
       this.line('pop', 'Taxes', `+${w.moneyLog.tax.toFixed(0)} a day`, '#3c6a2a'),
+      ...(sold >= 0.5 ? [this.line('cart', 'Workshops and farms', `+${sold.toFixed(0)} a day`, '#3c6a2a')] : []),
       this.line('workers', 'Running costs', `-${w.upkeep().toFixed(0)} a day`, '#b4453a'),
       this.line('gold', 'Left over', `${net >= 0 ? '+' : ''}${net.toFixed(0)} a day`, net >= 0 ? '#3c6a2a' : '#b4453a'),
       ...(w.rank === 0 ? [dtxt('A Hamlet has no running costs. They start when you become a Village.', { wrap: contentW(), color: '#7a5a3a' })]
@@ -548,7 +600,7 @@ export class Screens {
             this.line('pop', 'Villagers', `${w.pop} / ${s.housing}`),
             this.line('home', 'In cottages', `${Math.round(s.popL[0])}`),
             this.line('home', 'In houses', `${Math.round(s.popL[1])}`),
-            this.line('home', 'In manors', `${Math.round(s.popL[2])}`),
+            this.line('home', 'In manors and better', `${Math.round(s.popL[2])}`),
             this.line('workers', 'Jobs', `${s.jobs}  (${Math.round(s.staffing * 100)}% staffed)`),
             this.line('happy', 'Happiness', `${w.happiness}%`)),
           ...(w.treasures.length ? [el('div', 'box', el('div', 'row', ico('crown'), dtxt('Treasures')), ...TREASURES.filter((t) => w.hasTreasure(t.id)).map((t) => el('div', 'row', ico(t.icon), dtxt(t.name))))] : []),
@@ -804,7 +856,7 @@ export class Screens {
           p('Grow your hamlet into a Village to unlock wheat, windmills, bakeries and sawmills.'),
           p('With a well, a market, bread and planks, cottages grow into Houses that pay more tax. Sheep give wool, wool becomes cloth, and cloth turns Houses into Manors.'),
           p('Buildings cost a little gold to run every day, more as your village grows. Homes pay for them with taxes.'),
-          p('Tap a building and choose Upgrade to make it better. Homes grow by themselves.'),
+          p('Tap a building to upgrade it. At level 3 it picks one of two paths, up to level 5. Homes grow into Manors by themselves and then pick a path too.'),
           p('Tap a signpost at the forest edge to clear more land.'),
           p('There is no rush. Hearthwood saves itself every day. In Menu, My villages, you can keep five villages and a backup file of each.'),
         ],

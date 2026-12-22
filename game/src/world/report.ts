@@ -1,13 +1,15 @@
 // Turns the daily ledger into plain answers: is there enough of this, why not, and what to build.
 import { BUILDINGS, DEF, RES_NAMES, RANKS, UPGRADES, WONDERS, BREAD_PER_PERSON, CLOTH_PER_PERSON, MEAT_SHARE, type BuildingDef, type ResKey } from './defs';
+import { PATHS, firstPathLevel } from './paths';
 import type { World, Building } from './world';
 
 /** names for the reasons in the ledger */
 const WHY: Record<string, string> = {
-  you: 'Your building and trading', people: 'Eaten by villagers', houses: 'Bread for Houses and Manors', manors: 'Clothes for Manors',
+  you: 'Your building and trading', people: 'Eaten by villagers', houses: 'Bread for Houses and better', manors: 'Clothes for Manors and better',
   upgrades: 'Homes growing bigger', sold: 'Trading Post', tax: 'Taxes from homes', upkeep: 'Running costs', donations: 'Chapel donations',
   kitchen: 'City Kitchens', pilgrims: 'Pilgrims', caravan: 'Caravans',
 };
+for (const [type, two] of Object.entries(PATHS)) for (const p of two) if (p.goods) WHY[`sells-${type}`] = `${p.goods.charAt(0).toUpperCase()}${p.goods.slice(1)}`;
 const plural = (name: string, n: number) => (n === 1 ? name : name.endsWith('y') ? `${name.slice(0, -1)}ies` : /(s|ch|x)$/.test(name) ? `${name}es` : `${name}s`);
 export const FOR: Record<ResKey, string> = {
   gold: 'Pays for buildings, upgrades and wonders, and for running them every day.',
@@ -104,8 +106,11 @@ export function advise(w: World, k: ResKey, depth = 0): Todo[] {
   }
   if (blocked) return out;
   // everything runs well: grow
-  const upg = own.find((b) => w.isActive(b) && UPGRADES[b.type] && w.level(b) < 2 && UPGRADES[b.type].rank <= w.rank);
+  const upg = own.find((b) => w.isActive(b) && w.level(b) < 2 && UPGRADES[b.type] && UPGRADES[b.type].rank <= w.rank);
+  // then the path that makes more of it
+  const grow = upg ? undefined : own.find((b) => w.isActive(b) && (w.mustChoose(b) || (b.path === 0 && w.nextUpgrade(b))));
   if (upg) out.push({ t: `Upgrade a ${w.nameOf(upg)}. ${UPGRADES[upg.type].gives}.`, show: upg.id });
+  else if (grow) { const p = PATHS[grow.type][0], u = p.steps[w.level(grow) + 1 - firstPathLevel(grow.type)]; out.push({ t: `${grow.path === undefined ? `Turn a ${w.nameOf(grow)} into a ${p.name}` : `Upgrade a ${p.name}`}. ${u.gives}.`, show: grow.id }); }
   const best = open.find((d) => own.some((b) => b.type === d.id)) ?? open[0];
   const each = own.filter((b) => b.type === best.id).reduce((a, b) => Math.max(a, w.output(b).produces[k] ?? 0), 0) || (best.produces?.[k] ?? 1);
   const miss = Math.max(0, wanted(w, k) - flowsOf(w, k).made), n = Math.min(30, Math.max(1, Math.ceil(miss / each)));

@@ -66,7 +66,8 @@ export class Game {
     w.onMessage = (m) => this.hud?.toast(m);
     w.onPlotUnlocked = (px, py) => { this.renderer.plotCleared(px, py); audio.play('clear'); };
     w.onRankUp = (r) => { this.save(); audio.play('rank'); this.screens.queueRankUp(r); };
-    w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); audio.play('upgrade'); };
+    let rang = 0; // forty upgrades at once still make one sound
+    w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); if (performance.now() - rang > 100) { rang = performance.now(); audio.play('upgrade'); } };
     w.onWonder = (b) => { this.save(); audio.play('rank'); this.screens.queueWonder(b); };
     w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
     w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : k === 'caravan' ? 'coin' : k === 'lost' ? 'error' : 'bell');

@@ -139,6 +139,7 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
   .scr-split { flex-direction: column; }
   .scr-split .tabs { flex-direction: row; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; flex: 0 0 auto; }
 }
+.hero.trio { justify-content: space-evenly; min-height: 0; }
 .hero.forest { background: linear-gradient(#9fc4dc, #c6dbe4 45%, #2f4d33 45%, #22382a); }
 .hero.gold { background: radial-gradient(circle, #fff3c4, #f4d27a 60%, #d9a441); align-items: center; }
 .unlocks { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 6); justify-content: center; }

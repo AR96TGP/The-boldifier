@@ -159,8 +159,23 @@ export const CLOTH_PER_PERSON = 0.03; // manors
 export const FOOD_PER_PERSON = 0.25;
 
 // ---------------------------------------------------------------- building upgrades
-/** one upgrade per building, bought on its page. mult raises what it makes (and uses) with the same workers. */
-export interface Upgrade { name: string; rank: number; cost: Partial<Res>; gives: string; mult?: number; radius?: number; happiness?: number }
+/** level 2 of every building, bought on its page; levels 3 to 5 are in paths.ts */
+export interface Upgrade {
+  name: string; rank: number; cost: Partial<Res>; gives: string;
+  /** times what it makes at level 1, with the same workers, and times what it uses (the same when left out) */
+  mult?: number; use?: number;
+  radius?: number; happiness?: number;
+  /** gold a day from selling something special */
+  sells?: number;
+  /** homes: how many live here and what each pays */
+  housing?: number; tax?: number;
+  /** no season slows it down */
+  always?: boolean;
+  /** works as if there were plenty of trees around */
+  trees?: boolean;
+  /** farms in reach grow this much more */
+  boost?: number;
+}
 export const UPGRADES: Record<string, Upgrade> = {
   veg: { name: 'Irrigated Farm', rank: 1, cost: { planks: 10, stone: 15, gold: 50 }, gives: 'Makes 60% more food', mult: 1.6 },
   fishing: { name: 'Fishing Dock', rank: 1, cost: { planks: 15, gold: 50 }, gives: 'Makes 75% more food', mult: 1.75 },
@@ -173,6 +188,7 @@ export const UPGRADES: Record<string, Upgrade> = {
   sawmill: { name: 'Water Sawmill', rank: 1, cost: { stone: 25, planks: 10, gold: 70 }, gives: 'Saws 75% more planks', mult: 1.75 },
   pasture: { name: 'Shearing Farm', rank: 2, cost: { planks: 20, gold: 70 }, gives: 'Makes 60% more wool', mult: 1.6 },
   weaver: { name: 'Weaving Hall', rank: 2, cost: { planks: 25, stone: 15, gold: 90 }, gives: 'Weaves 60% more cloth', mult: 1.6 },
+  alchemist: { name: 'Great Laboratory', rank: 3, cost: { planks: 40, stone: 40, gold: 300 }, gives: 'Makes 75% more gold', mult: 1.75 },
   well: { name: 'Deep Well', rank: 1, cost: { stone: 25, gold: 40 }, gives: 'Reaches 7 tiles instead of 4', radius: 7, happiness: 3 },
   market: { name: 'Market Hall', rank: 2, cost: { planks: 40, stone: 20, gold: 140 }, gives: 'Reaches 9 tiles, taxes +20% instead of +15%', radius: 9, happiness: 3 },
   chapel: { name: 'Church', rank: 2, cost: { stone: 120, planks: 40, gold: 220 }, gives: 'Donations are doubled, two weddings at a time', happiness: 8 },
@@ -301,7 +317,7 @@ export const START_PLOTS: [number, number][] = [[2, 2], [3, 2], [2, 3], [3, 3]];
 
 export function plotCost(unlockedCount: number): Partial<Res> {
   const k = Math.max(0, unlockedCount - START_PLOTS.length);
-  return { gold: Math.round((120 * Math.pow(1.55, k)) / 10) * 10, wood: Math.round((40 * Math.pow(1.4, k)) / 5) * 5 };
+  return { gold: Math.round((120 * Math.pow(1.25, k)) / 10) * 10, wood: Math.round((40 * Math.pow(1.16, k)) / 5) * 5 };
 }
 
 export const START_RES: Res = { ...emptyRes(), gold: 250, wood: 120, stone: 30, food: 40 };

@@ -107,7 +107,8 @@ export class Ground {
     for (const b of w.buildings.values()) {
       if (b.tx > tx1 + 1 || b.ty > ty1 + 3 || b.tx + b.w + 3 < tx0 || b.ty + b.d < ty0 - 1) continue;
       const lvl = b.type === 'cottage' || b.type === 'courtyard' || b.type === 'grandhall' || w.isWonder(b) ? (b.level ?? 1) : 1;
-      const s = Math.min(2.4, ((SHADOW_HEIGHT[b.type] ?? 20) + (lvl - 1) * 12) / 22);
+      const tall = b.path !== undefined && b.type !== 'cottage' && b.type !== 'courtyard' ? (b.level! - 2) * 6 : 0;
+      const s = Math.min(2.4, ((SHADOW_HEIGHT[b.type] ?? 20) + (lvl - 1) * 12 + tall) / 22);
       const shape: Shape = { kind: 'b', x0: b.tx + 0.1, y0: b.ty + 0.1, x1: b.tx + b.w - 0.1, y1: b.ty + b.d - 0.1, s };
       for (let y = b.ty - 1; y < b.ty + b.d; y++) for (let x = b.tx + b.w - 1; x <= b.tx + b.w + Math.ceil(s); x++) addTo(x, y, shape);
       // soft contact shadow hugging the building's base on every side

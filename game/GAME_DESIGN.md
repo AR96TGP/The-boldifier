@@ -12,7 +12,7 @@
 ## The land: clearing the forest
 - The map is 48×48 tiles, split into a 6×6 grid of 8×8-tile **plots**.
 - You start with the four middle plots cleared. Every other plot is **dense forest**.
-- **Signposts** at the forest edge, or tapping forest next to your land, open the Wild Forest page. Clearing a plot costs gold and wood, and each one costs more than the last. Felled timber gives back some wood.
+- **Signposts** at the forest edge, or tapping forest next to your land, open the Wild Forest page. Clearing a plot costs gold and wood, and each one costs more than the last (120 gold × 1.25 per plot, 40 wood × 1.16). Felled timber gives back some wood.
 - A river and ponds run through the map. Roads over water become bridges. Fishing huts must touch water.
 
 ## Core loop
@@ -37,7 +37,7 @@ Build homes → villagers move in → they pay taxes and staff workplaces → go
 |---|---|---|---|
 | Cottage | 4 | 0.5 | Village rank, a well within 4 tiles, a market within 6, bread in stock, and 10 planks + 5 stone |
 | House | 7 | 0.9 | Town rank, a chapel and a tavern within 6, bread and cloth in stock, and 20 planks + 15 stone + 5 cloth |
-| Manor | 12 | 1.4 | — |
+| Manor | 12 | 1.4 | You choose a path (see Building upgrades) |
 
 At most two homes upgrade per day, with a puff of dust and a message. Each home's page shows its checklist for the next level.
 
@@ -66,7 +66,7 @@ City rank, 3×3 tiles, one of each. A foundation, then four paid stages of 4 day
 - **Elder Tree** (53,000 gold): farms work at full speed all year and make 20% more.
 
 ## Running costs
-Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). A Hamlet pays nothing and a City the most. If the gold runs out, everything except food and bread works at half speed and happiness drops by 10. Nothing is ever lost.
+Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). Upgrading a building does not raise it. A Hamlet pays nothing and a City the most. If the gold runs out, everything except food and bread works at half speed and happiness drops by 10. Nothing is ever lost.
 
 ## Screen layout
 - One thin row of resources at the top, always on one row (it shrinks to fit). Tap it for the Village page.
@@ -82,7 +82,33 @@ Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). A Haml
 - Happiness has its own page built from `joyParts()`, the same list the game uses to work it out.
 
 ## Building upgrades
-One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.
+Level 2 is one simple upgrade: producers make 60-75% more with the same workers, the Well, Market and Tavern reach further, the Chapel becomes a Church (`UPGRADES` in `src/world/defs.ts`).
+
+From level 3 to 5 every home, food and craft building takes one of **two paths** (homes: from level 4, after Manor). All of it is data in `src/world/paths.ts`; the drawings are in `src/gfx/looks.ts`.
+
+| Building | First path | Second path |
+|---|---|---|
+| Cottage | Row House: more people | Mansion: more tax |
+| Longhouse | Grand Court: more people | Palace: more tax |
+| Vegetable Farm | Great Garden: more food | Herb Garden: sells herbs |
+| Fishing Hut | Fishing Fleet: more fish | Smokehouse: sells fish, no bad seasons |
+| Wheat Farm | Golden Fields: more wheat | Winter Wheat: no bad seasons |
+| Cattle Farm | Ranch: more meat | Dairy: sells cheese |
+| Windmill | Tall Mill: more flour | Stone Mill: little wheat needed |
+| Bakery | Bread Hall: more bread | Pastry Shop: sells cakes |
+| Lumber Camp | Timber Yard: more wood | Forest Keeper: needs no trees, happiness |
+| Stone Quarry | Great Quarry: more stone | Gem Mine: sells gems |
+| Sawmill | Great Sawmill: more planks | Carpenter: sells furniture |
+| Sheep Pasture | Wool Farm: more wool | Fine Fleece: sells soft wool |
+| Weaver | Cloth Hall: more cloth | Tailor: sells fine clothes |
+| Alchemist | Gold Maker: more gold | Potion Shop: farms nearby grow faster |
+
+Rules:
+- Any mix is fine. Nothing locks a village into a style.
+- Changing path costs the path's first step again and keeps the level.
+- The building page can pay for all buildings of the same kind, level and path at once. The full price shows first; the second tap pays.
+- "Sells" paths earn 12 / 32 / 62 gold a day and keep making their level 2 goods.
+- Prices never rise with the number of buildings. In gold, a level pays itself back in about 10, 30 and 75 minutes.
 
 ## Ranks
 | Rank | Needs | Unlocks |

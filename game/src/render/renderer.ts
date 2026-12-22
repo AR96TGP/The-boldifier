@@ -130,15 +130,15 @@ export class Renderer {
     return b.toCanvas();
   }
 
-  buildingSprite(type: string, variant: number, level = 1, winter = false): Sprite {
+  buildingSprite(type: string, variant: number, level = 1, winter = false, path?: 0 | 1): Sprite {
     const home = type === 'cottage' || type === 'courtyard' || type === 'grandhall' || type in WONDERS;
     const code = home ? (level - 1) * 10 + variant : variant;
     const up = !home && level >= 2;
-    const k = type + ':' + code + (winter ? ':w' : '') + (up ? ':up' : '');
+    const k = path !== undefined ? `${type}:${variant}:p${path}${level}${winter ? ':w' : ''}` : type + ':' + code + (winter ? ':w' : '') + (up ? ':up' : '');
     let s = this.bsprites.get(k);
     if (!s) {
       const d = DEF.get(type)!;
-      s = ART.buildingSprite(type, d.w, d.d, code, winter, up);
+      s = ART.buildingSprite(type, d.w, d.d, path !== undefined ? variant : code, winter, up, path, level);
       this.bsprites.set(k, s);
     }
     return s;
@@ -309,7 +309,7 @@ export class Renderer {
       }
     const bubbles: { s: Sprite; x: number; y: number; id: number }[] = [];
     for (const b of world.buildings.values()) {
-      const s = this.buildingSprite(b.type, b.variant, b.level ?? 1, winter);
+      const s = this.buildingSprite(b.type, b.variant, b.level ?? 1, winter, b.path);
       const [wx, wy] = g.tileToPx(b.tx, b.ty);
       const [x, y] = ax(s, wx, wy);
       if (x > vx1 || y > vy1 || x + s.cv.width < vx0 || y + s.cv.height < vy0 - 10) continue;

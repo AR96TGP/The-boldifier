@@ -2,6 +2,7 @@
 import { PixelBuffer, C, rng, type RGB, lighten } from './pixel';
 import { Iso, type P3 } from './iso';
 import * as PAL from './palette';
+import { LOOKS } from './looks';
 const { OUTLINE, STONE, WOOD, THATCH, ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, PLASTER, TIMBER, LEAF, PINE, MAGIC, FLOWERS, WATER, GLASS, GOLD } = PAL;
 
 export interface Sprite {
@@ -16,6 +17,8 @@ export interface Sprite {
 }
 
 const PAD = 14;
+/** room above a building with a path, for towers and flags */
+const PATH_TOP = 116;
 
 function finish(buf: PixelBuffer, ax: number, ay: number, iso?: Iso, outline = true, overlay?: (iso: Iso) => void): Sprite {
   if (outline) buf.outline(C(OUTLINE));
@@ -49,7 +52,7 @@ export function makeGhosts(s: Sprite) {
 }
 
 // ---------------------------------------------------------------- helpers
-function fence(iso: Iso, a: [number, number], b: [number, number]) {
+export function fence(iso: Iso, a: [number, number], b: [number, number], WOOD: RGB[] = PAL.WOOD) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = Math.max(1, Math.round(L / 0.5));
   iso.ln([a[0], a[1], 2], [b[0], b[1], 2], WOOD[1]);
@@ -82,7 +85,7 @@ function stall(iso: Iso, x0: number, y0: number, x1: number, y1: number, stripe:
 // ---------------------------------------------------------------- buildings
 type Art = { top: number; draw: (iso: Iso, v: number) => void; overlay?: (iso: Iso, v: number) => void };
 
-const ART: Record<string, Art> = {
+export const ART: Record<string, Art> = {
   cottage: {
     top: 72,
     draw: (iso, code) => {
@@ -934,6 +937,14 @@ const UP: Record<string, (iso: Iso, v: number) => void> = {
     iso.ln([0.5, 0.48, 30], [0.5, 0.48, 42], WOOD[3]);
     const [x, y] = iso.P(0.5, 0.48, 42); iso.b.rect(x + 1, y, x + 8, y + 5, C([200, 80, 90])); iso.b.line(x + 1, y + 2, x + 8, y + 2, C(GOLD[2]));
   },
+  alchemist: (iso) => {
+    // a copper still with its pipes, and a second pot
+    iso.box(0.9, 0.12, 1.0, 0.22, 0, 26, null, [214, 140, 90], [170, 100, 64]); iso.ln([0.95, 0.17, 26], [0.78, 0.3, 28], [214, 140, 90]);
+    const [x, y] = iso.P(0.14, 0.95, 3);
+    iso.b.ellipse(x - 5, y - 6, x + 4, y + 2, C([170, 100, 64])); iso.b.ellipse(x - 4, y - 6, x + 2, y, C([224, 156, 104])); iso.b.line(x, y - 7, x + 4, y - 11, C([214, 140, 90]));
+    const [p, q] = iso.P(0.66, 0.96, 3);
+    iso.b.ellipse(p - 3, q - 2, p + 3, q + 2, C([50, 46, 54])); iso.b.ellipse(p - 2, q - 2, p + 2, q, C(GOLD[2]));
+  },
   well: (iso) => {
     // a stone trough, buckets and flowers round the well
     iso.box(0.1, 0.8, 0.62, 0.95, 0, 4, WATER[3], STONE[1], STONE[2]);
@@ -991,14 +1002,21 @@ function manor(iso: Iso, v: number) {
 
 const SNOW: [number, number, number][] = [[248, 250, 255], [226, 234, 246], [194, 206, 226]];
 const SNOW_MAP = new Map<number, number>();
-for (const pal of [ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, THATCH])
+for (const pal of [ROOF_RED, ROOF_BLUE, ROOF_SLATE, ROOF_PURPLE, THATCH, PAL.ROOF_GREEN, PAL.ROOF_PINK, PAL.ROOF_AMBER])
   for (let i = 0; i < 3; i++) SNOW_MAP.set(C(pal[i]), C(SNOW[i]));
 
-/** variant: for homes it is (level-1)*10 + look; `up` draws the upgraded building; winter adds snow on the roofs */
-export function buildingSprite(id: string, w: number, d: number, variant: number, winter = false, up = false): Sprite {
+/** variant: for homes it is (level-1)*10 + look; `up` draws the upgraded building; winter adds snow on the roofs;
+ *  with a path it is a building of its own, drawn in looks.ts */
+export function buildingSprite(id: string, w: number, d: number, variant: number, winter = false, up = false, path?: 0 | 1, level = 1): Sprite {
   const a = ART[id];
   const extra = up ? UP[id] : undefined;
   const post = winter ? (b: PixelBuffer) => { for (let i = 0; i < b.data.length; i++) { const m = SNOW_MAP.get(b.data[i]); if (m !== undefined) b.data[i] = m; } } : undefined;
+  if (path !== undefined) return isoSprite(w, d, PATH_TOP, (iso) => LOOKS[id][path](iso, variant, level), undefined, winter ? (b) => {
+    post!(b);
+    // snow on treetops and hedges too
+    const from = C(LEAF[3]), to = C(SNOW[0]);
+    for (let i = 0; i < b.data.length; i++) if (b.data[i] === from) b.data[i] = to;
+  } : undefined);
   const s = isoSprite(w, d, a.top, (iso) => { a.draw(iso, variant); extra?.(iso, variant); }, a.overlay ? (iso) => a.overlay!(iso, extra ? 1000 + variant : variant) : undefined, post);
   makeGhosts(s);
   return s;
@@ -1014,7 +1032,7 @@ const OAK_LEAVES: RGB[][] = [
 ];
 const SNOWC = C([246, 248, 255]);
 
-function drawOak(b: PixelBuffer, sx: number, sy: number, size: number, r: () => number, season = 1) {
+export function drawOak(b: PixelBuffer, sx: number, sy: number, size: number, r: () => number, season = 1) {
   b.rect(sx - 1, sy - 7, sx + 1, sy, C(WOOD[2]));
   b.set(sx - 1, sy - 6, C(WOOD[1])); b.set(sx - 1, sy - 3, C(WOOD[1]));
   const rr = 7 * size;
