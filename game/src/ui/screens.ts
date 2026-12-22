@@ -428,8 +428,9 @@ export class Screens {
     };
     const left = [
       el('div', 'box', el('div', 'row between', el('div', 'row', ico(k, 2), dtxt(fmt(w.res[k]), { scale: 2 })), dtxt(r.word, { color: TONE[r.tone] })), dtxt(r.text, { wrap: W, color: TONE[r.tone] })),
-      el('div', 'box', dtxt('Every day'), ...(f.in.length || f.out.length ? [...f.in, ...f.out].map(bar) : [dtxt('Nothing comes in or goes out.', { color: '#7a5a3a' })]),
-        el('div', 'row between total', dtxt('Together'), dtxt(Math.abs(f.net) < 0.05 ? '0' : num(f.net), { color: f.net < -0.05 ? '#b4453a' : '#3c6a2a' }))),
+      el('div', 'box', dtxt('On an average day', { wrap: W }), ...(f.in.length || f.out.length ? [...f.in, ...f.out].map(bar) : [dtxt('Nothing comes in or goes out.', { color: '#7a5a3a' })]),
+        el('div', 'row between total', dtxt('Together'), dtxt(Math.abs(f.net) < 0.05 ? '0' : num(f.net), { color: f.net < -0.05 ? '#b4453a' : '#3c6a2a' })),
+        Math.abs(f.you) * w.ledger.length >= 1 ? dtxt(`Not counted: ${f.you < 0 ? 'you spent' : 'you gained'} ${fmt(Math.abs(f.you) * w.ledger.length)} yourself by building, trading or gifts.`, { wrap: W, color: '#7a5a3a' }) : null),
     ];
     const right: HTMLElement[] = [];
     if (k !== 'gold') {
@@ -444,7 +445,10 @@ export class Screens {
     right.push(el('div', 'box', dtxt('What it is for'), dtxt(FOR[k], { wrap: W, color: '#7a5a3a' }),
       waits ? dtxt(`${waits} home${waits === 1 ? ' is' : 's are'} ready to grow and only wait${waits === 1 ? 's' : ''} for this.`, { wrap: W, color: '#b4453a' }) : null,
       need ? dtxt(`Your wonder needs ${fmt(need)} for its next stage.`, { wrap: W, color: '#7a5a3a' }) : null));
+    const y = this.current === 'resource' ? this.root.querySelector('.tabs')?.scrollTop ?? 0 : 0;
     this.open('resource', RES_NAMES[k], [this.cols(left, right)], { side });
+    side.scrollTop = y;
+    side.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }
 
   /** what makes people happy, point by point */
@@ -645,6 +649,7 @@ export class Screens {
           p('Most buildings need a road beside them. Lay roads from the Tools tab.'),
           p('Cottages bring villagers. Villagers pay taxes and work in farms and workshops.'),
           p('A thought bubble over a building shows what it is missing.'),
+          p('Tap any number at the top to see what adds to it, what uses it, and what to do.'),
         ],
         [
           p('Vegetable farms rest in winter, but fishing huts keep working. Stock up before the snow!'),

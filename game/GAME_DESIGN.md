@@ -75,6 +75,12 @@ Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). A Haml
 - Only the answer to something the player just tapped shows as a short line under the top row.
 - Text can never leave its box: `fitText` in `ui/dom.ts` re-wraps anything too wide, and widths count the iPhone's side insets.
 
+## Reading the stats
+- Tap any number in the top row for its own page: is there enough, what adds and takes on an average day, how it is made and what holds it up, what to do (with a button that goes there), and what it is for.
+- The numbers come from a ledger (`World.ledger`, last 8 days) that every change goes through with a reason, so the page always adds up. New ways to gain or use a resource must call `flow()`.
+- The answers and advice live in `world/report.ts`. Advice follows the chain back to the step that is really short.
+- Happiness has its own page built from `joyParts()`, the same list the game uses to work it out.
+
 ## Building upgrades
 One upgrade per building, bought on its page with two taps. Producers make 60–75% more with the same workers. The Well, Market and Tavern reach further, the Chapel becomes a Church. Homes grow by themselves. See `UPGRADES` in `src/world/defs.ts`.
 

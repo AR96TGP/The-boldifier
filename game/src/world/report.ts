@@ -63,6 +63,10 @@ export function report(w: World, k: ResKey): Report {
   const eaten = k === 'food' || k === 'bread' || k === 'cloth';
   if (want > 0.05 && stock < want && f.made < want * 0.97)
     return r(eaten || k === 'wool' || k === 'wheat' || k === 'flour' ? 'bad' : 'info', 'Too little', `Your village could use ${N(want)} ${name} a day, but only ${N(f.made)} comes in. All of it is used at once, that is why you see ${Math.floor(stock)}.`);
+  // the makers are there but stand still
+  const last = w.ledger[w.ledger.length - 1][k] ?? {}, own = makersOf(k).filter((d) => w.count(d.id));
+  if (own.length && f.net > -0.05 && !own.some((d) => (last[d.id] ?? 0) > 0.05))
+    return r('bad', 'Stopped', `No ${name} was made yesterday. You still have ${Math.floor(stock)}.`);
   if (f.net < -0.05) {
     const d = stock / -f.net;
     return r(d < 10 ? 'bad' : 'info', d < 60 ? `${Math.max(1, Math.floor(d))} days left` : 'Plenty', `${N(f.used)} is used a day and ${N(f.made)} comes in. What you have lasts ${d < 200 ? `about ${Math.max(1, Math.floor(d))} days` : 'more than 200 days'}.`);

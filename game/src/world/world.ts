@@ -744,8 +744,8 @@ export class World {
         this.say(`${leave} villager${leave === 1 ? '' : 's'} went to stay with relatives until there is more food. ${this.hungerHint(foodMade, s.staffing)}`, 'bad');
       }
     }
-    else if (!this.breadOk && p2 > 0) this.say('Houses are out of bread. Tap the bar at the top to see why.', 'bad');
-    if (!this.clothOk && p3 > 0 && !this.hungry) this.say('Manors are out of cloth. Weavers make it from wool, and Sheep Pastures give wool.', 'bad');
+    else if (!this.breadOk && p2 > 0) this.say('Houses are out of bread. Tap the bread at the top to see why.', 'bad');
+    if (!this.clothOk && p3 > 0 && !this.hungry) this.say('Manors are out of cloth. Tap the cloth at the top to see why.', 'bad');
     this.homeUpgrades();
     this.wonderDay();
     this.sellSurplus();
