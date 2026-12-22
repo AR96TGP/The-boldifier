@@ -1,18 +1,28 @@
-// Offline support: the page is network-first (so updates arrive), everything else cache-first.
-const CACHE = 'hearthwood-v1';
-self.addEventListener('install', (e) => { self.skipWaiting(); });
+// Offline support. The build fills in the list of files, so the first visit already keeps the whole game.
+// The page is network-first (updates arrive), everything else cache-first.
+const FILES = ["./", "apple-touch-icon.png", "assets/index-B9wvxDi_.css", "assets/index-BMEXqWSD.js", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+const CACHE = 'hearthwood-82b75cbe';
+const missing = async () => {
+  const cache = await caches.open(CACHE), out = [];
+  for (const f of FILES) if (!(await cache.match(f))) out.push(f);
+  return out;
+};
+const keep = async (files) => { if (files.length) await (await caches.open(CACHE)).addAll(files.map((f) => new Request(f, { cache: 'no-cache' }))); };
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(keep(FILES)); });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // only our own old copies: the other games on this address keep their files here too
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('hearthwood-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// the page asks for this at every start, in case something removed our files
+self.addEventListener('message', (e) => { if (e.data === 'check') e.waitUntil(missing().then(keep).catch(() => {})); });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  const isPage = req.mode === 'navigate';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (isPage) {
-      try { const res = await fetch(req); cache.put(req, res.clone()); return res; }
-      catch { return (await cache.match(req)) || (await cache.match('./')) || Response.error(); }
+    if (req.mode === 'navigate') {
+      try { const res = await fetch(req); if (res.ok) cache.put('./', res.clone()); return res; }
+      catch { return (await cache.match('./')) || Response.error(); }
     }
     const hit = await cache.match(req);
     if (hit) return hit;
