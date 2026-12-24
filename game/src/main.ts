@@ -5,7 +5,7 @@ import { setUiScale } from './ui/dom';
 import { DEF } from './world/defs';
 import { audio } from './audio/audio';
 import { PixelBuffer, C } from './gfx/pixel';
-import { txt, px } from './ui/dom';
+import { px, say } from './ui/dom';
 
 setUiScale();
 
@@ -23,7 +23,7 @@ setUiScale();
   rot.id = 'rotate';
   const phone = px(b.toCanvas(), 3);
   phone.classList.add('phone');
-  rot.append(phone, txt('Turn your phone sideways', { scale: window.innerWidth < 600 ? 1 : 2, color: '#f4d27a' }), txt('Hearthwood is played in landscape'));
+  rot.append(phone, say('Turn your phone sideways', 'h'), say('Hearthwood is played in landscape'));
   document.body.appendChild(rot);
 }
 window.addEventListener('resize', setUiScale);

@@ -67,7 +67,7 @@ export class Hud {
   setVisible(v: boolean) { this.root.style.display = v ? '' : 'none'; }
 
   toast(msg: string) {
-    this.toastEl.replaceChildren(txt(msg, { wrap: Math.floor((window.innerWidth * 0.55) / uiScale()) }));
+    this.toastEl.replaceChildren(say(msg));
     this.toastEl.style.opacity = '1';
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toastEl.style.opacity = '0'), 2200);
@@ -112,7 +112,7 @@ export class Hud {
     if (gk !== this.trackerLast) {
       this.trackerLast = gk;
       this.tracker.style.display = '';
-      this.tracker.replaceChildren(...(words ? [ico('flag'), txt(goal, { color: '#f4d27a' })] : [ico('crown', 2), ...(ready ? [el('div', 'badge', txt('!', { shadow: null }))] : [])]));
+      this.tracker.replaceChildren(...(words ? [ico('flag'), say(goal, 'b')] : [ico('crown', 2), ...(ready ? [el('div', 'badge', txt('!', { shadow: null }))] : [])]));
       this.tracker.classList.toggle('icon', !words);
     }
     const v = w.visitor;
@@ -238,7 +238,7 @@ export class Hud {
           btn([ico(speedIcon, 2)], () => g.cycleSpeed(), 'bigbtn'),
           btn([ico('eye', 2)], () => g.toggleXray(), (g.xray ? 'gold ' : '') + 'bigbtn'),
         ),
-        btn([ico('build', 2), txt('Build', { scale: 2 })], () => g.openShelf(), 'gold bigbtn' + (w.goal < 4 ? ' pulse' : '')),
+        btn([ico('build', 2), say('Build', 'b')], () => g.openShelf(), 'gold bigbtn' + (w.goal < 4 ? ' pulse' : '')),
       );
     }
   }

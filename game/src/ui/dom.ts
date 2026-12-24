@@ -98,9 +98,6 @@ export function tiny(n: number): string {
   const cut = (v: number, d: string) => (v < 10 ? (Math.floor(v * 10) / 10).toFixed(1).replace('.0', '') : Math.floor(v).toString()) + d;
   return n < 1000 ? `${n}` : n < 1e6 ? cut(n / 1000, 'k') : cut(n / 1e6, 'M');
 }
-/** dark text for parchment */
-export const dtxt = (s: string, opts: { scale?: number; wrap?: number; center?: boolean; color?: string } = {}) =>
-  txt(s, { ...opts, color: opts.color ?? DARK, shadow: null });
 
 /** real, readable text: a bookish serif for reading, its sans-serif sister for numbers and labels (class num) */
 export const say = (s: string, cls = ''): HTMLElement => { const e = el('span', 'say ' + cls); e.textContent = s; return e; };
@@ -111,8 +108,11 @@ export function thumb(src: HTMLCanvasElement, w: number, h: number): HTMLCanvasE
   return px(t, k);
 }
 
+const PALE = new Set(['back', 'play', 'fast', 'pause', 'music', 'sound', 'move', 'menu', 'up', 'down']);
 export function ico(name: string, scale = 1): HTMLCanvasElement {
-  return px(icon(name), scale);
+  const c = px(icon(name), scale);
+  if (PALE.has(name)) c.classList.add('pale');
+  return c;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: (Node | null | false)[]): HTMLElementTagNameMap[K] {
@@ -140,28 +140,13 @@ export function fmt(n: number): string {
 }
 
 
-export function costRow(cost: Partial<Res>, have: Res | null, dark = true): HTMLElement {
+export function costRow(cost: Partial<Res>, have: Res | null): HTMLElement {
   const row = el('div', 'costs');
-  let any = false;
-  for (const k of RES_KEYS) {
-    const v = cost[k];
-    if (!v) continue;
-    any = true;
-    const short = have && have[k] < v;
-    row.appendChild(el('div', 'chip', ico(k), short ? txt(fmt(v), { color: '#c8463c', shadow: null }) : dark ? dtxt(fmt(v)) : txt(fmt(v))));
-  }
-  if (!any) row.appendChild(dark ? dtxt('Free') : txt('Free'));
+  for (const k of RES_KEYS) { const v = cost[k]; if (v) row.appendChild(el('div', 'chip', ico(k, 0.8), say(fmt(v), 'num' + (have && have[k] < v ? ' bad' : '')))); }
+  if (!row.childElementCount) row.appendChild(say('Free', 'num'));
   return row;
 }
 
-/** label that uses double size when it fits on screen, else normal size */
-export function ltxt(s: string, reserve = 60, full = false): HTMLCanvasElement {
-  const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 2;
-  const width = window.innerWidth - sideInsets();
-  const avail = window.innerWidth > window.innerHeight && !full ? width / 2 : width;
-  const fits = textWidth(s) * 2 * u + reserve * u <= Math.min(avail, 800);
-  return txt(s, { scale: fits ? 2 : 1 });
-}
 
 /** copy of a sprite canvas cropped to its opaque pixels */
 export function trimmed(src: HTMLCanvasElement): HTMLCanvasElement {
@@ -178,11 +163,10 @@ export function trimmed(src: HTMLCanvasElement): HTMLCanvasElement {
   return out;
 }
 
-/** trimmed sprite scaled by the largest whole number that fits in a w×h box (art px) */
+/** trimmed sprite, as big as fits in a w by h box (art px), in steps that keep its pixels crisp */
 export function fitSprite(src: HTMLCanvasElement, w: number, h: number, maxScale = 3): HTMLCanvasElement {
   const t = trimmed(src);
-  const sc = Math.max(1, Math.min(maxScale, Math.floor(Math.min(w / t.width, h / t.height))));
-  return px(t, sc);
+  return px(t, [3, 2.5, 2, 1.5, 1, 0.75, 0.5].find((k) => k <= maxScale && t.width * k <= w && t.height * k <= h) ?? Math.min(w / t.width, h / t.height));
 }
 
 export function uiScale(): number {
@@ -190,10 +174,3 @@ export function uiScale(): number {
 }
 export const isWide = () => window.innerWidth > window.innerHeight;
 
-/** usable text width (art px) inside a box; halves in two-column (landscape) layouts */
-export function contentW(twoCols = true): number {
-  const u = uiScale();
-  const stack = Math.min((window.innerWidth - sideInsets()) / u - 14, isWide() ? 420 : 210);
-  const col = twoCols && isWide() ? (stack - 6) / 2 : stack;
-  return Math.max(80, Math.floor(col - 18));
-}

@@ -50,6 +50,7 @@ export function wanted(w: World, k: ResKey): number {
   return n;
 }
 
+const left = (d: number) => { const n = Math.max(1, Math.floor(d)); return `${n} day${n === 1 ? '' : 's'} left`; };
 export type Tone = 'good' | 'bad' | 'info';
 export interface Report { k: ResKey; stock: number; made: number; used: number; net: number; want: number; days: number; tone: Tone; word: string; text: string }
 export function report(w: World, k: ResKey): Report {
@@ -59,7 +60,7 @@ export function report(w: World, k: ResKey): Report {
   if (!w.ledger.length) return r('info', '...', 'Let one day pass to see how this is doing.');
   if (k === 'gold') {
     if (w.unpaid) return r('bad', 'Can not pay', `Running costs are ${N(want)} a day and you earn ${N(f.made)}. Workshops work at half speed until you can pay.`);
-    if (f.net < -0.05) { const d = stock / -f.net; return r(d < 16 ? 'bad' : 'info', d < 60 ? `${Math.floor(d)} days left` : 'Shrinking', `You lose ${N(-f.net)} gold a day. It lasts about ${Math.floor(d)} days.`); }
+    if (f.net < -0.05) { const d = stock / -f.net; return r(d < 16 ? 'bad' : 'info', d < 60 ? left(d) : 'Shrinking', `You lose ${N(-f.net)} gold a day. It lasts about ${left(d).replace(' left', '')}.`); }
     return r('good', 'Growing', `You earn ${N(f.net)} gold a day after paying all running costs.`);
   }
   const eaten = k === 'food' || k === 'bread' || k === 'cloth';
@@ -71,7 +72,7 @@ export function report(w: World, k: ResKey): Report {
     return r('bad', 'Stopped', `No ${name} was made yesterday. You still have ${Math.floor(stock)}.`);
   if (f.net < -0.05) {
     const d = stock / -f.net;
-    return r(d < 10 ? 'bad' : 'info', d < 60 ? `${Math.max(1, Math.floor(d))} days left` : 'Plenty', `${N(f.used)} is used a day and ${N(f.made)} comes in. What you have lasts ${d < 200 ? `about ${Math.max(1, Math.floor(d))} days` : 'more than 200 days'}.`);
+    return r(d < 10 ? 'bad' : 'info', d < 60 ? left(d) : 'Plenty', `${N(f.used)} is used a day and ${N(f.made)} comes in. What you have lasts ${d < 200 ? `about ${left(d).replace(' left', '')}` : 'more than 200 days'}.`);
   }
   if (f.made < 0.05 && stock < 1) return r('info', 'None yet', `Nothing in your village makes ${name} yet.`);
   if (f.net > 0.05) return r('good', 'Growing', `${N(f.made)} comes in a day and ${N(f.used)} is used, so you gain ${N(f.net)} a day.`);

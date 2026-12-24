@@ -73,7 +73,7 @@ Every building except homes costs gold daily (`UPKEEP` × `UPKEEP_RANK`). Upgrad
 - Small icons at the edges: goal or wonder (left), visitor (left), news bell (right).
 - Nothing pops up over the map by itself. Events go to the **News** page and light up the bell: a number for new things, a red ! for problems. Routine news (seasons, donations) is listed but does not light the bell.
 - Only the answer to something the player just tapped shows as a short line under the top row.
-- Text can never leave its box: `fitText` in `ui/dom.ts` re-wraps anything too wide, and widths count the iPhone's side insets.
+- Pages are HTML text in Alegreya, so words wrap by themselves; the pixel font is only for the logo, page titles and the numbers on the map (`fitText` in `ui/dom.ts` keeps those in place).
 
 ## Reading the stats
 - Tap any number in the top row for its own page: is there enough, what adds and takes on an average day, how it is made and what holds it up, what to do (with a button that goes there), and what it is for.
@@ -191,6 +191,10 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 - Toast messages announce seasons, upgrades and shortages.
 
 ## UI rules
+- **One calm sheet per page** (`open`, `sec`, `line`, `item`, `panel`, `groups` in `src/ui/screens.ts`): a slim title bar, a panel or a list of groups on the left, and one sheet with thin lines. No frames in frames. Things of the same kind have the same size.
+- **One main button** on a page is gold or green; the others are quiet. A button that can not be used says why, with a link to what is missing.
+- **What matters comes first:** what is wrong, then what you can do, then the numbers.
+- **Fonts:** Alegreya for reading, Alegreya Sans for numbers and labels (both SIL Open Font License, in `public/fonts`).
 - **No pop-ups.** Every page is full screen with a back button: Title, Building details, Locked building info, Wild Forest, Village overview (all resources with daily change, plus rank progress), Rank-up, Menu, How to play and New village. Pages use two columns in landscape.
 - **Village Book:** one page for every building: what it is, what it does, tips, facts, every level and path with pictures and prices, and what it works together with. The words are in `src/world/book.ts`; all prices and amounts are read from `defs.ts` and `paths.ts`. Opens from the Menu, the book on the Build page, "Read about it" on a building's page, and by tapping a locked building. A new building needs an entry in `BOOK`.
 - **HUD:**
