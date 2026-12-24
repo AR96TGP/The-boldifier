@@ -1,7 +1,7 @@
 // Offline support. The build fills in the list of files, so the first visit already keeps the whole game.
 // The page is network-first (updates arrive), everything else cache-first.
-const FILES = ["./", "apple-touch-icon.png", "assets/index-DgdpDum6.js", "assets/index-wIxm9HHp.css", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
-const CACHE = 'hearthwood-41b58cce';
+const FILES = ["./", "apple-touch-icon.png", "assets/index-BOaH0xao.css", "assets/index-DHPzGGq7.js", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+const CACHE = 'hearthwood-cc27fce9';
 const missing = async () => {
   const cache = await caches.open(CACHE), out = [];
   for (const f of FILES) if (!(await cache.match(f))) out.push(f);
