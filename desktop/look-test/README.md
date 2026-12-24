@@ -7,3 +7,9 @@ A first try at Hearthwood in 3D for desktop. Not the game: only a look at the st
 - `godot/`: a Godot 4.8 project that shows the village. Run `export.py` first. Set `EVE=1` for the evening.
 - `nature.py`: land, water, cliffs, ground patches and plants, all from one random number. `natpic.py 42 100 40 out.png 9.5 8` renders it, `natexp.py 42` writes it for `godot-nature/` (set `NIGHT=1` for the night).
 - `lego.py`: one house that grows through its levels by adding parts.
+
+## Second nature test (the one that counts)
+Flat land, one ground, smooth shores, real water. `nature.py`, `natpic.py`, `natexp.py` and `godot-nature/` are the first try, kept only to compare.
+- `land2.py 42 nature-2`: a village's land from one random number: `field.bin` (distance to the shore, current, height) and `layout.json` (what grows where). The shaders read the field, so shores are smooth at any zoom.
+- `plants.py`: trees, rocks and plants. Simple shapes are melted into one soft piece with a voxel remesh, then made light again. Writes into `nature-2/`.
+- `nature-2/`: the Godot project. `SHOT=out.png DAY=.5` takes a picture (`.5` noon, `.75` evening, `1` night), `CX`, `CZ`, `SIZE` aim the camera, `OUT=dir FROM=0 TO=48 DUSK=6` films. Everything that moves depends only on the time `t`, so the same moment always gives the same picture.

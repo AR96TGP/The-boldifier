@@ -10,11 +10,14 @@
 - Computer: a **Lenovo Yoga laptop with Windows** (likely no big graphics card, so the desktop game must run well on it).
 
 ## Hearthwood for desktop (planned, still being discussed: build nothing before the owner says go)
-- Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is.
+- Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is, seasons included.
 - Look: the **soft clay style** of `desktop/look-test/`, which the owner loves. Models come from Blender scripts, so one kit changes everything.
 - **No seasons.** A cozy cycle of day and night instead.
 - Levels add **parts to the same building**, like Lego. Only the two paths get their own look.
-- **Every new village gets its own random map**: river, lake, cliffs, forest, grounds.
+- **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
+- Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
+- One day is about 10 minutes: 7 of day, 3 of evening and night.
+- The game gets its own folder on the owner's PC, because it is made in Godot.
 - One price, no microtransactions, no ads.
 
 ## How games are hosted

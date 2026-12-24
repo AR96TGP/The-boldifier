@@ -3,3 +3,4 @@
 *.import
 .godot/
 __pycache__/
+*.bin
