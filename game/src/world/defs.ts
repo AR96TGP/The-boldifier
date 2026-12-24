@@ -47,7 +47,7 @@ export interface BuildingDef {
   unique?: boolean;
   /** one short line: what this building does for the village (shown on the build card) */
   gives?: string;
-  tool?: 'road' | 'bulldoze' | 'tree';
+  tool?: 'road' | 'bulldoze' | 'tree' | 'move';
 }
 
 export const BUILDINGS: BuildingDef[] = [
@@ -56,6 +56,8 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Drag across the land to lay a path. Most buildings need a road next to them. Roads over water become bridges (10 gold, 4 wood).' },
   { id: 'bulldoze', name: 'Clear Land', category: 'tools', rank: 0, w: 1, d: 1, cost: {}, needsRoad: false, tool: 'bulldoze',
     desc: 'Drag to remove roads, fell trees (+2 wood) and break rocks (+2 stone).' },
+  { id: 'move', gives: 'Free, as often as you like', name: 'Move Buildings', category: 'tools', rank: 0, w: 1, d: 1, cost: {}, needsRoad: false, tool: 'move',
+    desc: 'Pick up a building and put it down somewhere else.' },
 
   // homes
   { id: 'cottage', gives: 'Homes for 4, grows by itself', name: 'Cottage', category: 'homes', rank: 0, w: 1, d: 1, cost: { wood: 20, gold: 10 }, housing: 4, needsRoad: true, variants: 3,

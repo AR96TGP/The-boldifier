@@ -8,6 +8,7 @@ import {
   HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, BANK_RATE, BANK_CAP, SKYSHIP_DAYS, SKYSHIP_LOAD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 import { newAsk, askState, asksOpen, rankChecks, ASKS_OPEN, ASK_GAP, GIFTS, GIFT_EVERY, GIFT_MAX, type Ask } from './requests';
+import { friendsFor, isFriend, FRIEND_REACH, type Friend } from './friends';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from './paths';
 
 /** buildings that make the farms around them grow more */
@@ -270,7 +271,7 @@ export class World {
   get appetite(): number { return FOOD_PER_PERSON * (this.hasLaw('feast') ? 1.15 : 1) * (this.hasLaw('shares') ? 0.85 : 1) * (this.hasTreasure('recipes') ? 0.9 : 1); }
   /** how many tiles away a building serves */
   reach(b: Building): number { return this.up(b)?.radius ?? DEF.get(b.type)!.radius ?? 0; }
-  joyOf(b: Building): number { return (DEF.get(b.type)!.happiness ?? 0) + (this.up(b)?.happiness ?? 0); }
+  joyOf(b: Building): number { return (DEF.get(b.type)!.happiness ?? 0) + (this.up(b)?.happiness ?? 0) + this.help(b, 'joy'); }
   /** a price after the builder's yard discount */
   price(cost: Partial<Res>): Partial<Res> {
     if (!this.countActive('builder')) return cost;
@@ -388,15 +389,21 @@ export class World {
   placeProblem(def: BuildingDef, tx: number, ty: number): string | null {
     if (def.rank > this.rank) return `Unlocks when you become a ${RANKS[def.rank].name}`;
     if (def.unique && this.count(def.id)) return `Your village already has a ${def.name}`;
+    const spot = this.spotProblem(def, tx, ty);
+    if (spot) return spot;
+    if (!this.canAfford(this.price(def.cost))) return 'Not enough resources';
+    return null;
+  }
+  /** is there room here? The building with this id is being moved, so its own ground is free */
+  spotProblem(def: BuildingDef, tx: number, ty: number, moving = 0): string | null {
     for (const [x, y] of this.footprintAt(def, tx, ty)) {
       if (!this.inside(x, y) || !this.unlocked(x, y)) return 'Clear the forest here first';
       const i = this.idx(x, y);
       if (this.water[i]) return "Can't build on water";
       if (this.road[i]) return 'There is a road here';
-      if (this.bld[i]) return 'Something is already here';
+      if (this.bld[i] && this.bld[i] !== moving) return 'Something is already here';
     }
     if (def.nearWater && !this.touchesWater(tx, ty, def.w, def.d)) return 'Must be built next to water';
-    if (!this.canAfford(this.price(def.cost))) return 'Not enough resources';
     return null;
   }
 
@@ -412,10 +419,49 @@ export class World {
       this.ground[i] = def.ground ? GROUND_OF[def.ground] : GROUND_NONE;
     }
     this.buildings.set(b.id, b);
+    this.friendly.clear();
     this.markDirty(tx, ty, tx + def.w - 1, ty + def.d - 1);
     this.changed();
     return b;
   }
+
+  /** pick a building up and put it down: free, and it keeps its level, its path and its builders */
+  moveTo(id: number, tx: number, ty: number): boolean {
+    const b = this.buildings.get(id);
+    if (!b) return false;
+    const def = DEF.get(b.type)!;
+    if (this.spotProblem(def, tx, ty, id)) return false;
+    if (b.tx === tx && b.ty === ty) return true;
+    for (const [x, y] of this.footprintAt(def, b.tx, b.ty)) { const i = this.idx(x, y); this.bld[i] = 0; this.ground[i] = GROUND_NONE; }
+    this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
+    b.tx = tx; b.ty = ty;
+    for (const [x, y] of this.footprintAt(def, tx, ty)) { const i = this.idx(x, y); this.clearNature(x, y); this.bld[i] = id; this.ground[i] = def.ground ? GROUND_OF[def.ground] : GROUND_NONE; }
+    this.markDirty(tx, ty, tx + b.w - 1, ty + b.d - 1);
+    // whoever lives here goes inside and comes out at the new door
+    this.villagers = this.villagers.filter((v) => v.home !== id);
+    this.friendly.clear();
+    this.updateHappiness();
+    this.changed();
+    return true;
+  }
+
+  // ------------------------------------------------------------ good neighbours
+  private friendly = new Map<number, Friend[]>();
+  /** which kinds of good neighbours stand around a spot, and the buildings themselves; `giving` counts the ones it only helps too */
+  friendsAt(type: string, tx: number, ty: number, w: number, d: number, self = 0, giving = false): { friends: Friend[]; ids: Set<number> } {
+    const all = friendsFor(type, giving), ids = new Set<number>(), met = new Set<Friend>();
+    if (all.length) for (let y = ty - FRIEND_REACH; y < ty + d + FRIEND_REACH; y++) for (let x = tx - FRIEND_REACH; x < tx + w + FRIEND_REACH; x++) {
+      const id = this.inside(x, y) ? this.bld[this.idx(x, y)] : 0, o = id && id !== self ? this.buildings.get(id) : undefined;
+      if (o) for (const f of all) if (isFriend(o.type, f)) { met.add(f); ids.add(id); }
+    }
+    return { friends: all.filter((f) => met.has(f)), ids };
+  }
+  friendsOf(b: Building): Friend[] {
+    let f = this.friendly.get(b.id);
+    if (!f) this.friendly.set(b.id, f = this.friendsAt(b.type, b.tx, b.ty, b.w, b.d, b.id).friends);
+    return f;
+  }
+  private help(b: Building, what: 'more' | 'tax' | 'joy'): number { let n = 0; for (const f of this.friendsOf(b)) n += f.help[what] ?? 0; return n; }
 
   /** a second one of something the village needs only one of (possible in older saves) */
   isExtra(b: Building): boolean { return !!DEF.get(b.type)!.unique && this.count(b.type) > 1; }
@@ -491,6 +537,7 @@ export class World {
     for (let y = b.ty; y < b.ty + b.d; y++)
       for (let x = b.tx; x < b.tx + b.w; x++) { const i = this.idx(x, y); this.bld[i] = 0; this.ground[i] = GROUND_NONE; }
     this.buildings.delete(id);
+    this.friendly.clear();
     this.wants.delete(id);
     this.villagers = this.villagers.filter((v) => v.home !== id);
     this.markDirty(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.d - 1);
@@ -617,7 +664,7 @@ export class World {
 
   // ------------------------------------------------------------ economy
   stats() {
-    let housing = 0, jobs = 0, joy = 0, houses = 0, manors = 0, fine = 0;
+    let housing = 0, jobs = 0, joy = 0, houses = 0, manors = 0, fine = 0, kind = 0;
     const marketTax: number[] = [];
     const capL = [0, 0, 0];
     for (const b of this.buildings.values()) {
@@ -625,7 +672,7 @@ export class World {
       if (!this.isActive(b)) continue;
       const h = this.housingOf(b);
       housing += h;
-      if (this.isHome(b)) { const lv = this.level(b); capL[Math.min(3, lv) - 1] += h; if (lv >= 3) fine += h * this.taxOf(b); const n = b.type === 'courtyard' ? 4 : 1; if (lv >= 2) houses += n; if (lv >= 3) manors += n; }
+      if (this.isHome(b)) { const lv = this.level(b); capL[Math.min(3, lv) - 1] += h; if (lv >= 3) fine += h * this.taxOf(b); kind += h * this.taxOf(b) * this.help(b, 'tax'); const n = b.type === 'courtyard' ? 4 : 1; if (lv >= 2) houses += n; if (lv >= 3) manors += n; }
       jobs += d.workers ?? 0;
       joy += this.joyOf(b);
       if (b.type === 'market') marketTax.push(this.up(b)?.taxes ?? 0.15);
@@ -636,7 +683,9 @@ export class World {
     const marketBonus = marketTax.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
     // what everyone in Manors and better pays together when they have bread and cloth
     const fineTax = housing ? (this.pop * fine) / housing : 0;
-    return { housing, jobs, joy, marketBonus, staffing, houses, manors, popL, fineTax };
+    // and what they add because they like their neighbours
+    const kindTax = housing ? (this.pop * kind) / housing : 0;
+    return { kindTax, housing, jobs, joy, marketBonus, staffing, houses, manors, popL, fineTax };
   }
 
   /** workers per building: food first, then bread, materials, crafts and the rest */
@@ -671,7 +720,7 @@ export class World {
       default: r = { produces: { ...(d.produces ?? {}) }, consumes: { ...(d.consumes ?? {}) } };
     }
     // blessings and city buildings
-    let m = 1;
+    let m = 1 + this.help(b, 'more');
     const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing' || b.type === 'cattle';
     m *= 1 + 0.02 * this.gift(food ? 'soil' : 'hands');
     if (food && this.hasBuff('harvest')) m *= 1.5;
@@ -807,7 +856,7 @@ export class World {
     this.clothOk = this.res.cloth >= clothNeed;
     this.res.cloth = Math.max(0, this.res.cloth - clothNeed);
     const t1 = HOME_LEVELS[0].tax, t2 = this.breadOk ? HOME_LEVELS[1].tax : t1, fine = this.breadOk && this.clothOk ? s.fineTax : p3 * t2;
-    const tax = (p1 * t1 + p2 * t2 + fine) * this.taxRate(), costs = this.upkeep();
+    const tax = (p1 * t1 + p2 * t2 + fine + s.kindTax * (this.breadOk && this.clothOk ? 1 : 0.5)) * this.taxRate(), costs = this.upkeep();
     this.res.gold += tax - costs;
     this.moneyLog = { tax, upkeep: costs, sold };
     this.flow('gold', 'tax', tax);

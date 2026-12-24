@@ -1,6 +1,8 @@
 // Game controller: ties together world, renderer, input, HUD and screens.
 import { type BuildingDef } from './world/defs';
-import { World } from './world/world';
+import { World, type Building } from './world/world';
+import type { Friend } from './world/friends';
+import { DEF } from './world/defs';
 import { Renderer } from './render/renderer';
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
@@ -12,7 +14,9 @@ import { update, watchForUpdates } from './update';
 import { GOALS } from './world/goals';
 import { RES_KEYS, RES_NAMES } from './world/defs';
 
-export type Mode = { kind: 'normal' } | { kind: 'place'; def: BuildingDef } | { kind: 'paint'; def: BuildingDef };
+export type Mode = { kind: 'normal' } | { kind: 'place'; def: BuildingDef } | { kind: 'paint'; def: BuildingDef }
+  /** moving buildings: first pick one up, then put it down */
+  | { kind: 'move'; b?: Building };
 
 export class Game {
   world: World;
@@ -23,6 +27,8 @@ export class Game {
   ghostTx = 0;
   ghostTy = 0;
   ghostOk = false;
+  /** the good neighbours of the spot the building is over */
+  ghostFriends: Friend[] = [];
   private lastPaint: [number, number] | null = null;
   /** tiles marked with a tool, waiting for the tick (insertion order is kept) */
   plan = new Map<number, [number, number]>();
@@ -80,7 +86,7 @@ export class Game {
     w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
     w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : k === 'caravan' ? 'coin' : k === 'lost' ? 'error' : 'bell');
     w.onChange = () => {
-      if (this.mode.kind === 'place') this.refreshGhost();
+      if (this.carried) this.refreshGhost();
       this.checkGoals();
       if (w.day !== this.lastSavedDay && this.running) { this.lastSavedDay = w.day; this.save(); }
     };
@@ -194,6 +200,7 @@ export class Game {
     this.renderer.ghost = null;
     this.renderer.highlight = null;
     this.syncView();
+    if (m.kind === 'move' && m.b) { this.ghostTx = m.b.tx; this.ghostTy = m.b.ty; this.refreshGhost(); }
     if (m.kind === 'place') {
       const c = this.canvas;
       const [tx, ty] = this.renderer.screenToTile(c.width / 2, c.height / 2);
@@ -224,19 +231,38 @@ export class Game {
     return [tx, ty];
   }
 
+  /** the building on the player's finger, new or picked up */
+  get carried(): BuildingDef | null { const m = this.mode; return m.kind === 'place' ? m.def : m.kind === 'move' && m.b ? DEF.get(m.b.type)! : null; }
+  private spotProblem(def: BuildingDef): string | null {
+    const m = this.mode;
+    return m.kind === 'move' ? this.world.spotProblem(def, this.ghostTx, this.ghostTy, m.b!.id) : this.world.placeProblem(def, this.ghostTx, this.ghostTy);
+  }
+
   refreshGhost() {
-    if (this.mode.kind !== 'place') return;
-    const def = this.mode.def;
-    this.ghostOk = this.world.placeProblem(def, this.ghostTx, this.ghostTy) === null;
-    this.renderer.ghost = { def, tx: this.ghostTx, ty: this.ghostTy, ok: this.ghostOk };
+    const def = this.carried;
+    if (!def) return;
+    const b = this.mode.kind === 'move' ? this.mode.b : undefined;
+    this.ghostOk = this.spotProblem(def) === null;
+    const near = this.world.friendsAt(def.id, this.ghostTx, this.ghostTy, def.w, def.d, b?.id, true);
+    this.ghostFriends = near.friends;
+    this.renderer.ghost = { def, tx: this.ghostTx, ty: this.ghostTy, ok: this.ghostOk, b, friends: near.ids };
     this.hud.renderBar();
   }
 
   confirmPlace() {
-    if (this.mode.kind !== 'place') return;
-    const def = this.mode.def;
-    const p = this.world.placeProblem(def, this.ghostTx, this.ghostTy);
+    const def = this.carried;
+    if (!def) return;
+    const p = this.spotProblem(def);
     if (p) { this.hud.toast(p); audio.play('error'); return; }
+    if (this.mode.kind === 'move') {
+      const b = this.mode.b!;
+      this.world.moveTo(b.id, this.ghostTx, this.ghostTy);
+      audio.play('place');
+      this.renderer.puff(b.tx + (b.w - 1) / 2, b.ty + (b.d - 1) / 2);
+      if (def.needsRoad && !this.world.hasRoadAccess(b)) this.hud.toast(`${this.world.nameOf(b)} moved! Connect it with a road.`);
+      this.setMode({ kind: 'move' });
+      return;
+    }
     const b = this.world.place(def, this.ghostTx, this.ghostTy);
     if (b) {
       audio.play('place');
@@ -326,6 +352,9 @@ export class Game {
     this.hud.renderBar(true);
   }
 
+  /** the cross: put a picked-up building back, or leave the tool */
+  cancelMove() { this.setMode(this.mode.kind === 'move' && this.mode.b ? { kind: 'move' } : { kind: 'normal' }); }
+
   cancelPlan() {
     if (this.plan.size) { this.plan.clear(); this.syncView(); this.hud.renderBar(true); }
     else this.setMode({ kind: 'normal' });
@@ -355,10 +384,11 @@ export class Game {
       tap: (x: number, y: number) => {
         if (this.screens.current) return;
         const m = this.mode;
-        if (m.kind === 'place') {
+        const def = this.carried;
+        if (def) {
           const [tx, ty] = r().screenToTile(x, y);
-          this.ghostTx = tx - Math.floor((m.def.w - 1) / 2);
-          this.ghostTy = ty - Math.floor((m.def.d - 1) / 2);
+          this.ghostTx = tx - Math.floor((def.w - 1) / 2);
+          this.ghostTy = ty - Math.floor((def.d - 1) / 2);
           this.refreshGhost();
           return;
         }
@@ -369,6 +399,13 @@ export class Game {
           return;
         }
         const hit = r().hitTest(x, y);
+        if (m.kind === 'move') {
+          // buildings are see-through here, so the ground under the finger counts first
+          const [tx, ty] = r().screenToTile(x, y);
+          const b = this.world.buildings.get((this.world.inside(tx, ty) ? this.world.bld[this.world.idx(tx, ty)] : 0) || (hit.kind === 'building' ? hit.id : 0));
+          if (b) { audio.play('click'); this.setMode({ kind: 'move', b }); }
+          return;
+        }
         if (hit.kind === 'visitor') { audio.play('click'); this.screens.visitor(); }
         else if (hit.kind === 'sign') { audio.play('click'); this.screens.plot(hit.px, hit.py); }
         else if (hit.kind === 'building') { audio.play('click'); this.screens.building(hit.id); }
@@ -389,17 +426,18 @@ export class Game {
           this.planErase = this.world.inside(tx, ty) && this.plan.has(this.world.idx(tx, ty));
           return 'paint' as const;
         }
-        if (m.kind === 'place') {
+        const def = this.carried;
+        if (def) {
           const [tx, ty] = r().screenToTile(x, y);
-          if (tx >= this.ghostTx - 1 && tx <= this.ghostTx + m.def.w && ty >= this.ghostTy - 1 && ty <= this.ghostTy + m.def.d) return 'ghost' as const;
+          if (tx >= this.ghostTx - 1 && tx <= this.ghostTx + def.w && ty >= this.ghostTy - 1 && ty <= this.ghostTy + def.d) return 'ghost' as const;
         }
         return 'pan' as const;
       },
       drag: (x: number, y: number, dx: number, dy: number, mode: 'pan' | 'paint' | 'ghost') => {
         if (mode === 'pan') r().panBy(dx, dy);
         else if (mode === 'paint') { const [tx, ty] = r().screenToTile(x, y); this.paintLine(tx, ty); }
-        else if (mode === 'ghost' && this.mode.kind === 'place') {
-          const def = this.mode.def;
+        else if (mode === 'ghost' && this.carried) {
+          const def = this.carried;
           const [tx, ty] = r().screenToTile(x, y);
           const gx = tx - Math.floor((def.w - 1) / 2), gy = ty - Math.floor((def.d - 1) / 2);
           if (gx !== this.ghostTx || gy !== this.ghostTy) { this.ghostTx = gx; this.ghostTy = gy; this.refreshGhost(); }

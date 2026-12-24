@@ -118,6 +118,12 @@ Rules:
 - A path keeps everything the building did at level 2. Of helpers of the same kind only the best one counts for a farm or the village.
 - Prices never rise with the number of buildings. In gold, a level pays itself back in about 10, 30 and 75 minutes.
 
+## Moving and good neighbours
+- **Move** any building for free, as often as you like: Build, Tools, Move Buildings, or "Move it" on its page. It keeps its level, path and builders.
+- **Good neighbours** (`src/world/friends.ts`) are 25 pairs that help each other side by side or with one tile between them: 10% more goods, 5% more tax from a home, or happiness. Each kind counts once.
+- It is only ever a bonus. Nothing needs a certain place, so the map never forces a layout.
+- While a building is held, hearts show the good neighbours of that spot. The Village Book lists every pair.
+
 ## Ranks
 | Rank | Needs | Unlocks |
 |---|---|---|

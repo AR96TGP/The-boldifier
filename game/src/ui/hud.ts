@@ -139,10 +139,17 @@ export class Hud {
     this.left.style.top = this.bell.style.top = this.toastEl.style.top = h;
   }
 
+  /** the good neighbours of the spot under the building */
+  private friendsHint(): HTMLElement | null {
+    const f = this.game.ghostFriends;
+    if (!f.length) return null;
+    return el('div', 'row center', ico('happy'), txt(f.length > 2 ? `${f.length} good neighbours` : `Likes: ${f.map((x) => x.name.toLowerCase()).join(', ')}`, { color: '#f4a8b8' }));
+  }
+
   /** rebuild the bottom bar when the mode or speed changes */
   renderBar(force = false) {
     const g = this.game, m = g.mode, w = g.world;
-    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${m.kind === 'place' ? g.ghostOk : ''}:${w.goal < 4}:${g.plan.size}:${g.xray}:${Math.floor(w.res.gold)}`;
+    const key = `${m.kind}:${'def' in m ? m.def.id : ''}:${w.speed}:${g.carried ? g.ghostOk : ''}:${m.kind === 'move' ? m.b?.id : ''}:${g.carried ? g.ghostFriends.map((f) => f.side).join() : ''}:${w.goal < 4}:${g.plan.size}:${g.xray}:${Math.floor(w.res.gold)}`;
     if (key === this.barKey && !force) return;
     this.barKey = key;
     this.placeSides();
@@ -158,10 +165,16 @@ export class Hud {
         ),
         btn([ico('build', 2), txt('Build', { scale: 2 })], () => g.screens.build(), 'gold bigbtn' + (w.goal < 4 ? ' pulse' : '')),
       );
+    } else if (m.kind === 'move') {
+      b.append(
+        btn([ico('cross', 2), ...(m.b ? [] : [txt('Done', { scale: 2 })])], () => g.cancelMove(), (m.b ? 'red' : '') + ' bigbtn'),
+        el('div', 'mid', el('div', 'panel hint', m.b ? el('div', 'col tight', el('div', 'row center', txt(w.nameOf(m.b))), this.friendsHint()) : el('div', 'row', ico('move'), txt('Tap a building to pick it up')))),
+        m.b ? btn([ico('check', 2)], () => g.confirmPlace(), (g.ghostOk ? 'green' : 'disabled') + ' bigbtn') : el('div', 'row'),
+      );
     } else if (m.kind === 'place') {
       b.append(
         btn([ico('cross', 2)], () => g.setMode({ kind: 'normal' }), 'red bigbtn'),
-        el('div', 'mid', el('div', 'panel hint', el('div', 'row', txt(m.def.name), costRow(w.price(m.def.cost), w.res, false)))),
+        el('div', 'mid', el('div', 'panel hint', el('div', 'col tight', el('div', 'row center', txt(m.def.name), costRow(w.price(m.def.cost), w.res, false)), this.friendsHint()))),
         btn([ico('check', 2)], () => g.confirmPlace(), (g.ghostOk ? 'green' : 'disabled') + ' bigbtn'),
       );
     } else {

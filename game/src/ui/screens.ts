@@ -6,6 +6,7 @@ import {
 } from '../world/defs';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from '../world/paths';
 import { BOOK, bookPages, chapterOf } from '../world/book';
+import { friendsFor, helps } from '../world/friends';
 import { VERSION, update, updateReady } from '../update';
 import { GOALS } from '../world/goals';
 import { audio } from '../audio/audio';
@@ -259,7 +260,7 @@ export class Screens {
         const cost = w.price(def.cost);
         const can = !locked && !built && w.canAfford(cost);
         const pic = el('div', 'pic');
-        if (def.tool === 'road' || def.tool === 'bulldoze') pic.appendChild(ico(def.tool === 'road' ? 'road' : 'shovel', 4));
+        if (def.tool && def.tool !== 'tree') pic.appendChild(ico(def.tool === 'bulldoze' ? 'shovel' : def.tool, 4));
         else pic.appendChild(fitSprite(this.game.renderer.previewFor(def), 74, 46));
         const card = el('div', 'card' + (can ? '' : ' cant') + (def.category === 'wonder' ? ' big' : ''), pic, dtxt(def.name, { center: true }));
         if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
@@ -273,7 +274,7 @@ export class Screens {
         card.addEventListener('click', () => {
           if (locked || built) { this.info(def.id); return; }
           this.close();
-          this.game.setMode(def.tool ? { kind: 'paint', def } : { kind: 'place', def });
+          this.game.setMode(def.tool === 'move' ? { kind: 'move' } : def.tool ? { kind: 'paint', def } : { kind: 'place', def });
         });
         return card;
       }));
@@ -396,6 +397,13 @@ export class Screens {
       parts.push(this.cols(col(0), col(1)));
       rows.push(heroes);
     }
+    // who it likes to stand beside, and what both get out of it
+    const likes = friendsFor(id, true);
+    if (likes.length) {
+      parts.push(heading('Good neighbours'), el('div', 'box', dtxt('These like to stand side by side, or with one tile between them. It is only a bonus: everything works anywhere. Each kind counts once.', { wrap: contentW(false), color: '#7a5a3a' })),
+        el('div', 'cols', ...likes.map((f) => el('div', 'box', el('div', 'row', ico('happy'), dtxt(f.name)), dtxt(`${f.why}.`, { wrap: W, color: '#7a5a3a' }),
+          dtxt(helps(f.help) ? `${def.name}: ${helps(f.help).toLowerCase()}` : `It is good for ${f.name.toLowerCase()}`, { wrap: W, color: '#3c6a2a' })))));
+    }
     parts.push(heading('Works together with'), el('div', 'grid', ...friends));
 
     // turn the page
@@ -425,7 +433,8 @@ export class Screens {
     if (def.needsRoad) L('road', 'Road access', w.hasRoadAccess(b) ? 'Connected' : 'Needs a road!', w.hasRoadAccess(b) ? '#3c6a2a' : '#b4453a');
     if (isHome) {
       L('home', 'Homes for', `${w.housingOf(b)} villagers`);
-      L('gold', 'Taxes', `${w.taxOf(b)} gold each`);
+      const kind = w.friendsOf(b).reduce((n, f) => n + (f.help.tax ?? 0), 0);
+      L('gold', 'Taxes', `${+(w.taxOf(b) * (1 + kind)).toFixed(2)} gold each`);
       if (lv >= 2) L('bread', 'Bread', w.breadOk ? 'Well fed' : 'Out of bread!', w.breadOk ? '#3c6a2a' : '#b4453a');
       if (lv >= 3) L('cloth', 'Cloth', w.clothOk ? 'Well dressed' : 'Out of cloth!', w.clothOk ? '#3c6a2a' : '#b4453a');
     }
@@ -496,6 +505,11 @@ export class Screens {
     if (b.type === 'grandhall') right.unshift(this.lawBox(id));
     if (b.type === 'tavern') right.unshift(btn([ico('star', 2), ltxt('Play dice')], () => this.dice(id), 'gold wide'));
 
+    // good neighbours: which ones it has, and which ones it would like
+    const likes = friendsFor(b.type, true), has = new Set(w.friendsAt(b.type, b.tx, b.ty, b.w, b.d, b.id, true).friends.map((f) => f.side));
+    if (likes.length) right.push(el('div', 'box', el('div', 'row', ico('happy'), dtxt('Good neighbours')),
+      ...likes.map((f) => el('div', 'row between', el('div', 'row', ico(has.has(f.side) ? 'check' : 'plus'), dtxt(f.name, { color: has.has(f.side) ? undefined : '#7a5a3a' })), dtxt(helps(f.help) || 'You help them', { color: has.has(f.side) ? '#3c6a2a' : '#7a5a3a' })))));
+
     let armed = false;
     const refund = w.refundOf(b);
     if (w.isExtra(b)) right.unshift(el('div', 'box', dtxt(`You have ${w.count(b.type)}, but one is enough: the others only make people happy and cost gold. Demolish an extra one and you get everything you paid back.`, { wrap: contentW(), color: '#7a5a3a' })));
@@ -508,6 +522,7 @@ export class Screens {
     right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
     this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() })),
+      btn([ico('move', 2), ltxt('Move it')], () => { this.close(); this.game.setMode({ kind: 'move', b }); }, 'wide'),
       BOOK[b.type] ? btn([ico('book', 2), ltxt('Read about it')], () => this.page(b.type, () => this.building(id)), 'wide') : el('div')], right)]);
   }
 
@@ -1046,6 +1061,7 @@ export class Screens {
           p('Buildings cost a little gold to run every day, more as your village grows. Homes pay for them with taxes.'),
           p('Tap a building to upgrade it. At level 3 it picks one of two paths, up to level 5. Homes grow into Manors by themselves and then pick a path too.'),
           p('Tap the crown to see what villagers ask for. They pay you, and every fifth time you pick a gift that lasts forever.'),
+          p('Move any building for free: Build, Tools, Move Buildings. While you hold one, hearts show who would be a good neighbour.'),
           p('Tap a signpost at the forest edge to clear more land.'),
           p('There is no rush. Hearthwood saves itself every day. In Menu, My villages, you can keep five villages and a backup file of each.'),
         ],

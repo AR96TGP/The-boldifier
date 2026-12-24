@@ -5,14 +5,14 @@ import type { Sprite } from '../gfx/art';
 import { SHIRTS, HAIR, MAGIC } from '../gfx/palette';
 import { icon } from '../gfx/icons';
 import { DEF, PLOT, WONDERS, type BuildingDef } from '../world/defs';
-import { World } from '../world/world';
+import { World, type Building } from '../world/world';
 import { Ground } from './ground';
 
 interface Drawable { key: number; sprite: Sprite; x: number; y: number; alpha?: number; id?: number; fade?: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB; size: number; kind: 'smoke' | 'spark' | 'leaf' | 'twinkle' | 'snow' | 'petal' | 'firework' }
 interface SeasonArt { oaks: Sprite[]; pines: Sprite[]; clumps: Sprite[] }
 export type Hit = { kind: 'visitor' } | { kind: 'building'; id: number } | { kind: 'sign'; px: number; py: number } | { kind: 'tile'; tx: number; ty: number };
-export interface Ghost { def: BuildingDef; tx: number; ty: number; ok: boolean }
+export interface Ghost { def: BuildingDef; tx: number; ty: number; ok: boolean; b?: Building; friends?: Set<number> }
 
 /** their ground is part of the map, so previews on pages draw it into the sprite (variant 99) */
 export const FIELD_TYPES = new Set(['farm', 'veg', 'pasture', 'cattle']);
@@ -310,13 +310,17 @@ export class Renderer {
           list.push({ key: tx + ty + 0.95, sprite: s, x, y });
         }
       }
-    const bubbles: { s: Sprite; x: number; y: number; id: number }[] = [];
+    const bubbles: { s: Sprite; x: number; y: number; id: number }[] = [], hearts: { x: number; y: number }[] = [];
     for (const b of world.buildings.values()) {
       const s = this.buildingSprite(b.type, b.variant, b.level ?? 1, winter, b.path);
       const [wx, wy] = g.tileToPx(b.tx, b.ty);
       const [x, y] = ax(s, wx, wy);
+      // a building that is being moved leaves a faint picture behind
+      const lifted = this.ghost?.b?.id === b.id;
+      if (this.ghost?.friends?.has(b.id)) hearts.push({ x: wx + ((b.w - b.d) * 16) / 2, y: g.tileToPx(b.tx + b.w / 2, b.ty + b.d / 2)[1] - this.spriteTop(s) - 4 });
       if (x > vx1 || y > vy1 || x + s.cv.width < vx0 || y + s.cv.height < vy0 - 10) continue;
-      list.push({ key: b.tx + b.ty + (b.w + b.d) / 2, sprite: s, x, y, id: b.id, fade: true });
+      list.push({ key: b.tx + b.ty + (b.w + b.d) / 2, sprite: s, x, y, id: b.id, fade: true, alpha: lifted ? 0.2 : undefined });
+      if (lifted) continue;
       const want = world.wants.get(b.id);
       // shortages that affect every home only show on some of them, to keep the view calm
       if (want && !((want === 'bread' || want === 'cloth') && world.isHome(b) && b.id % 4 !== 0)) {
@@ -397,10 +401,10 @@ export class Renderer {
     }
     // tiles under ghost go under sprites
     if (this.ghost) {
-      const { def, tx, ty, ok } = this.ghost;
-      if (def.radius) {
-        for (let y = ty - def.radius; y < ty + def.d + def.radius; y++)
-          for (let x = tx - def.radius; x < tx + def.w + def.radius; x++) this.blitTile(this.tileRange, x, y);
+      const { def, tx, ty, ok, b } = this.ghost, reach = b ? world.reach(b) : def.radius;
+      if (reach) {
+        for (let y = ty - reach; y < ty + def.d + reach; y++)
+          for (let x = tx - reach; x < tx + def.w + reach; x++) this.blitTile(this.tileRange, x, y);
       }
       for (let y = ty; y < ty + def.d; y++) for (let x = tx; x < tx + def.w; x++) this.blitTile(ok ? this.tileOk : this.tileBad, x, y);
     }
@@ -421,6 +425,7 @@ export class Renderer {
       // every building's ground: red is taken, blue is the same kind as the one being placed
       if (this.plan?.tool !== 'bulldoze')
         for (const b of world.buildings.values()) {
+          if (this.ghost?.b === b) continue;
           const img = this.ghost?.def.id === b.type ? this.tileSame : this.tileTaken;
           for (let y = b.ty; y < b.ty + b.d; y++) for (let x = b.tx; x < b.tx + b.w; x++) if (x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1) this.blitTile(img, x, y);
         }
@@ -453,11 +458,18 @@ export class Renderer {
 
     // ghost building
     if (this.ghost && !this.ghost.def.tool) {
-      const { def, tx, ty, ok } = this.ghost;
-      const s = this.buildingSprite(def.id, 0);
+      const { def, tx, ty, ok, b } = this.ghost;
+      const s = b ? this.buildingSprite(b.type, b.variant, b.level ?? 1, winter, b.path) : this.buildingSprite(def.id, 0);
+      if (!s.ghostOk) ART.makeGhosts(s);
       const [wx, wy] = g.tileToPx(tx, ty);
       const img = ok ? s.ghostOk! : s.ghostBad!;
       ctx.drawImage(img, (wx - s.ax) * zoom - offX, (wy - s.ay) * zoom - offY, img.width * zoom, img.height * zoom);
+    }
+
+    // hearts over the good neighbours of this spot
+    for (const h of hearts) {
+      const m = this.bubble('happy'), bob = Math.round(Math.sin(this.time * 4 + h.x) * 1.5);
+      ctx.drawImage(m.cv, (h.x - m.ax) * zoom - offX, (h.y - m.ay + bob) * zoom - offY, m.cv.width * zoom, m.cv.height * zoom);
     }
 
     // signposts (always on top, gently bobbing)
