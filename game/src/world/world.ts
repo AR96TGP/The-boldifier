@@ -8,6 +8,7 @@ import {
   HALL_STAGES, LAWS, LAW_DAYS, KITCHEN_PRICE, WORTH, TREASURES, CARAVAN, CARAVAN_DAYS, CARAVAN_LOAD, CRATE, DICE_ROLLS, BETS, WONDERS, WONDER_DAYS, PILGRIM_FOOD, BANK_RATE, BANK_CAP, SKYSHIP_DAYS, SKYSHIP_LOAD, UPKEEP, UPKEEP_RANK, type Upgrade, type Bet, BLESSING_DAYS, FESTIVAL_DAYS, OFFERS, type BuildingDef, type Res, type ResKey, type Offer,
 } from './defs';
 import { newAsk, askState, asksOpen, rankChecks, ASKS_OPEN, ASK_GAP, GIFTS, GIFT_EVERY, GIFT_MAX, type Ask } from './requests';
+import { LEGS, HEARTS, LEG_DAYS, BEYOND, LETTERS, placeOf, letterOf, tripCost, tripProblem, safeCost, findName, payName, type Trip } from './journeys';
 import { friendsFor, isFriend, FRIEND_REACH, type Friend } from './friends';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from './paths';
 
@@ -107,6 +108,12 @@ export class World {
   askNext = -1;
   /** thank-you gifts chosen so far, by kind */
   gifts: Record<string, number> = {};
+  /** rare things found so far, places where they turned back, stars from beyond the map, and the trip under way */
+  finds: string[] = [];
+  knows: string[] = [];
+  stars = 0;
+  trip: Trip | null = null;
+  onFind: (place: string) => void = () => {};
   /** trees planted by hand, ever */
   planted = 0;
   villagers: Villager[] = [];
@@ -274,9 +281,10 @@ export class World {
   joyOf(b: Building): number { return (DEF.get(b.type)!.happiness ?? 0) + (this.up(b)?.happiness ?? 0) + this.help(b, 'joy'); }
   /** a price after the builder's yard discount */
   price(cost: Partial<Res>): Partial<Res> {
-    if (!this.countActive('builder')) return cost;
+    const less = (this.countActive('builder') ? BUILDER_DISCOUNT : 1) * (this.has('phoenix') ? 0.9 : 1);
+    if (less === 1) return cost;
     const out: Partial<Res> = {};
-    for (const k of RES_KEYS) if (cost[k]) out[k] = Math.max(1, Math.round(cost[k]! * BUILDER_DISCOUNT));
+    for (const k of RES_KEYS) if (cost[k]) out[k] = Math.max(1, Math.round(cost[k]! * less));
     return out;
   }
   housingOf(b: Building): number { return this.up(b)?.housing ?? this.homeLevels(b)?.[this.level(b) - 1].housing ?? DEF.get(b.type)!.housing ?? 0; }
@@ -387,7 +395,8 @@ export class World {
   }
 
   placeProblem(def: BuildingDef, tx: number, ty: number): string | null {
-    if (def.rank > this.rank) return `Unlocks when you become a ${RANKS[def.rank].name}`;
+    if (def.find && !this.finds.includes(def.id)) return 'Your explorers have not found this yet';
+    if (!def.find && def.rank > this.rank) return `Unlocks when you become a ${RANKS[def.rank].name}`;
     if (def.unique && this.count(def.id)) return `Your village already has a ${def.name}`;
     const spot = this.spotProblem(def, tx, ty);
     if (spot) return spot;
@@ -447,6 +456,10 @@ export class World {
 
   // ------------------------------------------------------------ good neighbours
   private friendly = new Map<number, Friend[]>();
+  /** a rare thing stands somewhere in the village */
+  has(find: string): boolean { return this.finds.length > 0 && this.finds.includes(find) && this.count(find) > 0; }
+  /** what stars and the Star Well add to taxes, farms and workshops */
+  private starry(): number { return (1 + 0.01 * this.stars) * (this.has('starwell') ? 1.1 : 1); }
   /** which kinds of good neighbours stand around a spot, and the buildings themselves; `giving` counts the ones it only helps too */
   friendsAt(type: string, tx: number, ty: number, w: number, d: number, self = 0, giving = false): { friends: Friend[]; ids: Set<number> } {
     const all = friendsFor(type, giving), ids = new Set<number>(), met = new Set<Friend>();
@@ -722,7 +735,7 @@ export class World {
     // blessings and city buildings
     let m = 1 + this.help(b, 'more');
     const food = b.type === 'farm' || b.type === 'veg' || b.type === 'fishing' || b.type === 'cattle';
-    m *= 1 + 0.02 * this.gift(food ? 'soil' : 'hands');
+    m *= (1 + 0.02 * this.gift(food ? 'soil' : 'hands')) * this.starry() * (this.has(food ? 'lily' : 'ember') ? 1.1 : 1);
     if (food && this.hasBuff('harvest')) m *= 1.5;
     if (elder && food && b.type !== 'fishing') m *= 1.2;
     if (food && b.type !== 'fishing') m *= 1 + this.best('farms');
@@ -795,7 +808,7 @@ export class World {
 
   taxRate() {
     const s = this.stats();
-    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * [1, 1, 1.05, 1.1][this.hallStage()] * (1 + 0.02 * this.gift('purse')) * (this.hasLaw('gates') ? 0.85 : 1) * (this.hasLaw('lowtax') ? 0.5 : 1);
+    return (1 + s.marketBonus) * (0.8 + this.happiness / 250) * (this.hasBuff('gold') ? 1.3 : 1) * [1, 1, 1.05, 1.1][this.hallStage()] * (1 + 0.02 * this.gift('purse')) * this.starry() * (this.has('rose') ? 1.1 : 1) * (this.hasLaw('gates') ? 0.85 : 1) * (this.hasLaw('lowtax') ? 0.5 : 1);
   }
 
   dayTick() {
@@ -925,6 +938,7 @@ export class World {
     if (this.season !== prevSeason) this.moonMagic();
     this.updateHappiness();
     this.checkRank();
+    this.tripDay();
     this.newAsks();
     if (this.season !== prevSeason) { this.onSeason(this.season); this.say(`${SEASONS[this.season]} has arrived.`); }
     this.changed();
@@ -953,6 +967,7 @@ export class World {
   /** the Bank adds to what is saved; the Skyship Dock brings what is scarce */
   private bankAndSkyship() {
     if (this.countActive('bank')) { const n = Math.min(this.pop * BANK_CAP, this.res.gold * BANK_RATE); this.res.gold += n; this.flow('gold', 'bank', n); }
+    if (this.has('dragonstone')) { this.res.gold += this.pop; this.flow('gold', 'dragonstone', this.pop); }
     if (this.day % SKYSHIP_DAYS !== 0 || !this.countActive('skydock')) return;
     const k = (['food', 'meat', 'wood', 'stone', 'planks', 'bread', 'cloth'] as ResKey[]).sort((a, b) => this.res[a] - this.res[b])[0];
     const n = Math.max(10, Math.round((this.pop * SKYSHIP_LOAD) / WORTH[k]! / 5) * 5);
@@ -999,6 +1014,59 @@ export class World {
     return true;
   }
 
+  // ------------------------------------------------------------ expeditions
+  startTrip(id: string): boolean {
+    const p = placeOf(id);
+    if (tripProblem(this, p)) return false;
+    const cost = tripCost(this, p);
+    this.pay(cost);
+    const deck = LETTERS.map((_, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    this.trip = { to: id, cost: cost.gold!, hearts: HEARTS, leg: 0, letters: deck.slice(0, LEGS - 1), next: this.day + LEG_DAYS, open: false, gold: 0 };
+    this.changed();
+    return true;
+  }
+  /** answer the letter; they walk on, or turn round when they have lost all heart */
+  answer(brave: boolean): { text: string; good: boolean } | null {
+    const t = this.trip;
+    if (!t?.open) return null;
+    const l = letterOf(t);
+    let out: { text: string; good: boolean };
+    if (!brave) {
+      const cost = safeCost(this, t);
+      if (!this.canAfford(cost)) return null;
+      this.pay(cost);
+      out = { text: `You sent ${payName(cost)}. They are safely on their way.`, good: true };
+    } else if (Math.random() < l.brave.chance) {
+      const gold = Math.round((t.cost * (0.06 + Math.random() * 0.06)) / 100) * 100;
+      t.gold += gold;
+      out = { text: `${l.brave.win} They found ${gold.toLocaleString('en-US')} gold.`, good: true };
+    } else { t.hearts--; out = { text: `${l.brave.lose} They lost a heart.`, good: false }; }
+    t.open = false;
+    t.leg++;
+    t.next = this.day + LEG_DAYS;
+    if (t.hearts <= 0) t.home = 'lost'; else if (t.leg >= LEGS) t.home = 'found';
+    this.changed();
+    return out;
+  }
+  private tripDay() {
+    const t = this.trip;
+    if (!t || t.open || this.day < t.next) return;
+    const p = placeOf(t.to);
+    if (!t.home) { t.open = true; this.say(`A letter from your explorers has arrived! They are on their way to ${p.name}. Tap the crown to read it.`, 'good'); this.onEvent('letter'); return; }
+    this.trip = null;
+    this.res.gold += t.gold;
+    if (t.home === 'lost') {
+      if (!this.knows.includes(t.to)) this.knows.push(t.to);
+      this.say(`Your explorers are back from ${p.name}, tired but well. They did not make it, but now they know the way: the next try costs half.${t.gold ? ` They brought ${t.gold.toLocaleString('en-US')} gold.` : ''}`, 'good');
+      return;
+    }
+    this.knows = this.knows.filter((x) => x !== t.to);
+    if (t.to === BEYOND) this.stars++; else if (!this.finds.includes(p.find)) this.finds.push(p.find);
+    this.say(`Your explorers are home from ${p.name}! They brought you: ${findName(p)}${t.gold ? `, and ${t.gold.toLocaleString('en-US')} gold` : ''}.`, 'good');
+    this.onFind(t.to);
+  }
+
   /** every fourth day the chapel bell rings: donations, and a wedding if there is a free home */
   private ringBell() {
     if (this.day % BELL_DAYS !== 0 || this.pop < 4 || !this.countActive('chapel')) return;
@@ -1038,7 +1106,7 @@ export class World {
     let inn = false;
     for (const b of this.buildings.values()) if (b.type === 'tavern' && this.isActive(b) && this.level(b) >= 2) inn = true;
     const open = this.hasLaw('lowtax');
-    this.nextEventDay = this.day + Math.max(3, Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1) * (open ? 0.5 : 1) * (1 - this.best('visits'))));
+    this.nextEventDay = this.day + Math.max(3, Math.round((7 + Math.floor(Math.random() * 6)) * (inn ? 0.5 : 1) * (open ? 0.5 : 1) * (1 - this.best('visits')) * (this.has('shell') ? 0.5 : 1)));
     const s = this.stats();
     const options: string[] = ['merchant', 'merchant'];
     if (open) options.push('merchant', 'merchant');
@@ -1324,6 +1392,7 @@ export class World {
       } else if (d.consumes) {
         for (const k of Object.keys(d.consumes) as ResKey[]) if (this.res[k] < 0.5) { want = k; break; }
       }
+      if (b.type === 'guild' && this.trip?.open) want = 'scroll';
       if (want) this.wants.set(b.id, want);
     }
   }
@@ -1443,6 +1512,7 @@ export class World {
       foodLog: this.foodLog, breadLog: this.breadLog, diet: this.diet, sells: this.sells, moneyLog: this.moneyLog, unpaid: this.unpaid,
       buffs: this.buffs, visitor: this.visitor, nextEventDay: this.nextEventDay, festivalYear: this.festivalYear, goal: this.goal,
       asks: this.asks, asksDone: this.asksDone, askNext: this.askNext, gifts: this.gifts, planted: this.planted,
+      finds: this.finds, knows: this.knows, stars: this.stars, trip: this.trip,
     });
   }
 
@@ -1475,6 +1545,7 @@ export class World {
     // older saves skip the getting-started goals if the village is already going
     w.goal = d.goal ?? (w.buildings.size > 6 ? 99 : 0);
     w.asks = d.asks ?? []; w.asksDone = d.asksDone ?? 0; w.askNext = d.askNext ?? -1; w.gifts = d.gifts ?? {}; w.planted = d.planted ?? 0;
+    w.finds = d.finds ?? []; w.knows = d.knows ?? []; w.stars = d.stars ?? 0; w.trip = d.trip ?? null;
     w.updateWants();
     w.markDirty(0, 0, w.w - 1, w.h - 1);
     return w;

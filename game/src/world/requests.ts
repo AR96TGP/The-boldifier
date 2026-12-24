@@ -93,12 +93,12 @@ export function askState(w: World, a: Ask): { todo: string; have: number; need: 
 export function askTarget(w: World, a: Ask): Building | undefined {
   return [...w.buildings.values()].filter((b) => b.type === a.item && w.level(b) < (a.lv ?? 0)).sort((x, y) => w.level(y) - w.level(x) || x.id - y.id)[0];
 }
-export const askReady = (w: World) => w.asks.some((a) => askState(w, a).ok) || w.giftsWaiting() > 0;
+export const askReady = (w: World) => w.asks.some((a) => askState(w, a).ok) || w.giftsWaiting() > 0 || !!w.trip?.open;
 
 /** think of something to ask for that suits this village */
 export function newAsk(w: World): Ask {
   const taken = new Set(w.asks.map((a) => `${a.kind}${a.item}`)), free = (kind: string, item: string) => !taken.has(kind + item);
-  const thanks = 10 + w.pop * 0.3, pays = (n: number) => nice((n + thanks) * (w.countActive('embassy') ? 1.5 : 1));
+  const thanks = 10 + w.pop * 0.3, pays = (n: number) => nice((n + thanks) * (w.countActive('embassy') ? 1.5 : 1) * (w.has('owl') ? 2 : 1));
   const names = new Set(w.asks.map((a) => a.who % NAMES.length));
   let who = Math.floor(Math.random() * 9000);
   while (names.has(who % NAMES.length)) who++;
@@ -113,7 +113,7 @@ export function newAsk(w: World): Ask {
     return { ...base, kind: 'bring', item: k, n, need: n, gold: pays(n * v * 1.4) };
   };
   const build = (): Ask | null => {
-    const all = BUILDINGS.filter((d) => !d.hidden && !d.tool && d.category !== 'wonder' && d.rank <= w.rank && free('build', d.id) && !(d.unique && w.count(d.id)) && !(d.nearWater && !w.count(d.id)) && worth(d.cost) <= 150 + w.pop * 8);
+    const all = BUILDINGS.filter((d) => !d.hidden && !d.tool && d.category !== 'wonder' && !d.find && d.rank <= w.rank && free('build', d.id) && !(d.unique && w.count(d.id)) && !(d.nearWater && !w.count(d.id)) && worth(d.cost) <= 150 + w.pop * 8);
     // mostly small pretty things and buildings you do not have yet
     const list = all.flatMap((d) => (d.category === 'decor' ? [d, d, d] : !w.count(d.id) ? [d, d] : [d]));
     if (!list.length) return null;

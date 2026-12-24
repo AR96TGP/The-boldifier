@@ -6,6 +6,8 @@ import {
 } from '../world/defs';
 import { PATHS, MAX_LEVEL, firstPathLevel, type Path } from '../world/paths';
 import { BOOK, bookPages, chapterOf } from '../world/book';
+import { placePicture } from '../gfx/places';
+import { BEYOND, BEYOND_PLACE, HEARTS, LEGS, PLACES, findName, isFound, letterOf, mapDone, placeOf, safeCost, tripCost, tripProblem, type Place } from '../world/journeys';
 import { friendsFor, helps } from '../world/friends';
 import { VERSION, update, updateReady } from '../update';
 import { GOALS } from '../world/goals';
@@ -53,11 +55,13 @@ export class Screens {
     const r = this.pendingRank.shift();
     if (r !== undefined) { this.rankUp(r); return; }
     const wo = this.pendingWonder.shift();
-    if (wo !== undefined) this.wonder(wo);
+    if (wo !== undefined) { this.wonder(wo); return; }
+    const f = this.pendingFind.shift();
+    if (f !== undefined) this.found(f);
   }
 
   /** another village is on the map now: nothing is left to celebrate from the old one */
-  forget() { this.pendingRank = []; this.pendingWonder = []; }
+  forget() { this.pendingRank = []; this.pendingWonder = []; this.pendingFind = []; }
 
   private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; back?: () => void; right?: HTMLElement } = {}) {
     this.current = name;
@@ -252,10 +256,11 @@ export class Screens {
     const side = el('div', 'tabs');
     const grid = el('div', 'grid');
     const fill = () => {
-      side.replaceChildren(...CATEGORIES.map((c) =>
+      if (this.tab === 'rare' && w.rank < 4 && !w.finds.length) this.tab = 'homes';
+      side.replaceChildren(...CATEGORIES.filter((c) => c.id !== 'rare' || w.rank >= 4 || w.finds.length).map((c) =>
         btn([ico(c.icon), txt(c.name)], () => { this.tab = c.id; fill(); }, 'tab' + (c.id === this.tab ? ' active' : ''))));
       grid.replaceChildren(...BUILDINGS.filter((b) => b.category === this.tab && !b.hidden).map((def) => {
-        const locked = def.rank > w.rank;
+        const locked = this.isLocked(def);
         const built = !!def.unique && w.count(def.id) > 0;
         const cost = w.price(def.cost);
         const can = !locked && !built && w.canAfford(cost);
@@ -263,7 +268,7 @@ export class Screens {
         if (def.tool && def.tool !== 'tree') pic.appendChild(ico(def.tool === 'bulldoze' ? 'shovel' : def.tool, 4));
         else pic.appendChild(fitSprite(this.game.renderer.previewFor(def), 74, 46));
         const card = el('div', 'card' + (can ? '' : ' cant') + (def.category === 'wonder' ? ' big' : ''), pic, dtxt(def.name, { center: true }));
-        if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
+        if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(this.lockWord(def), { color: '#7a5a3a', wrap: 66 })));
         else if (built) card.appendChild(el('div', 'row', ico('check'), dtxt('Built', { color: '#3c6a2a' })));
         else card.appendChild(costRow(cost, w.res));
         // what it is for, not just how many jobs it has
@@ -284,6 +289,9 @@ export class Screens {
     this.open('build', 'Build', [grid], { side, wide: true, right: book });
   }
 
+  private isLocked(def: BuildingDef) { return def.find ? !this.game.world.finds.includes(def.id) : def.rank > this.game.world.rank; }
+  /** where a rare thing waits, or the rank that unlocks a building */
+  private lockWord(def: BuildingDef) { return def.find ? PLACES.find((p) => p.find === def.id)!.name : RANKS[def.rank].name; }
   /** a building you can not place now: its page in the book says why */
   info(id: string) { this.page(id, () => this.build()); }
 
@@ -301,7 +309,7 @@ export class Screens {
       grid.replaceChildren(...bookPages(this.chapter).map((def) => {
         const n = w.count(def.id);
         const card = el('div', 'card' + (def.category === 'wonder' ? ' big' : ''), el('div', 'pic', this.picture(def, 74, 46)), dtxt(def.name, { center: true, wrap: 72 }));
-        if (def.rank > w.rank) card.appendChild(el('div', 'row', ico('lock'), dtxt(RANKS[def.rank].name, { color: '#7a5a3a' })));
+        if (this.isLocked(def)) card.appendChild(el('div', 'row', ico('lock'), dtxt(this.lockWord(def), { color: '#7a5a3a', wrap: 66 })));
         else if (n) card.appendChild(el('div', 'row', ico('check'), dtxt(`You have ${n}`, { color: '#3c6a2a' })));
         card.addEventListener('click', () => { uiHooks.click(); from = this.chapter; top = this.root.querySelector('.scr-body')!.scrollTop; this.page(def.id, again); });
         return card;
@@ -339,14 +347,15 @@ export class Screens {
   page(id: string, back: () => void = () => this.book()) {
     const w = this.game.world, def = DEF.get(id)!, text = BOOK[id];
     if (!text) return;
-    const W = contentW(), n = w.count(id), locked = def.rank > w.rank, again = () => this.page(id, back);
+    const W = contentW(), n = w.count(id), locked = this.isLocked(def), again = () => this.page(id, back);
     const box = (icon: string, title: string, ...kids: (HTMLElement | null)[]) => el('div', 'box', el('div', 'row', ico(icon), dtxt(title, { color: '#8a5a1c' })), ...kids);
     const say = (t: string, color?: string) => dtxt(t, { wrap: W, color });
 
     // left: the picture and the facts
     const facts: HTMLElement[] = [];
     const F = (i: string, l: string, v: string, c?: string) => facts.push(this.line(i, l, v, c));
-    if (locked) F('lock', 'Unlocks at', RANKS[def.rank].name, '#b4453a');
+    if (locked && def.find) facts.push(el('div', 'row', ico('lock'), dtxt(`Waits in ${this.lockWord(def).replace('The ', 'the ')}`, { wrap: W - 16, color: '#b4453a' })));
+    else if (locked) F('lock', 'Unlocks at', RANKS[def.rank].name, '#b4453a');
     else if (!def.tool) F('check', def.unique ? 'You need only one' : 'You have', def.unique ? (n ? 'You have it' : 'Not yet') : n ? `${n}` : 'None yet', n ? '#3c6a2a' : undefined);
     const home = id === 'cottage' ? HOME_LEVELS : id === 'courtyard' ? COURTYARD_LEVELS : null;
     if (home) { F('pop', 'Homes for', `${home[0].housing} people`); F('gold', 'Tax a day', `${home[0].tax} gold each`); }
@@ -502,6 +511,7 @@ export class Screens {
     const upgrade = this.upgradeBox(id);
     if (upgrade) right.unshift(upgrade);
 
+    if (b.type === 'guild') right.unshift(btn([ico(w.trip?.open ? 'scroll' : 'compass', 2), ltxt(w.trip?.open ? 'Read the letter' : 'Expeditions')], () => { this.returnTo = () => this.building(id); this.journeys(); }, 'gold wide'));
     if (b.type === 'grandhall') right.unshift(this.lawBox(id));
     if (b.type === 'tavern') right.unshift(btn([ico('star', 2), ltxt('Play dice')], () => this.dice(id), 'gold wide'));
 
@@ -513,13 +523,13 @@ export class Screens {
     let armed = false;
     const refund = w.refundOf(b);
     if (w.isExtra(b)) right.unshift(el('div', 'box', dtxt(`You have ${w.count(b.type)}, but one is enough: the others only make people happy and cost gold. Demolish an extra one and you get everything you paid back.`, { wrap: contentW(), color: '#7a5a3a' })));
-    const demo = btn([ltxt('Demolish')], () => {
-      if (!armed) { armed = true; demo.replaceChildren(ltxt('Tap again to demolish')); return; }
+    const demo = btn([ltxt(def.find ? 'Put it away' : 'Demolish')], () => {
+      if (!armed && !def.find) { armed = true; demo.replaceChildren(ltxt('Tap again to demolish')); return; }
       w.demolish(id);
       this.game.renderer.puff(b.tx, b.ty);
       this.close();
     }, 'red wide');
-    right.push(el('div', 'section', el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
+    right.push(el('div', 'section', def.find ? el('div', 'center', dtxt('You can place it again for free.', { wrap: contentW() })) : el('div', 'center', el('div', 'row', dtxt('Refund:'), costRow(refund, null))), demo));
 
     this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() })),
       btn([ico('move', 2), ltxt('Move it')], () => { this.close(); this.game.setMode({ kind: 'move', b }); }, 'wide'),
@@ -735,6 +745,7 @@ export class Screens {
             this.line('workers', 'Jobs', `${s.jobs}  (${Math.round(s.staffing * 100)}% staffed)`),
             this.line('happy', 'Happiness', `${w.happiness}%`)),
           ...(w.treasures.length ? [el('div', 'box', el('div', 'row', ico('crown'), dtxt('Treasures')), ...TREASURES.filter((t) => w.hasTreasure(t.id)).map((t) => el('div', 'row', ico(t.icon), dtxt(t.name))))] : []),
+          ...(w.finds.length ? [el('div', 'box', this.line('compass', 'Rare things', `${w.finds.length} of ${PLACES.length}`), ...(w.stars ? [this.line('star', 'Stars', `${w.stars}, everything +${w.stars}%`)] : []))] : []),
           ...(w.caravan ? [el('div', 'box', this.line('cart', 'Caravan', `${fmt(w.caravan.gold)} gold, back in ${Math.max(1, w.caravan.day - w.day)}d`))] : []),
           el('div', 'box', dtxt(this.tip(), { wrap: contentW() })),
         ],
@@ -811,7 +822,7 @@ export class Screens {
 
   rankUp(rank: number) {
     const r = RANKS[rank];
-    const unlocked = BUILDINGS.filter((b) => b.rank === rank && !b.hidden);
+    const unlocked = BUILDINGS.filter((b) => b.rank === rank && !b.hidden && !b.find);
     const pics = el('div', 'unlocks', ...unlocked.map((d) => el('div', 'unlock', fitSprite(this.game.renderer.previewFor(d), 48, 40, 2), dtxt(d.name, { center: true }))));
     this.open('rank', `A new ${r.name}!`, [
       this.cols(
@@ -929,6 +940,79 @@ export class Screens {
     this.open('news', 'News', [this.cols(left, [el('div', 'box', ...(list.length ? list : [dtxt('Nothing has happened yet. News about your village will show up here.', { wrap: contentW() })]))])]);
   }
 
+  // ---------------------------------------------------------------- expeditions
+  private scene(p: Place) { return el('div', 'scene', placePicture(p.id)); }
+  /** the map of faraway places, or the trip that is under way */
+  journeys() {
+    const w = this.game.world, W = contentW();
+    if (w.trip) { this.trip(); return; }
+    const all = mapDone(w) ? [BEYOND_PLACE, ...PLACES] : PLACES;
+    const cards = all.map((p) => {
+      const got = p.id !== BEYOND && isFound(w, p), far = p.rank > w.rank;
+      const card = el('div', 'card place' + (far ? ' cant' : ''), this.scene(p), dtxt(p.name, { center: true, wrap: W }),
+        got ? el('div', 'row', ico('check'), dtxt(`You found: ${findName(p)}`, { color: '#3c6a2a', wrap: W - 16 }))
+          : far ? el('div', 'row', ico('lock'), dtxt(RANKS[p.rank].name, { color: '#7a5a3a' })) : costRow(tripCost(w, p), w.res));
+      card.addEventListener('click', () => { uiHooks.click(); this.place(p.id); });
+      return card;
+    });
+    this.open('journeys', 'Expeditions', [
+      el('div', 'box', dtxt(mapDone(w) ? 'You found every rare thing there is! Beyond the map, only stars are left. Each one makes everything 1% better.' : `Where should your explorers go? Each place hides one rare thing. You found ${w.finds.length} of ${PLACES.length}.`, { wrap: contentW(false) })),
+      el('div', 'cols', ...cards)]);
+  }
+
+  /** one faraway place: what waits there and what the trip costs */
+  place(id: string) {
+    const w = this.game.world, p = placeOf(id), W = contentW(), cost = tripCost(w, p), star = p.id === BEYOND, def = DEF.get(p.find), got = !star && isFound(w, p), why = tripProblem(w, p);
+    const pic = star ? ico('star', 5) : fitSprite(this.game.renderer.previewFor(def!), 60, 60, 2);
+    this.open('place', p.name, [this.cols(
+      [this.scene(p), el('div', 'box', el('div', 'row top', pic, el('div', 'col tight', dtxt(got ? 'You found:' : 'They say this is there:', { wrap: W - 70, color: '#7a5a3a' }), dtxt(findName(p), { wrap: W - 70 }), dtxt(star ? 'Everything +1%, forever' : def!.gives!, { wrap: W - 70, color: '#3c6a2a' })))),
+        el('div', 'box', dtxt(p.about, { wrap: W }))],
+      [got ? el('div', 'box', el('div', 'row', ico('check'), dtxt('Your explorers have been here.', { wrap: W - 16 })), dtxt(w.count(p.find) ? 'It stands in your village.' : 'It waits for a place: Build, Rare.', { wrap: W, color: '#7a5a3a' }))
+        : el('div', 'box', el('div', 'row', ico('compass'), dtxt('The trip')), costRow(cost, w.res), w.knows.includes(p.id) ? dtxt('They know the way now, so it costs half.', { wrap: W, color: '#3c6a2a' }) : null,
+          dtxt(`On the way they write ${LEGS} letters, and you decide what they do. They have ${HEARTS} hearts. If they lose both, they turn back.`, { wrap: W, color: '#7a5a3a' })),
+      ...(got ? [] : [why ? el('div', 'box', el('div', 'row', ico(p.rank > w.rank ? 'lock' : 'warn'), dtxt(p.rank > w.rank ? `Unlocks at ${RANKS[p.rank].name}` : `${why}.`, { wrap: W - 16, color: '#b4453a' })))
+        : btn([ico('compass', 2), ltxt('Off you go!')], () => { if (w.startTrip(p.id)) { audio.play('rank'); this.trip({ text: 'They wave, and off they go!', good: true }); } else audio.play('error'); }, 'green wide')])],
+    )], { back: () => this.journeys() });
+  }
+
+  /** the trip under way: how far they are, and the letter to answer */
+  trip(said?: { text: string; good: boolean }) {
+    const w = this.game.world, t = w.trip, W = contentW();
+    if (!t) { this.journeys(); return; }
+    const p = placeOf(t.to), hearts = el('div', 'row', ...Array.from({ length: HEARTS }, (_, i) => { const h = ico('happy'); if (i >= t.hearts) h.classList.add('gone'); return h; }));
+    const left: HTMLElement[] = [this.scene(p), el('div', 'box',
+      el('div', 'row between', dtxt('The way'), dtxt(t.home ? 'Going home' : `${t.leg}/${LEGS}`)),
+      el('div', 'dots', ...Array.from({ length: LEGS }, (_, i) => el('div', 'dot' + (i < t.leg ? ' on' : '')))),
+      el('div', 'row between', dtxt('Hearts'), hearts),
+      el('div', 'row between', dtxt('Gold they found'), el('div', 'row', ico('gold'), dtxt(fmt(t.gold)))))];
+    const right: HTMLElement[] = [];
+    if (said) right.push(el('div', 'box' + (said.good ? ' ready' : ' oops'), dtxt(said.text, { wrap: W, color: said.good ? '#3c6a2a' : '#b4453a' })));
+    if (t.open) {
+      const l = letterOf(t), cost = safeCost(w, t), can = w.canAfford(cost);
+      const go = (brave: boolean) => { const r = w.answer(brave); if (!r) { audio.play('error'); return; } audio.play(!brave ? 'coin' : r.good ? 'goal' : 'error'); this.trip(r); };
+      right.push(el('div', 'box', el('div', 'row', ico('scroll'), dtxt('Dear friends at home,', { color: '#8a5a1c' })), dtxt(l.text, { wrap: W }), dtxt('What should we do?', { wrap: W, color: '#7a5a3a' })),
+        el('div', 'box', el('div', 'row between', dtxt('Safe', { color: '#3c6a2a' }), costRow(cost, w.res)), btn([ltxt(l.safe.label)], () => go(false), (can ? 'green' : 'disabled') + ' wide')),
+        el('div', 'box', el('div', 'row between', dtxt('Brave', { color: '#b4453a' }), dtxt(`${Math.round(l.brave.chance * 100)}% to find gold`)), btn([ltxt(l.brave.label)], () => go(true), 'gold wide'), dtxt(t.hearts > 1 ? 'If it goes wrong, they lose a heart.' : 'If it goes wrong, they turn back.', { wrap: W, color: '#7a5a3a' })));
+    } else {
+      const d = Math.max(1, t.next - w.day), when = d === 1 ? 'tomorrow' : `in ${d} days`;
+      right.push(el('div', 'box', dtxt(t.home === 'found' ? `They have it! They are on the way home and arrive ${when}.` : t.home === 'lost' ? `They have lost heart and turned back. They arrive ${when}, and next time it costs half.` : `They are walking. The next letter comes ${when}.`, { wrap: W })),
+        btn([ltxt('Back to the village')], () => this.close(), 'gold wide'));
+    }
+    this.open('trip', p.name, [this.cols(left, right)]);
+  }
+
+  private pendingFind: string[] = [];
+  queueFind(id: string) { if (this.current) this.pendingFind.push(id); else this.found(id); }
+  /** they are home, and look what they brought */
+  found(id: string) {
+    const w = this.game.world, p = placeOf(id), W = contentW(), star = id === BEYOND, def = DEF.get(p.find);
+    this.open('found', star ? 'A star!' : 'They are home!', [this.cols(
+      [el('div', 'hero gold', el('div', 'center', star ? ico('star', 8) : fitSprite(this.game.renderer.previewFor(def!), 120, 84, 3)))],
+      [el('div', 'box', dtxt(findName(p), { color: '#8a5a1c' }), dtxt(star ? `Everything in your village is 1% better now, forever. You have ${w.stars} star${w.stars === 1 ? '' : 's'}.` : def!.desc, { wrap: W }), star ? null : dtxt('It is yours. Place it wherever you like, for free. It works as long as it stands in your village.', { wrap: W, color: '#7a5a3a' })),
+        ...(star ? [btn([ltxt('Wonderful!')], () => this.close(), 'gold wide')] : [btn([ico('build', 2), ltxt('Place it now', 80)], () => { this.pendingFind = []; this.close(); if (!this.current) this.game.setMode({ kind: 'place', def: def! }); }, 'gold wide'), btn([ltxt('Later')], () => this.close(), 'wide')])],
+    )]);
+  }
+
   // ---------------------------------------------------------------- what villagers ask for
   /** one request: who asks, what they say, how far it is and what they give */
   private askCard(a: Ask, i: number): HTMLElement {
@@ -992,6 +1076,8 @@ export class Screens {
       left.push(...w.asks.map((a, i) => this.askCard(a, i)));
       if (!w.asks.length) left.push(el('div', 'box', dtxt('Everybody is happy with you! Somebody will think of something new very soon.', { wrap: contentW() })));
       const got = GIFTS.filter((g) => w.gift(g.id)), wait = w.giftsWaiting(), all = GIFTS.length * GIFT_MAX * GIFT_EVERY;
+      if (w.trip?.open) right.push(btn([ico('scroll', 2), ltxt('Read the letter')], () => { this.returnTo = () => this.goals(); this.journeys(); }, 'gold wide'));
+      else if (w.trip || w.countActive('guild')) right.push(btn([ico('compass', 2), ltxt('Expeditions')], () => { this.returnTo = () => this.goals(); this.journeys(); }, 'wide'));
       if (wait) right.push(btn([ico('star', 2), ltxt(wait > 1 ? `Choose ${wait} gifts` : 'Choose your gift')], () => this.gift(), 'gold wide'));
       right.push(el('div', 'box', el('div', 'row', ico('star'), dtxt('Thank-you gifts')),
         ...(w.asksDone < all ? [el('div', 'row between', dtxt('Until the next gift'), dtxt(`${w.asksDone % GIFT_EVERY}/${GIFT_EVERY}`)), el('div', 'dots', ...Array.from({ length: GIFT_EVERY }, (_, i) => el('div', 'dot' + (i < w.asksDone % GIFT_EVERY ? ' on' : ''))))] : [dtxt('You have every gift there is!', { wrap: contentW() })]),

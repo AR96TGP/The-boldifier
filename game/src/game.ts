@@ -83,6 +83,7 @@ export class Game {
     let rang = 0; // forty upgrades at once still make one sound
     w.onUpgrade = (b) => { this.renderer.puff(b.tx, b.ty); if (performance.now() - rang > 100) { rang = performance.now(); audio.play('upgrade'); } };
     w.onWonder = (b) => { this.save(); audio.play('rank'); this.screens.queueWonder(b); };
+    w.onFind = (id) => { this.save(); audio.play('rank'); this.screens.queueFind(id); };
     w.onSeason = (s) => { audio.setSeason(s); audio.play('season'); };
     w.onEvent = (k) => audio.play(k === 'wizard' ? 'magic' : k === 'caravan' ? 'coin' : k === 'lost' ? 'error' : 'bell');
     w.onChange = () => {
@@ -242,6 +243,8 @@ export class Game {
     const def = this.carried;
     if (!def) return;
     const b = this.mode.kind === 'move' ? this.mode.b : undefined;
+    // it was demolished while it was in the air
+    if (b && this.world.buildings.get(b.id) !== b) { this.setMode({ kind: 'move' }); return; }
     this.ghostOk = this.spotProblem(def) === null;
     const near = this.world.friendsAt(def.id, this.ghostTx, this.ghostTy, def.w, def.d, b?.id, true);
     this.ghostFriends = near.friends;

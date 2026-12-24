@@ -7,7 +7,7 @@ import type { World, Building } from './world';
 const WHY: Record<string, string> = {
   you: 'Your building and trading', people: 'Eaten by villagers', houses: 'Bread for Houses and better', manors: 'Clothes for Manors and better',
   upgrades: 'Homes growing bigger', sold: 'Trading Post', tax: 'Taxes from homes', upkeep: 'Running costs', donations: 'Chapel donations',
-  chapel: 'Monastery', greenhouse: 'Orangery', kitchen: 'City Kitchens', pilgrims: 'Pilgrims', caravan: 'Caravans',
+  chapel: 'Monastery', greenhouse: 'Orangery', kitchen: 'City Kitchens', pilgrims: 'Pilgrims', caravan: 'Caravans', dragonstone: 'Dragon Hoard',
 };
 for (const [type, two] of Object.entries(PATHS)) for (const p of two) if (p.goods) WHY[`sells-${type}`] = `${p.goods.charAt(0).toUpperCase()}${p.goods.slice(1)}`;
 const plural = (name: string, n: number) => (n === 1 ? name : name.endsWith('y') ? `${name.slice(0, -1)}ies` : /(s|ch|x)$/.test(name) ? `${name}es` : `${name}s`);

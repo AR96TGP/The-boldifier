@@ -12,7 +12,7 @@ export const RES_RANK: Record<ResKey, number> = { gold: 0, food: 0, meat: 1, woo
 export const HUD_RES: ResKey[] = ['gold', 'food', 'wood', 'stone', 'planks', 'bread', 'cloth'];
 export const emptyRes = (): Res => ({ gold: 0, wood: 0, stone: 0, planks: 0, food: 0, meat: 0, wheat: 0, flour: 0, bread: 0, wool: 0, cloth: 0 });
 
-export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'wonder' | 'decor' | 'tools';
+export type Category = 'homes' | 'food' | 'industry' | 'civic' | 'wonder' | 'decor' | 'rare' | 'tools';
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
   { id: 'homes', name: 'Homes', icon: 'home' },
   { id: 'food', name: 'Food', icon: 'food' },
@@ -20,6 +20,7 @@ export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
   { id: 'civic', name: 'Village', icon: 'star' },
   { id: 'wonder', name: 'Wonders', icon: 'crown' },
   { id: 'decor', name: 'Decor', icon: 'flower' },
+  { id: 'rare', name: 'Rare', icon: 'compass' },
   { id: 'tools', name: 'Tools', icon: 'shovel' },
 ];
 
@@ -43,6 +44,8 @@ export interface BuildingDef {
   ground?: 'field' | 'plaza' | 'veg' | 'pasture';
   variants?: number;
   hidden?: boolean;
+  /** can only be built once explorers have found it */
+  find?: boolean;
   /** only one can be built */
   unique?: boolean;
   /** one short line: what this building does for the village (shown on the build card) */
@@ -146,6 +149,8 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Marble, brass scales and a very thick door. Every day it adds a little to the gold you have saved.' },
   { id: 'arch', gives: 'Makes villagers very happy', name: 'Triumph Arch', category: 'decor', rank: 4, w: 1, d: 1, cost: { stone: 200, gold: 600 }, happiness: 11, needsRoad: false,
     desc: 'A proud white arch for a proud city. Everyone walks a little taller past it.' },
+  { id: 'guild', gives: 'Sends explorers to faraway places', name: "Explorers' Guild", category: 'civic', rank: 4, w: 2, d: 2, cost: { gold: 4000, stone: 300, planks: 300 }, workers: 4, happiness: 8, needsRoad: true, unique: true,
+    desc: 'Maps on every wall and a door that is never locked. From here brave people set out and bring home things there is only one of.' },
   // capital
   { id: 'embassy', gives: 'Requests come every day and pay half more', name: 'Embassy', category: 'civic', rank: 5, w: 2, d: 2, cost: { gold: 6000, stone: 500, planks: 300, cloth: 60 }, workers: 6, happiness: 12, needsRoad: true, unique: true,
     desc: 'Guests from far away, and a kind ear for everyone who lives here. Requests come twice as often, and people are half again as generous.' },
@@ -156,6 +161,25 @@ export const BUILDINGS: BuildingDef[] = [
     desc: 'Ships that sail the clouds tie up here. Every fourth day one brings a big load of whatever your village has the least of.' },
   { id: 'moongate', gives: 'Makes villagers incredibly happy', name: 'Moon Gate', category: 'decor', rank: 6, w: 1, d: 1, cost: { stone: 400, gold: 2500 }, happiness: 20, needsRoad: false,
     desc: 'A ring of old stone with a piece of the night sky inside. Nobody knows where it leads. Everybody has a theory.' },
+  // rare things from expeditions, see journeys.ts
+  { id: 'lily', gives: 'Farms and Fishing Huts make 10% more', name: "Frog King's Lily", category: 'rare', rank: 4, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A lily as big as a table. The frogs that came along are very proud of it. All farms and Fishing Huts make 10% more.' },
+  { id: 'ember', gives: 'Workshops make 10% more', name: 'Ember Lantern', category: 'rare', rank: 4, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A lamp that has burned for a thousand years. In its light every hand works better: all workshops make 10% more.' },
+  { id: 'shell', gives: 'Visitors come twice as often', name: 'Singing Shell', category: 'rare', rank: 4, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'It hums a different tune every evening. Merchants and wizards hear it from far away and come twice as often.' },
+  { id: 'phoenix', gives: 'Everything costs 10% less', name: 'Phoenix Nest', category: 'rare', rank: 5, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A warm nest with a small bird of fire in it. It lights every stove and forge, so building and upgrading costs 10% less.' },
+  { id: 'rose', gives: 'Taxes +10%', name: 'Frozen Rose', category: 'rare', rank: 5, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A living rose inside clear ice. People come from everywhere to see it, and taxes go up by 10%.' },
+  { id: 'owl', gives: 'New requests pay twice as much', name: 'Wise Old Owl', category: 'rare', rank: 5, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'It knows every answer and tells most of them. People with a request thank you with twice as much gold.' },
+  { id: 'cloudspring', gives: 'Happier than anything else', name: 'Cloud Spring', category: 'rare', rank: 6, w: 1, d: 1, cost: {}, happiness: 80, needsRoad: false, unique: true, find: true,
+    desc: 'A piece of sky with its own little waterfall. Nobody can walk past it in a bad mood.' },
+  { id: 'dragonstone', gives: '1 gold a day for every villager', name: 'Dragon Hoard', category: 'rare', rank: 6, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A heap of gold that grows back. The dragon said it was too much to count anyway.' },
+  { id: 'starwell', gives: 'Everything +10%', name: 'Star Well', category: 'rare', rank: 6, w: 1, d: 1, cost: {}, happiness: 10, needsRoad: false, unique: true, find: true,
+    desc: 'A well full of stars. Taxes go up by 10%, and all farms and workshops make 10% more.' },
 ];
 export const DEF = new Map(BUILDINGS.map((b) => [b.id, b]));
 
@@ -303,7 +327,7 @@ export const PILGRIM_FOOD = 40;
 export const UPKEEP: Record<string, number> = {
   veg: 1.5, fishing: 1.5, farm: 1.5, cattle: 2.5, windmill: 2, bakery: 3, greenhouse: 3,
   lumber: 2, quarry: 3, sawmill: 3, pasture: 2, weaver: 3, alchemist: 4,
-  well: 0.5, market: 5, chapel: 5, tavern: 6, wizard: 6, library: 10, bank: 10, embassy: 12, skydock: 14, trading: 4, builder: 8, grandhall: 6,
+  well: 0.5, market: 5, chapel: 5, tavern: 6, wizard: 6, library: 10, bank: 10, guild: 8, embassy: 12, skydock: 14, trading: 4, builder: 8, grandhall: 6,
   garden: 0.2, lantern: 0.2, shrine: 0.2, fountain: 1, statue: 1, arch: 1, clocktower: 1.5, moongate: 1.5,
 };
 /** a hamlet pays nothing; the bigger the settlement, the more people expect to be paid. After City it never goes up again. */

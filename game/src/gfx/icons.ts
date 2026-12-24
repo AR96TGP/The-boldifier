@@ -83,6 +83,7 @@ const D: Record<string, Draw> = {
   },
   water: (b) => { b.poly([[5.5, 0], [10, 7], [5.5, 11], [1, 7]], C(P.WATER[2])); b.ellipse(2, 5, 9, 11, C(P.WATER[2])); b.set(4, 6, C(P.WATER[4])); b.set(4, 7, C(P.WATER[4])); },
   move: (b) => { const c = C(P.PLASTER[0]); b.line(5, 1, 5, 10, c); b.line(6, 1, 6, 10, c); b.line(1, 5, 10, 5, c); b.line(1, 6, 10, 6, c); for (const [x, y] of [[4, 2], [7, 2], [3, 3], [8, 3], [4, 9], [7, 9], [3, 8], [8, 8], [2, 4], [2, 7], [9, 4], [9, 7]] as const) b.set(x, y, c); b.rect(5, 0, 6, 0, c); b.rect(5, 11, 6, 11, c); b.rect(0, 5, 0, 6, c); b.rect(11, 5, 11, 6, c); },
+  compass: (b) => { b.ellipse(0, 0, 11, 11, C(P.GOLD[1])); b.ellipse(1, 1, 10, 10, C([246, 240, 222])); b.poly([[8, 2], [7, 6], [5, 4]], C([206, 66, 60])); b.poly([[3, 9], [4, 5], [6, 7]], C([70, 90, 140])); b.line(8, 2, 5, 5, C([206, 66, 60])); b.line(3, 9, 6, 6, C([70, 90, 140])); },
   bell: (b) => { b.poly([[3, 3], [8, 3], [10, 9], [1, 9]], C(P.GOLD[2])); b.ellipse(3, 0, 8, 5, C(P.GOLD[2])); b.line(1, 9, 10, 9, C(P.GOLD[0])); b.set(5, 10, C(P.GOLD[0])); b.set(4, 2, C(P.GOLD[3])); },
   mug: (b) => { b.rect(2, 3, 8, 11, C(P.WOOD[1])); b.rect(2, 1, 8, 3, C([250, 246, 230])); b.rect(9, 5, 10, 9, C(P.WOOD[2])); b.line(3, 4, 3, 10, C(P.WOOD[0])); },
   crown: (b) => { b.poly([[1, 3], [3.5, 6], [5.5, 1], [7.5, 6], [10, 3], [9, 10], [2, 10]], C(P.GOLD[2])); b.line(2, 9, 9, 9, C(P.GOLD[0])); b.set(5, 6, C([220, 60, 70])); },

@@ -121,7 +121,10 @@ export function btn(kids: (Node | null)[], onClick: () => void, cls = ''): HTMLB
 
 export function fmt(n: number): string {
   n = Math.floor(n);
-  if (n >= 10000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k';
+  // rounded down, so it never looks like more than there is
+  const cut = (v: number, d: string) => (v < 100 ? (Math.floor(v * 10) / 10).toFixed(1).replace('.0', '') : `${Math.floor(v)}`) + d;
+  if (n >= 1e6) return cut(n / 1e6, 'M');
+  if (n >= 10000) return cut(n / 1000, 'k');
   return n.toLocaleString('en-US');
 }
 

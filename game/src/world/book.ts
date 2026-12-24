@@ -246,6 +246,12 @@ export const BOOK: Record<string, BookPage> = {
     tips: ['It is worth more when you save up for something big.', 'The more people live here, the more it can add.'],
     with: [['alchemist', 'Another way to more gold'], ['trading', 'Sells what you have too much of']],
   },
+  guild: {
+    is: 'A house full of maps, boots by the door and stories by the fire.',
+    does: 'Sends explorers to faraway places. They write you letters, you decide what they do, and they bring home rare things for your village.',
+    tips: ['The safe answer always works, but costs a little. The brave one is free: it may find gold, or cost them a heart.', 'They have two hearts. When both are gone they turn back, and the next try costs half.', 'A letter waits for your answer as long as you like.'],
+    with: [['skydock', 'For other kinds of travellers'], ['trading', 'Sells what you have too much of']],
+  },
   arch: {
     is: 'A proud white arch for a proud city.',
     does: 'Makes people very happy.',
@@ -278,10 +284,17 @@ export const BOOK: Record<string, BookPage> = {
   },
 };
 
+// rare things: their page says what they do, and how to find them
+for (const d of BUILDINGS) if (d.find) BOOK[d.id] = {
+  is: 'Something there is only one of in the whole world.', does: d.desc,
+  tips: ['Your explorers can find it. Once it is home, you place it for free: Build, Rare.', 'It works anywhere, as long as it stands in your village. You can put it away and place it again.'],
+  with: [['guild', 'Explorers bring it home']],
+};
+
 /** the chapter a building is in: the book has no tools, so the road sits with the village buildings */
 export const chapterOf = (d: BuildingDef): Category => (d.id === 'road' ? 'civic' : d.category);
 /** everything in the book, in the order you turn the pages */
 export const bookPages = (chapter?: Category): BuildingDef[] => {
-  const order: Category[] = ['homes', 'food', 'industry', 'civic', 'wonder', 'decor'];
+  const order: Category[] = ['homes', 'food', 'industry', 'civic', 'wonder', 'decor', 'rare'];
   return BUILDINGS.filter((d) => BOOK[d.id] && (!chapter || chapterOf(d) === chapter)).sort((a, b) => order.indexOf(chapterOf(a)) - order.indexOf(chapterOf(b)));
 };

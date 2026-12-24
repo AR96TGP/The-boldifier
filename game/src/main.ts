@@ -1,3 +1,4 @@
+import { placePicture } from './gfx/places';
 import './ui/style.css';
 import { Game } from './game';
 import { setUiScale } from './ui/dom';
@@ -28,7 +29,7 @@ setUiScale();
 window.addEventListener('resize', setUiScale);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // exposed for debugging and automated play-tests
-Object.assign(window, { game: new Game(canvas), __defs: DEF, __audio: audio });
+Object.assign(window, { game: new Game(canvas), __defs: DEF, __place: placePicture, __audio: audio });
 
 // offline support once built (not during development)
 // (skipped when embedded in another page, e.g. a sandboxed viewer, where it is not allowed)

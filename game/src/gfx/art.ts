@@ -548,6 +548,114 @@ export const ART: Record<string, Art> = {
       iso.sparkles.push([x + 3, y - 5]);
     },
   },
+  guild: {
+    top: 84,
+    draw: (iso) => {
+      const W: RGB[] = [[214, 186, 146], [190, 158, 118], [152, 122, 92], [112, 88, 70]];
+      iso.poly([[0.02, 0.02, 0], [1.98, 0.02, 0], [1.98, 1.98, 0], [0.02, 1.98, 0]], PAL.COB[2]);
+      for (const [x, y] of [[0.3, 1.7], [0.7, 1.5], [1.3, 1.75], [1.7, 1.45]] as const) iso.ln([x, y, 0], [x + 0.14, y, 0], PAL.COB[1]);
+      iso.stoneBox(0.12, 0.14, 1.36, 1.2, 0, 12); iso.box(0.12, 0.14, 1.36, 1.2, 12, 30, null, PLASTER[0], PLASTER[1]);
+      for (const x of [0.12, 0.42, 0.74, 1.05]) iso.box(x, 1.19, x + 0.05, 1.21, 12, 30, null, TIMBER[0], TIMBER[1]);
+      iso.ln([0.12, 1.2, 21], [1.36, 1.2, 21], TIMBER[0]); iso.ln([1.36, 0.14, 21], [1.36, 1.2, 21], TIMBER[1]);
+      iso.door('L', 0.5, 1.2, 0.26, 13, [58, 96, 92]); for (const x of [0.2, 1.02]) { iso.window('L', x, 1.2, 4, 0.15, 6, true); iso.window('L', x, 1.2, 22, 0.15, 6, true); } iso.window('L', 0.56, 1.2, 22, 0.15, 6, true); iso.window('R', 0.4, 1.36, 14, 0.18, 7, true);
+      iso.gableRoof(0.12, 0.14, 1.36, 1.2, 30, 50, [[110, 176, 168], [76, 142, 138], [54, 110, 112], [40, 80, 86]], 'x', 0.1, [PLASTER[0], PLASTER[1]]);
+      // the lookout with a telescope
+      iso.stoneBox(1.36, 0.5, 1.82, 0.96, 0, 46, W); iso.window('L', 1.52, 0.96, 28, 0.14, 7, true); iso.window('R', 0.66, 1.82, 14, 0.14, 7, true);
+      iso.box(1.3, 0.44, 1.88, 1.02, 46, 48, WOOD[0], WOOD[1], WOOD[2]); iso.merlons(1.32, 0.46, 1.86, 1.0, 48, W);
+      const [x, y] = iso.P(1.6, 0.72, 52); iso.b.line(x, y, x, y - 5, C(WOOD[3])); iso.b.line(x - 4, y - 5, x + 8, y - 12, C(GOLD[1])); iso.b.line(x - 4, y - 6, x + 8, y - 13, C(GOLD[2])); iso.b.line(x - 4, y - 4, x + 8, y - 11, C(GOLD[0])); iso.b.rect(x + 8, y - 14, x + 9, y - 10, C(GOLD[3]));
+      // a big compass over the door, bags and a flag
+      const [cx, cy] = iso.P(0.63, 1.2, 37); iso.b.ellipse(cx - 6, cy - 6, cx + 6, cy + 6, C(GOLD[0])); iso.b.ellipse(cx - 5, cy - 5, cx + 5, cy + 5, C([250, 244, 226])); iso.b.line(cx - 2, cy + 3, cx + 2, cy - 3, C([206, 66, 60])); iso.b.line(cx - 2, cy + 3, cx, cy, C([70, 90, 140])); iso.b.line(cx - 1, cy + 3, cx + 3, cy - 3, C([206, 66, 60]));
+      for (const [u, v, c] of [[1.5, 1.3, [150, 100, 60]], [1.68, 1.42, [90, 120, 150]], [0.24, 1.5, [170, 80, 70]]] as [number, number, RGB][]) { iso.box(u, v, u + 0.18, v + 0.16, 0, 6, [c[0] + 30, c[1] + 30, c[2] + 30], c, [c[0] - 26, c[1] - 26, c[2] - 26]); iso.ln([u, v + 0.16, 3], [u + 0.18, v + 0.16, 3], GOLD[2]); }
+      const [fx, fy] = iso.P(0.2, 0.6, 48); iso.b.line(fx, fy - 16, fx, fy, C(WOOD[3])); iso.b.poly([[fx + 1, fy - 16], [fx + 11, fy - 13], [fx + 1, fy - 9]], C([222, 110, 60]));
+    },
+  },
+  lily: {
+    top: 40,
+    draw: (iso) => {
+      iso.poly([[0.02, 0.02, 0], [0.98, 0.02, 0], [0.98, 0.98, 0], [0.02, 0.98, 0]], STONE[1]); const [x, y] = iso.P(0.5, 0.5, 1);
+      iso.b.ellipse(x - 13, y - 6, x + 13, y + 6, C(PAL.WATER[1])); iso.b.ellipse(x - 12, y - 5, x + 10, y + 4, C(PAL.WATER[2])); iso.b.ellipse(x - 11, y - 5, x + 9, y + 4, C(LEAF[2])); iso.b.ellipse(x - 10, y - 5, x + 7, y + 2, C(LEAF[4])); iso.b.line(x - 1, y - 1, x + 8, y + 1, C(LEAF[2]));
+      for (const [a, h, c] of [[-9, 10, [236, 150, 190]], [9, 10, [220, 124, 172]], [-5, 15, [246, 178, 208]], [5, 15, [236, 150, 190]], [0, 18, [252, 210, 226]]] as [number, number, RGB][]) iso.b.poly([[x - 3 + a * 0.2, y - 2], [x + a - 2, y - h + 3], [x + a, y - h - 2], [x + a + 2, y - h + 3], [x + 3 + a * 0.2, y - 2]], C(c));
+      iso.b.rect(x - 1, y - 9, x + 1, y - 6, C(GOLD[3])); for (const [a, b2] of [[9, 4], [-10, 5]]) { iso.b.rect(x + a, y + b2 - 2, x + a + 2, y + b2, C([90, 170, 70])); iso.b.set(x + a, y + b2 - 3, C([240, 240, 220])); iso.b.set(x + a + 2, y + b2 - 3, C([240, 240, 220])); }
+      iso.sparkles.push([x, y - 12]);
+    },
+  },
+  ember: {
+    top: 48,
+    draw: (iso) => {
+      const K: RGB[] = [[120, 112, 128], [92, 84, 102], [66, 60, 78], [48, 42, 60]]; iso.stoneBox(0.18, 0.18, 0.82, 0.82, 0, 6, K); iso.stoneBox(0.36, 0.36, 0.64, 0.64, 6, 12, K); const [x, y] = iso.P(0.5, 0.5, 12);
+      iso.b.rect(x - 6, y - 19, x + 6, y, C(GOLD[0])); iso.b.rect(x - 6, y - 19, x - 5, y, C(GOLD[2])); iso.b.rect(x - 4, y - 17, x + 4, y - 2, C([255, 190, 96])); iso.b.rect(x - 2, y - 15, x + 2, y - 3, C([255, 236, 170])); iso.b.poly([[x, y - 14], [x + 3, y - 6], [x, y - 3], [x - 3, y - 6]], C([255, 130, 50])); iso.b.poly([[x, y - 9], [x + 1, y - 5], [x, y - 4], [x - 1, y - 5]], C([255, 246, 200]));
+      iso.b.line(x, y - 17, x, y - 15, C(GOLD[0])); iso.b.poly([[x - 8, y - 19], [x, y - 25], [x + 8, y - 19]], C(GOLD[1])); iso.b.line(x - 8, y - 19, x, y - 25, C(GOLD[3])); iso.b.ellipse(x - 2, y - 29, x + 2, y - 25, C(GOLD[2])); iso.b.set(x, y - 27, C([60, 50, 60])); iso.b.rect(x - 7, y, x + 7, y + 1, C(GOLD[1]));
+      iso.sparkles.push([x, y - 20], [x, y - 8]);
+    },
+  },
+  shell: {
+    top: 40,
+    draw: (iso) => {
+      iso.stoneBox(0.14, 0.14, 0.86, 0.86, 0, 4, [[250, 236, 200], [232, 212, 168], [200, 178, 136], [166, 146, 112]]); const [x, y] = iso.P(0.5, 0.5, 4), A: RGB[] = [[255, 226, 226], [246, 176, 186], [222, 130, 152], [178, 92, 122]];
+      iso.b.ellipse(x - 12, y - 17, x + 9, y + 2, C(A[2])); iso.b.ellipse(x - 12, y - 17, x + 6, y, C(A[1])); iso.b.ellipse(x - 10, y - 16, x - 1, y - 7, C(A[0])); iso.b.poly([[x + 4, y - 15], [x + 13, y - 22], [x + 9, y - 9]], C(A[1])); iso.b.line(x + 5, y - 14, x + 12, y - 21, C(A[0])); iso.b.line(x + 9, y - 17, x + 9, y - 12, C(A[3])); for (const d of [-7, -2, 3]) iso.b.line(x + d, y - 16 + Math.abs(d + 2) / 2, x + d - 2, y - 1, C(A[3]));
+      iso.b.ellipse(x - 3, y - 6, x + 9, y + 2, C([120, 60, 92])); iso.b.ellipse(x - 1, y - 4, x + 7, y + 1, C([255, 236, 220])); for (const [a, b2] of [[-12, 3], [12, 2]]) iso.b.rect(x + a, y + b2, x + a + 1, y + b2 + 1, C([255, 255, 255]));
+      iso.sparkles.push([x + 13, y - 22]);
+    },
+  },
+  phoenix: {
+    top: 50,
+    draw: (iso) => {
+      iso.stoneBox(0.24, 0.24, 0.76, 0.76, 0, 9, [[132, 108, 108], [104, 82, 86], [78, 60, 68], [56, 42, 52]]); const [x, y] = iso.P(0.5, 0.5, 10);
+      iso.b.ellipse(x - 12, y - 4, x + 12, y + 5, C(THATCH[3])); iso.b.ellipse(x - 12, y - 5, x + 11, y + 3, C(THATCH[1])); for (let i = 0; i < 9; i++) iso.b.line(x - 12 + i * 3, y + 2, x - 10 + i * 3, y - 2, C(i % 2 ? THATCH[0] : THATCH[2])); iso.b.ellipse(x - 9, y - 5, x + 9, y, C([110, 62, 44]));
+      // tail, wings, body
+      for (const [a, h, c] of [[-10, 9, [214, 60, 50]], [-7, 14, [240, 110, 50]], [-3, 11, [255, 170, 70]]] as [number, number, RGB][]) iso.b.poly([[x - 2, y - 4], [x + a - 2, y - h], [x + a, y - h - 5], [x + a + 2, y - h]], C(c));
+      iso.b.ellipse(x - 4, y - 11, x + 6, y - 1, C([232, 90, 50])); iso.b.ellipse(x - 3, y - 10, x + 3, y - 4, C([255, 150, 60])); iso.b.ellipse(x + 2, y - 17, x + 9, y - 10, C([240, 110, 50])); iso.b.set(x + 6, y - 14, C([40, 30, 40])); iso.b.poly([[x + 9, y - 14], [x + 13, y - 12], [x + 9, y - 12]], C(GOLD[2])); for (const [a, h] of [[3, 20], [5, 22], [7, 20]]) iso.b.line(x + 5, y - 17, x + a, y - h, C([255, 206, 90]));
+      iso.sparkles.push([x - 7, y - 16], [x + 5, y - 20]);
+    },
+  },
+  rose: {
+    top: 50,
+    draw: (iso) => {
+      iso.stoneBox(0.2, 0.2, 0.8, 0.8, 0, 5, [[236, 246, 255], [196, 220, 240], [156, 188, 220], [120, 154, 192]]); const [x, y] = iso.P(0.5, 0.5, 5);
+      iso.b.poly([[x - 9, y], [x - 11, y - 17], [x, y - 32], [x + 11, y - 17], [x + 9, y], [x, y + 3]], C([164, 212, 240])); iso.b.poly([[x - 9, y], [x - 11, y - 17], [x, y - 32], [x - 3, y - 15], [x - 2, y + 2]], C([206, 236, 252])); iso.b.poly([[x + 5, y + 1], [x + 6, y - 16], [x, y - 32], [x + 11, y - 17], [x + 9, y]], C([124, 180, 222]));
+      iso.b.line(x, y - 12, x, y - 1, C([70, 150, 90])); iso.b.line(x, y - 5, x + 3, y - 7, C([90, 176, 104])); iso.b.line(x, y - 7, x - 3, y - 9, C([90, 176, 104])); iso.b.ellipse(x - 4, y - 20, x + 4, y - 12, C([198, 44, 78])); iso.b.ellipse(x - 4, y - 20, x + 2, y - 14, C([236, 84, 110])); iso.b.ellipse(x - 2, y - 19, x + 1, y - 16, C([255, 150, 164])); iso.b.line(x - 7, y - 16, x - 1, y - 27, C([255, 255, 255])); iso.b.line(x - 7, y - 4, x - 7, y - 11, C([246, 252, 255]));
+      iso.sparkles.push([x, y - 28], [x + 7, y - 10]);
+    },
+  },
+  owl: {
+    top: 50,
+    draw: (iso) => {
+      // a pile of old books with the owl on top
+      for (const [i, c] of ([[150, 60, 56], [62, 92, 130], [92, 122, 74], [180, 140, 70]] as RGB[]).entries()) { const o = (i % 2) * 0.05, z = i * 5; iso.box(0.2 + o, 0.22, 0.76 + o, 0.78, z, z + 5, [c[0] + 20, c[1] + 20, c[2] + 20], c, [240, 228, 196]); iso.ln([0.2 + o, 0.78, z + 1], [0.76 + o, 0.78, z + 1], GOLD[2]); }
+      const [x, y] = iso.P(0.5, 0.5, 21); iso.b.ellipse(x - 8, y - 19, x + 8, y + 2, C([124, 88, 60])); iso.b.ellipse(x - 7, y - 18, x + 4, y, C([152, 112, 76])); iso.b.ellipse(x - 4, y - 9, x + 4, y + 1, C([226, 206, 170])); for (const [a, b2] of [[-2, -6], [1, -6], [-1, -3], [2, -3]]) iso.b.set(x + a, y + b2, C([170, 130, 92]));
+      iso.b.poly([[x - 8, y - 15], [x - 8, y - 23], [x - 3, y - 18]], C([124, 88, 60])); iso.b.poly([[x + 8, y - 15], [x + 8, y - 23], [x + 3, y - 18]], C([104, 72, 50])); for (const a of [-4, 4]) { iso.b.ellipse(x + a - 3, y - 17, x + a + 3, y - 11, C([250, 226, 140])); iso.b.rect(x + a - 1, y - 15, x + a, y - 13, C([34, 26, 34])); iso.b.set(x + a - 1, y - 15, C([255, 255, 255])); } iso.b.poly([[x - 1, y - 12], [x + 1, y - 12], [x, y - 9]], C([230, 150, 50])); iso.b.rect(x - 4, y + 1, x - 2, y + 2, C([230, 150, 50])); iso.b.rect(x + 2, y + 1, x + 4, y + 2, C([230, 150, 50]));
+    },
+  },
+  cloudspring: {
+    top: 60,
+    draw: (iso) => {
+      const [gx, gy] = iso.P(0.5, 0.5, 1); iso.b.ellipse(gx - 13, gy - 6, gx + 13, gy + 6, C(STONE[1])); iso.b.ellipse(gx - 11, gy - 5, gx + 11, gy + 4, C(PAL.WATER[3])); iso.b.ellipse(gx - 6, gy - 2, gx + 6, gy + 2, C(PAL.WATER[4]));
+      const [x, y] = iso.P(0.5, 0.5, 30); for (const d of [-3, -2, -1, 0, 1, 2, 3]) iso.b.line(x + d, y, x + d, gy + 1 - Math.abs(d), C(d % 2 ? [190, 232, 252] : [240, 250, 255]));
+      iso.b.ellipse(x - 15, y - 6, x + 15, y + 5, C([206, 204, 236])); iso.b.ellipse(x - 11, y - 14, x + 2, y + 2, C([250, 250, 255])); iso.b.ellipse(x - 3, y - 11, x + 11, y + 2, C([244, 242, 255])); iso.b.ellipse(x - 15, y - 6, x + 14, y + 2, C([250, 250, 255])); iso.b.ellipse(x - 8, y - 12, x - 2, y - 7, C([255, 255, 255]));
+      for (const [r, c] of [[17, [240, 120, 120]], [16, [250, 210, 110]], [15, [130, 210, 140]], [14, [120, 170, 240]]] as [number, RGB][]) for (let a = 200; a < 340; a += 3) iso.b.set(Math.round(x + Math.cos((a * Math.PI) / 180) * r), Math.round(y - 2 + Math.sin((a * Math.PI) / 180) * r), C(c));
+      iso.sparkles.push([gx, gy], [x, y - 8]);
+    },
+  },
+  dragonstone: {
+    top: 44,
+    draw: (iso) => {
+      const [x, y] = iso.P(0.5, 0.5, 0); iso.b.ellipse(x - 14, y - 6, x + 14, y + 6, C(GOLD[0])); iso.b.poly([[x - 14, y], [x - 7, y - 10], [x, y - 15], [x + 8, y - 10], [x + 14, y], [x, y + 6]], C(GOLD[1])); iso.b.poly([[x - 12, y - 1], [x - 6, y - 10], [x, y - 15], [x + 1, y + 3]], C(GOLD[2]));
+      for (let i = 0; i < 34; i++) { const a = Math.sin(i * 12.9) * 11, h = Math.abs(Math.sin(i * 7.3)) * (11 - Math.abs(a) * 0.7); iso.b.rect(x + Math.round(a), y - Math.round(h) + 1, x + Math.round(a) + 1, y - Math.round(h) + 1, C(i % 3 ? GOLD[3] : GOLD[0])); }
+      // a small red dragon asleep on top
+      const R: RGB[] = [[232, 112, 84], [200, 74, 64], [150, 48, 56]]; iso.b.ellipse(x - 8, y - 20, x + 5, y - 11, C(R[1])); iso.b.ellipse(x - 7, y - 20, x + 1, y - 14, C(R[0])); iso.b.ellipse(x + 3, y - 18, x + 11, y - 11, C(R[1])); iso.b.line(x + 9, y - 13, x + 12, y - 13, C(R[2])); iso.b.line(x + 6, y - 15, x + 8, y - 15, C([60, 30, 40])); iso.b.poly([[x + 4, y - 17], [x + 3, y - 22], [x + 7, y - 18]], C([250, 226, 180])); iso.b.poly([[x - 5, y - 18], [x - 8, y - 29], [x + 3, y - 18]], C(R[2])); iso.b.line(x - 8, y - 14, x - 13, y - 10, C(R[1])); iso.b.line(x - 13, y - 10, x - 11, y - 7, C(R[1]));
+      iso.b.poly([[x - 9, y], [x - 7, y - 4], [x - 5, y]], C([90, 190, 240])); iso.b.poly([[x + 6, y + 1], [x + 8, y - 3], [x + 10, y + 1]], C([230, 100, 160])); iso.sparkles.push([x - 7, y - 4], [x + 5, y - 6]); iso.smoke.push([x + 13, y - 15]);
+    },
+  },
+  starwell: {
+    top: 60,
+    draw: (iso) => {
+      const S: RGB[] = [[196, 196, 222], [154, 154, 190], [114, 112, 154], [82, 78, 120]]; iso.stoneBox(0.14, 0.14, 0.86, 0.86, 0, 10, S); iso.poly([[0.24, 0.24, 10], [0.76, 0.24, 10], [0.76, 0.76, 10], [0.24, 0.76, 10]], [44, 32, 104]);
+      for (const [a, b2] of [[0.34, 0.5], [0.5, 0.36], [0.62, 0.62], [0.46, 0.64], [0.6, 0.44]] as const) iso.pt([a, b2, 10], [250, 240, 200]); for (const [a, b2] of [[0.2, 0.86], [0.5, 0.86], [0.76, 0.86]] as const) iso.pt([a, b2, 5], PAL.MAGIC[0]);
+      const [x, y] = iso.P(0.5, 0.5, 11); for (let i = 0; i < 30; i++) { const h = i * 1.05, w = 5 - i * 0.12; iso.b.set(Math.round(x + Math.sin(i * 0.75) * w), Math.round(y - h), C(i % 3 ? [180, 170, 250] : [255, 244, 190])); iso.b.set(Math.round(x - Math.sin(i * 0.75) * w), Math.round(y - h), C(i % 2 ? [130, 130, 230] : [230, 224, 255])); }
+      const t = y - 34; iso.b.poly([[x, t - 8], [x + 2, t - 2], [x + 8, t - 2], [x + 3, t + 2], [x + 5, t + 8], [x, t + 4], [x - 5, t + 8], [x - 3, t + 2], [x - 8, t - 2], [x - 2, t - 2]], C(GOLD[2])); iso.b.poly([[x, t - 8], [x + 2, t - 2], [x, t + 1], [x - 2, t - 2]], C(GOLD[3]));
+      iso.sparkles.push([x, t], [x + 4, y - 14], [x - 4, y - 22]);
+    },
+  },
   arch: {
     top: 52,
     draw: (iso) => {

@@ -131,7 +131,7 @@ Rules:
 | Village | 30 villagers | Wheat Farm, Windmill, Bakery, Sawmill, Market, Chapel, Fairy Shrine |
 | Town | 80 villagers, 8 Houses | Sheep Pasture, Weaver, Tavern, Wizard Tower, Fountain |
 | City | 180 villagers, 8 Manors | Library (+10% to all workshops, one is enough), Alchemist (stone → gold), Hero Statue |
-| Great City | 400 villagers, 6 requests done, 10 buildings at level 4 or 5 | Bank (0.5% of saved gold a day, at most 0.25 per villager), Triumph Arch |
+| Great City | 400 villagers, 6 requests done, 10 buildings at level 4 or 5 | Bank (0.5% of saved gold a day, at most 0.25 per villager), Explorers' Guild, Triumph Arch |
 | Capital | 900 villagers, 18 requests, 20 buildings at level 5, 1 wonder | Embassy (requests come daily and pay 50% more), Clock Tower |
 | Kingdom | 1500 villagers, 36 requests, 50 buildings at level 5, 2 wonders | Skyship Dock (every 4th day a load of the scarcest goods), Moon Gate |
 
@@ -145,6 +145,14 @@ Each rank-up opens a full-screen celebration page that shows the new buildings. 
 - The gold is worth more than what was asked, about 10% on top of a village's income.
 - Every fifth thank-you is a gift to choose: taxes, workshops or farms +2%, or happiness +2, each up to ten times.
 - The crown on the map opens the page (`src/world/requests.ts`), with the next rank beside it. It shows a mark when somebody can be helped.
+
+## Expeditions
+- The Explorers' Guild (Great City) sends explorers to nine faraway places, three for each rank from Great City to Kingdom, for 20,000 to 800,000 gold and some food.
+- On the way they write four letters. The **safe** answer costs about 5% of the trip in gold or goods; the **brave** one is free, finds 6 to 12% of the price in gold when it works (50 to 70%), and costs a heart when it does not. With both hearts gone they turn back, and the next try costs half.
+- Letters wait for an answer for ever. Always safe always arrives; always brave arrives a bit less than half the time.
+- Each place hides one rare thing, placed for free, that works while it stands in the village: farms, workshops or taxes +10%, 10% cheaper building, more visitors, better rewards, gold or happiness.
+- After all nine, trips beyond the map bring stars: each makes everything 1% better and costs 25% more than the last. This keeps gold useful for as long as anyone plays.
+- Rules in `src/world/journeys.ts`, pictures in `src/gfx/places.ts`.
 
 ## Seasons
 - They change how much you produce: wheat is ×1.3 in summer and ×0.15 in winter, vegetables stop in winter, and fish slow down.

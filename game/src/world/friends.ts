@@ -39,6 +39,7 @@ export const PAIRS: Pair[] = [
   { a: 'library', b: 'statue', why: 'Somebody to read about', forA: joy(5) },
   { a: 'grandhall', b: 'fountain', why: 'A square to be proud of', forA: joy(5) },
   { a: 'bank', b: 'trading', why: 'Quick money for quick trades', forA: joy(5), forB: joy(5) },
+  { a: 'guild', b: 'tavern', why: 'Every journey starts with a story', forA: joy(5), forB: joy(4) },
   { a: 'embassy', b: 'arch', why: 'A welcome nobody forgets', forA: joy(8) },
   { a: 'skydock', b: 'trading', why: 'From the clouds to the counter', forA: joy(8), forB: joy(5) },
   { a: 'wizard', b: 'moongate', why: 'Finally some answers', forA: joy(8) },

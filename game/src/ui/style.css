@@ -152,6 +152,13 @@ canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: b
 .dot { flex: 1; height: calc(var(--u) * 5); background: var(--parch-dark); box-shadow: 0 0 0 var(--u) #a88a58; }
 .dot.on { background: var(--gold); }
 
+/* ------------------------------------------------ expeditions */
+.scene { box-shadow: 0 0 0 var(--u) #a88a58, 0 0 0 calc(var(--u) * 2) var(--ink); background: #1b1730; align-self: stretch; }
+.scene canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.card .scene { box-shadow: 0 0 0 var(--u) #a88a58; }
+canvas.gone { filter: grayscale(1); opacity: 0.35; }
+.box.oops { background: #f6ddd0; }
+
 /* portrait phones: ask the player to turn the phone sideways */
 #rotate { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
   gap: calc(var(--u) * 10); background: #1b2f20; }
