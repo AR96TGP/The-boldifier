@@ -12,7 +12,7 @@ export const shade = (c: RGB, f: number): RGB => [
   Math.max(0, Math.min(255, Math.round(c[2] * f))),
 ];
 export const lighten = (c: RGB, d: number): RGB => [
-  Math.min(255, c[0] + d), Math.min(255, c[1] + d), Math.min(255, c[2] + d),
+  Math.max(0, Math.min(255, c[0] + d)), Math.max(0, Math.min(255, c[1] + d)), Math.max(0, Math.min(255, c[2] + d)),
 ];
 
 export class PixelBuffer {

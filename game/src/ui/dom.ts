@@ -90,6 +90,8 @@ export function sideInsets(): number {
   return (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0);
 }
 
+export const safeBottom = (): number => { sideInsets(); return parseFloat(getComputedStyle(probe!).paddingBottom) || 0; };
+
 /** short number for the strip at the top: 950, 4.6k, 76k, 1.2M */
 export function tiny(n: number): string {
   n = Math.floor(n);
@@ -99,6 +101,15 @@ export function tiny(n: number): string {
 /** dark text for parchment */
 export const dtxt = (s: string, opts: { scale?: number; wrap?: number; center?: boolean; color?: string } = {}) =>
   txt(s, { ...opts, color: opts.color ?? DARK, shadow: null });
+
+/** real, readable text: a bookish serif for reading, its sans-serif sister for numbers and labels (class num) */
+export const say = (s: string, cls = ''): HTMLElement => { const e = el('span', 'say ' + cls); e.textContent = s; return e; };
+
+/** a building drawn small enough for a card, w by h in art pixels; crisp steps of half a pixel */
+export function thumb(src: HTMLCanvasElement, w: number, h: number): HTMLCanvasElement {
+  const t = trimmed(src), k = [1.5, 1, 0.75, 0.5].find((x) => t.width * x <= w && t.height * x <= h) ?? Math.min(w / t.width, h / t.height);
+  return px(t, k);
+}
 
 export function ico(name: string, scale = 1): HTMLCanvasElement {
   return px(icon(name), scale);

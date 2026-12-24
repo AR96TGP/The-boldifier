@@ -181,6 +181,7 @@ export class Renderer {
   screenToArt(dx: number, dy: number): [number, number] {
     return [(dx + this.offX) / this.zoom, (dy + this.offY) / this.zoom];
   }
+  artToScreen(ax: number, ay: number): [number, number] { return [ax * this.zoom - this.offX, ay * this.zoom - this.offY]; }
   screenToTile(dx: number, dy: number): [number, number] {
     const [ax, ay] = this.screenToArt(dx, dy);
     const [fx, fy] = this.ground.pxToTile(ax, ay);

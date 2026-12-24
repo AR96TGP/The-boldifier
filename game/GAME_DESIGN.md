@@ -191,14 +191,16 @@ A goal tracker under the calendar guides the first minutes with nine small goals
 - Toast messages announce seasons, upgrades and shortages.
 
 ## UI rules
-- **No pop-ups.** Every page is full screen with a back button: Title, Build (category sidebar plus grid), Building details, Locked building info, Wild Forest, Village overview (all resources with daily change, plus rank progress), Rank-up, Menu, How to play and New village. Pages use two columns in landscape.
+- **No pop-ups.** Every page is full screen with a back button: Title, Building details, Locked building info, Wild Forest, Village overview (all resources with daily change, plus rank progress), Rank-up, Menu, How to play and New village. Pages use two columns in landscape.
 - **Village Book:** one page for every building: what it is, what it does, tips, facts, every level and path with pictures and prices, and what it works together with. The words are in `src/world/book.ts`; all prices and amounts are read from `defs.ts` and `paths.ts`. Opens from the Menu, the book on the Build page, "Read about it" on a building's page, and by tapping a locked building. A new building needs an entry in `BOOK`.
 - **HUD:**
   - The resource bar at the top shows only resources that matter at your current rank. Tap it for the overview.
   - A calendar panel shows the rank, season and day.
   - The bottom bar has Menu, Speed and Build.
 - **Controls:**
-  - Building placement uses a green or red ghost: tap or drag to move it, ✓ to place, ✗ to stop.
+  - **The building shelf** (`src/ui/hud.ts`) sits at the bottom of the map: groups as tabs, one small card for each building. One tap picks another building and keeps the place on the map; it slides down for more view. The line above it says what is good about the spot, what is missing, or why something is locked, and opens the page in the Village Book.
+  - After placing, the next free spot (beside a road, if it needs one) is ready at once. Tap or drag to move the green or red ghost, ✓ to place, ✗ to stop.
+  - **The back arrow goes one step back** (`trail` in `src/ui/screens.ts`), to where you were on that page. Turning from page to page in the book counts as one step. Pages do not jump to the top when something on them is tapped.
   - Tools such as roads paint by dragging. Two fingers pan and pinch to zoom.
   - Zoom levels are whole-number steps so pixels always stay crisp.
 - **Version:** the number on the start page and in the Menu comes from `package.json`. At every start and every time the app comes back to the front, `src/update.ts` compares it with `version.json` online. On the start page a newer version loads by itself; while playing, the bell and the Menu offer it.

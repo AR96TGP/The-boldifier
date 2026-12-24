@@ -1,5 +1,5 @@
 // Game controller: ties together world, renderer, input, HUD and screens.
-import { type BuildingDef } from './world/defs';
+import { RANKS, type BuildingDef, type Category } from './world/defs';
 import { World, type Building } from './world/world';
 import type { Friend } from './world/friends';
 import { DEF } from './world/defs';
@@ -15,6 +15,8 @@ import { GOALS } from './world/goals';
 import { RES_KEYS, RES_NAMES } from './world/defs';
 
 export type Mode = { kind: 'normal' } | { kind: 'place'; def: BuildingDef } | { kind: 'paint'; def: BuildingDef }
+  /** the building shelf is open: nothing is chosen, or something that can not be placed now */
+  | { kind: 'choose'; look?: BuildingDef }
   /** moving buildings: first pick one up, then put it down */
   | { kind: 'move'; b?: Building };
 
@@ -195,7 +197,26 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- modes
+  /** the shelf at the bottom of the map: which group is open, and whether it is slid down */
+  shelfTab: Category = 'homes';
+  shelfDown = false;
+  openShelf(tab?: Category) { if (tab) this.shelfTab = tab; this.shelfDown = false; this.setMode({ kind: 'choose' }); }
+  /** why this can not be placed at all right now, wherever you put it */
+  whyNot(def: BuildingDef): string | null {
+    const w = this.world;
+    if (this.screens.isLocked(def)) return def.find ? `Waits in ${this.screens.lockWord(def).replace('The ', 'the ')}` : `Unlocks when you become a ${RANKS[def.rank].name}`;
+    return def.unique && w.count(def.id) ? 'You have it already, and one is enough' : null;
+  }
+  /** take something from the shelf, whatever was in the hand before */
+  pick(def: BuildingDef) {
+    this.shelfTab = def.category;
+    if (this.whyNot(def)) this.setMode({ kind: 'choose', look: def });
+    else this.setMode(def.tool === 'move' ? { kind: 'move' } : def.tool ? { kind: 'paint', def } : { kind: 'place', def });
+  }
+
   setMode(m: Mode) {
+    // another building goes where the last one was, so nothing jumps
+    const held = this.mode.kind === 'place' && this.renderer?.ghost ? [this.ghostTx, this.ghostTy] : null;
     this.mode = m;
     this.plan.clear();
     this.renderer.ghost = null;
@@ -203,17 +224,29 @@ export class Game {
     this.syncView();
     if (m.kind === 'move' && m.b) { this.ghostTx = m.b.tx; this.ghostTy = m.b.ty; this.refreshGhost(); }
     if (m.kind === 'place') {
-      const c = this.canvas;
-      const [tx, ty] = this.renderer.screenToTile(c.width / 2, c.height / 2);
-      const [gx, gy] = this.findSpot(m.def, tx - Math.floor((m.def.w - 1) / 2), ty - Math.floor((m.def.d - 1) / 2));
+      const [mx, my] = this.freeMiddle();
+      const [tx, ty] = held ?? this.renderer.screenToTile(mx, my);
+      const [gx, gy] = this.findSpot(m.def, held ? tx : tx - Math.floor((m.def.w - 1) / 2), held ? ty : ty - Math.floor((m.def.d - 1) / 2));
       this.ghostTx = gx;
       this.ghostTy = gy;
       this.refreshGhost();
+      this.showGhost();
     }
     this.hud.renderBar(true);
   }
 
-  /** nearest free spot to (tx,ty), searching outwards in rings */
+  /** the middle of the map that the shelf leaves free, in canvas pixels */
+  private freeMiddle(): [number, number] { const c = this.canvas; return [c.width / 2, ((c.height / (window.devicePixelRatio || 1) - this.hud.shelfHeight()) / 2 + 18) * (window.devicePixelRatio || 1)]; }
+  /** move the map a little when the building would be behind the shelf or off the screen */
+  private showGhost() {
+    const def = this.carried, r = this.renderer, dpr = window.devicePixelRatio || 1;
+    if (!def) return;
+    const [ax, ay] = r.ground.tileToPx(this.ghostTx + def.w / 2, this.ghostTy + def.d / 2), [sx, sy] = r.artToScreen(ax, ay), c = this.canvas;
+    const x0 = 110 * dpr, x1 = c.width - 110 * dpr, y0 = 100 * dpr, y1 = Math.max(y0 + 1, c.height - (this.hud.shelfHeight() + 30) * dpr);
+    r.panBy(sx < x0 ? x0 - sx : sx > x1 ? x1 - sx : 0, sy < y0 ? y0 - sy : sy > y1 ? y1 - sy : 0);
+  }
+
+  /** the best free spot near (tx,ty): close by, and beside a road when the building needs one */
   private findSpot(def: BuildingDef, tx: number, ty: number): [number, number] {
     const w = this.world;
     const free = (x: number, y: number) => {
@@ -225,15 +258,31 @@ export class Game {
       }
       return !def.nearWater || w.touchesWater(x, y, def.w, def.d);
     };
-    for (let r = 0; r < 14; r++)
+    const road = (x: number, y: number) => {
+      for (let i = x; i < x + def.w; i++) if (w.isRoad(i, y - 1) || w.isRoad(i, y + def.d)) return true;
+      for (let j = y; j < y + def.d; j++) if (w.isRoad(x - 1, j) || w.isRoad(x + def.w, j)) return true;
+      return false;
+    };
+    let best: [number, number] = [tx, ty], score = Infinity;
+    for (let r = 0; r < 14 && r < score; r++)
       for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r; dx <= r; dx++)
-          if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(tx + dx, ty + dy)) return [tx + dx, ty + dy];
-    return [tx, ty];
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !free(tx + dx, ty + dy)) continue;
+          const s = r + (Math.abs(dx) + Math.abs(dy)) * 0.01 + (def.needsRoad && !road(tx + dx, ty + dy) ? 7 : 0);
+          if (s < score) { score = s; best = [tx + dx, ty + dy]; }
+        }
+    return best;
   }
 
   /** the building on the player's finger, new or picked up */
   get carried(): BuildingDef | null { const m = this.mode; return m.kind === 'place' ? m.def : m.kind === 'move' && m.b ? DEF.get(m.b.type)! : null; }
+  /** why it can not stand here, in words that say what is missing */
+  ghostProblem(): string | null {
+    const def = this.carried;
+    if (!def || this.ghostOk) return null;
+    const p = this.spotProblem(def);
+    return p === 'Not enough resources' ? this.world.missing(this.world.price(def.cost)) : p;
+  }
   private spotProblem(def: BuildingDef): string | null {
     const m = this.mode;
     return m.kind === 'move' ? this.world.spotProblem(def, this.ghostTx, this.ghostTy, m.b!.id) : this.world.placeProblem(def, this.ghostTx, this.ghostTy);
@@ -256,7 +305,7 @@ export class Game {
     const def = this.carried;
     if (!def) return;
     const p = this.spotProblem(def);
-    if (p) { this.hud.toast(p); audio.play('error'); return; }
+    if (p) { this.hud.toast(this.ghostProblem() ?? p); audio.play('error'); return; }
     if (this.mode.kind === 'move') {
       const b = this.mode.b!;
       this.world.moveTo(b.id, this.ghostTx, this.ghostTy);
@@ -271,6 +320,10 @@ export class Game {
       audio.play('place');
       this.renderer.puff(b.tx + (b.w - 1) / 2, b.ty + (b.d - 1) / 2);
       if (def.needsRoad && !this.world.hasRoadAccess(b)) this.hud.toast(`${def.name} built! Connect it with a road.`);
+      // one is enough: back to choosing. Otherwise the next one is ready beside it
+      if (this.whyNot(def)) { this.hud.toast(`${def.name} built!`); this.setMode({ kind: 'choose' }); return; }
+      [this.ghostTx, this.ghostTy] = this.findSpot(def, this.ghostTx, this.ghostTy);
+      this.showGhost();
     }
     this.refreshGhost();
   }
@@ -361,6 +414,10 @@ export class Game {
   cancelPlan() {
     if (this.plan.size) { this.plan.clear(); this.syncView(); this.hud.renderBar(true); }
     else this.setMode({ kind: 'normal' });
+  }
+  /** the cross on the shelf: first put back what is in the hand, then stop building */
+  stopBuilding() {
+    if (this.mode.kind === 'move') this.cancelMove(); else if (this.mode.kind === 'paint') this.cancelPlan(); else this.setMode({ kind: 'normal' });
   }
 
   /** paint every tile on the line between the last painted tile and this one */

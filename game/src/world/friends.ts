@@ -50,7 +50,7 @@ const isA = (type: string, side: string) => type === side || (side === 'home' &&
 export interface Friend { side: string; name: string; why: string; help: Help }
 /** every kind of neighbour that helps this kind of building (or that it helps, with an empty help) */
 export function friendsFor(type: string, giving = false): Friend[] {
-  const out: Friend[] = [], name = (s: string) => (s === 'home' ? 'Any home' : DEF.get(s)!.name);
+  const out: Friend[] = [], name = (s: string) => (s === 'home' ? 'Homes' : DEF.get(s)!.name);
   for (const p of PAIRS) {
     if (isA(type, p.a) && (p.forA || giving)) out.push({ side: p.b, name: name(p.b), why: p.why, help: p.forA ?? {} });
     if (isA(type, p.b) && (p.forB || giving)) out.push({ side: p.a, name: name(p.a), why: p.why, help: p.forB ?? {} });

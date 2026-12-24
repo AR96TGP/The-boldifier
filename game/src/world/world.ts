@@ -291,6 +291,11 @@ export class World {
   /** gold each villager in this home pays a day, before taxes are raised by markets and happiness */
   taxOf(b: Building): number { return this.up(b)?.tax ?? HOME_LEVELS[Math.min(3, this.level(b)) - 1].tax; }
 
+  /** what is still missing to pay for something: "You need 4 more planks" */
+  missing(cost: Partial<Res>): string {
+    const l = RES_KEYS.filter((k) => (cost[k] ?? 0) > this.res[k]).map((k) => `${Math.ceil(cost[k]! - this.res[k]).toLocaleString('en-US')} more ${RES_NAMES[k].toLowerCase()}`);
+    return l.length ? `You need ${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]}` : '';
+  }
   canAfford(cost: Partial<Res>) { return RES_KEYS.every((k) => (cost[k] ?? 0) <= this.res[k]); }
   pay(cost: Partial<Res>) { for (const k of RES_KEYS) this.res[k] -= cost[k] ?? 0; }
   gain(r: Partial<Res>) { for (const k of RES_KEYS) this.res[k] += r[k] ?? 0; }

@@ -32,16 +32,53 @@ function ago(at: number): string {
 
 const TONE: Record<Tone, string> = { good: '#3c6a2a', bad: '#b4453a', info: '#7a5a3a' };
 
+/** every page the back arrow can return to */
+const PAGES = ['villages', 'village', 'unsaved', 'remove', 'rename', 'newVillage', 'book', 'page', 'building', 'paths', 'wonder', 'dice', 'plot', 'overview', 'resource', 'happiness', 'rankUp', 'menu',
+  'visitor', 'news', 'journeys', 'place', 'trip', 'found', 'gift', 'goals', 'settings', 'help'];
+/** pages opened with a message to show once; with a + the first word says which page it is */
+const SAYS = new Set(['visitor', 'trip', 'goals', 'village+', 'newVillage+', 'dice+']);
+
 export class Screens {
   root: HTMLElement;
-  private tab: Category = 'homes';
   current: string | null = null;
   private pendingRank: number[] = [];
-  /** pages opened from the requests page go back there */
-  private returnTo: (() => void) | null = null;
+  /** the pages behind the one on the screen, oldest first, and how far down each was read */
+  private trail: { key: string; name: string; show: () => void; top: number }[] = [];
+  /** the page being opened, and the one that is on the screen */
+  private visit = { key: '', name: '', show: () => {} };
+  private shown = '';
 
   constructor(private game: Game) {
     this.root = document.getElementById('screen')!;
+    // every page notes how to open it again, so the back arrow can go back one step at a time
+    const me = this as unknown as Record<string, (...a: unknown[]) => void>;
+    for (const name of PAGES) {
+      const run = me[name].bind(this);
+      me[name] = (...args: unknown[]) => {
+        // what was said last time ("Thank you!") is not said again on the way back
+        const keep = SAYS.has(name) ? [] : SAYS.has(name + '+') ? args.slice(0, 1) : args;
+        this.visit = { name, key: [name, ...keep.filter((x) => typeof x !== 'function')].join(':'), show: () => me[name](...keep) };
+        run(...args);
+      };
+    }
+  }
+
+  /** the back arrow: one step back, to where you were on that page; from the first page, back to the village */
+  back() {
+    const left = this.shown;
+    this.trail.pop();
+    // every round takes a page off the trail, so this always ends
+    while (this.trail.length) {
+      const to = this.trail[this.trail.length - 1];
+      to.show();
+      if (!this.current || this.shown === to.key) return;
+      // it is gone (a merchant who left, a building that was demolished), or it leads on to another page
+      this.trail = this.trail.filter((t) => t !== to);
+      if (this.trail[this.trail.length - 1]?.key !== this.shown) continue;
+      if (this.shown !== left) return;
+      this.trail.pop();
+    }
+    if (this.game.playing) this.close(); else this.title();
   }
 
   close() {
@@ -49,7 +86,8 @@ export class Screens {
     this.root.style.background = '';
     this.root.replaceChildren();
     this.current = null;
-    this.returnTo = null;
+    this.trail = [];
+    this.shown = '';
     this.game.hud.setVisible(true);
     this.game.hud.renderBar(true);
     const r = this.pendingRank.shift();
@@ -63,11 +101,19 @@ export class Screens {
   /** another village is on the map now: nothing is left to celebrate from the old one */
   forget() { this.pendingRank = []; this.pendingWonder = []; this.pendingFind = []; }
 
-  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; back?: () => void; right?: HTMLElement } = {}) {
+  private open(name: string, title: string, body: HTMLElement[], opts: { side?: HTMLElement; wide?: boolean; right?: HTMLElement; /** start at the top, also when this page was already open */ top?: boolean } = {}) {
+    const v = this.visit, last = this.trail[this.trail.length - 1], at = this.trail.findIndex((t) => t.key === v.key);
+    const read = this.root.querySelector('.scr-body')?.scrollTop ?? 0;
+    if (last && this.shown === last.key) last.top = read;
+    // the same kind of page takes the place of the one before: turning pages in the book is one step, not twenty
+    if (at >= 0) this.trail.length = at + 1;
+    else { if (last?.name === v.name) this.trail.pop(); this.trail.push({ ...v, top: 0 }); }
+    const top = opts.top ? 0 : this.trail[this.trail.length - 1].top;
+    this.shown = v.key;
     this.current = name;
     this.root.style.background = '';
     const head = el('div', 'scr-head',
-      btn([ico('back', 2)], opts.back ?? this.returnTo ?? (() => this.close()), 'bigbtn'),
+      btn([ico('back', 2)], () => this.back(), 'bigbtn'),
       el('div', 'title', txt(title, { scale: 2 })),
       opts.right ?? el('div', 'spacer'),
     );
@@ -76,6 +122,7 @@ export class Screens {
     this.root.replaceChildren(head, main);
     this.root.classList.add('open');
     this.game.hud.setVisible(false);
+    scroll.scrollTop = top;
   }
 
   /** two columns in landscape, one in portrait */
@@ -91,6 +138,8 @@ export class Screens {
   title() {
     const g = this.game, any = store.any();
     this.current = 'title';
+    this.trail = [];
+    this.shown = '';
     g.hud.setVisible(false);
     const small = window.innerHeight < 500;
     const box = el('div', 'title-scr',
@@ -111,8 +160,6 @@ export class Screens {
   }
 
   // ---------------------------------------------------------------- the five villages
-  private home() { if (this.game.playing) this.menu(); else this.title(); }
-
   villages() {
     const g = this.game;
     if (g.playing) g.save(true);
@@ -130,7 +177,7 @@ export class Screens {
       g.saveBad ? el('div', 'box', dtxt('Your phone could not save your village just now. Open it below and keep a backup file.', { wrap: contentW(false), color: '#b4453a' })) : null,
       el('div', 'slots', ...cards),
       el('div', 'center', dtxt('Every village is saved on its own. Tap one to play it, rename it or keep a backup.', { wrap: contentW(false), color: '#7a5a3a', center: true })),
-    ].filter((x): x is HTMLDivElement => !!x), { wide: true, back: () => this.home() });
+    ].filter((x): x is HTMLDivElement => !!x), { wide: true });
   }
 
   private shot(s: Slot, cls = 'view'): HTMLElement {
@@ -145,7 +192,6 @@ export class Screens {
     const g = this.game, s = store.list()[n - 1];
     if (s.state === 'empty') { this.villages(); return; }
     const now = g.playing && n === g.slot;
-    const back = () => this.villages();
     const left: HTMLElement[] = [this.shot(s, 'hero shot')];
     if (s.state === 'ok') left.push(el('div', 'box',
       this.line('crown', RANKS[s.rank].name, `Year ${s.year}, ${SEASONS[s.season].toLowerCase()}`),
@@ -156,7 +202,7 @@ export class Screens {
     if (s.state === 'bad') right.push(el('div', 'box', dtxt('This save is damaged and can\'t be opened. It is still here, and nothing will write over it.', { wrap: contentW(), color: '#b4453a' })));
     else right.push(btn([ico('play', 2), ltxt(now ? 'Back to village' : 'Play')], () => {
       if (now) { this.close(); return; }
-      if (g.playing && !g.save(true)) { this.unsaved(() => this.play(n), back); return; }
+      if (g.playing && !g.save(true)) { this.unsaved(() => this.play(n)); return; }
       this.play(n);
     }, 'gold wide'));
     right.push(
@@ -172,7 +218,7 @@ export class Screens {
       }, 'wide'),
       btn([ico('scroll', 2), ltxt('Rename')], () => this.rename(n), 'wide'),
       btn([ltxt('Delete village')], () => this.remove(n), 'red wide'));
-    this.open('village', s.name, [this.cols(left, right)], { back });
+    this.open('village', s.name, [this.cols(left, right)]);
   }
 
   private play(n: number) {
@@ -181,12 +227,12 @@ export class Screens {
   }
 
   /** moving to another village while the phone refuses to save this one */
-  private unsaved(go: () => void, back: () => void) {
+  private unsaved(go: () => void) {
     const g = this.game;
     this.open('unsaved', 'Not saved', [
       el('div', 'box', dtxt(`Your phone could not save ${store.name(g.slot)} just now. If you leave, what you did since the last save is lost.`, { wrap: contentW(false), color: '#b4453a' })),
       el('div', 'cols', btn([ltxt('Stay here')], () => this.villages(), 'gold wide'), btn([ltxt('Leave anyway')], go, 'red wide')),
-    ], { back });
+    ]);
   }
 
   private remove(n: number) {
@@ -200,7 +246,7 @@ export class Screens {
           if (n === g.slot) g.leave();
           this.villages();
         }, 'red wide')),
-    ], { back: () => this.village(n) });
+    ]);
   }
 
   /** a field for a name and a button for another idea */
@@ -217,7 +263,7 @@ export class Screens {
 
   private rename(n: number) {
     const f = this.nameField(store.name(n));
-    this.open('rename', 'Rename village', [this.cols([f.box], [btn([ico('check', 2), ltxt('Save name')], () => { store.rename(n, f.get()); this.village(n); }, 'gold wide')])], { back: () => this.village(n) });
+    this.open('rename', 'Rename village', [this.cols([f.box], [btn([ico('check', 2), ltxt('Save name')], () => { store.rename(n, f.get()); this.village(n); }, 'gold wide')])]);
   }
 
   /** an empty place: start fresh, or bring back a backup */
@@ -243,80 +289,42 @@ export class Screens {
       this.cols([f.box], [
         btn([ico('play', 2), ltxt('Start')], () => {
           const name = f.get(), go = () => { this.close(); g.newGame(n, name); };
-          if (g.playing && !g.save(true)) this.unsaved(go, () => this.villages()); else go();
+          if (g.playing && !g.save(true)) this.unsaved(go); else go();
         }, 'gold wide'),
         btn([ico('save', 2), ltxt('Open a backup')], () => file.click(), 'wide'), file,
       ]),
-    ].filter((x): x is HTMLDivElement => !!x), { back: () => (store.any() ? this.villages() : this.title()) });
+    ].filter((x): x is HTMLDivElement => !!x));
   }
 
   // ---------------------------------------------------------------- build catalogue
-  build() {
-    const w = this.game.world;
-    const side = el('div', 'tabs');
-    const grid = el('div', 'grid');
-    const fill = () => {
-      if (this.tab === 'rare' && w.rank < 4 && !w.finds.length) this.tab = 'homes';
-      side.replaceChildren(...CATEGORIES.filter((c) => c.id !== 'rare' || w.rank >= 4 || w.finds.length).map((c) =>
-        btn([ico(c.icon), txt(c.name)], () => { this.tab = c.id; fill(); }, 'tab' + (c.id === this.tab ? ' active' : ''))));
-      grid.replaceChildren(...BUILDINGS.filter((b) => b.category === this.tab && !b.hidden).map((def) => {
-        const locked = this.isLocked(def);
-        const built = !!def.unique && w.count(def.id) > 0;
-        const cost = w.price(def.cost);
-        const can = !locked && !built && w.canAfford(cost);
-        const pic = el('div', 'pic');
-        if (def.tool && def.tool !== 'tree') pic.appendChild(ico(def.tool === 'bulldoze' ? 'shovel' : def.tool, 4));
-        else pic.appendChild(fitSprite(this.game.renderer.previewFor(def), 74, 46));
-        const card = el('div', 'card' + (can ? '' : ' cant') + (def.category === 'wonder' ? ' big' : ''), pic, dtxt(def.name, { center: true }));
-        if (locked) card.appendChild(el('div', 'row', ico('lock'), dtxt(this.lockWord(def), { color: '#7a5a3a', wrap: 66 })));
-        else if (built) card.appendChild(el('div', 'row', ico('check'), dtxt('Built', { color: '#3c6a2a' })));
-        else card.appendChild(costRow(cost, w.res));
-        // what it is for, not just how many jobs it has
-        if (def.gives) card.appendChild(dtxt(def.gives, { color: '#7a5a3a', center: true, wrap: def.category === 'wonder' ? 120 : 72 }));
-        const run = w.upkeepFor(def.id);
-        if (run >= 0.05 && !locked) card.appendChild(el('div', 'row', ico('gold'), dtxt(`-${run.toFixed(1)} a day`, { color: '#b4453a' })));
-        if (def.happiness && !/happy/.test(def.gives ?? '')) card.appendChild(el('div', 'row', ico('happy'), dtxt(`+${def.happiness}`, { color: '#7a5a3a' })));
-        card.addEventListener('click', () => {
-          if (locked || built) { this.info(def.id); return; }
-          this.close();
-          this.game.setMode(def.tool === 'move' ? { kind: 'move' } : def.tool ? { kind: 'paint', def } : { kind: 'place', def });
-        });
-        return card;
-      }));
-    };
-    fill();
-    const book = btn([ico('book', 2)], () => { this.chapter = this.tab === 'tools' ? 'civic' : this.tab; this.book(() => this.build()); }, 'bigbtn');
-    this.open('build', 'Build', [grid], { side, wide: true, right: book });
-  }
+  /** building happens on the map, from the shelf */
+  build(tab?: Category) { this.close(); if (!this.current) this.game.openShelf(tab); }
 
-  private isLocked(def: BuildingDef) { return def.find ? !this.game.world.finds.includes(def.id) : def.rank > this.game.world.rank; }
-  /** where a rare thing waits, or the rank that unlocks a building */
-  private lockWord(def: BuildingDef) { return def.find ? PLACES.find((p) => p.find === def.id)!.name : RANKS[def.rank].name; }
   /** a building you can not place now: its page in the book says why */
-  info(id: string) { this.page(id, () => this.build()); }
+  info(id: string) { this.page(id); }
+  isLocked(def: BuildingDef) { return def.find ? !this.game.world.finds.includes(def.id) : def.rank > this.game.world.rank; }
+  /** where a rare thing waits, or the rank that unlocks a building */
+  lockWord(def: BuildingDef) { return def.find ? PLACES.find((p) => p.find === def.id)!.name : RANKS[def.rank].name; }
 
   // ---------------------------------------------------------------- the village book
   private chapter: Category = 'homes';
   /** every building in the game, by chapter */
-  book(back: () => void = () => this.menu()) {
+  book() {
     const w = this.game.world, side = el('div', 'tabs'), grid = el('div', 'grid');
-    // back from a page: the same chapter, at the same height
-    let top = 0, from = this.chapter;
-    const again = () => { this.book(back); this.root.querySelector('.scr-body')!.scrollTop = this.chapter === from ? top : 0; };
     const fill = () => {
       side.replaceChildren(...CATEGORIES.filter((c) => c.id !== 'tools').map((c) =>
-        btn([ico(c.icon), txt(c.name)], () => { this.chapter = c.id; fill(); }, 'tab' + (c.id === this.chapter ? ' active' : ''))));
+        btn([ico(c.icon), txt(c.name)], () => { this.chapter = c.id; fill(); this.root.querySelector('.scr-body')!.scrollTop = 0; }, 'tab' + (c.id === this.chapter ? ' active' : ''))));
       grid.replaceChildren(...bookPages(this.chapter).map((def) => {
         const n = w.count(def.id);
         const card = el('div', 'card' + (def.category === 'wonder' ? ' big' : ''), el('div', 'pic', this.picture(def, 74, 46)), dtxt(def.name, { center: true, wrap: 72 }));
         if (this.isLocked(def)) card.appendChild(el('div', 'row', ico('lock'), dtxt(this.lockWord(def), { color: '#7a5a3a', wrap: 66 })));
         else if (n) card.appendChild(el('div', 'row', ico('check'), dtxt(`You have ${n}`, { color: '#3c6a2a' })));
-        card.addEventListener('click', () => { uiHooks.click(); from = this.chapter; top = this.root.querySelector('.scr-body')!.scrollTop; this.page(def.id, again); });
+        card.addEventListener('click', () => { uiHooks.click(); this.page(def.id); });
         return card;
       }));
     };
     fill();
-    this.open('book', 'Village Book', [grid], { side, wide: true, back });
+    this.open('book', 'Village Book', [grid], { side, wide: true });
   }
 
   private picture(def: BuildingDef, wide: number, high: number, scale = 3) {
@@ -344,10 +352,10 @@ export class Screens {
   }
 
   /** one building in the book: what it is, what it does, how it grows and what belongs with it */
-  page(id: string, back: () => void = () => this.book()) {
+  page(id: string) {
     const w = this.game.world, def = DEF.get(id)!, text = BOOK[id];
     if (!text) return;
-    const W = contentW(), n = w.count(id), locked = this.isLocked(def), again = () => this.page(id, back);
+    const W = contentW(), n = w.count(id), locked = this.isLocked(def);
     const box = (icon: string, title: string, ...kids: (HTMLElement | null)[]) => el('div', 'box', el('div', 'row', ico(icon), dtxt(title, { color: '#8a5a1c' })), ...kids);
     const say = (t: string, color?: string) => dtxt(t, { wrap: W, color });
 
@@ -372,7 +380,7 @@ export class Screens {
     // right: the words
     const friends = text.with.map(([other, why]) => {
       const d = DEF.get(other)!, card = el('div', 'card' + (d.category === 'wonder' ? ' big' : ''), el('div', 'pic', this.picture(d, 74, 46)), dtxt(d.name, { center: true, wrap: 72 }), dtxt(why, { center: true, wrap: 72, color: '#7a5a3a' }));
-      card.addEventListener('click', () => { uiHooks.click(); this.page(other, again); });
+      card.addEventListener('click', () => { uiHooks.click(); this.page(other); });
       return card;
     });
     const parts: HTMLElement[] = [this.cols(
@@ -419,10 +427,10 @@ export class Screens {
     const all = bookPages(), at = all.findIndex((d) => d.id === id), turn = (d: BuildingDef, next: boolean) => {
       const name = txt(d.name), arrow = ico('back', 1);
       if (next) arrow.style.transform = 'scaleX(-1)';
-      return btn(next ? [name, arrow] : [arrow, name], () => { this.chapter = chapterOf(d); this.page(d.id, back); }, 'gold wide');
+      return btn(next ? [name, arrow] : [arrow, name], () => { if (chapterOf(d) !== this.chapter) { this.chapter = chapterOf(d); for (const t of this.trail) if (t.name === 'book') t.top = 0; } this.page(d.id); }, 'gold wide');
     };
     parts.push(el('div', 'cols turn', turn(all[(at + all.length - 1) % all.length], false), turn(all[(at + 1) % all.length], true)));
-    this.open('page', def.name, parts, { back });
+    this.open('page', def.name, parts);
     for (const x of rows) this.even(x);
   }
 
@@ -511,7 +519,7 @@ export class Screens {
     const upgrade = this.upgradeBox(id);
     if (upgrade) right.unshift(upgrade);
 
-    if (b.type === 'guild') right.unshift(btn([ico(w.trip?.open ? 'scroll' : 'compass', 2), ltxt(w.trip?.open ? 'Read the letter' : 'Expeditions')], () => { this.returnTo = () => this.building(id); this.journeys(); }, 'gold wide'));
+    if (b.type === 'guild') right.unshift(btn([ico(w.trip?.open ? 'scroll' : 'compass', 2), ltxt(w.trip?.open ? 'Read the letter' : 'Expeditions')], () => { this.journeys(); }, 'gold wide'));
     if (b.type === 'grandhall') right.unshift(this.lawBox(id));
     if (b.type === 'tavern') right.unshift(btn([ico('star', 2), ltxt('Play dice')], () => this.dice(id), 'gold wide'));
 
@@ -533,7 +541,7 @@ export class Screens {
 
     this.open('building', name, [this.cols([hero, el('div', 'box', dtxt(w.pathOf(b)?.about ?? def.desc, { wrap: contentW() })),
       btn([ico('move', 2), ltxt('Move it')], () => { this.close(); this.game.setMode({ kind: 'move', b }); }, 'wide'),
-      BOOK[b.type] ? btn([ico('book', 2), ltxt('Read about it')], () => this.page(b.type, () => this.building(id)), 'wide') : el('div')], right)]);
+      BOOK[b.type] ? btn([ico('book', 2), ltxt('Read about it')], () => this.page(b.type), 'wide') : el('div')], right)]);
   }
 
   /** two-tap buttons to pay for one building, or for as many of the same kind as you can */
@@ -592,7 +600,7 @@ export class Screens {
       return [el('div', 'box', el('div', 'row', ico(p.icon), dtxt(p.name)), dtxt(p.about, { wrap: W, color: '#7a5a3a' })), heroes[i], box];
     };
     const page = this.cols(col(0), col(1));
-    this.open('paths', b.path === undefined ? 'Choose a path' : 'Change path', [page], { back: () => this.building(id) });
+    this.open('paths', b.path === undefined ? 'Choose a path' : 'Change path', [page]);
     this.even(heroes);
   }
 
@@ -775,7 +783,7 @@ export class Screens {
     const right: HTMLElement[] = [];
     if (k !== 'gold') {
       if (r.tone !== 'good' && r.word !== 'Plenty') right.push(el('div', 'box', el('div', 'row', ico('star'), dtxt('What to do')), ...advise(w, k).slice(0, 4).map((a) => {
-        const go = a.build ? btn([txt('Build')], () => { this.close(); this.game.setMode({ kind: 'place', def: DEF.get(a.build!)! }); }, 'gold')
+        const go = a.build ? btn([txt('Build')], () => { this.close(); if (!this.current) this.game.pick(DEF.get(a.build!)!); }, 'gold')
           : a.show ? btn([txt('Show')], () => this.building(a.show!), '') : null;
         return el('div', 'row between', dtxt(a.t, { wrap: go ? W - 44 : W }), go);
       })));
@@ -841,7 +849,7 @@ export class Screens {
       saveBtn.replaceChildren(ico(ok ? 'check' : 'warn', 2), ltxt(ok ? 'Saved!' : 'Could not save'));
     }, 'wide');
     this.open('menu', 'Menu', [
-      ...(updateReady() ? [btn([ico('star', 2), ltxt('Update the game')], () => { if (this.game.save(true)) update(); else this.unsaved(() => update(), () => this.menu()); }, 'gold wide')] : []),
+      ...(updateReady() ? [btn([ico('star', 2), ltxt('Update the game')], () => { if (this.game.save(true)) update(); else this.unsaved(() => update()); }, 'gold wide')] : []),
       el('div', 'cols',
         btn([ico('play', 2), ltxt('Back to village')], () => this.close(), 'gold wide'),
         btn([ico('pop', 2), ltxt('Overview')], () => this.overview(), 'wide'),
@@ -971,8 +979,8 @@ export class Screens {
         : el('div', 'box', el('div', 'row', ico('compass'), dtxt('The trip')), costRow(cost, w.res), w.knows.includes(p.id) ? dtxt('They know the way now, so it costs half.', { wrap: W, color: '#3c6a2a' }) : null,
           dtxt(`On the way they write ${LEGS} letters, and you decide what they do. They have ${HEARTS} hearts. If they lose both, they turn back.`, { wrap: W, color: '#7a5a3a' })),
       ...(got ? [] : [why ? el('div', 'box', el('div', 'row', ico(p.rank > w.rank ? 'lock' : 'warn'), dtxt(p.rank > w.rank ? `Unlocks at ${RANKS[p.rank].name}` : `${why}.`, { wrap: W - 16, color: '#b4453a' })))
-        : btn([ico('compass', 2), ltxt('Off you go!')], () => { if (w.startTrip(p.id)) { audio.play('rank'); this.trip({ text: 'They wave, and off they go!', good: true }); } else audio.play('error'); }, 'green wide')])],
-    )], { back: () => this.journeys() });
+        : btn([ico('compass', 2), ltxt('Off you go!')], () => { if (w.startTrip(p.id)) { audio.play('rank'); this.trail = this.trail.filter((t) => t.name !== 'place' && t.name !== 'journeys'); this.trip({ text: 'They wave, and off they go!', good: true }); } else audio.play('error'); }, 'green wide')])],
+    )]);
   }
 
   /** the trip under way: how far they are, and the letter to answer */
@@ -998,7 +1006,7 @@ export class Screens {
       right.push(el('div', 'box', dtxt(t.home === 'found' ? `They have it! They are on the way home and arrive ${when}.` : t.home === 'lost' ? `They have lost heart and turned back. They arrive ${when}, and next time it costs half.` : `They are walking. The next letter comes ${when}.`, { wrap: W })),
         btn([ltxt('Back to the village')], () => this.close(), 'gold wide'));
     }
-    this.open('trip', p.name, [this.cols(left, right)]);
+    this.open('trip', p.name, [this.cols(left, right)], { top: true });
   }
 
   private pendingFind: string[] = [];
@@ -1009,7 +1017,7 @@ export class Screens {
     this.open('found', star ? 'A star!' : 'They are home!', [this.cols(
       [el('div', 'hero gold', el('div', 'center', star ? ico('star', 8) : fitSprite(this.game.renderer.previewFor(def!), 120, 84, 3)))],
       [el('div', 'box', dtxt(findName(p), { color: '#8a5a1c' }), dtxt(star ? `Everything in your village is 1% better now, forever. You have ${w.stars} star${w.stars === 1 ? '' : 's'}.` : def!.desc, { wrap: W }), star ? null : dtxt('It is yours. Place it wherever you like, for free. It works as long as it stands in your village.', { wrap: W, color: '#7a5a3a' })),
-        ...(star ? [btn([ltxt('Wonderful!')], () => this.close(), 'gold wide')] : [btn([ico('build', 2), ltxt('Place it now', 80)], () => { this.pendingFind = []; this.close(); if (!this.current) this.game.setMode({ kind: 'place', def: def! }); }, 'gold wide'), btn([ltxt('Later')], () => this.close(), 'wide')])],
+        ...(star ? [btn([ltxt('Wonderful!')], () => this.close(), 'gold wide')] : [btn([ico('build', 2), ltxt('Place it now', 80)], () => { this.pendingFind = []; this.close(); if (!this.current) this.game.pick(def!); }, 'gold wide'), btn([ltxt('Later')], () => this.close(), 'wide')])],
     )]);
   }
 
@@ -1026,11 +1034,11 @@ export class Screens {
         this.goals(done);
         return;
       }
-      this.returnTo = () => this.goals();
+      
       if (a.kind === 'bring') this.resource(a.item as keyof Res);
-      else if (a.kind === 'build') this.page(a.item, () => this.goals());
+      else if (a.kind === 'build') this.page(a.item);
       else if (a.kind === 'raise') { const b = askTarget(w, a); if (b) this.building(b.id); }
-      else if (a.kind === 'plant') { this.close(); this.game.setMode({ kind: 'paint', def: DEF.get('tree')! }); }
+      else if (a.kind === 'plant') { this.close(); this.game.pick(DEF.get('tree')!); }
       else this.happiness();
     };
     const word = st.ok ? (a.kind === 'bring' ? 'Give' : 'Done!') : a.kind === 'plant' ? 'Plant' : a.kind === 'raise' || a.kind === 'build' ? 'Show me' : 'How?';
@@ -1052,7 +1060,7 @@ export class Screens {
     this.open('gift', 'A gift from everyone', [
       el('div', 'box', dtxt(`You helped ${w.asksDone} times! Your villagers want to give something back. Choose what you like best. Gifts add up, and you can pick the same one up to ${GIFT_MAX} times.`, { wrap: W * 2 })),
       this.cols([cards[0], cards[2]], [cards[1], cards[3]]),
-    ], { back: () => this.goals() });
+    ]);
   }
 
   /** what is still needed for the next rank */
@@ -1067,7 +1075,6 @@ export class Screens {
   /** the crown on the map: the first goals, and later what villagers ask for and the next rank */
   goals(thanks?: Ask) {
     const w = this.game.world;
-    this.returnTo = null;
     // a new rank is celebrated right away
     if (this.pendingRank.length) { this.close(); return; }
     if (asksOpen(w)) {
@@ -1076,17 +1083,17 @@ export class Screens {
       left.push(...w.asks.map((a, i) => this.askCard(a, i)));
       if (!w.asks.length) left.push(el('div', 'box', dtxt('Everybody is happy with you! Somebody will think of something new very soon.', { wrap: contentW() })));
       const got = GIFTS.filter((g) => w.gift(g.id)), wait = w.giftsWaiting(), all = GIFTS.length * GIFT_MAX * GIFT_EVERY;
-      if (w.trip?.open) right.push(btn([ico('scroll', 2), ltxt('Read the letter')], () => { this.returnTo = () => this.goals(); this.journeys(); }, 'gold wide'));
-      else if (w.trip || w.countActive('guild')) right.push(btn([ico('compass', 2), ltxt('Expeditions')], () => { this.returnTo = () => this.goals(); this.journeys(); }, 'wide'));
+      if (w.trip?.open) right.push(btn([ico('scroll', 2), ltxt('Read the letter')], () => { this.journeys(); }, 'gold wide'));
+      else if (w.trip || w.countActive('guild')) right.push(btn([ico('compass', 2), ltxt('Expeditions')], () => { this.journeys(); }, 'wide'));
       if (wait) right.push(btn([ico('star', 2), ltxt(wait > 1 ? `Choose ${wait} gifts` : 'Choose your gift')], () => this.gift(), 'gold wide'));
       right.push(el('div', 'box', el('div', 'row', ico('star'), dtxt('Thank-you gifts')),
         ...(w.asksDone < all ? [el('div', 'row between', dtxt('Until the next gift'), dtxt(`${w.asksDone % GIFT_EVERY}/${GIFT_EVERY}`)), el('div', 'dots', ...Array.from({ length: GIFT_EVERY }, (_, i) => el('div', 'dot' + (i < w.asksDone % GIFT_EVERY ? ' on' : ''))))] : [dtxt('You have every gift there is!', { wrap: contentW() })]),
         ...got.map((g) => el('div', 'row', ico(g.icon), dtxt(g.total(w.gift(g.id)))))));
       right.push(this.rankBox((n) => `Next: become a ${n}`) ?? el('div', 'box', el('div', 'row', ico('crown'), dtxt(`${RANKS[w.rank].name}: the highest rank`)), dtxt('There is no greater place in the whole land. Your villagers still have plenty of wishes, though.', { wrap: contentW() })));
       const wo = [...w.buildings.values()].filter((b) => w.isWonder(b) && w.nextStage(b));
-      for (const b of wo) right.push(btn([ico('crown', 2), ltxt(w.nameOf(b))], () => { this.returnTo = () => this.goals(); this.building(b.id); }, 'wide'));
+      for (const b of wo) right.push(btn([ico('crown', 2), ltxt(w.nameOf(b))], () => { this.building(b.id); }, 'wide'));
       right.push(...this.blessingBox());
-      this.open('goals', 'Requests', [this.cols(left, right)]);
+      this.open('goals', 'Requests', [this.cols(left, right)], { top: !!thanks });
       return;
     }
     const list = GOALS.map((g, i) => {
