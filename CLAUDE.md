@@ -15,7 +15,13 @@
 - Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is, seasons included.
 - Look: the **soft clay style** of `desktop/look-test/`, which the owner loves. Models come from Blender scripts, so one kit changes everything.
 - **No seasons.** A cozy cycle of day and night instead.
-- Levels add **parts to the same building**, like Lego. Only the two paths get their own look.
+- **The design for everything after 0.1** is the doc "Hearthwood: the design", https://claude.ai/artifact/Prj4rhTo8GEaq7bfVBJoLw . The owner edits it: read it before building. In short:
+  - **Nothing gets upgraded, everything transforms.** Levels 2 and 3 from version 0.1 go away.
+  - Houses take one square; up to four join into one home (the seven Tetris pieces), with up to four stories and a garden. Joining is a choice.
+  - Two different simple buildings become a new one, once. Holding them together glows, puts a shadow in the recipe book and starts a small quest.
+  - City Hall is the only building that upgrades. Refunds of buildings older than a day go into its safe, newer ones go back to the player. A level also needs discovered recipes.
+  - Buildings turn in four directions, float while carried and drop with a bump.
+- The interface will be made with Magnific images later (old wood, stone, paper), high resolution. The owner is happy to buy credits: don't suggest cheaper ways around it. Until then the simple interface stays.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
 - One day is about 10 minutes: 7 of day, 3 of evening and night.
