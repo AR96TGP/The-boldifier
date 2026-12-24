@@ -7,6 +7,16 @@
 - Text people read is **Alegreya** (serif), numbers and labels are Alegreya Sans; the pixel font is only for the logo, page titles and the numbers on the map.
 - Pages should be calm: one clear main button, no patchwork of boxes in different sizes.
 
+- Computer: a **Lenovo Yoga laptop with Windows** (likely no big graphics card, so the desktop game must run well on it).
+
+## Hearthwood for desktop (planned, still being discussed: build nothing before the owner says go)
+- Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is.
+- Look: the **soft clay style** of `desktop/look-test/`, which the owner loves. Models come from Blender scripts, so one kit changes everything.
+- **No seasons.** A cozy cycle of day and night instead.
+- Levels add **parts to the same building**, like Lego. Only the two paths get their own look.
+- **Every new village gets its own random map**: river, lake, cliffs, forest, grounds.
+- One price, no microtransactions, no ads.
+
 ## How games are hosted
 - GitHub Pages serves branch `claude/brave-feynman-didhm2` at https://ar96tgp.github.io/The-boldifier/
 - Each game is a folder there (`tough-guy/`, `cubeguard/`, `glam-dash/`, `unmix/`, `hearthwood/`), played at `https://ar96tgp.github.io/The-boldifier/<folder>/`.
