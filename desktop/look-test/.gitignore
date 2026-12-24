@@ -1,0 +1,5 @@
+*.glb
+*.png
+*.import
+.godot/
+__pycache__/
