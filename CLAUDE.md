@@ -7,7 +7,7 @@
 - Text people read is **Alegreya** (serif), numbers and labels are Alegreya Sans; the pixel font is only for the logo, page titles and the numbers on the map.
 - Pages should be calm: one clear main button, no patchwork of boxes in different sizes.
 
-- Computer: a **Lenovo Yoga laptop with Windows** (likely no big graphics card, so the desktop game must run well on it).
+- Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
 ## Hearthwood for desktop (version 0.1 is a small playable game, in `desktop/hearthwood/`)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
