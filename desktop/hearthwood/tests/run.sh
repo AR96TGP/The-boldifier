@@ -1,0 +1,2 @@
+# tests/run.sh <godot> <script> : runs a test in a window that nobody sees, with its own empty save folder
+D=$(mktemp -d); export XDG_DATA_HOME=$D; timeout ${LIM:-110} xvfb-run -a -s "-screen 0 ${W:-1600}x${H:-900}x24" "$1" --path "$(dirname "$0")/.." --rendering-method forward_plus --audio-driver Dummy -s "$2" 2>&1 | grep -vE "V-Sync|^Godot|^Vulkan|^$|PagedAllocator|never freed|Leaked|leaked|still in use|USER|cleanup|clear \(" | head -${LINES_MAX:-40}; rm -rf "$D"

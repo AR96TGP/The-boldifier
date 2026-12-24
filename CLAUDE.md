@@ -9,7 +9,9 @@
 
 - Computer: a **Lenovo Yoga laptop with Windows** (likely no big graphics card, so the desktop game must run well on it).
 
-## Hearthwood for desktop (planned, still being discussed: build nothing before the owner says go)
+## Hearthwood for desktop (version 0.1 is a small playable game, in `desktop/hearthwood/`)
+- The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
+- How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is, seasons included.
 - Look: the **soft clay style** of `desktop/look-test/`, which the owner loves. Models come from Blender scripts, so one kit changes everything.
 - **No seasons.** A cozy cycle of day and night instead.

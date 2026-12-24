@@ -1,0 +1,32 @@
+extends "res://tests/play.gd"
+# clicks, drags and types at random, and checks the village after every step: SEED=1
+func sound() -> void:
+	var v: Village = m.v; var seen := 0
+	for k in v.res: ok(v.res[k] >= -.001 and is_finite(v.res[k]), "%s is %s" % [k, v.res[k]])
+	for o in v.b.values(): for q in v.tiles(o.x, o.y, o.w, o.d): seen += 1; ok(v.bld[q.y * 48 + q.x] == o.id and v.road[q.y * 48 + q.x] == 0 and not v.is_water(q.x, q.y), o.type + " stands right")
+	ok(seen == 48 * 48 - v.bld.count(0), "no ghosts on the map"); ok(m.view.nodes.size() == v.b.size(), "every building is drawn once"); ok(m.ui.on_page() or m.running, "the game goes on when no page is open"); ok(m.ui.hud.visible != m.ui.on_page(), "either the map or a page"); ok((m.mode == "look") != m.ui.shelf.visible, "the shelf is open while building")
+	for o in v.b.values(): ok(m.view.nodes[o.id].get_child_count() == o.lv + (1 if o.type == "windmill" else 0), o.type + " shows its level")
+func go() -> void:
+	root.size = Vector2i(1600, 900); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(3); m.opt.chosen = true; var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED")); seed(r.seed); m.new_village(); var n := 0; var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 45000 and bad < 5:
+		n += 1; var k := r.randf(); var p := Vector2(r.randf() * 1600, r.randf() * 900); if n % 40 == 0: for g in m.v.res: m.v.res[g] += r.randf() * 400
+		if n % 400 == 0: m.v.rank = mini(3, m.v.rank + 1)
+		var no := ["quit", "menu", "new village", "my villages"] if r.randf() < .93 else ["quit"]; var l := buttons(m.ui).filter(func(b): return not b.disabled and not no.any(func(w): return b.text.to_lower().contains(w)))
+		if m.mode in ["place", "move"] and r.randf() < .5 and not m.held.is_empty(): # a place that is really free, beside a road if there is one
+			for i in 60:
+				var x := r.randi() % 46; var y := r.randi() % 46
+				if m.v.spot(m.held.type, x, y, m.held.id) == "" and (i > 45 or m.v.on_road({"x": x, "y": y, "w": m.held.w, "d": m.held.d})): m.view.jump(View.spot(x, y)); await wait(2); await click(at(x + m.held.w * .5, y + m.held.d * .5)); break
+		elif k < .45:
+			if l.size(): await click(l[r.randi() % l.size()].get_global_rect().get_center())
+		elif k < .6:
+			if not buttons(m.ui).any(func(b): return b.text.to_lower().contains("quit") and b.get_global_rect().has_point(p)): await click(p, 1 if r.randf() < .85 else 2)
+		elif k < .8:
+			var q := p + Vector2(r.randf_range(-400, 400), r.randf_range(-300, 300))
+			if not m.ui.on_page():
+				mouse(p, true); for i in 5: slide(p.lerp(q, i / 5.0), p.lerp(q, (i + 1) / 5.0), 1)
+				mouse(q, false)
+		elif k < .83: mouse(p, true, 4 if r.randf() < .5 else 5)
+		elif k < .93: await key([KEY_ESCAPE, KEY_B, KEY_R, KEY_ENTER, KEY_ENTER, KEY_SPACE, KEY_1, KEY_3][r.randi() % 8])
+		else: m.v.update(5); m.v.clock = r.randf()
+		await wait(1); sound()
+	print(n, " steps, ", m.v.b.size(), " buildings, ", m.v.road_count(), " roads, ", m.v.pop, " people: ", "ALL GOOD" if bad == 0 else "WRONG"); quit()
