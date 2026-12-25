@@ -78,6 +78,29 @@ func go() -> void:
 		w.plan_feast("lanterns", Vector2i(X, Y - 2)); w.clock = .70; w.tick(); w.clock = .80; m.view._lamp_wait = 0; m.view.t = 40.0; m.view.jump(mid, 6.5); await shot("feast-lanterns"); w.feast.kind = "dance"; w.clock = .84; m.view._lamp_wait = 0; await shot("feast-dance"); w.feast.kind = "harvest"; w.clock = .75; await shot("feast-harvest"); w.feast = {}; w._open_shop(); m.ui.merchant(); await shot("merchant"); m.ui.close(); w.shop = {}; w.clock = .4
 		m.start_photo(); m.view.light_clock = .725; m.ui.dreamy = true; m.ui.photo_bar(); m.view.yaw_to = .5; m.view.tilt_to = .42; m.view.goto = mid + Vector3(2, 0, 1); m.view.zoom = 5.0; for i in 90: m.view.frame(.05, 0)
 		await shot("photo")
+	if part == 11: # the new neighbours, their buildings, the wonders and every new recipe
+		var w := Village.new(7); w.rank = 3; w.pop = 160; w.goal = 30; w.happy = 95
+		for k in w.res: w.res[k] = 9e4
+		for k in w.folk: w.folk[k].step = 3
+		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		for y in [-6, 0, 6]: w.build_roads(range(-12, 13).map(func(i): return Vector2i(X + i, Y + y)))
+		for x in [-6, 1, 8]: w.build_roads(range(-10, 11).map(func(i): return Vector2i(X + x, Y + i)))
+		for k in ["elder", "startower", "moonfountain", "embassy_forest", "embassy_mountain", "greenhouse", "nightmarket", "orchidhouse", "gingerbread", "hotspringinn", "smithy", "bathhouse", "beekeeper", "goldenmill", "sculptor", "farmersmarket", "stonecutter", "forester", "rosefountain", "house", "house", "house", "house", "house", "house"]:
+			var near := 99.0; var best := {}
+			for y in range(2, 45): for x in range(2, 45):
+				var o := w.fresh(k, x, y, 0); if w.fits(o) != "": continue
+				var d := Vector2(x + o.w * .5 - X, y + o.d * .5 - Y).length() + (0.0 if w.is_road(o.x + 1, o.y + o.d) else 9.0)
+				if d < near: near = d; best = o
+			if best.is_empty(): continue
+			best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best)
+			if Defs.B[k].cat == "wonder": best.lv = 3; best.day = 0
+			elif k == "house": best.shape = "one"; best.lv = 1 + r.randi() % 4; best["var"] = r.randi() % 5
+		w.tick(); w.clock = .35; m._show(w); m.slot = 0; m.resume(); w.res.merge({"gold": 1840.0, "food": 720.0, "wood": 510.0, "stone": 340.0, "planks": 260.0, "bread": 410.0}, true); var mid := View.spot(X + .5, Y)
+		for i in 90: m.view._spawn()
+		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
+		m.view.jump(mid, 8.5); await shot("friends-day"); m.view.jump(mid + Vector3(6, 0, 4), 7.5); await shot("friends-day2"); m.view.jump(mid + Vector3(-7, 0, -5), 7.5); await shot("friends-day3"); w.clock = .80; m.view._lamp_wait = 0; m.view.t = 33.6; m.view.jump(mid, 7); await shot("friends-evening"); w.clock = .90; m.view._lamp_wait = 0; m.view.t = 44.5; m.view.jump(View.middle(w.the("startower")), 5.5); await shot("startower-night"); m.view.jump(View.middle(w.the("elder")), 5); await shot("elder-night"); m.view.jump(View.middle(w.the("moonfountain")), 5); await shot("moon-night")
+		w.clock = .4; m.view._lamp_wait = 0; m.ui.hall(); await shot("ui-hall"); w.the("elder").lv = 2; w.the("elder").day = 0; w.safe.gold = 640.0; w.safe.wood = 380.0; m.ui.wonder("elder"); await shot("ui-wonder"); for k in Defs.RECIPES: w.book[k] = 2
+		w.book.sculptor = 1; w.book.erase("hotspringinn"); m.ui.recipes("gingerbread"); await shot("ui-book2"); m.ui.close()
 	if part == 9: # the free camera: from behind, from low, from above, and at the end of the land
 		var turn := func(y: float, t: float) -> void: m.view.yaw_to = y; m.view.tilt_to = t; for i in 90: m.view.frame(.05, 0)
 		m.view.jump(c, 9); turn.call(PI, .98); await shot("behind"); turn.call(1.9, .62); await shot("low"); turn.call(-.8, 2.6); await shot("above"); m.view.jump(Vector3(22, 0, 22), 19); turn.call(.5, .62); await shot("edge"); m.view.jump(Vector3(-22, 0, 20), 14); turn.call(2.4, .62); await shot("edge-2"); v.clock = .8; m.view.jump(c, 9); m.view._lamp_wait = 0; turn.call(-2.2, .8); await shot("evening-behind")

@@ -10,7 +10,7 @@ func _init() -> void:
 		for y in range(-4, 5): for x in range(-4, 5): if not v.is_water(tx + x, ty + y): dry += 1
 		print("land ", s, ": ", Time.get_ticks_msec() - t0, " ms, water ", roundi(wet * 100), "%, start ", tx, ",", ty, " dry ", dry, "/81, things ", v.land.things.size(), ", tufts ", v.land.tufts.size() / 4); ok(wet > .03 and wet < .25, "water on map %d" % s); ok(dry >= 70, "room to start on map %d" % s)
 	shapes(); print("homes: ", "fine" if bad == 0 else "WRONG")
-	fair(); rescue(); town(); print("hall, boat and friends: ", "fine" if bad == 0 else "WRONG")
+	fair(); rescue(); town(); peoples(); wonders(); print("hall, boat and friends: ", "fine" if bad == 0 else "WRONG")
 	if part < 0: for s in [42, 7, 501]: play(s)
 	print("ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
 func sound(v: Village, at: String) -> void: # things that must always be true
@@ -40,7 +40,8 @@ func shapes() -> void: # every shape in every turn: the squares fit together and
 	var o := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(o.b[1].shape == "two" and o.b[1].lv == 3 and o.rank == 1 and o.hall_due == 1 and Defs.GOALS[o.goal].id in ["hall", "story"] and o.bld.count(1) == 2, "a village from version 0.1 opens"); ok(o.b[2].lv == 1 and o.res.gold == v.res.gold + 230, "old upgrades are paid back")
 func magic() -> void: # every recipe: it glows, its story can be finished, and the new building stands
 	for k in Defs.RECIPES:
-		var q: Dictionary = Defs.RECIPES[k]; var v := Village.new(42); v.rank = 3; v.pop = 20; v.friend = 3
+		var q: Dictionary = Defs.RECIPES[k]; var v := Village.new(42); v.rank = 3; v.pop = 20
+		for w in v.folk: v.folk[w].step = 3
 		for g in v.res: v.res[g] = 9999.0
 		var a := {}; var c := {}
 		for y in range(2, 44):
@@ -85,7 +86,55 @@ func _make(k: String, one: Callable, a: Dictionary, c: Dictionary, v: Village) -
 				if n < 2 and Vector2(x - a.x, y - a.y).length() > 5 and v.fits(o) == "" and Village.around([Vector2i(x, y)]).any(func(q): return v.is_water(q.x, q.y)): v.put(o); n += 1
 		"townsquare": one.call("garden", c, 2, false)
 		"teagarden": one.call("garden", a, 2, false)
-		"harbour": v.trips += 1
+		"harbour", "orchidhouse": v.trips += 1
+		"goldenmill": _small("scarecrow", 2, v)
+		"stonecutter": _small("lamp", 3, v)
+		"forester": _small("birdbath", 2, v)
+		"rosefountain": _small("hedge", 6, v)
+		"hotspringinn": _small("picnic", 2, v)
+		"nightmarket": v.feasts += 1
+		"farmersmarket": one.call("veg", a, 1, false)
+		"gingerbread": one.call("garden", a, 3, false)
+		"sculptor":
+			for y in range(2, 44): for x in range(2, 44): if range(9).all(func(i): return v.can_road(x + i % 3, y + i / 3) and not v.is_water(x + i % 3, y + i / 3)): v.build_roads(range(9).map(func(i): return Vector2i(x + i % 3, y + i / 3))); return
+func _small(t: String, n: int, v: Village) -> void:
+	for y in range(-20, 20): for x in range(-20, 20): if n > 0 and not v.put_deco({"type": t, "x": x + .5, "z": y + .37, "rot": 0.0}).is_empty(): n -= 1
+	ok(n == 0, "room for small things")
+func peoples() -> void: # the river people show the way to the forest, and the forest people to the mountains
+	var v := Village.new(42); var got := []; v.friends.connect(func(w, s): got.append("%s%d" % [w, s])); v.letter.connect(func(): got.append("letter")); v.rank = 2; v.pop = 20
+	var fill_ := func(): for g in v.res: v.res[g] = 9000.0
+	fill_.call(); var c := v.land.start; v.build_roads(range(-9, 10).map(func(i): return Vector2i(int(c.x + 24) + i, int(c.y + 24)))); v.put(find(v, "port")); lead(v, v.the("port"), Vector2i(int(c.x + 24), int(c.y + 24)))
+	var home := func(): while not v.trip.is_empty(): v.update(5); fill_.call()
+	ok(not v.open_to("forest") and v.send("fisher", ["bread", "basket"]), "first the river"); home.call(); ok(v.folk.river.step == 1 and v.likes.is_empty(), "the fisherman meets them"); ok(not v.send("fisher", ["bread", "basket"], "forest"), "nobody knows the way to the forest yet"); v.folk.river.step = 2
+	ok(v.open_to("forest") and not v.open_to("mountain") and v.send("children", ["flowers", "basket"], "forest"), "friends show the way"); ok("forest" in v.done, "a goal is done when they set off"); home.call(); ok(v.folk.forest.step == 1 and v.folk.forest.likes.size() == 2 and not "letter" in got, "children and flowers are a good start, %s" % [v.folk.forest.likes])
+	ok(v.why_not("embassy_forest") != "" and v.why_not("greenhouse") != "", "friends first"); var forks := {}
+	for i in 4:
+		v.send("fisher", ["bread", "basket"], "forest"); ok(v.fork().is_empty(), "no letter yet"); while v.fork().is_empty(): v.update(5)
+		forks[v.trip.fork] = true; var f: Dictionary = v.fork(); var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()) and u.fork() == f, "the letter is saved"); var before := v.own.duplicate()
+		if i < 3: v.answer(i % 2); ok(v.fork().is_empty(), "one answer is enough")
+		home.call(); var t: Dictionary = v.tales[0]; ok(i == 3 or t.text.begins_with(f.ways[i % 2][1]), "they did what you said"); ok(i < 3 or t.text.begins_with("Your answer never came"), "without an answer they decide"); ok(not t.gift.is_empty() or v.own[t.deco] == before.get(t.deco, 0) + 1, "they never come home with nothing: %s" % [t])
+	ok(forks.size() == 4 and got.count("letter") == 4, "every letter once before one comes back: %s" % [forks.keys()])
+	for q in ["forest", "mountain"]:
+		v.folk[q].step = 1; v.folk[q].likes = ["one"]; v.guest = {}; v.heard = {}; v.happy = 90; var L: Dictionary = Defs.LIKES[q]; ok(L.size() == 7 and L.keys().all(func(k): return v.loves(k) or not v.loves(k)), q + " people look at everything")
+		v.clock = .67; v.played += 600; v._guest(); ok(v.guest.get("who", "") == q, "a guest from the " + q); _some("house", v.the("port"), 4, true, v); _some("garden", v.the("port"), 6, false, v); _some("bench", v.the("port"), 6, false, v); _small("birdbath", 1, v); _small("hedge", 6, v); v.feasts = 1; v.last_feast = v.played
+		for i in 3: v.played += 40; v.happy = 90; v._guest()
+		ok(v.folk[q].likes.size() >= 3, "%s: the guest finds something to love, %s" % [q, v.folk[q].likes]); v.folk[q].likes = ["a", "b", "c", "d"]; v._friends(); ok(v.folk[q].step == 2 and got.has(q + "2"), q + ": friends"); v.guest = {}; fill_.call()
+		if q == "mountain": v.pop = 60
+		var was := v.running(); var name_: String = Defs.FOLKS[q].embassy; var e := v.put(find(v, name_)); ok(not e.is_empty() and v.folk[q].step == 3 and got.has(q + "3"), q + ": they move in"); lead(v, e, Vector2i(int(c.x + 24), int(c.y + 24))); ok(v.here(q), q + ": they are here"); ok(v.garden_food() >= 18 if q == "forest" else v.running() < was * .8, q + ": and they help, %s %s" % [v.garden_food(), v.running()]); ok(v.why_not("greenhouse" if q == "forest" else "smithy") == "", q + ": they bring their buildings")
+	ok(v.open_to("mountain"), "the forest people know the path"); v.guest = {}; v.folk.river.step = 1; v.folk.forest.step = 1; v.heard = {"who": "river"}; ok(v._visitor() == "forest", "guests take turns"); v.heard.who = "forest"; ok(v._visitor() == "river", "and back")
+func wonders() -> void: # three steps, one every day, out of the safe
+	var v := Village.new(7); var got := []; v.done = Defs.GOALS.map(func(g): return g.id).filter(func(k): return k != "wonder"); v.wondered.connect(func(k): got.append(k)); v.starfall.connect(func(k, _n): got.append(k)); v.rank = 2; v.pop = 100
+	for g in v.res: v.res[g] = 9000.0
+	for w in v.folk: v.folk[w].step = 3
+	ok(v.dreams().is_empty() and v.why_not("elder") != "", "a Town can't build wonders"); v.rank = 3; ok(v.dreams().size() == 3, "a City can dream of three")
+	for k in Defs.WONDERS:
+		ok(v.why_not(k).begins_with("The savings"), k + ": the safe pays"); var gold: float = v.res.gold; var need: Dictionary = v.to_give(k); ok(need.gold > 0, "you can help"); v.give(k); ok(v.res.gold < gold and v.to_give(k).is_empty() and v.why_not(k) == "", k + ": your own gold goes in"); var o := v.put(find(v, k)); ok(not o.is_empty() and o.lv == 1 and v.why_not(k) != "", k + " begins"); if o.is_empty(): continue
+		ok(v.pairs(o).is_empty() and v.stat(o, "joy") == 0, k + " does nothing yet"); v.give(k); ok(not v.grow_wonder(k), "the builders sleep first")
+		for i in 2: v.played += 600; ok(v.grow_wonder(k) and o.lv == i + 2, "%s step %d: %s" % [k, i + 2, v.why_no_wonder(k)]); v.give(k)
+		ok(v.wonder(k) and got.has(k) and not v.grow_wonder(k), k + " is finished"); for q in v.safe: ok(v.safe[q] >= 0, "the safe is never empty twice")
+	ok("wonder" in v.done and v.dreams().is_empty(), "nothing left to dream of"); var h := v.place("house", 3, 3); if not h.is_empty(): ok(v.near(h, "well"), "water for every home")
+	ok(v.joy_parts().any(func(p): return p[0].begins_with("The Elder")), "the tree blooms"); ok(v.trip_time("fiddler", "forest") == Defs.FOLKS.forest.time * .5, "boats are faster"); v.clock = .05; var n := got.size(); v._stars(); v._stars(); ok(got.size() == n + 1, "one star every night"); v.played += 600; v._stars(); ok(got.size() == n + 2, "and one more the next")
+	var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()) and u.wonder("elder"), "wonders are saved")
 func fair() -> void: # decorations, wide roads, a festival and the merchant
 	var v := Village.new(42); var got := []; v.widened.connect(func(k): got.append("lane%d" % k)); v.feasted.connect(func(k, n, prize, gold): got.append([k, n, prize, gold > 0])); v.merchant.connect(func(on): got.append("shop" if on else "gone")); v.bought.connect(func(what, _t): got.append(what))
 	for g in v.res: v.res[g] = 5000.0
@@ -113,7 +162,7 @@ func rescue() -> void: # far too many workshops and hardly any homes: there must
 	for i in 12 * 25: v.tick(); most = maxf(most, v.res.gold)
 	ok(v.running() > v.taxes(), "this village can't pay its wages"); ok(most >= 55, "and still gets out of it: %d gold" % most)
 func town() -> void: # the hall grows, the boat comes home, and strangers become friends
-	var v := Village.new(42); var got := []; v.ranked.connect(func(r): got.append(r)); v.friends.connect(func(s): got.append("friend%d" % s)); v.praised.connect(func(_l, good): got.append(good))
+	var v := Village.new(42); var got := []; v.ranked.connect(func(r): got.append(r)); v.friends.connect(func(_w, s): got.append("friend%d" % s)); v.praised.connect(func(_l, good): got.append(good))
 	for g in v.res: v.res[g] = 9999.0
 	ok(v.why_not("hall") != "" and v.why_not("port") != "", "no hall before the chest is full"); v.safe.gold = 70.0; v.safe.wood = 45.0; var c := v.land.start; v.build_roads(range(-9, 10).map(func(i): return Vector2i(int(c.x + 24) + i, int(c.y + 24))))
 	var h := v.put(find(v, "hall")); ok(not h.is_empty() and v.rank == 1 and v.safe.gold < 60 and v.safe.wood < 40 and got == [1], "the chest pays for the Village Hall, and the village has a rank"); ok(v.why_not("hall") != "", "only one hall"); ok(v.pairs(h).is_empty(), "a hall never joins")
@@ -176,17 +225,25 @@ func lead(v: Village, o: Dictionary, to: Vector2i) -> void: # a way to it, as a 
 func play(s: int) -> void: # an ordinary player: builds what is missing, every few seconds
 	var v := Village.new(s); var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24); var log := []; var grew := [0]; v.grew.connect(func(_o): grew[0] += 1); v.ranked.connect(func(r): log.append("%s after %d min" % [Defs.RANKS[r].name, v.played / 60]))
 	v.build_roads(range(-5, 6).map(func(i): return Vector2i(cx + i, cy)))
-	for i in 60 * 60 / 5:
-		v.update(5); sound(v, "%d s" % (i * 5)); var H := v.homes(); var want := ""; var n := func(t): return v.count(t, false)
-		var row := [["house", 2], ["veg", 1], ["lumber", 1], ["house", 5], ["well", 1], ["quarry", 1], ["house", 8], ["fishing", 1], ["veg", 2], ["garden", 2], ["house", 12], ["sawmill", 1], ["farm", 1], ["windmill", 1], ["bakery", 1], ["market", 1], ["garden", 4], ["well", 2], ["tavern", 1], ["bench", 3], ["garden", 8]]
+	var hours := float(OS.get_environment("HOURS")) if OS.has_environment("HOURS") else 1.0; var met := {}; v.friends.connect(func(w, q): met[w + str(q)] = int(v.played / 60)); v.wondered.connect(func(k): met[k] = int(v.played / 60)); v.landed_boat.connect(func(t): met[t.to] = met.get(t.to, int(v.played / 60)))
+	for i in int(hours * 720):
+		v.update(5)
+		if hours <= 1 or i % 12 == 0: sound(v, "%d s" % (i * 5))
+		if hours > 1 and i > 720 and i % 4: continue
+		var H := v.homes(); var want := ""; var n := func(t): return v.count(t, false)
+		var row := [["house", 2], ["veg", 1], ["lumber", 1], ["house", 5], ["well", 1], ["quarry", 1], ["house", 8], ["fishing", 1], ["veg", 2], ["garden", 2], ["house", 12], ["sawmill", 1], ["farm", 1], ["windmill", 1], ["bakery", 1], ["market", 1], ["garden", 4], ["well", 2], ["tavern", 1], ["bench", 6], ["garden", 8]]
 		for q in row: if n.call(q[0]) < q[1] and Defs.B[q[0]].rank <= v.rank: want = q[0]; break
-		for q in ["hall", "port", "embassy", "teahouse", "boatbuilder"]:
+		for q in ["hall", "port", "embassy", "teahouse", "boatbuilder", "embassy_forest", "greenhouse", "beekeeper", "embassy_mountain", "smithy", "bathhouse", "elder", "moonfountain", "startower"]:
 			if v.count(q, false) > 0 or v.why_not(q) != "" or (q != "hall" and i % 8): continue
 			var p := find(v, q)
 			if p.is_empty(): continue
 			var there := v.put(p); ok(not there.is_empty(), "placing a " + q); lead(v, there, Vector2i(cx, cy))
 		if v.why_no_hall() == "" and not v.the("hall").is_empty(): v.grow_hall()
-		if v.trip.is_empty() and i % 24 == 0: v.send(["fiddler", "children", "fisher"][v.trips % 3], ["bread", "lantern"] if v.res.bread > 10 else ["flowers", "lantern"])
+		if v.trip.is_empty() and i % 24 == 0: var to: String = "river" if v.folk.river.step < 2 else ("mountain" if v.open_to("mountain") and v.trips % 2 else "forest"); v.send(["fiddler", "children", "fisher"][v.trips % 3], ["bread", "lantern" if to == "river" else "flowers"] if v.res.bread > 10 else ["flowers", "lantern"], to)
+		if i % 9 == 0: v.answer(i % 2)
+		for w in Defs.WONDERS: if not v.the(w).is_empty(): v.grow_wonder(w)
+		if i % 60 == 0 and v.rank >= 3: for w in v.dreams(): if v.res.gold > 1500: v.give(w); break
+		if i > 150 and v.rank >= 1 and v.the("port").is_empty() and v.res.gold < 90: continue # saving for the port
 		if v.made.food < v.pop * 1.2 + 4 and n.call("house") > 3: want = "veg"
 		elif want == "" and v.jobs() > v.pop: want = "house"
 		elif want == "": want = ["house", "house", "garden", "lumber", "quarry", "bakery", "house", "sawmill", "farm", "windmill", "well", "market"][i % 12]
@@ -198,7 +255,7 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 		for o in v.b.values(): if o.type == "house" and Homes.squares(o.shape) > 1 and v.why_no_story(o) == "" and v.homes().room < v.pop + 14: v.add_story(o); break
 		if i % 6 == 0: for o in v.b.values(): if o.type == "house" and v.plant_garden(o): break
 		if i >= 144 and i % 60 == 24: # a page of the book every five minutes, from the twelfth on
-			for k in ["farmstead", "bakershouse", "millbakery", "townsquare", "piekitchen", "timberyard", "inn", "beergarden", "teagarden", "harbour"]: if v.book.get(k, 0) < 2: v.book[k] = 2; v.into_safe(Defs.STORY_SAFE); break
+			for k in ["farmstead", "bakershouse", "millbakery", "townsquare", "piekitchen", "timberyard", "inn", "beergarden", "teagarden", "harbour", "goldenmill", "farmersmarket", "rosefountain", "nightmarket", "stonecutter", "forester", "orchidhouse", "gingerbread", "sculptor", "hotspringinn"]: if v.book.get(k, 0) < 2: v.book[k] = 2; v.into_safe(Defs.STORY_SAFE); break
 		if i % 5 == 0: # tries to make something new out of what stands there
 			var done := false
 			for o in v.b.values():
@@ -206,4 +263,4 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 				for q in v.pairs(o): if not done and v.book.get(q[0], 0) == 2 and not v.transform(o, q[0], q[1]).is_empty(): magic_n += 1; done = true
 		if i % 120 == 119: log.append("%d min: %d people %d gold" % [v.played / 60, v.pop, v.res.gold])
 		if i == 300: var w := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(w.pack()) == JSON.stringify(v.pack()), "a saved village comes back the same"); var o: Dictionary = v.b.values()[3]; var had: int = v.b.size(); v.remove(o); ok(v.b.size() == had - 1, "removing")
-	print("village ", s, ": ", v.pop, " people, ", Defs.RANKS[v.rank].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, ", magic_n, " transformed so far, happy ", v.happy, ", goals ", v.done.size(), "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res, " safe ", v.safe, " friend ", v.friend, " trips ", v.trips, " sold ", v.sold); ok(v.rank >= 2, "an hour is enough to become a Town (map %d)" % s)
+	print("village ", s, ": ", v.pop, " people, ", Defs.RANKS[v.rank].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, ", magic_n, " transformed so far, happy ", v.happy, ", goals ", v.done.size(), "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res, " safe ", v.safe, " friends ", v.folk.values().map(func(q): return [q.step, q.likes.size()]), " wonders ", Defs.WONDERS.keys().map(func(k): return v.the(k).get("lv", 0)), " trips ", v.trips, " in minute ", met, " sold ", v.sold); ok(v.rank >= 2, "an hour is enough to become a Town (map %d)" % s)

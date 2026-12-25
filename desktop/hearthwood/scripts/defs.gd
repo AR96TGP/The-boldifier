@@ -55,15 +55,33 @@ const B := {
 	"bench": {"name": "Bench & Lantern", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 5, "gold": 5}, "road": false, "joy": 1, "keep": 0.4, "gives": "Light in the evening", "text": "A cosy spot to sit and watch the village go by."},
 	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 4.0, "job": 4, "gives": "The heart of the village, and the only building that grows",
 		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
-	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 4.0, "job": 4, "gives": "Send a boat up the river",
+	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 4.0, "job": 4, "gives": "Send a boat on a journey",
 		"text": "Its jetty reaches over the river. Who knows who lives up there?"},
 	# ---- what the river people bring
-	"embassy": {"name": "River Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "cost": {}, "one": true, "road": true, "water": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The river people live here, and buy what you have too much of",
+	"embassy": {"name": "River Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "river", "cost": {}, "one": true, "road": true, "water": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The river people live here, and buy what you have too much of",
 		"text": "A home by the water for your friends. They build it themselves, and bring their lanterns."},
-	"teahouse": {"name": "Tea House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "cost": {"planks": 20, "stone": 15, "gold": 60}, "road": true, "workers": 1, "joy": 9, "keep": 10.0, "job": 4, "gives": "Tea under a round roof makes people happy",
+	"teahouse": {"name": "Tea House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"planks": 20, "stone": 15, "gold": 60}, "road": true, "workers": 1, "joy": 9, "keep": 10.0, "job": 4, "gives": "Tea under a round roof makes people happy",
 		"text": "The river people say: whoever hurries has not tasted the tea."},
-	"boatbuilder": {"name": "Boat Builder", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "cost": {"wood": 40, "planks": 20, "gold": 50}, "road": true, "water": true, "workers": 2, "uses": {"planks": 8}, "makes": {"gold": 40}, "keep": 12.0, "job": 3, "gives": "Turns planks into boats, and boats into gold",
+	"boatbuilder": {"name": "Boat Builder", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"wood": 40, "planks": 20, "gold": 50}, "road": true, "water": true, "workers": 2, "uses": {"planks": 8}, "makes": {"gold": 40}, "keep": 12.0, "job": 3, "gives": "Turns planks into boats, and boats into gold",
 		"text": "Every hull gets a name before it touches the water."},
+	# ---- what the forest people bring
+	"embassy_forest": {"name": "Forest Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "forest", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The forest people live here, and teach every garden to grow food",
+		"text": "They did not build around the tree. They asked it first."},
+	"greenhouse": {"name": "Greenhouse", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"planks": 20, "stone": 20, "gold": 60}, "road": true, "workers": 1, "makes": {"food": 34}, "joy": 2, "keep": 8.0, "job": 0, "gives": "Makes food for 34 with one worker",
+		"text": "At night it glows like a lantern full of cabbages."},
+	"beekeeper": {"name": "Beekeeper", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"wood": 25, "planks": 10, "gold": 40}, "road": true, "workers": 1, "makes": {"gold": 26}, "joy": 4, "keep": 5.0, "job": 0, "gives": "Sells honey, and people love it",
+		"text": "Four hives, and about forty thousand villagers who never complain."},
+	# ---- what the mountain people bring
+	"embassy_mountain": {"name": "Mountain Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "mountain", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The mountain people live here, and all your buildings cost less gold to run",
+		"text": "When the horn sounds, it is time for soup."},
+	"smithy": {"name": "Smithy", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 40, "planks": 20, "gold": 70}, "road": true, "workers": 2, "uses": {"stone": 10}, "makes": {"gold": 58}, "keep": 14.0, "job": 3, "gives": "Turns stone into tools, and tools into gold",
+		"text": "You hear it before you see it."},
+	"bathhouse": {"name": "Bath House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 35, "planks": 15, "gold": 70}, "road": true, "workers": 1, "joy": 11, "keep": 12.0, "job": 4, "gives": "A warm pool makes people happy",
+		"text": "The water comes hot out of the ground. Nobody knows why, and nobody asks."},
+	# ---- wonders: one of each, in three steps, paid from the safe of the City Hall (see WONDERS)
+	"moonfountain": {"name": "Moon Fountain", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "river", "cost": {}, "one": true, "road": false, "also": ["well"], "joy": 10, "reach": 99, "keep": 0.0, "gives": "A well for every home, and festivals bring twice as much gold", "text": "The river people say the moon comes here to drink."},
+	"elder": {"name": "Elder Tree", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "forest", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0.0, "gives": "It blooms day and night, and everybody is happier", "text": "It remembers every village that ever stood here."},
+	"startower": {"name": "Star Tower", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "mountain", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0.0, "gives": "Journeys take half the time, and every morning you find a fallen star", "text": "Up there the stars are close enough to count. Somebody is at four thousand and twelve."},
 	# ---- what two buildings can become (see RECIPES)
 	"millbakery": {"name": "Mill Bakery", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "uses": {"wheat": 32}, "makes": {"bread": 60}, "keep": 16.0, "job": 1, "gives": "Turns wheat straight into bread",
 		"text": "The mill grinds and the oven bakes under one roof. It needs no flour from anyone."},
@@ -85,7 +103,29 @@ const B := {
 		"text": "The day starts here, with a cup of tea beside the lilies and nobody in a hurry."},
 	"harbour": {"name": "Harbour", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "dock": true, "workers": 3, "makes": {"food": 40, "gold": 45}, "trade": 2.0, "keep": 18.0, "job": 0, "gives": "Fish, boats, and twice as much trade with the river people",
 		"text": "The light on the tower brings every boat home, and brings new ones too."},
+	"goldenmill": {"name": "Golden Mill", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"flour": 40}, "keep": 12.0, "job": 1, "gives": "Grows its own wheat and makes flour",
+		"text": "The wind goes through the field first, and then it does the work."},
+	"farmersmarket": {"name": "Farmers' Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"food": 40}, "joy": 6, "reach": 9, "tax": 0.2, "also": ["market"], "keep": 18.0, "job": 0, "gives": "Food and a market in one place, taxes +20%",
+		"text": "Nothing on the tables was in the ground longer ago than breakfast."},
+	"stonecutter": {"name": "Stonecutter", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"stone": 26}, "keep": 9.0, "job": 2, "gives": "Makes stone, and needs no workers",
+		"text": "The whole family has strong arms and very clean windows."},
+	"forester": {"name": "Forester's Lodge", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"wood": 38}, "joy": 3, "keep": 6.0, "job": 2, "gives": "Makes wood, and needs no workers",
+		"text": "For every tree that falls, two small ones move in."},
+	"rosefountain": {"name": "Rose Fountain", "cat": "recipe", "w": 2, "d": 1, "rank": 0, "cost": {}, "road": false, "joy": 10, "reach": 9, "also": ["well", "garden"], "keep": 2.0, "gives": "A well with a bigger reach, and everybody loves it",
+		"text": "More people have fallen in love here than anybody wants to admit."},
+	"nightmarket": {"name": "Night Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 48}, "joy": 9, "reach": 10, "tax": 0.15, "party": 8, "also": ["market", "tavern"], "keep": 26.0, "job": 4, "gives": "A market and a tavern that wake up in the evening",
+		"text": "It opens when the first star is out, and sells things nobody needs and everybody wants."},
+	"orchidhouse": {"name": "Orchid House", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 1, "makes": {"food": 30, "gold": 30}, "joy": 13, "also": ["garden"], "keep": 10.0, "job": 4, "gives": "Food, gold from visitors, and joy",
+		"text": "Some of these flowers bloom for one night only. People queue with blankets."},
+	"gingerbread": {"name": "Gingerbread House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 34, "gold": 24}, "joy": 9, "keep": 12.0, "job": 1, "gives": "Bread, honey cakes, and very happy children",
+		"text": "Please do not eat the windows."},
+	"sculptor": {"name": "Sculptor's Yard", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"stone": 24, "gold": 52}, "joy": 7, "keep": 16.0, "job": 3, "gives": "Stone for you, and statues for the whole world",
+		"text": "She says the fox was always in there. She only let it out."},
+	"hotspringinn": {"name": "Hot Spring Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 45}, "joy": 16, "reach": 10, "party": 8, "also": ["tavern"], "keep": 24.0, "job": 4, "gives": "A tavern with a warm pool, guests come from far away",
+		"text": "You arrive with cold feet and leave with new friends."},
 }
+const PER := {"garden": 3.0, "home": 2.0} # food that a flower garden, and each square of a garden at a home, grows for the forest people
+const CHEAPER := 0.75 # what running everything costs with the mountain people
 # two different buildings and what they become. First they are found, then somebody comes with a wish, and when it is fulfilled the player can make them.
 # when: "morning", "evening" or any time. wants: [what, how many more], counted from the moment you say yes, so a wish always asks for something new
 const RECIPES := {
@@ -105,23 +145,78 @@ const RECIPES := {
 		"wish": "I know the best pie on the river. I tell you the recipe at sunset, if there are two more benches by the water to sit on.", "thanks": "So, listen: a little flour, a fresh fish, and a very hot oven. That is the whole secret."},
 	"timberyard": {"of": ["lumber", "sawmill"], "when": "", "who": "The old carpenter", "wants": [["tall", 1]], "riddle": "The axe would like to meet the saw.",
 		"wish": "Before I share my secret, I want to see that you can build. Show me one more tall home!", "thanks": "Not bad at all. Logs in on one side, planks out on the other: that is how it is done."},
+	"goldenmill": {"of": ["windmill", "farm"], "when": "", "who": "The miller", "wants": [["scarecrow", 2]], "riddle": "The wind plays in the gold before it works.",
+		"wish": "The ravens eat half of my wheat, and the other half laughs at me. Two more scarecrows would help. Handsome ones, please.", "thanks": "Not one raven! And I noticed something: why carry the wheat to the mill, when the mill could stand in the field?"},
+	"farmersmarket": {"of": ["market", "veg"], "when": "morning", "who": "The market woman", "wants": [["veg_market", 1]], "riddle": "Out of the bed, onto the table.",
+		"wish": "My salad is tired when it gets here, and so am I. Could one more Vegetable Farm stand close to a market by tomorrow morning?", "thanks": "It still has dew on it! Closer. We have to go even closer."},
+	"stonecutter": {"of": ["house", "quarry"], "when": "evening", "who": "The stonecutter's girl", "wants": [["lamp", 3]], "riddle": "Dust on the doorstep, and proud of it.",
+		"wish": "Father always comes home in the dark, and he can't find the door. With three more street lamps I could see him from far away.", "thanks": "I saw him! He walked into a lamp, but he was laughing. We should just live at the quarry."},
+	"forester": {"of": ["house", "lumber"], "when": "", "who": "The forester", "wants": [["birdbath", 2]], "riddle": "Who fells trees should live beneath them.",
+		"wish": "For every tree I take, I want to give something back. Two more bird baths, and the finches and I are friends again.", "thanks": "They are singing! You know, I would hear them better if I lived where I work."},
+	"rosefountain": {"of": ["well", "garden"], "when": "", "who": "The rose gardener", "wants": [["hedge", 6]], "riddle": "Roses are always thirsty.",
+		"wish": "I am eighty-one, and I have only one wish: roses, wherever I look. Six more pieces of rose hedge would be a start.", "thanks": "Oh, how they smell! And do you see it? They all lean towards the well."},
+	"nightmarket": {"of": ["market", "tavern"], "when": "", "who": "The lamplighter", "wants": [["feasts", 1]], "riddle": "Some shops only open when the stars do.",
+		"wish": "I light every lamp in this village, and then everybody goes to bed. What a waste! Celebrate one more festival on a square, and I show you something.", "thanks": "Did you see them? Nobody wanted to go home. So let us give them a reason to stay up."},
 	"teagarden": {"of": ["teahouse", "garden"], "when": "morning", "who": "The tea master", "wants": [["garden_tea", 2]], "riddle": "Every cup wants something in bloom.",
 		"wish": "I want to drink my first cup where I see only flowers. Two more flower gardens around the Tea House, and I wait for the morning.", "thanks": "Do you hear it? Nothing. Only water and bees. This is how tea should taste."},
 	"harbour": {"of": ["boatbuilder", "fishing"], "when": "", "who": "The old captain", "wants": [["trips", 1]], "riddle": "One makes the boats, one knows the fish.",
 		"wish": "I want to see the river once more before I settle down. Send your boat on one more journey, and take my old map along.", "thanks": "They saw the lighthouse of my youth! Let us build one here."},
+	"orchidhouse": {"of": ["greenhouse", "garden"], "when": "", "who": "The plant collector", "wants": [["trips", 1]], "riddle": "Flowers that have never felt the wind.",
+		"wish": "Somewhere out there grows a flower that opens only at night. Send your boat on one more journey, and tell them to look everywhere!", "thanks": "They found it! It was behind a waterfall, of course. Now it needs a house of glass."},
+	"gingerbread": {"of": ["beekeeper", "bakery"], "when": "morning", "who": "The honey girl", "wants": [["garden_bees", 3]], "riddle": "What hums meets what smells so good.",
+		"wish": "My bees fly so far that they come home asleep. Three more flower gardens close to the hives, and tomorrow morning you taste the difference!", "thanks": "Try it! Honey, flour, and a secret. The secret is more honey."},
+	"sculptor": {"of": ["smithy", "quarry"], "when": "", "who": "The sculptor", "wants": [["paved", 9]], "riddle": "The hammer looks for a rock with a face.",
+		"wish": "I have a queen here, and she refuses to stand in the mud. Pave nine more tiles of a square, and she will smile. Maybe.", "thanks": "Look, she is smiling! Now give me a hammer and a good quarry, and I will never stop."},
+	"hotspringinn": {"of": ["bathhouse", "tavern"], "when": "evening", "who": "A tired mountaineer", "wants": [["picnic", 2]], "riddle": "Warm outside, warm inside.",
+		"wish": "First a bath, then something to eat, that is all I need. Two more picnic tables, and I tell you this evening how we do it at home.", "thanks": "At home nobody walks from the bath to the tavern. Why should they? It is the same house."},
 }
 # each thing somebody can wish for: its picture and its name
-const WANTS := {"bread": ["bread", "Bread for everybody"], "stories": ["home_ell_3", "New stories on your homes"], "green": ["p_flowers", "New gardens at your homes"], "lantern_tavern": ["bench_1", "New lanterns near a tavern"], "garden_tavern": ["garden_1", "New flower gardens near a tavern"], "garden_square": ["garden_1", "New flower gardens near a well or market"], "happy": ["joy", "Happiness of the village"], "home_bakery": ["house_1", "New houses near a bakery"], "bench_water": ["bench_1", "New benches by the water"], "tall": ["home_manor_4", "Home with %d stories"], "garden_tea": ["garden_1", "New flower gardens near the Tea House"], "trips": ["boat", "Journey of your boat"]}
+const WANTS := {"bread": ["bread", "Bread for everybody"], "stories": ["home_ell_3", "New stories on your homes"], "green": ["p_flowers", "New gardens at your homes"], "lantern_tavern": ["bench_1", "New lanterns near a tavern"], "garden_tavern": ["garden_1", "New flower gardens near a tavern"], "garden_square": ["garden_1", "New flower gardens near a well or market"], "happy": ["joy", "Happiness of the village"], "home_bakery": ["house_1", "New houses near a bakery"], "bench_water": ["bench_1", "New benches by the water"], "tall": ["home_manor_4", "Home with %d stories"], "garden_tea": ["garden_1", "New flower gardens near the Tea House"], "trips": ["boat", "Journey of your boat"],
+	"scarecrow": ["d_scarecrow", "New scarecrows"], "lamp": ["d_lamp", "New street lamps"], "birdbath": ["d_birdbath", "New bird baths"], "hedge": ["d_hedge", "New pieces of rose hedge"], "picnic": ["d_picnic", "New picnic tables"], "veg_market": ["veg_1", "New Vegetable Farm near a market"], "feasts": ["skylight", "A festival on a square"], "garden_bees": ["garden_1", "New flower gardens near a Beekeeper"], "paved": ["road", "New tiles of a paved square"]}
 const COMES := 25.0 # so many seconds after you find a recipe, somebody comes with a wish
-# ---- the river people. likes: what a guest can fall in love with, and the hint they give while it is missing
+# ---- the three peoples. Each shows you the way to the next, and becomes a friend because of what your village is like
+const FOLKS := {
+	"river": {"name": "The river people", "from": "from the river", "icon": "w_guest", "map": "map_river", "place": "Up the river", "far": "", "time": 540.0, "embassy": "embassy", "kinds": [8, 9, 10],
+		"meet": "Behind the third bend there were lanterns on the water. People with hats of lily leaves waved at us. They live on the river, and they want to see where we come from. One of them visits us soon, in the evening!",
+		"ask": "We are friends now, and we would love to live here with you! May we have a place by the water? We build the house ourselves.", "good": "They buy what you have too much of, all by themselves.", "good_icon": "gold",
+		"hope": "Fill the four hearts, and they move in and buy your extras. Each hint shows you how.", "brings": "a Tea House and a Boat Builder", "next": "They also know the way into the great forest. Ask at your port!",
+		"gifts": [["with", "lantern", "gift_lantern", "They loved our lantern."], ["who", "fiddler", "gift_song", "The fiddler played until midnight, and nobody wanted us to leave."]]},
+	"forest": {"name": "The forest people", "from": "from the forest", "icon": "w_forest", "map": "map_forest", "place": "Into the great forest", "far": "The river people know the way, once you are friends.", "time": 720.0, "embassy": "embassy_forest", "kinds": [11, 12],
+		"meet": "The trees were as wide as houses, and then we saw that they were houses! Somebody in a red mushroom hat asked why we walk so loudly. They want to hear how quiet it is at our place. One of them visits us soon, in the evening!",
+		"ask": "Your village is a good place. The birds told us. May we plant our house here? It needs a road, and a little patience.", "good": "They teach your gardens to grow food, at homes and everywhere else.", "good_icon": "food",
+		"hope": "Fill the four hearts, and they move in and teach your gardens to grow food. Each hint shows you how.", "brings": "a Greenhouse and a Beekeeper", "next": "They also know a path up to the blue mountains. Ask at your port!",
+		"gifts": [["with", "flowers", "gift_flowers", "They put our flowers into the ground at once, and said thank you to them."], ["who", "children", "gift_children", "The children taught them hide-and-seek. We found the last one after two hours."]]},
+	"mountain": {"name": "The mountain people", "from": "from the mountains", "icon": "w_mountain", "map": "map_mountain", "place": "Up to the blue mountains", "far": "The forest people know the path, once you are friends.", "time": 900.0, "embassy": "embassy_mountain", "kinds": [13, 14],
+		"meet": "First we heard a horn, and then we smelled soup. The mountain people live where the clouds sleep, and they laugh so loudly that stones roll down. They want to know if anybody down here can build. One of them visits us soon, in the evening!",
+		"ask": "Good walls, warm ovens, loud laughter. We like it here! Give us a place beside a road, and we carry our house down the mountain.", "good": "They mend everything, so all your buildings cost less gold to run.", "good_icon": "clear",
+		"hope": "Fill the four hearts, and they move in. Then everything costs less gold to run. Each hint shows you how.", "brings": "a Smithy and a Bath House", "next": "",
+		"gifts": [["with", "bread", "gift_bread", "Our bread was gone before we had put it on the table."], ["who", "fisher", "gift_fisher", "The old fisherman and their chief sat by the fire all night and said nothing. They are best friends now."]]}}
+# likes: what a guest can fall in love with, and the hint they give while it is missing
 const LIKES := {
+	"river": {
 	"bridge": ["What a fine bridge! At home we build them just as carefully.", "How do you visit your friends on the other side? I saw no real bridge."],
 	"bench": ["Two seats by the water, and nobody in a hurry. I could stay here.", "Such a lovely river, and nowhere to sit and watch it."],
 	"lights": ["So many little lanterns. From the boat it looked like stars.", "It gets dark so early here. We hang a light at every corner."],
 	"fish": ["It smells of fresh fish. That smells like home!", "Does nobody here go fishing? The river is full."],
 	"music": ["There was singing and laughing. I even danced a little.", "It is so quiet in the evening. Does nobody play music here?"],
 	"flowers": ["Flowers right at the shore. The ducks must love you.", "Your shore is a little bare. We always plant something by the water."],
-	"happy": ["Everyone said good evening to me. What kind people!", "Some people looked tired. I hope they are all right."]}
+	"happy": ["Everyone said good evening to me. What kind people!", "Some people looked tired. I hope they are all right."]},
+	"forest": {
+	"trees": ["You left the trees between the houses. That was kind.", "Where do your birds sleep? I saw hardly any trees near the homes."],
+	"greens": ["Every home with its own little garden! I counted them twice.", "So many homes, and so few gardens beside them."],
+	"beds": ["Flowers, and flowers behind them. I nearly missed my boat.", "A village can't have too many flower gardens. Yours has too few."],
+	"soft": ["Such soft light at night. The moths and I are very pleased.", "Your streets are dark. A few lamps, not too bright, would be nice."],
+	"hedges": ["You make walls out of roses! We must tell everybody at home.", "Why build a wall, when a hedge does it too, and smells better?"],
+	"birds": ["A bath, only for birds! Now I know that you are good people.", "I met a finch who had nowhere to wash."],
+	"calm": ["Everybody here is in a good mood. Even the cats.", "Some people looked worried. A forest can't grow on worries."]},
+	"mountain": {
+	"square": ["You could dance on these stones for a hundred years!", "No paved square? Where do you put your feet when there is music?"],
+	"tall": ["Tall homes! You can almost see our mountain from up there.", "The homes are so low. Did you run out of ladders?"],
+	"ovens": ["Two warm ovens! One for bread, and one for more bread.", "Only one oven, or none? How do you warm your hands?"],
+	"stone": ["I heard hammers on stone, and I got a little homesick.", "No quarry at work? A village needs a good echo."],
+	"feast": ["They told me about your festival. Next time, invite us earlier!", "When was your last festival? We celebrate even when the soup is good."],
+	"statue": ["Something made of stone, only because it is beautiful. We understand that.", "All your stones do useful things. Do you have none that is just pretty?"],
+	"proud": ["That hall! We heard its bell from the second bend.", "Your hall is still small. We like to look up at things."]}}
 const HEARTS := 4 # so many things they love, and they are friends
 const CREW := {
 	"fisher": {"name": "The old fisherman", "icon": "w_fisher", "text": "Knows the river, so he is back sooner."},
@@ -130,7 +225,6 @@ const CREW := {
 const PACK := {
 	"bread": {"name": "Fresh bread", "icon": "p_bread", "cost": {"bread": 10}}, "lantern": {"name": "A lantern", "icon": "p_lantern", "cost": {"gold": 15}},
 	"flowers": {"name": "Flowers", "icon": "p_flowers", "cost": {"gold": 10}}, "basket": {"name": "A full basket", "icon": "food", "cost": {"food": 30}}}
-const TRIP := 540.0 # seconds: a little less than a day
 # after the first journey: a small story and what came home with it
 const TALES := [
 	["The river makes a wide bend there, and in the bend stood an old quarry. Nobody wanted the stones.", {"stone": 60}],
@@ -139,6 +233,24 @@ const TALES := [
 	["We slept under a mill that has no miller any more. The planks were still dry.", {"planks": 30}],
 	["Somebody left apples on every doorstep of an empty village. We never found out who.", {"food": 90}],
 	["We raced a swan. The swan won. An old lady laughed so hard that she bought our whole basket.", {"gold": 85}]]
+# on a far journey a letter comes from the way: two choices, and what each of them brings. deco: a souvenir you can put anywhere
+const FORKS := {
+	"forest": [
+		{"text": "The path splits. On the left it smells of honey, and on the right something glows between the trees. Where should we go?", "ways": [["Follow the honey", "A bear was faster than we were. But what he left was still a lot.", {"food": 170}, ""], ["Follow the light", "Mushrooms as big as umbrellas, and all of them glowing! One of them wanted to come along.", {}, "mushroomlamp"]]},
+		{"text": "An old tree lies across the stream. Do we saw it up, or do we climb over it?", "ways": [["Saw it up", "It took all day, and it was worth it. The boat is so low in the water that we can touch the fish.", {"planks": 75}, ""], ["Climb over it", "Behind it sat a man who carves owls, and only owls. He gave us his favourite.", {}, "owl"]]},
+		{"text": "Somebody is singing, but nobody is there. Should we sing along, or be quiet and listen?", "ways": [["Sing along", "Soon half the forest was singing. In the end they paid us, for more songs or for silence. We are not sure.", {"gold": 190}, ""], ["Be quiet and listen", "It was the wind in hollow trunks. The woodcutter who lives there is glad when somebody listens, and he gave us a whole pile.", {"wood": 210}, ""]]},
+		{"text": "An old woman asks for our basket. She doesn't say why. Do we give it to her, or carry it for her?", "ways": [["Give her the basket", "In the morning it stood beside our tent again, full to the top.", {"food": 110, "gold": 70}, ""], ["Carry it for her", "She lives very, very far away. But you should see her bread oven!", {"bread": 130}, ""]]}],
+	"mountain": [
+		{"text": "There are two ways up. The bridge swings, and the tunnel hums. Which one do we take?", "ways": [["Over the bridge", "From the middle we could see our own chimneys! On the other side a trader was waiting for somebody brave. He bought everything.", {"gold": 260}, ""], ["Through the tunnel", "It hums because of the crystals. We sang with them, and one came home with us.", {}, "crystals"]]},
+		{"text": "A goat has eaten our map. Should we follow the goat, or ask the echo?", "ways": [["Follow the goat", "She knew exactly where she was going: to a quarry where nobody works any more. We have never carried so much.", {"stone": 240}, ""], ["Ask the echo", "The echo was wrong every time. But it came from a very fine bell, and nobody was using it.", {}, "bigbell"]]},
+		{"text": "It gets cold up here at night! Do we make a big fire, or knock at the little hut?", "ways": [["Make a big fire", "Five hungry climbers saw our smoke. They paid well for the soup, and even better for the second plate.", {"gold": 210}, ""], ["Knock at the hut", "Grandfather Urs was just baking. He says he always bakes for forty, just in case.", {"bread": 150}, ""]]},
+		{"text": "The smith has dropped his hammer into the lake. Do we dive for it, or try with a fishing line?", "ways": [["Dive for it", "Brrr! But he was so happy that he emptied his whole workshop into our boat.", {"planks": 60, "stone": 110}, ""], ["Try with a line", "We caught the hammer, an anchor, and eleven very surprised trout.", {"food": 200}, ""]]}]}
+# ---- wonders: every step is paid from the safe, and between two steps the builders sleep one night
+const WONDERS := {
+	"moonfountain": {"steps": [{"gold": 500, "stone": 250, "wood": 100}, {"gold": 900, "stone": 400, "planks": 100}, {"gold": 1500, "stone": 500, "planks": 200}], "names": ["a ring of moonstone", "the first water", "the moon"], "done": "The moon was here tonight! She drank a little, and she says thank you. Now every home has water, and our festivals shine twice as bright."},
+	"elder": {"steps": [{"gold": 400, "wood": 300, "stone": 100}, {"gold": 900, "wood": 500, "planks": 100}, {"gold": 1500, "wood": 700, "planks": 200}], "names": ["a seed from the oldest tree", "a young tree", "the Elder Tree"], "done": "It is awake. It asked for your name, and I told it. From now on it blooms day and night, and nobody here will ever be sad for long."},
+	"startower": {"steps": [{"gold": 600, "stone": 350, "wood": 150}, {"gold": 1100, "stone": 500, "planks": 150}, {"gold": 1700, "stone": 600, "planks": 250}], "names": ["walls that can carry the sky", "more walls, and a view", "the dome and the telescope"], "done": "Come up, come up! You can see every river and every road. Your boats will never lose their way again. And watch the grass in the morning: stars fall more often than you think."}}
+const STARS := [["gold", 60], ["planks", 25], ["stone", 45], ["wood", 60], ["bread", 40]] # what a fallen star turns into
 # what the river people pay for each thing they buy, and the choices for how much you keep
 const PRICES := {"food": .22, "wood": .25, "stone": .35, "planks": .8, "wheat": .12, "flour": .25, "bread": .4}
 const KEEP := [100, 200, 400, 800, -1]
@@ -158,7 +270,7 @@ const GOALS := [
 	{"id": "join", "text": "Join two houses: hold one beside another", "gift": {"wood": 30}}, {"id": "well", "text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"id": "quarry", "text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"id": "hall", "text": "Your village is saving for a Village Hall: click the hall above", "gift": {"gold": 80}},
 	{"id": "story", "text": "Click a home and add a second story", "gift": {"gold": 30}}, {"id": "deco", "text": "Put down three different decorations, wherever you like", "gift": {"gold": 40}}, {"id": "sawmill", "text": "Build a Sawmill", "gift": {"planks": 15}}, {"id": "bread", "text": "Make bread: Wheat Farm, Windmill, Bakery", "gift": {"gold": 80}}, {"id": "market", "text": "Build a Market near your homes", "gift": {"planks": 20}},
 	{"id": "find", "text": "Pick up a Windmill or a Bakery, and carry it to what glows", "gift": {"gold": 60}}, {"id": "wide", "text": "Make a road two tiles wide, and see what happens", "gift": {"stone": 40}}, {"id": "wish", "text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"id": "town", "text": "Fill the safe and 2 recipe pages, then let your hall grow", "gift": {"planks": 40}}, {"id": "tavern", "text": "Build a Tavern", "gift": {"gold": 150}},
-	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}]
+	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}, {"id": "mountain", "text": "Send your boat up to the blue mountains", "gift": {"stone": 120}}, {"id": "wonder", "text": "Finish a wonder: the plans are in your City Hall", "gift": {"gold": 1000}}]
 const GOALS_BEFORE := ["road", "house", "veg", "lumber", "join", "well", "quarry", "hall", "story", "sawmill", "bread", "market", "find", "town", "tavern", "wish", "port", "friends", "city"] # their order until version 0.4.1
 const GOAL_SAFE := {"gold": 9, "wood": 6} # every finished goal also puts a little into the chest
 const STORY_SAFE := {"gold": 40, "wood": 15, "stone": 10} # and every filled page of the recipe book
@@ -178,7 +290,9 @@ const DECO := {
 	"fox": {"name": "Stone Fox", "rare": 120, "big": true, "text": "He was here before the first house, people say."}, "sundial": {"name": "Sundial", "rare": 100, "big": true, "text": "Always right, except at night."}, "moonlamp": {"name": "Moon Lamp", "rare": 150, "lamp": true, "text": "A little bit of moon, for evenings without one."},
 	"tulipcart": {"name": "Tulip Cart", "rare": 140, "big": true, "text": "From a country as flat as a table."}, "organ": {"name": "Barrel Organ", "rare": 180, "big": true, "text": "The monkey turns the handle when nobody looks."}, "carousel": {"name": "Merry-go-round", "rare": 320, "big": true, "lamp": true, "text": "It really turns."},
 	"boot": {"name": "Old Boot", "rare": 0, "text": "Was in a mysterious box. Now it has flowers."},
-	"lanterntree": {"name": "Lantern Tree", "rare": 0, "big": true, "lamp": true, "text": "A memory of a perfect Lantern Night."}, "harvestcrown": {"name": "Harvest Crown", "rare": 0, "big": true, "text": "A memory of a perfect Harvest Feast."}, "maypole": {"name": "Maypole", "rare": 0, "big": true, "text": "A memory of a perfect Big Dance."}}
+	"lanterntree": {"name": "Lantern Tree", "rare": 0, "big": true, "lamp": true, "text": "A memory of a perfect Lantern Night."}, "harvestcrown": {"name": "Harvest Crown", "rare": 0, "big": true, "text": "A memory of a perfect Harvest Feast."}, "maypole": {"name": "Maypole", "rare": 0, "big": true, "text": "A memory of a perfect Big Dance."},
+	"mushroomlamp": {"name": "Mushroom Lamp", "rare": 0, "lamp": true, "text": "It came along from the great forest, on its own wish."}, "owl": {"name": "Wooden Owl", "rare": 0, "text": "He looks at everybody who comes home late."},
+	"crystals": {"name": "Humming Crystals", "rare": 0, "lamp": true, "text": "If you are very quiet, you can hear them."}, "bigbell": {"name": "Echo Bell", "rare": 0, "big": true, "text": "It answers before you ask."}}
 const RARE := ["fox", "sundial", "moonlamp", "tulipcart", "organ", "carousel"] # what the merchant can have with her
 const BOX := 60 # the price of a mysterious box
 # ---- evening festivals on a square
