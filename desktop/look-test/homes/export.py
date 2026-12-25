@@ -1,0 +1,6 @@
+# export.py <folder>: a street of homes for a look inside Godot. The first square of every model is (0, 0)
+import json; from homes import *
+folder = sys.argv[1]; bpy.ops.wm.read_factory_settings(use_empty=True); L = []
+for i, (k, n, t, kind) in enumerate((('zig', 3, 0, 'green'), ('one', 2, 0, 'red'), ('ell', 4, 2, 'blue'), ('manor', 2, 0, 'red'), ('corner', 4, 3, 'red'), ('two', 1, 0, 'blue'), ('wing', 3, 2, 'green'), ('one', 4, 1, 'blue'), ('long', 2, 1, 'red'), ('two', 3, 1, 'green'), ('zag', 4, 1, 'blue'), ('corner', 2, 1, 'green'), ('line', 3, 0, 'red'), ('one', 1, 3, 'green'), ('ell2', 3, 0, 'blue'), ('manor', 4, 2, 'blue'), ('wing', 4, 0, 'red'), ('one', 1, 0, 'red'), ('two', 2, 0, 'red'), ('ell2', 2, 2, 'green'))):
+    begin(); shift.m = 0; home(k, n, kind, t, True, i + 2); bpy.context.view_layer.update(); o = join(f'home_{i}'); S = turned(SHAPES[k], t); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=f'{folder}/home_{i}.glb', export_format='GLB', use_selection=True); L.append([S + gardens(S), sum(len(p.vertices) - 2 for p in o.data.polygons)]); bpy.data.objects.remove(o)
+json.dump(L, open(folder + '/homes.json', 'w')); print('triangles', [q[1] for q in L])
