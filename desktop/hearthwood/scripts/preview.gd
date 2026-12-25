@@ -8,6 +8,6 @@ func _ready() -> void:
 	var s := DirectionalLight3D.new(); s.light_color = Color(1, .92, .79); s.light_energy = 1.2; s.shadow_enabled = true; s.directional_shadow_max_distance = 50; s.shadow_normal_bias = 2; _v.add_child(s); s.look_at_from_position(Vector3(-.35, .95, .85) * 10, Vector3.ZERO); _n = Node3D.new(); _v.add_child(_n)
 func show_it(o: Dictionary) -> void:
 	for c in _n.get_children(): _n.remove_child(c); c.queue_free()
-	var q := o.duplicate(); q.x = 0; q.y = 0; var body := Node3D.new(); _n.add_child(body); g.view.fill(body, q); var high: float = .1 + .54 + .45 * (o.lv - 1) + .75; var wide := Vector2(o.w, o.d).length() + .5
+	var q := o.duplicate(); q.x = 0; q.y = 0; var body := Node3D.new(); _n.add_child(body); g.view.fill(body, q); var high: float = .1 + .54 + .45 * (o.lv - 1) + .75 if o.type == "house" else {"millbakery": 2.1, "townsquare": 2.6, "inn": 2.2, "bakershouse": 2.1, "windmill": 1.7, "tavern": 1.6}.get(o.type, 1.3); var wide := Vector2(o.w, o.d).length() + .5
 	_cam.size = maxf(wide, high * .82 + wide * .58) * 1.04; var at := Vector3(0, high * .42, 0); _cam.position = at + Vector3(1, .85, 1).normalized() * 25; _cam.look_at(at)
 func _process(dt: float) -> void: _t += dt; _n.rotation.y = sin(_t * .35) * .9

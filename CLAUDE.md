@@ -9,16 +9,16 @@
 
 - Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
-## Hearthwood for desktop (version 0.2 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, turning, sound)
+## Hearthwood for desktop (version 0.3 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, turning, sound, eight recipes with little quests)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
 - How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is, seasons included.
 - Look: the **soft clay style** of `desktop/look-test/`, which the owner loves. Models come from Blender scripts, so one kit changes everything.
 - **No seasons.** A cozy cycle of day and night instead.
 - **The design for everything after 0.1** is the doc "Hearthwood: the design", https://claude.ai/artifact/Prj4rhTo8GEaq7bfVBJoLw . The owner edits it: read it before building. In short:
-  - **Nothing gets upgraded, everything transforms.** Farms and workshops still have levels 2 and 3 until transformations arrive in 0.3, then the levels go away.
+  - **Nothing gets upgraded, everything transforms.** There are no levels any more since 0.3.
   - Houses take one square; two, three or four join into one home (four make the seven Tetris pieces), with up to four stories. A garden only fills the empty corners inside the home's rectangle, so **a single house, a line and a manor never get one**. The look is proven in `desktop/look-test/homes/`. Joining is a choice: a state where the player tries everything and then **confirms**. After that a home can't be split, only added to, moved or demolished. Transformations work the same way.
-  - Two **different** simple buildings become a new one, once (about 8 recipes to begin with; houses with houses need none). Holding them together glows, puts a shadow in the recipe book and starts a small quest.
+  - Two **different** simple buildings become a new one, once (8 recipes: Mill Bakery, Inn, Farmstead, Beer Garden, Town Square, Baker's House, Pie Kitchen, Timber Yard; houses with houses need none). Holding them together glows, puts a shadow in the recipe book and starts a small quest.
   - City Hall is the only building that upgrades. Refunds of buildings older than a day go into its safe, newer ones go back to the player. A level also needs discovered recipes.
   - Buildings turn in four directions, float while carried and drop with a bump.
 - The interface will be made with Magnific images later (old wood, stone, paper), high resolution. The owner is happy to buy credits: don't suggest cheaper ways around it. Until then the simple interface stays.

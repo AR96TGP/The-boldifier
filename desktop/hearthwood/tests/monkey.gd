@@ -1,23 +1,25 @@
 extends "res://tests/play.gd"
+var joins := 0; var last_m := 0; var asked := 0
 # clicks, drags and types at random, and checks the village after every step: SEED=1
 func sound() -> void:
 	var v: Village = m.v; var seen := 0
 	for k in v.res: ok(v.res[k] >= -.001 and is_finite(v.res[k]), "%s is %s" % [k, v.res[k]])
 	for o in v.b.values(): for q in v.ground(o): seen += 1; ok(v.bld[q.y * 48 + q.x] == o.id and v.road[q.y * 48 + q.x] == 0 and not v.is_water(q.x, q.y), o.type + " stands right")
 	ok(seen == 48 * 48 - v.bld.count(0), "no ghosts on the map"); ok(m.view.nodes.size() == v.b.size(), "every building is drawn once"); ok(m.ui.on_page() or m.running, "the game goes on when no page is open"); ok(m.ui.hud.visible != m.ui.on_page(), "either the map or a page"); ok((m.mode == "look") != m.ui.shelf.visible, "the shelf is open while building")
-	for o in v.b.values(): ok(m.view.nodes[o.id].get_child_count() == ((2 if o.garden else 1) if o.type == "house" else o.lv + (1 if o.type == "windmill" else 0)), o.type + " shows its level"); ok(m.view.nodes[o.id].visible or o.id in m.view._hidden, o.type + " can be seen"); ok(o.type != "house" or Homes.find(v.house_tiles(o)).size() > 0, "a home has a shape")
+	for o in v.b.values(): ok(m.view.nodes[o.id].get_child_count() == ((2 if o.garden else 1) if o.type == "house" else 1 + (1 if View.SAILS.has(o.type) else 0)), o.type + " shows its level"); ok(m.view.nodes[o.id].visible or o.id in m.view._hidden, o.type + " can be seen"); ok(o.type != "house" or Homes.find(v.house_tiles(o)).size() > 0, "a home has a shape")
 	ok(m.join.is_empty() or not m.held.is_empty(), "joining needs a house in the hand"); ok(m.view.focusing == not m.join.is_empty(), "quiet only while joining")
 func go() -> void:
 	root.size = Vector2i(1600, 900); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(3); m.opt.chosen = true; var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED")); seed(r.seed); m.new_village(); var n := 0; var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 45000 and bad < 5:
-		n += 1; var k := r.randf(); var p := Vector2(r.randf() * 1600, r.randf() * 900); if n % 40 == 0: for g in m.v.res: m.v.res[g] += r.randf() * 400
-		if n % 400 == 0: m.v.rank = mini(3, m.v.rank + 1)
+		n += 1; var k := r.randf(); var p := Vector2(r.randf() * 1600, r.randf() * 900); if n % 40 == 0: for g in m.v.res: m.v.res[g] += r.randf() * (400 if n < 4000 else 9000)
+		if n % 60 == 0: await wait(1); fits("step %d" % n)
+		if n % 400 == 0: m.v.rank = mini(3, m.v.rank + 1); var rk: String = Defs.RECIPES.keys()[r.randi() % 8]; m.v.book[rk] = 2
 		var no := ["quit", "menu", "new village", "my villages"] if r.randf() < .93 else ["quit"]; var l := buttons(m.ui).filter(func(b): return not b.disabled and not no.any(func(w): return b.text.to_lower().contains(w)))
 		if m.mode in ["place", "move"] and m.join.is_empty() and r.randf() < .5 and not m.held.is_empty(): # a place that is really free, beside a road if there is one
 			for i in 60:
 				var x := r.randi() % 46; var y := r.randi() % 46
 				var o: Dictionary = m.held.duplicate(); o.x = x; o.y = y
-				if m.v.fits(o) == "" and (i > 45 or m.v.on_road(o) or not m.v.mates(o).is_empty()): m.view.jump(View.spot(x, y)); await wait(2); await click(at(x + m.held.w * .5, y + m.held.d * .5)); break
+				if m.v.fits(o) == "" and (i > 45 or m.v.on_road(o) or not m.v.mates(o).is_empty() or not m.v.pairs(o).is_empty()): m.view.jump(View.spot(x, y)); await wait(2); await click(at(x + m.held.w * .5, y + m.held.d * .5)); break
 		elif not m.join.is_empty() and k < .4: await key([KEY_ENTER, KEY_ENTER, KEY_R, KEY_ESCAPE][r.randi() % 4])
 		elif k < .45:
 			if l.size(): await click(l[r.randi() % l.size()].get_global_rect().get_center())
@@ -31,5 +33,6 @@ func go() -> void:
 		elif k < .83: mouse(p, true, 4 if r.randf() < .5 else 5)
 		elif k < .93: await key([KEY_ESCAPE, KEY_B, KEY_R, KEY_ENTER, KEY_ENTER, KEY_SPACE, KEY_1, KEY_3][r.randi() % 8])
 		else: m.v.update(5); m.v.clock = r.randf()
-		await wait(1); sound()
-	print(n, " steps, ", m.v.b.size(), " buildings, ", m.v.road_count(), " roads, ", m.v.pop, " people, ", m.v.merges, " joined: ", "ALL GOOD" if bad == 0 else "WRONG"); quit()
+		await wait(1); sound(); if m.v.merges > last_m: joins += m.v.merges - last_m
+		last_m = m.v.merges; asked += int(not m.join.is_empty())
+	print(n, " steps, ", m.v.b.size(), " buildings, ", m.v.road_count(), " roads, ", m.v.pop, " people, ", joins, " joined (asked ", asked, "), ", m.v.b.values().filter(func(o): return Defs.RECIPES.has(o.type)).size(), " transformed: ", "ALL GOOD" if bad == 0 else "WRONG"); quit()

@@ -54,6 +54,19 @@ func _joining(cx: int, cy: int) -> void: # try, change your mind, try again, con
 	await click(spot.call(cx - 3, cy - 1)); await click(spot.call(cx - 4, cy - 2)); ok(not m.join.is_empty() and m.held.y == cy - 2, "another click tries another place"); await press("Cancel"); await click(spot.call(cx - 3, cy - 1)); await press("Join 2 houses"); ok(v.b.size() == had and v.merges == 1, "two houses are one home"); await key(KEY_ESCAPE); if m.picked != "house": await press("House")
 	await click(spot.call(cx - 3, cy - 2)); await key(KEY_ENTER); var l := v.b.values().filter(func(o): return o.type == "house"); ok(l.size() == 1 and l[0].shape == "corner", "three make a corner"); await key(KEY_ESCAPE)
 	await press("House"); await key(KEY_R); ok(m.held.turn == 1, "R turns what you hold"); await key(KEY_ESCAPE)
+func _magic(bakery: Dictionary) -> void: # hold a mill beside a bakery, find the shadow, finish the story, make the new building
+	var v: Village = m.v; v.book = {}; var mill := {}
+	for q in Village.around(v.ground(bakery)):
+		for t in [0, 1, 2, 3]: for dx in [0, -1]: for dy in [0, -1]: var o := v.fresh("windmill", q.x + dx, q.y + dy, t); if mill.is_empty() and v.fits(o) == "" and v.pairs(o).any(func(p): return p[0] == "millbakery") and not v.ways(o, "millbakery", bakery.id).is_empty() and v.pairs(o).size() == 1: mill = o
+	if mill.is_empty(): for q in v.b.values(): if q.type in ["windmill", "sawmill", "quarry", "market"]: v.remove(q)
+	if mill.is_empty(): await _magic(bakery); return
+	await press("Build"); await press("Food"); await press("Windmill"); while m.held.turn != mill.turn: await key(KEY_R)
+	m.view.jump(View.middle(mill)); await wait(2); var there := at(mill.x + mill.w * .5, mill.y + mill.d * .5); Input.warp_mouse(there); slide(there, there); m._aim(there); m._show_held(.3); m._show_held(.3); ok(bakery.id in m.view.glowing, "and they glow"); await shot("glow"); ok(v.book.get("millbakery", 0) == 1, "holding them together makes a shadow"); var had: int = v.b.size(); await click(there); ok(m.join.is_empty() and v.b.size() == had + 1, "without the recipe they stay neighbours"); await key(KEY_ESCAPE); await press("Done"); ok(m.fresh_page, "the book shows there is something new")
+	await press("Recipes"); await shot("recipes"); await press("The old baker"); await shot("recipe-shadow"); await press("Back"); await press("Back"); v.res.bread = 900.0; v.clock = .05; v.tick(); ok(v.book.millbakery == 2, "the story is finished in the morning"); m.ui.recipes(); await wait(2); await press("Mill Bakery"); await shot("recipe-known"); await press("Back"); await press("Back")
+	var w := {}
+	for q in v.b.values(): if q.type == "windmill" and v.pairs(q).any(func(p): return p[1] == bakery.id): w = q
+	m.ui.building(w); await wait(2); await press("Move"); m.view.jump(View.middle(w)); await wait(2); there = at(w.x + w.w * .5, w.y + w.d * .5); await click(there); ok(not m.join.is_empty(), "now it can become something"); await shot("transform"); had = v.b.size(); await press("Turn (R)"); await press("Make a Mill Bakery"); ok(v.b.size() == had - 1 and v.count("millbakery", false) == 1, "a Mill Bakery stands there"); await wait(6); await press("Done")
+	for q in v.b.values(): if q.type == "millbakery": m.ui.building(q); await shot("page-new"); await press("Back")
 func grow(minutes: float) -> void: for i in int(minutes * 12): m.v.update(5)
 func _initialize() -> void: go()
 func go() -> void:
@@ -75,14 +88,13 @@ func go() -> void:
 	for b in v.b.values(): m.ui.building(b); await wait(2); fits("page of " + b.type)
 	m.ui.close()
 	for b in v.b.values(): if b.type == "bakery": o = b
-	if not o.is_empty(): m.view.jump(View.middle(o)); await wait(2); await click(at(o.x + 1.0, o.y + .7)); ok(m.ui.on_page(), "a click opens the building"); await shot("page-bakery"); await press("Upgrade"); ok(o.lv == 2 and not m.ui.on_page(), "the bakery grew")
+	if not o.is_empty(): m.view.jump(View.middle(o)); await wait(2); await click(at(o.x + o.w * .5, o.y + o.d * .5)); ok(m.ui.on_page(), "a click opens the building"); await shot("page-bakery"); await press("Back"); await _magic(o)
 	m.ui.close()
 	for b in v.b.values():
 		if b.type == "house" and Homes.squares(b.shape) == 3:
 			v.place("well", b.x + 4, b.y - 2) if not v.near(b, "well") else null; v.place("market", cx + 6, cy + 5) if not v.near(b, "market") else null
 			m.view.jump(View.middle(b)); await wait(2); await click(m.view.cam.unproject_position(View.spot(v.house_tiles(b)[0].x + .5, v.house_tiles(b)[0].y + .5))); ok(m.ui.on_page(), "a click opens the home"); await shot("page-home"); await press("Plant a garden"); ok(b.garden and not m.ui.on_page(), "the garden is planted"); m.ui.building(b); await wait(2); await press("Add a story"); ok(b.lv == 2, "a second story"); m.ui.building(b); await shot("page-home-2"); await press("Take a story off"); ok(b.lv == 1, "and off again"); m.ui.building(b); await wait(1); await press("Move"); ok(m.held.id == b.id, "it is in your hand"); await press("Turn (R)"); ok(m.held.turn != b.turn, "it turns in your hand"); await key(KEY_ESCAPE); await press("Done"); break
 	m.ui.village_page(); await shot("page-village"); await press("Back")
-	for i in 2: for b in v.b.values(): if b.type != "house": v.upgrade(b)
 	v.res.merge({"planks": 600.0, "stone": 600.0}, true); grow(2); await wait(int(OS.get_environment("SETTLE")) if OS.has_environment("SETTLE") else 5); m.view.jump(View.spot(cx + .5, cy + 1.5), 8.5)
 	for k in [["evening", .73], ["night", .86]]: v.clock = k[1]; m.view._lamp_wait = 0; await wait(3); await shot(k[0])
 	m.to_start(); await shot("start-2"); await press("My villages"); await shot("villages"); await press("Play"); ok(m.running, "Play goes on"); m.to_start(); await wait(1); var s: Dictionary = m.peek(m.slot); ok(int(s.pop) == v.pop and s.b.size() == v.b.size(), "the village is saved"); ok(m._load(m.slot) and m.v.b.size() == v.b.size(), "and loads"); await wait(3); await press("Continue"); ok(m.running, "Continue works")

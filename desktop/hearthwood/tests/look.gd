@@ -28,7 +28,6 @@ func go() -> void:
 		if t == "house" and many % 4 != 0 and not m2.is_empty(): v.join(best, m2[0], r.randi() % 2)
 		else:
 			best.turn = v.facing(best) if best.w == best.d else 0; var o := v.put(best)
-			if not o.is_empty() and t != "house": o.lv = mini(Defs.B[t].levels.size(), 1 + r.randi() % 3)
 		if t == "house": many += 1
 	for o in v.b.values():
 		if o.type != "house": continue
@@ -48,9 +47,40 @@ func go() -> void:
 		var lone := {}; for y in range(cy + 2, cy + 9): for x in range(cx - 8, cx + 9): var o := v.fresh("house", x, y); if v.fits(o) == "" and v.on_road(o) and v.mates(o).is_empty(): lone = o
 		m.view.jump(View.spot(lone.x, lone.y), 5.5); await process_frame; Input.warp_mouse(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); m._aim(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); await shot("carry")
 		m.view.jump(View.spot(spot.x, spot.y), 5.5); await process_frame; Input.warp_mouse(to.call()); m._aim(to.call()); m._click(Vector2i(spot.x, spot.y)); m.view._focus = 1; m.ui.show_shelf(); await shot("joining")
+	if part == 6: # a pair that glows, and a transformation before it is confirmed
+		var b2 := {}; var mill := {}; v.book = {"beergarden": 2}
+		for y in range(cy - 6, cy + 9): for x in range(cx - 9, cx + 9):
+			if not mill.is_empty(): break
+			var o := v.fresh("bakery", x, y); if v.fits(o) != "" or not v.on_road(o): continue
+			b2 = v.put(o); if b2.is_empty(): continue
+			for q in [[0, 1], [0, -1]]: var h := v.fresh("windmill", x + q[0], y + q[1]); if v.fits(h) == "" and v.pairs(h).size() == 1 and not v.ways(h, "millbakery", b2.id).is_empty(): mill = h
+			if mill.is_empty(): v.remove(b2)
+		var hold := func(): m.start_building(); m.ui.cat = "food"; if m.picked != "windmill": m.pick("windmill")
+		hold.call(); m.held.x = mill.x; m.held.y = mill.y; m.view._build = 1; m.view.jump(View.middle(mill), 5.5); await process_frame; var there: Vector2 = m.view.cam.unproject_position(View.middle(mill)); Input.warp_mouse(there); m._aim(there); m._show_held(.3); m._show_held(.3); await shot("glow")
+		v.book["millbakery"] = 2; m._click(Vector2i(mill.x, mill.y)); m.view._focus = 1; await shot("transform")
+	if part == 5: # the eight new buildings together, by day and in the evening
+		var w := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); w.rank = 3; w.pop = 170; w.goal = 14
+		for k in w.res: w.res[k] = 9e4
+		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		for y in [-4, 1, 6]: w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y + y)))
+		for x in [-9, 0, 9]: w.build_roads(range(-4, 7).map(func(i): return Vector2i(X + x, Y + i)))
+		for k in ["townsquare", "inn", "beergarden", "bakershouse", "millbakery", "farmstead", "timberyard", "piekitchen", "house", "house", "bench", "house", "garden", "house", "bench", "house"]:
+			var top := 99.0; var best := {}
+			for t in ([0] if k != "house" else [0]): for y in range(2, 45): for x in range(2, 45):
+				var o := w.fresh(k, x, y, t); if w.fits(o) != "": continue
+				var on := range(o.w).any(func(i): return w.is_road(x + i, y + o.d)); var d := Vector2(x + o.w * .5 - X, y + o.d * .5 - Y - 1).length() + (0.0 if on else 6.0)
+				if d < top: top = d; best = o
+			if best.is_empty(): print("no room for ", k); continue
+			best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best)
+			if k == "house": best.shape = "one"; best.lv = 1 + r.randi() % 3
+		w.tick(); w.clock = .3; m._show(w); m.slot = 0; m.resume(); w.res.gold = 1840.0; w.res.food = 720.0; w.res.wood = 510.0; w.res.stone = 340.0; w.res.planks = 260.0; w.res.bread = 410.0; w.tick()
+		for i in 70: m.view._spawn()
+		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
+		var at := View.spot(X + .5, Y + 1); m.view.jump(at, 9); await shot("new-day"); w.clock = .77; m.view._lamp_wait = 0; await shot("new-evening"); w.clock = .84; m.view.jump(at, 6); m.view._lamp_wait = 0; await shot("new-night")
 	if part == 3:
+		v.book = {"millbakery": 2, "beergarden": 1, "farmstead": 1, "inn": 2, "townsquare": 1}; m.ui.recipes(); await shot("recipes"); m.ui.recipe("beergarden"); await shot("recipe-shadow"); m.ui.recipe("millbakery"); await shot("recipe-known")
 		for b in v.b.values():
-			if b.type == "bakery": b.lv = 2; m.ui.building(b); await shot("page-bakery"); break
+			if b.type == "bakery": m.ui.building(b); await shot("page-bakery"); break
 		for b in v.b.values():
 			if b.type == "house" and Homes.squares(b.shape) == 4 and b.lv == 2 and not Homes.garden(b.shape, b.turn).is_empty(): b.garden = false; m.ui.building(b); await shot("page-home"); break
 		m.ui.settings(); await shot("settings")

@@ -1,6 +1,6 @@
 extends Node
 # Holds it all together: the mouse and the keys, building, saving.
-var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var running := false
+var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var running := false
 var _drag := Vector2.INF; var _moved := false; var _erase := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
@@ -22,7 +22,7 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(_o, _g): sound.play("join")); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New buildings are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.play("goal", .8)); v.glowed.connect(func(k): sound.play("melt"); fresh_page = true; ui.refresh(); ui.say("They glow! A shadow appears in your recipe book, and %s." % ((Defs.RECIPES[k].who as String).left(1).to_lower() + (Defs.RECIPES[k].who as String).substr(1) + " " + Defs.wishes(k)), true)); v.learned.connect(func(k): sound.play("rank"); fresh_page = true; ui.refresh(); ui.say("The page is filled: %s! Hold a %s beside a %s to make one." % [Defs.B[k].name, Defs.B[Defs.RECIPES[k].of[0]].name, Defs.B[Defs.RECIPES[k].of[1]].name], true)); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New buildings are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
 func resume() -> void: running = true; ui.close(); ui.refresh()
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
@@ -43,7 +43,7 @@ func set_speed(i: int) -> void: speed = i; ui.refresh()
 # ---- building
 func start_building() -> void: if mode == "look": mode = "choose"; view.building = true; ui.show_shelf(); _mark = ""
 func stop_building() -> void: _let_go(); mode = "look"; picked = ""; view.building = false; ui.hide_shelf()
-func _let_go() -> void: plan = {}; held = {}; join = {}; view.focusing = false; view.hide_ghost(); _mark = ""
+func _let_go() -> void: view.glowing = []; plan = {}; held = {}; join = {}; view.focusing = false; view.hide_ghost(); _mark = ""
 func pick(t: String) -> void: # from the shelf
 	_let_go(); if t == picked: t = ""
 	picked = t; mode = "choose"
@@ -61,8 +61,6 @@ func turn() -> void: # a quarter turn of what you hold; while joining, the next 
 	sound.play("turn")
 	if not join.is_empty(): join.pick += 1; _mark = ""; return
 	var c := Vector2(held.x + held.w * .5, held.y + held.d * .5); held = v.turned(held); held.x = roundi(c.x - held.w * .5); held.y = roundi(c.y - held.d * .5); auto = false; _mark = ""
-func upgrade(o: Dictionary) -> void:
-	if v.upgrade(o): _show_it(o); ui.say("%s is ready." % v.name_of(o), true)
 func _show_it(o: Dictionary) -> void: ui.close(); view.goto = View.middle(o); view.zoom = minf(view.zoom, 8.0)
 func add_story(o: Dictionary) -> void: if v.add_story(o): _show_it(o)
 func take_story(o: Dictionary) -> void: if v.take_story(o): sound.play("demolish"); _show_it(o)
@@ -70,19 +68,32 @@ func plant(o: Dictionary) -> void: if v.plant_garden(o): sound.play("garden"); _
 func take_away(o: Dictionary) -> void: v.remove(o); ui.close()
 # ---- joining: here you can try everything, and nothing is final before you confirm
 func _start_join(l: Array) -> void: join = {"with": l, "i": 0, "pick": 0}; view.focusing = true; sound.play("melt"); _mark = ""; ui.show_shelf()
+func choices(o: Dictionary) -> Array: # everything it could become here: homes with homes, and the recipes you know
+	var l := v.mates(o).map(func(q): return {"key": "", "ids": q})
+	for q in v.pairs(o): if v.book.get(q[0], 0) == 2 and not v.ways(o, q[0], q[1]).is_empty(): l.push_front({"key": q[0], "ids": [q[1]]})
+	return l
 func home_now() -> Dictionary: # what it would become
-	var l: Array = join.with if not join.is_empty() else v.mates(held); return v.melted(held, l[join.get("i", 0) % l.size()], join.get("pick", 0))
+	var l: Array = join.with if not join.is_empty() else choices(held); var c: Dictionary = l[join.get("i", 0) % l.size()]; var n: int = join.get("pick", 0)
+	if c.key == "": return v.melted(held, c.ids, n)
+	var w := v.ways(held, c.key, c.ids[0]); var h: Dictionary = w[n % w.size()]; h.ways = w.size(); return h
 func next_mate() -> void: join.i = (join.i + 1) % join.with.size(); join.pick = 0; sound.play("melt"); _mark = ""; ui.show_shelf()
 func confirm_join() -> void:
-	var o := held; var ids: Array = join.with[join.i]; var again: bool = o.id == 0; var h := v.join(o, ids, join.pick)
-	if h.is_empty(): ui.say(v.why_not("house") + "."); sound.play("nope"); return
-	view.let_go(); _after_put("house", again); if not v.on_road(h): ui.say("Now give it a road.")
+	var o := held; var c: Dictionary = join.with[join.i]; var again: bool = o.id == 0 and c.key == ""; var h := v.join(o, c.ids, join.pick) if c.key == "" else v.transform(o, c.key, c.ids[0], join.pick)
+	if h.is_empty(): ui.say(v.why_not(o.type) + "."); sound.play("nope"); return
+	view.let_go(); if c.key != "": ui.say("%s! %s." % [v.name_of(h), Defs.B[h.type].gives], true)
+	if c.key != "" and o.id == 0: join = {}; view.focusing = false; _mark = ""; held = {}; picked = ""; mode = "choose"; ui.show_shelf()
+	else: _after_put(o.type, again)
+	if not v.on_road(h): ui.say("Now give it a road.")
 func stay_apart() -> void: _put()
 func leave_join() -> void: join = {}; view.focusing = false; _mark = ""; ui.show_shelf()
 func _put() -> void: # it lands where you hold it
 	var o := held
-	if o.id: view.let_go(); v.move(v.b[o.id], o); _after_put(o.type, false); return
+	if o.id:
+		view.let_go(); v.move(v.b[o.id], o)
+		for q in v.pairs(v.b[o.id]): v.glow(q[0])
+		_after_put(o.type, false); return
 	var n := v.put(o); if n.is_empty(): ui.say(v.why_not(o.type) + "."); sound.play("nope"); return
+	for q in v.pairs(n): v.glow(q[0]) # you put them side by side: that counts too
 	view.let_go(); _after_put(o.type, true); if Defs.B[o.type].road and not v.on_road(n): ui.say("Now give it a road.")
 func _after_put(t: String, again: bool) -> void:
 	join = {}; view.focusing = false; _mark = ""; held = {}
@@ -116,7 +127,7 @@ func _click(q: Vector2i) -> void:
 	if not held.is_empty():
 		if held.x < -50: return
 		var why := v.fits(held); if why != "": ui.say(why + "."); sound.play("nope"); return
-		var l := v.mates(held)
+		var l := choices(held)
 		if l.is_empty(): _put()
 		elif join.is_empty() or join.with != l: _start_join(l)
 		return
@@ -146,6 +157,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if ui.on_page(): return
 				if mode == "look": start_building()
 				else: stop_building()
+			KEY_K: if not ui.on_page(): ui.recipes()
 			KEY_R:
 				if not held.is_empty(): turn()
 				elif not ui.on_page(): start_building(); ui.cat = "tools"; picked = ""; pick("road")
@@ -196,10 +208,17 @@ func _process(dt: float) -> void:
 	_bar -= dt; if _bar < 0: _bar = .5; ui.perf.visible = opt.perf; ui.perf.text = "%d pictures a second, %s graphics" % [Engine.get_frames_per_second(), "light" if opt.light else "full"]
 var _melting := false
 func _show_held(dt: float) -> void:
-	var good := v.fits(held) == ""; var l: Array = v.mates(held) if good else []; var hide: Array = [held.id] if held.id else []
-	if l.is_empty(): view.show_ghost(held, good, dt, false, hide); _melting = false; return
+	var good := v.fits(held) == ""; var l: Array = choices(held) if good else []; var hide: Array = [held.id] if held.id else []
+	# a pair whose story is not finished yet only glows
+	var shine := v.pairs(held).filter(func(q): return v.book.get(q[0], 0) < 2) if good and join.is_empty() else []; view.glowing = shine.map(func(q): return q[1])
+	var k: String = shine[0][0] if not shine.is_empty() else ""
+	if k != _near and not (_near == "room" and k == ""): _near = k; _near_t = 0.0; if k != "" and v.book.has(k): sound.play("melt", .5); ui.wish(k)
+	_near_t += dt; if k != "" and _near_t > .45 and not v.book.has(k): v.glow(k); ui.wish(k)
+	if l.is_empty(): # a recipe you know, but the new building is bigger than the two together
+		for q in v.pairs(held) if good else []: if v.book.get(q[0], 0) == 2 and k == "": _near = "room"; ui.no_room(q[0])
+		view.show_ghost(held, good, dt, false, hide); _melting = false; return
 	var h := home_now(); if not _melting: _melting = true; if join.is_empty(): sound.play("melt", .6)
-	view.focus_at = View.middle(h); view.focus_wide = maxf(h.w, h.d) * .75; view.show_ghost(h, true, dt, true, hide + l[join.get("i", 0) % l.size()])
+	var ids: Array = l[join.get("i", 0) % l.size()].ids; view.focus_at = View.middle(h); view.focus_wide = maxf(h.w, h.d) * .75; view.show_ghost(h, true, dt, true, hide + ids)
 func _marks() -> void:
 	var key := "%s%d%d%d%d%s" % [mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %s %s" % [v.road_count(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
 	_mark = key; var l := {}; var hot: bool = mode == "road" or mode == "clear"
@@ -208,6 +227,6 @@ func _marks() -> void:
 	for q in plan: l[q] = Color(.66, .95, .5, .9) if mode == "road" else Color(1, .62, .4, .85)
 	if not held.is_empty() and held.x > -50:
 		var r: float = v.stat(held, "reach"); if r > 0: for y in range(held.y - r, held.y + held.d + r): for x in range(held.x - r, held.x + held.w + r): var q := Vector2i(x, y); var o := _on(q); l[q] = Color(.72, 1, .62, .8) if not o.is_empty() and o.type == "house" else (l.get(q, Color(.62, .85, 1, .24)) as Color)
-		var good := v.fits(held) == ""; var m: Array = v.mates(held) if good else []
-		for q in (v.ground(held) if m.is_empty() else v.house_tiles(home_now())): l[q] = Color(.66, .95, .5, .95) if good else Color(1, .4, .28, .95)
+		var good := v.fits(held) == ""; var m: Array = choices(held) if good else []
+		for q in (v.ground(held) if m.is_empty() else v.ground(home_now())): l[q] = Color(.66, .95, .5, .95) if good else Color(1, .4, .28, .95)
 	view.mark(l)

@@ -172,6 +172,7 @@ def tavern1b(): side(-.36, .4, .41, 2, lambda y: (door((.2, y, .1), .19, .32), w
 def tavern3b(): side(.56, .5, .3, 2, lambda y: (window((0, y, .24), .15, .19), window((0, y - .02, .82), .14, .18)))
 for k_, f_ in dict(veg_1=veg1b, fishing_1=fishing1b, farm_1=farm1b, windmill_1=windmill1b, windmill_2=windmill2b, bakery_1=bakery1b, bakery_2=bakery2b, lumber_1=lumber1b, quarry_1=quarry1b, sawmill_1=sawmill1b, tavern_1=tavern1b, tavern_3=tavern3b).items(): SHAPES[k_] = (lambda a=SHAPES[k_], b=f_: (a(), b()))
 for k_ in [k_ for k_ in SHAPES if k_.startswith('cottage')]: del SHAPES[k_]  # the homes are in homes.py now
+for k_ in [k_ for k_ in SHAPES if k_[-2:] in ('_2', '_3') and not k_.startswith('villager')]: del SHAPES[k_]  # since 0.3 nothing has levels any more: buildings transform, see recipes.py
 # ---- little things for the icons
 def coin(): [cyl((dx, dy, .05 + i * .075), .24, .07, 'gold' if i % 2 == 0 else 'gold2', bevel=.02, n=22) for i, (dx, dy) in enumerate(((0, 0), (.03, .02), (-.02, .01), (.02, -.02)))]; cyl((-.02, -.02, .33), .16, .02, 'gold2', bevel=.005, n=20)
 def i_food(): cyl((0, 0, .13), .24, .24, 'timber', r2=.3, bevel=.03, n=18); [ball(p, .13, m, lump=.2) for p, m in (((-.13, -.08, .3), 'cabbage'), ((.13, -.1, .3), 'pumpkin'), ((0, .13, .33), 'heart'))]; [ball((.02 + i * .06, -.2 + i * .02, .33), .045, 'carrot', (.8, .8, 2.2), (.5, .3, 0)) for i in range(2)]

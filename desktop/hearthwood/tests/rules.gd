@@ -1,6 +1,6 @@
 extends SceneTree
 # Plays the rules without pictures: godot --headless --path . -s tests/rules.gd
-var bad := 0
+var bad := 0; var magic_n := 0
 func ok(c: bool, t: String) -> void: if not c: bad += 1; print("WRONG: ", t)
 func _init() -> void:
 	for s in [1, 2, 42, 77, 1234, 99999]:
@@ -32,8 +32,58 @@ func shapes() -> void: # every shape in every turn: the squares fit together and
 	h = v.join(v.fresh("house", x + 2, y), [h.id]); ok(Homes.squares(h.shape) == 4 and not h.garden, "four is a home, the old garden is paid back"); ok(v.mates(v.fresh("house", x + 3, y)).is_empty(), "five is too many"); v.remove(h); ok(absf(purse.call() - rich) < .01, "on the first day everything comes back"); ok(v.bld.count(0) == 48 * 48, "the land is empty again")
 	a = v.place("house", x, y); var e := v.place("house", x + 2, y); ok(v.mates(v.fresh("house", x + 1, y)).size() == 3, "between two houses there are three choices"); h = v.join(v.fresh("house", x + 1, y), [a.id, e.id]); ok(h.shape == "line", "three in a row"); ok(not v.add_story(h), "no second story without a well"); v.place("well", x, y + 2); ok(v.add_story(h) and h.lv == 2 and v.room(h) == 12, "a second story"); ok(v.mates(v.fresh("house", x + 3, y)).is_empty(), "with stories nothing can be added"); ok(v.take_story(h) and v.mates(v.fresh("house", x + 3, y)).size() == 1, "without them it can")
 	var t := v.turned(h); t.x = x; t.y = y - 4; ok(v.move(h, t) and h.w == 1 and h.d == 3, "a home turns as one piece"); v.played += 700; var w: float = v.res.wood; v.remove(h); ok(v.res.wood - w == 15, "after a day half comes back, got %s" % (v.res.wood - w))
-	var s := {"v": 1, "seed": 42, "road": Marshalls.raw_to_base64(v.road), "bare": Marshalls.raw_to_base64(v.bare), "b": [{"id": 1, "type": "cottage", "x": x, "y": y, "w": 2, "d": 1, "lv": 3, "var": 1}], "next": 2, "res": v.res, "pop": 9, "happy": 50, "rank": 1, "goal": 7, "upgrades": 0, "clock": .2, "played": 100, "rates": [{}, {}], "bread": true}
-	var o := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(o.b[1].shape == "two" and o.b[1].lv == 3 and o.goal == 8 and o.bld.count(1) == 2, "a village from version 0.1 opens")
+	magic()
+	var s := {"v": 1, "seed": 42, "road": Marshalls.raw_to_base64(v.road), "bare": Marshalls.raw_to_base64(v.bare), "b": [{"id": 1, "type": "cottage", "x": x, "y": y, "w": 2, "d": 1, "lv": 3, "var": 1}, {"id": 2, "type": "windmill", "x": x, "y": y + 2, "w": 2, "d": 1, "lv": 3, "var": 0}], "next": 3, "res": v.res, "pop": 9, "happy": 50, "rank": 1, "goal": 7, "upgrades": 0, "clock": .2, "played": 100, "rates": [{}, {}], "bread": true}
+	var o := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(o.b[1].shape == "two" and o.b[1].lv == 3 and o.goal == 8 and o.bld.count(1) == 2, "a village from version 0.1 opens"); ok(o.b[2].lv == 1 and o.res.gold == v.res.gold + 230, "old upgrades are paid back")
+func magic() -> void: # every recipe: it glows, its story can be finished, and the new building stands
+	for k in Defs.RECIPES:
+		var q: Dictionary = Defs.RECIPES[k]; var v := Village.new(42); v.rank = 3; v.pop = 20
+		for g in v.res: v.res[g] = 9999.0
+		var a := {}; var c := {}
+		for y in range(2, 44):
+			for x in range(2, 44):
+				if not c.is_empty(): break
+				var o := v.fresh(q.of[0], x, y); if v.fits(o) != "": continue
+				a = v.put(o)
+				for s in Village.around(v.ground(a)):
+					var h := v.fresh(q.of[1], s.x, s.y); if v.fits(h) == "" and v.pairs(h) == [[k, a.id]] and not v.ways(h, k, a.id).is_empty(): c = h; break
+				if c.is_empty(): v.remove(a)
+		ok(not c.is_empty(), k + ": the pair glows and there is room"); if c.is_empty(): continue
+		ok(v.transform(c, k, a.id).is_empty() and not v.book.has(k), k + ": nothing happens before you know it"); v.glow(k); ok(v.book[k] == 1, k + ": a shadow"); c = v.put(c)
+		var one := _some.bind(v)
+		match k:
+			"inn":
+				one.call("house", c, 3, false)
+				for o in v.b.values(): if o.type == "house" and not o.id in [a.id, c.id]: o.lv = 2
+			"farmstead":
+				one.call("house", c, 2, true)
+			"beergarden": one.call("bench", a, 2, false); one.call("garden", a, 2, false)
+			"bakershouse": one.call("house", c, 3, false)
+			"piekitchen": one.call("bench", a, 2, false)
+			"timberyard":
+				one.call("house", c, 1, false)
+				for o in v.b.values(): if o.type == "house" and not o.id in [a.id, c.id]: o.lv = 3
+			"townsquare": one.call("garden", c, 9, false)
+		v.clock = .3
+		for i in 3: v.tick()
+		if q.when != "": ok(v.book[k] == 1, "%s waits for the %s" % [k, q.when])
+		v.clock = {"morning": .05, "evening": .75, "": .3}[q.when]
+		for i in 3: v.res.food = 999; v.pop = 20 if k != "townsquare" else 12; v.tick()
+		ok(v.book[k] == 2, "%s: the story can be finished, %s" % [k, v.story(k)]); var w := v.worth(a); var w2 := v.worth(c); var l := v.ways(c, k, a.id); if l.is_empty(): l = v.ways(a, k, c.id)
+		for o in v.b.values(): if o.id != a.id and o.id != c.id: v.remove(o) # room for the new one
+		var before: int = v.b.size(); var n := v.transform(c, k, a.id); ok(not n.is_empty() and n.type == k and v.b.size() == before - 1, k + ": it is made"); if n.is_empty(): continue
+		ok(v.ground(n).all(func(t): return v.bld[t.y * 48 + t.x] == n.id), k + " stands on its ground"); ok(v.pairs(n).is_empty() and v.mates(n).is_empty(), k + " never changes again"); ok(v.worth(n).get("gold", 0) == w.get("gold", 0) + w2.get("gold", 0), k + " is worth both"); for t in Defs.B[k].get("also", []): ok(v.count(t, false) >= 1, "%s still counts as %s" % [k, t])
+		var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), k + " is saved")
+func _some(t: String, by: Dictionary, n: int, corner: bool, v: Village) -> void: # n of them, as close to this one as they can stand
+	for i in n:
+		var top := 99.0; var best := {}
+		for y in range(maxi(0, by.y - 9), mini(47, by.y + 10)):
+			for x in range(maxi(0, by.x - 9), mini(47, by.x + 10)):
+				var o := v.fresh(t, x, y)
+				if corner: o.shape = "corner"; o.w = 2; o.d = 2; o.garden = true
+				var d := Vector2(x - by.x, y - by.y).length()
+				if d < top and v.fits(o) == "": top = d; best = o
+		if not best.is_empty(): v.put(best)
 func find(v: Village, t: String, near_house := false) -> Dictionary: # a free place beside a road, near the start
 	var c := Vector2i(int(v.land.start.x + 24), int(v.land.start.y + 24)); var top := 1e9; var best := {}; var f: Dictionary = Defs.B[t]
 	for y in 48:
@@ -62,7 +112,12 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 			if not p.is_empty(): var m := v.mates(p); ok(not (v.put(p) if m.is_empty() else v.join(p, m[0], i)).is_empty(), "placing a " + want)
 		for o in v.b.values(): if o.type == "house" and Homes.squares(o.shape) > 1 and v.why_no_story(o) == "" and v.homes().room < v.pop + 14: v.add_story(o); break
 		if i % 6 == 0: for o in v.b.values(): if o.type == "house" and v.plant_garden(o): break
-		for o in v.b.values(): if v.res.gold > 200 and v.why_no_upgrade(o) == "" and o.type != "house": v.upgrade(o); break
+		if i == 240 or i == 420: for k in Defs.RECIPES: if (i == 420) != (k in ["millbakery", "farmstead", "timberyard"]): v.book[k] = 2
+		if i % 5 == 0: # tries to make something new out of what stands there
+			var done := false
+			for o in v.b.values():
+				if done or o.type == "house" and i % 10: continue
+				for q in v.pairs(o): if not done and v.book.get(q[0], 0) == 2 and not v.transform(o, q[0], q[1]).is_empty(): magic_n += 1; done = true
 		if i % 120 == 119: log.append("%d min: %d people %d gold" % [v.played / 60, v.pop, v.res.gold])
 		if i == 300: var w := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(w.pack()) == JSON.stringify(v.pack()), "a saved village comes back the same"); var o: Dictionary = v.b.values()[3]; var had: int = v.b.size(); v.remove(o); ok(v.b.size() == had - 1, "removing")
-	print("village ", s, ": ", v.pop, " people, ", Defs.RANKS[v.rank].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, happy ", v.happy, ", goal ", v.goal, "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res); ok(v.rank >= 2, "an hour is enough to become a Town (map %d)" % s)
+	print("village ", s, ": ", v.pop, " people, ", Defs.RANKS[v.rank].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, ", magic_n, " transformed so far, happy ", v.happy, ", goal ", v.goal, "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res); ok(v.rank >= 2, "an hour is enough to become a Town (map %d)" % s)
