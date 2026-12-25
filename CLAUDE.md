@@ -17,7 +17,7 @@
 - **No seasons.** A cozy cycle of day and night instead.
 - **The design for everything after 0.1** is the doc "Hearthwood: the design", https://claude.ai/artifact/Prj4rhTo8GEaq7bfVBJoLw . The owner edits it: read it before building. In short:
   - **Nothing gets upgraded, everything transforms.** Levels 2 and 3 from version 0.1 go away.
-  - Houses take one square; up to four join into one home (the seven Tetris pieces), with up to four stories and a garden. Joining is a choice.
+  - Houses take one square; two, three or four join into one home (four make the seven Tetris pieces), with up to four stories and a garden. Joining is a choice: a state where the player tries everything and then **confirms**. After that a home can't be split, only added to, moved or demolished. Transformations work the same way.
   - Two different simple buildings become a new one, once. Holding them together glows, puts a shadow in the recipe book and starts a small quest.
   - City Hall is the only building that upgrades. Refunds of buildings older than a day go into its safe, newer ones go back to the player. A level also needs discovered recipes.
   - Buildings turn in four directions, float while carried and drop with a bump.
