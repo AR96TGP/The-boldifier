@@ -10,4 +10,7 @@ func go() -> void:
 		v.clock = c; var worst := 0; var sum := 0
 		for i in 200: a = Time.get_ticks_usec(); m.view.frame(.016, 1); var d := Time.get_ticks_usec() - a; sum += d; worst = maxi(worst, d)
 		print("clock ", c, ": ", sum / 200, " us a picture, worst ", worst, ", walkers ", m.view.walkers.size())
+	var slow := 0; var all := 0
+	for i in 300: a = Time.get_ticks_usec(); m.view.pick(Vector2(randf() * 1600, randf() * 900)); var d := Time.get_ticks_usec() - a; all += d; slow = maxi(slow, d)
+	print("finding the building under the mouse: ", all / 300, " us, worst ", slow, " us")
 	a = Time.get_ticks_usec(); v.tick(); print("one step of the rules: ", Time.get_ticks_usec() - a, " us"); a = Time.get_ticks_usec(); v._g = 2; v.tick(); print("the slow step: ", Time.get_ticks_usec() - a, " us"); m._save = 0; a = Time.get_ticks_usec(); m.slot = 5; m.save(); print("saving: ", Time.get_ticks_usec() - a, " us"); quit()

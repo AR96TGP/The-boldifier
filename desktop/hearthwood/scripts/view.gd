@@ -21,8 +21,10 @@ const DANCE := {"beergarden": [Vector3(-.95, 0, .2), Vector3(-.3, 0, .72), Vecto
 	"teagarden": [Vector3(-1.35, 0, .85), Vector3(-.82, 0, .72), Vector3(-.62, 0, .92), Vector3(-.12, 0, .55), Vector3(.88, 0, .72), Vector3(1.38, 0, .5), Vector3(-.8, .1, -.1), Vector3(-1.05, .1, -.42)]}
 const LAMPS := ["house", "tavern", "bakery", "bench", "market", "hall", "port", "embassy", "teahouse", "boatbuilder"]
 const HOVER := .42
+const EDGE := 52.0 # how far the forest goes on beyond the land
+var yaw := 0.0; var yaw_to := 0.0; var tilt := .98; var tilt_to := .98; var under := 0 # the building under the mouse
 var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bump := Vector4.ZERO; var _shake := 0.0; var focus_at := Vector3.ZERO; var focus_wide := 2.0; var focusing := false; var _focus := 0.0
-var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
+var _under := 0; var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
 static var _mesh := {}
 func _ready() -> void:
 	clay = ShaderMaterial.new(); clay.shader = load("res://shaders/clay.gdshader"); ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); water = ShaderMaterial.new(); water.shader = load("res://shaders/water.gdshader"); water.render_priority = -1
@@ -92,7 +94,26 @@ func _ground() -> void: # fine where the shore bends, plain squares everywhere e
 					pn.append(Vector3(L.h[z * n + maxi(x - 1, 0)] - L.h[z * n + mini(x + 1, n - 1)], 2 * Land.CELL, L.h[maxi(z - 1, 0) * n + x] - L.h[mini(z + 1, n - 1) * n + x]).normalized())
 			for j in k - 1: for i in k - 1: var a := o + j * k + i; pi.append_array([a, a + 1, a + k, a + 1, a + k + 1, a + k])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi; var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; g.material_override = ground; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g)
-	var pl := PlaneMesh.new(); pl.size = Vector2.ONE * Land.HALF * 2; var w := MeshInstance3D.new(); w.mesh = pl; w.position.y = LEVEL; w.material_override = water; w.layers = 4; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(w)
+	_beyond(); var pl := PlaneMesh.new(); pl.size = Vector2.ONE * EDGE * 2; var w := MeshInstance3D.new(); w.mesh = pl; w.position.y = LEVEL; w.material_override = water; w.layers = 4; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(w)
+func _beyond() -> void: # the river flows on and the forest goes on, so you never see the end of the world
+	var L := v.land; var n := Land.N; var H := Land.HALF - Land.CELL * .5; var ps := PackedVector3Array(); var pi := PackedInt32Array()
+	for side in 4: # a strip along each side, with the same shore as the edge of the land
+		var o := ps.size()
+		for i in n:
+			var a := (i + .5) * Land.CELL - Land.HALF; var x: float = [a, H, a, -H][side]; var z: float = [-H, a, H, a][side]; var h := L.at(L.h, x, z); ps.append(Vector3(x, h, z)); ps.append(Vector3([a, EDGE, a, -EDGE][side], h, [-EDGE, a, EDGE, a][side]))
+		for i in n - 1: var q := o + i * 2; pi.append_array([q, q + 1, q + 2, q + 1, q + 3, q + 2] if side in [0, 1] else [q, q + 2, q + 1, q + 1, q + 2, q + 3])
+	for c in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		var o := ps.size(); for q in [Vector2(H, H), Vector2(EDGE, H), Vector2(EDGE, EDGE), Vector2(H, EDGE)]: ps.append(Vector3(q.x * c.x, 0, q.y * c.y))
+		pi.append_array([o, o + 1, o + 2, o, o + 2, o + 3] if c.x * c.y > 0 else [o, o + 2, o + 1, o, o + 3, o + 2])
+	var pn := PackedVector3Array(); pn.resize(ps.size()); pn.fill(Vector3.UP); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi
+	var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; var m: ShaderMaterial = ground; g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g)
+	var r := RandomNumberGenerator.new(); r.seed = v.seed + 5; var by := {}; var kinds := ["pine_a", "pine_b", "pine_a", "oak_a", "oak_b", "birch_a", "oak_c", "blossom_a"]
+	for i in 3600:
+		var p := Vector2(r.randf_range(-EDGE, EDGE), r.randf_range(-EDGE, EDGE)); if maxf(absf(p.x), absf(p.y)) < Land.HALF - .2 or L.at(L.d, p.x, p.y) < .5: continue
+		by.get_or_add([kinds[r.randi() % 8], floori(p.x / 13), floori(p.y / 13)], []).append(p)
+	for k in by:
+		var mm := many(model(k[0]), by[k].size(), true, 1).multimesh
+		for i in by[k].size(): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.9, 1.4)), Vector3(by[k][i].x, 0, by[k][i].y)))
 func _plants() -> void: # in squares of 10 by 10, so what is off the screen costs nothing
 	var by := {}
 	for q in v.land.things: by.get_or_add([q[0], floori(q[1] / 10), floori(q[2] / 10)], []).append(q)
@@ -245,19 +266,37 @@ func mark(l: Dictionary) -> void: # tile -> colour
 # ---- every frame
 func tile(screen: Vector2) -> Vector2i: var p := ground_at(screen); return Vector2i(floori(p.x + 24), floori(p.z + 24))
 func ground_at(screen: Vector2) -> Vector3: var o := cam.project_ray_origin(screen); var n := cam.project_ray_normal(screen); return o - n * (o.y / n.y)
+func turn_view(dx: float, dy: float) -> void: yaw_to -= dx; tilt_to = clampf(tilt_to + dy, .60, 2.8)
+func turn_back() -> void: yaw_to = roundf(yaw_to / TAU) * TAU; tilt_to = .98
+func pick(screen: Vector2) -> Dictionary: # the building you really see there, also when a tall one stands in front
+	var from := cam.project_ray_origin(screen); var ray := cam.project_ray_normal(screen); var near := INF; var best := {}
+	for id in nodes:
+		var n: Node3D = nodes[id]; if not n.visible or not v.b.has(id): continue
+		for m in n.get_children():
+			if not m is MeshInstance3D: continue
+			var inv: Transform3D = m.global_transform.affine_inverse(); var a := inv * from; var b := inv.basis * ray; if m.mesh.get_aabb().intersects_ray(a, b) == null: continue
+			if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
+			var hit: Dictionary = _solid[m.mesh].intersect_ray(a, b)
+			if not hit.is_empty(): var d: float = (m.global_transform * hit.position).distance_to(from); if d < near: near = d; best = v.b[id]
+	if best.is_empty(): var q := tile(screen); if Village.inside(q.x, q.y): best = v.b.get(v.bld[q.y * 48 + q.x], {})
+	return best
+static var _solid := {}
 func jump(p: Vector3, z := 0.0) -> void: goto = p; at = p; if z > 0: zoom = z; size = z
 func frame(dt: float, speed: float) -> void:
 	if v == null: return
-	t += dt; goto.x = clampf(goto.x, -22, 22); goto.z = clampf(goto.z, -22, 22); zoom = clampf(zoom, 4.0, 19.0); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
-	var dir := Vector3(1, .98, 1).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 60; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
+	t += dt; zoom = clampf(zoom, 4.0, 19.0); yaw = lerpf(yaw, yaw_to, 1 - exp(-dt * 16)); tilt = lerpf(tilt, tilt_to, 1 - exp(-dt * 16)); _stay(); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
+	var dir := Vector3(sin(PI / 4 + yaw) * sqrt(2), tilt, cos(PI / 4 + yaw) * sqrt(2)).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 60; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
 	_bump.z += dt; if _bump.z > 1.6: _bump.w = 0.0
 	_focus = lerpf(_focus, 1.0 if focusing else 0.0, 1 - exp(-dt * 7)); for m in [clay, ground, water]: m.set_shader_parameter("bump", _bump); m.set_shader_parameter("focus", Vector4(focus_at.x, focus_at.z, focus_wide, _focus))
-	cam.near = 60 - size * 1.3 - 4; cam.far = 60 + size * 1.3 + 3; sun.directional_shadow_max_distance = cam.far
+	var deep := size * maxf(1.3, .72 * sqrt(2) / maxf(tilt, .3) + .15); cam.near = maxf(1, 60 - deep - 4); cam.far = 60 + deep + 3; sun.directional_shadow_max_distance = cam.far
 	if not light: mirror.size = Vector2i(get_viewport().get_visible_rect().size * .5); cam2.size = size; cam2.near = cam.near; cam2.far = cam.far; var b := cam.global_basis; cam2.global_transform = Transform3D(Basis(b.x, -Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z)), Vector3(cam.position.x, 2 * LEVEL - cam.position.y, cam.position.z))
 	_sky(v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
 	for o in v.b.values(): if SAILS.has(o.type) and nodes.has(o.id): nodes[o.id].get_node("sails").rotation.z = -t * (.75 if v.active(o) else .1) + o.id
 	_walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
+func _stay() -> void: # the corners of the screen always lie in the forest or in the village
+	var s := get_viewport().get_visible_rect().size; var up := tilt / sqrt(2 + tilt * tilt); var hw := size * .5 * s.x / maxf(s.y, 1); var hh := size * .5 / up; var c := absf(cos(PI / 4 + yaw)); var n := absf(sin(PI / 4 + yaw))
+	var x := clampf(EDGE - 2 - (hw * c + hh * n), 3, 22); var z := clampf(EDGE - 2 - (hw * n + hh * c), 3, 22); goto.x = clampf(goto.x, -x, x); goto.z = clampf(goto.z, -z, z)
 static func mix3(k: float, a: Variant, b: Variant, c: Variant) -> Variant: return lerp(a, b, k * 2) if k < .5 else lerp(b, c, k * 2 - 1)
 func _sky(c: float) -> void: # 0 dawn, .06 to .66 day, evening, then night until 1
 	var k := 0.0 # 0 day, .5 golden light, 1 night
@@ -305,6 +344,8 @@ func _find_lane(o: Dictionary) -> void: # from the jetty up the river, as far as
 	for e in ends:
 		var l := g.get_id_path(best, e[1]); if l.is_empty(): continue
 		var raw := PackedVector2Array(); for q in l: raw.append(Vector2(q) * .5)
+		var last := raw[raw.size() - 1]; var way := Vector2(signf(last.x), 0) if absf(last.x) > absf(last.y) else Vector2(0, signf(last.y))
+		for i in 34: raw.append(last + way * .5 * (i + 1)) # the river flows on beyond the land
 		for k in 6: var was := raw.duplicate(); for i in range(1, raw.size() - 1): raw[i] = was[i] * .5 + (was[i - 1] + was[i + 1]) * .25
 		lane = raw; return
 func lane_long() -> float: return maxf(0, (lane.size() - 1) * .5)
@@ -345,6 +386,10 @@ func guest_at() -> Vector3: # for the picture above their head
 	var i := mini(int(guest_walk.p), guest_walk.path.size() - 2); var a := Vector2(guest_walk.path[i]).lerp(Vector2(guest_walk.path[i + 1]), clampf(guest_walk.p - i, 0, 1)); return spot(a.x + .5, a.y + .5)
 func _glow() -> void: # two buildings that could become something shine, and sparks rise from them
 	for i in _lit: if not i in glowing and nodes.has(i): for m in nodes[i].get_children(): m.set_instance_shader_parameter("tint", Color(1, 1, 1, 0))
+	if under != _under: # the building under the mouse lights up a little
+		if nodes.has(_under) and not _under in glowing: for m in nodes[_under].get_children(): m.set_instance_shader_parameter("tint", Color(1, 1, 1, 0))
+		_under = under
+	if nodes.has(under) and not under in glowing: for m in nodes[under].get_children(): m.set_instance_shader_parameter("tint", Color(1, .80, .42, .075))
 	_lit = glowing.duplicate(); var n := 0; var gold := Color(1, .80, .30, .20 + .12 * sin(t * 5)); var from := []
 	for i in glowing:
 		if not nodes.has(i): continue

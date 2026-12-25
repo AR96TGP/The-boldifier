@@ -53,32 +53,39 @@ func magic() -> void: # every recipe: it glows, its story can be finished, and t
 				if c.is_empty(): v.remove(a)
 		ok(not c.is_empty(), k + ": the pair glows and there is room"); if c.is_empty(): continue
 		ok(v.transform(c, k, a.id).is_empty() and not v.book.has(k), k + ": nothing happens before you know it"); v.glow(k); ok(v.book[k] == 1, k + ": a shadow"); c = v.put(c)
-		var one := _some.bind(v)
-		match k:
-			"inn":
-				one.call("house", c, 3, false)
-				for o in v.b.values(): if o.type == "house" and not o.id in [a.id, c.id]: o.lv = 2
-			"farmstead":
-				one.call("house", c, 2, true)
-			"beergarden": one.call("bench", a, 2, false); one.call("garden", a, 2, false)
-			"bakershouse": one.call("house", c, 3, false)
-			"piekitchen": one.call("bench", a, 2, false)
-			"timberyard":
-				one.call("house", c, 1, false)
-				for o in v.b.values(): if o.type == "house" and not o.id in [a.id, c.id]: o.lv = 3
-			"townsquare": one.call("garden", c, 9, false)
-			"teagarden": one.call("garden", a, 2, false)
-			"harbour": v.trips = 3
-		v.clock = .3
-		for i in 3: v.tick()
-		if q.when != "": ok(v.book[k] == 1, "%s waits for the %s" % [k, q.when])
-		v.clock = {"morning": .05, "evening": .75, "": .3}[q.when]
-		for i in 3: v.res.food = 999; v.pop = 20 if k != "townsquare" else 12; v.tick()
-		ok(v.book[k] == 2, "%s: the story can be finished, %s" % [k, v.story(k)]); var w := v.worth(a); var w2 := v.worth(c); var l := v.ways(c, k, a.id); if l.is_empty(): l = v.ways(a, k, c.id)
+		var one := _some.bind(v); v.safe.gold = 0.0; v.clock = .3
+		for i in 2: _make(k, one, a, c, v) # everything the wish could ask for is there already, twice
+		v.trips = 3; v.happy = 90; v.clock = .3; v.tick(); ok(v.stage(k) == "found" and v.quests.is_empty(), k + ": first it is only found"); v.help(k); ok(v.quests.is_empty(), k + ": nobody asks yet")
+		for i in 6: v.played += 5; v.tick()
+		ok(v.stage(k) == "asks" and not v.asker(k).is_empty(), k + ": somebody comes"); v.res.bread = 0.0; v.help(k); ok(v.stage(k) == "helping", k + ": you say yes")
+		for q2 in ["morning", "evening", ""]: v.clock = {"morning": .05, "evening": .75, "": .3}[q2]; v.pop = 12; v.happy = 90; v._stories()
+		ok(v.book[k] == 1, "%s: it never finishes by itself, %s" % [k, v.wants(k)]); var saved := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(saved.pack()) == JSON.stringify(v.pack()), k + ": the wish is saved")
+		_make(k, one, a, c, v); v.res.bread = 9999.0; v.clock = .3
+		for i in 2: v.res.food = 999; v.pop = 12; v.tick(); v.happy = 90
+		ok(v.ready(k), "%s: the wish can be fulfilled, %s" % [k, v.wants(k)]) if q.when != "" else null
+		if q.when != "": v._stories(); ok(v.book[k] == 1, "%s waits for the %s" % [k, q.when])
+		v.clock = {"morning": .05, "evening": .75, "": .3}[q.when]; v.pop = 12; v.happy = 90; v._stories()
+		ok(v.book[k] == 2 and v.quests.is_empty(), "%s: you have helped, %s" % [k, v.wants(k)]); var w := v.worth(a); var w2 := v.worth(c); var l := v.ways(c, k, a.id); if l.is_empty(): l = v.ways(a, k, c.id)
 		for o in v.b.values(): if o.id != a.id and o.id != c.id: v.remove(o) # room for the new one
 		var before: int = v.b.size(); var n := v.transform(c, k, a.id); ok(not n.is_empty() and n.type == k and v.b.size() == before - 1, k + ": it is made"); if n.is_empty(): continue
 		ok(v.ground(n).all(func(t): return v.bld[t.y * 48 + t.x] == n.id), k + " stands on its ground"); ok(v.pairs(n).is_empty() and v.mates(n).is_empty(), k + " never changes again"); ok(v.worth(n).get("gold", 0) == w.get("gold", 0) + w2.get("gold", 0), k + " is worth both"); for t in Defs.B[k].get("also", []): ok(v.count(t, false) >= 1, "%s still counts as %s" % [k, t])
 		var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), k + " is saved")
+func _make(k: String, one: Callable, a: Dictionary, c: Dictionary, v: Village) -> void: # what each wish asks for
+	match k:
+		"inn", "timberyard":
+			one.call("house", c, 2, false)
+			for o in v.b.values(): if o.type == "house" and not o.id in [a.id, c.id]: o.lv = mini(o.lv + 1, 4) if k == "inn" else 3
+		"farmstead": one.call("house", c, 2, true)
+		"beergarden": one.call("bench", a, 1, false); one.call("garden", a, 2, false)
+		"bakershouse": one.call("house", c, 2, false)
+		"piekitchen":
+			var n := 0
+			for y in 48: for x in 48:
+				var o := v.fresh("bench", x, y)
+				if n < 2 and Vector2(x - a.x, y - a.y).length() > 5 and v.fits(o) == "" and Village.around([Vector2i(x, y)]).any(func(q): return v.is_water(q.x, q.y)): v.put(o); n += 1
+		"townsquare": one.call("garden", c, 2, false)
+		"teagarden": one.call("garden", a, 2, false)
+		"harbour": v.trips += 1
 func town() -> void: # the hall grows, the boat comes home, and strangers become friends
 	var v := Village.new(42); var got := []; v.ranked.connect(func(r): got.append(r)); v.friends.connect(func(s): got.append("friend%d" % s)); v.praised.connect(func(_l, good): got.append(good))
 	for g in v.res: v.res[g] = 9999.0

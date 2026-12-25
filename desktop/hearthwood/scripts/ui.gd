@@ -5,7 +5,7 @@ const INK := Color("#fbf0d8"); const SOFT := Color("#d6c09c"); const GOLD := Col
 const GLASS := Color(.115, .07, .045, .55); const BRASS := Color("#b98b4d"); const LINE := Color(.92, .74, .46, .26); const CARD := Color(.07, .04, .025, .42); const CARD2 := Color(.30, .19, .10, .62)
 var g: Node; var book: Font; var bold: Font; var text: Font; var textb: Font; var glass: ShaderMaterial; var look: Theme
 var hud: Control; var bar: HBoxContainer; var nums := {}; var shelf: PanelContainer; var build: Button; var goal: Label; var news: Label; var news_pic: TextureRect; var page: Control; var body: Control; var back := Callable(); var cat := "homes"; var tip: Label; var speeds := []; var perf: Label; var sky: TextureRect; var book_button: Button; var chest_button: Button
-var side: PanelContainer; var side_of := {}; var badges := {}; var crew := ""; var packs := []; var _news_t := 0.0; var _bar_rank := -1; var _pics := {}
+var talk: PanelContainer; var tracker: VBoxContainer; var side: PanelContainer; var side_of := {}; var badges := {}; var crew := ""; var packs := []; var _news_t := 0.0; var _bar_rank := -1; var _pics := {}
 func _ready() -> void:
 	book = load("res://fonts/book-400.woff2"); bold = load("res://fonts/book-700.woff2"); text = load("res://fonts/label-400.woff2"); textb = load("res://fonts/label-700.woff2")
 	glass = ShaderMaterial.new(); glass.shader = load("res://shaders/glass.gdshader")
@@ -65,18 +65,18 @@ func card(w: int, h: int, f: Callable, on := false) -> Button:
 func inside(b: Button, sep := 1, top := 6, bottom := 8) -> VBoxContainer: var c := col(sep); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_top = top; c.offset_bottom = -bottom; c.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(c); return c
 # ---- over the map
 func _hud() -> void:
-	for k in ["hall", "port", "guest"]:
-		var b := key("", {"hall": "safe", "port": "boat", "guest": "w_guest"}[k], {"hall": "Your hall can grow", "port": "News from the river", "guest": "A guest from the river people"}[k], func(): _badge(k), 58); b.get_theme_stylebox("normal").set_corner_radius_all(29); b.get_theme_stylebox("normal").bg_color = Color(.13, .08, .05, .82); b.get_theme_stylebox("normal").border_color = GOLD; b.get_theme_stylebox("normal").set_border_width_all(2); b.get_theme_stylebox("hover").set_corner_radius_all(29); b.visible = false; hud.add_child(b); badges[k] = b
 	var top := row(8); top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.offset_left = 14; top.offset_right = -14; top.offset_top = 14; hud.add_child(top)
 	var p := panel(); bar = row(4); p.add_child(bar); top.add_child(p); p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: village_page()); p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; p.tooltip_text = "Your village in numbers"
 	top.add_child(fill()); var q := panel(); var h := row(5); q.add_child(h); top.add_child(q); sky = pic("sun", 40); h.add_child(sky); h.add_child(gap(3))
 	for i in 4: var b := key(["II", "1x", "2x", "3x"][i], "", ["Pause", "Normal speed", "Twice as fast", "Three times as fast"][i], func(): g.set_speed(i), 40); speeds.append(b); h.add_child(b)
-	h.add_child(gap(3)); chest_button = key("", "safe", "Hall and safe", func(): hall()); h.add_child(chest_button); book_button = key("", "book", "Recipe book", func(): recipes()); h.add_child(book_button); h.add_child(key("", "gear", "Menu", func(): g.to_start()))
+	h.add_child(gap(3)); chest_button = key("", "hall_1", "Your hall", func(): hall()); h.add_child(chest_button); book_button = key("", "book", "Recipe book", func(): recipes()); h.add_child(book_button); h.add_child(key("", "gear", "Menu", func(): g.to_start()))
 	var left := col(6); left.position = Vector2(14, 80); hud.add_child(left); var gp := panel(10, 14, 5); goal = lab("", 19, INK, book); gp.add_child(goal); left.add_child(gp); var np := panel(10, 12, 6); var nr := row(10); np.add_child(nr); news_pic = pic("w_guest", 52); nr.add_child(news_pic); news = low(lab("", 20, INK, book)); nr.add_child(news); left.add_child(np); np.visible = false
+	tracker = col(6); left.add_child(tracker); left.move_child(tracker, 1); left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for x in [gp, np]: x.mouse_filter = Control.MOUSE_FILTER_IGNORE; x.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	build = but("Build", func(): g.start_building(), "green", 27, "c_crafts"); hud.add_child(build); build.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); build.grow_horizontal = Control.GROW_DIRECTION_BOTH; build.grow_vertical = Control.GROW_DIRECTION_BEGIN; build.offset_bottom = -20; build.custom_minimum_size = Vector2(206, 62); build.reset_size()
 	shelf = PanelContainer.new(); shelf.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); shelf.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); shelf.grow_horizontal = Control.GROW_DIRECTION_BOTH; shelf.grow_vertical = Control.GROW_DIRECTION_BEGIN; shelf.offset_bottom = -14; shelf.visible = false; shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(shelf)
 	side = panel(14, 18, 14); side.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); side.grow_horizontal = Control.GROW_DIRECTION_BEGIN; side.offset_right = -14; side.offset_top = 84; side.custom_minimum_size.x = 392; side.visible = false; hud.add_child(side)
+	talk = panel(16, 22, 16); talk.visible = false; talk.custom_minimum_size.x = 780; hud.add_child(talk)
 	perf = lab("", 16, Color(INK, .9), text); perf.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); perf.grow_vertical = Control.GROW_DIRECTION_BEGIN; perf.offset_left = 14; perf.offset_bottom = -10; hud.add_child(perf)
 func refresh() -> void: # numbers in the bar
 	var v: Village = g.v; if v == null: return
@@ -96,6 +96,8 @@ func refresh() -> void: # numbers in the bar
 	for i in 4: lit(speeds[i], g.speed == i)
 	lit(book_button, g.fresh_page); lit(chest_button, (v.rank == 0 and v.why_not("hall") == "") or v.hall_due > 0 or (v.rank > 0 and v.rank < 3 and v.why_no_hall() == ""))
 	var dark: bool = v.clock > .78 and v.clock < .985; sky.texture = pic("moon" if dark else "sun", 10).texture
+	if g.hall_pic != maxi(1, v.rank): g.hall_pic = maxi(1, v.rank); (chest_button.get_child(0) as TextureRect).texture = pic("hall_%d" % g.hall_pic, 10).texture
+	_track()
 	if shelf.visible: _afford()
 	if side.visible and not side.get_global_rect().has_point(side.get_global_mouse_position()): show_side(side_of)
 func say(s: String, good := false, who := "") -> void:
@@ -108,22 +110,68 @@ func _process(dt: float) -> void:
 	if side.visible: # only as tall as what is in it
 		var m := side.get_combined_minimum_size()
 		if side.size != m or side.position.x != hud.size.x - m.x - 14: side.size = m; side.position = Vector2(hud.size.x - m.x - 14, 84)
+	if talk.visible: var m := talk.get_combined_minimum_size(); talk.size = m; talk.position = Vector2((hud.size.x - m.x) * .5, hud.size.y - m.y - 20)
 	if g.v and g.running and not on_page(): _badges()
 func _badges() -> void: # small pictures over a building that has something to tell
-	var v: Village = g.v; var h := v.the("hall"); var p := v.the("port"); var look_: bool = g.mode == "look"; var up := Vector3(0, 1.6, 0)
-	var at := {"hall": View.middle(h) + Vector3(0, [0, 2.1, 2.7, 3.0][h.lv], 0) if not h.is_empty() and v.rank < 3 and v.why_no_hall() == "" else Vector3.INF, "port": View.middle(p) + up if not p.is_empty() and (g.fresh_tale or v.friend == 2) else Vector3.INF, "guest": g.view.guest_at() + Vector3(0, .5, 0) if not v.guest.is_empty() else Vector3.INF}
-	for k in badges:
-		var b: Button = badges[k]; b.visible = look_ and at[k].is_finite()
-		if b.visible: b.position = g.view.cam.unproject_position(at[k]) - Vector2(29, 62 + 3 * sin(Time.get_ticks_msec() * .004)); b.visible = hud.get_rect().grow(-4).encloses(b.get_rect()) and not (side.visible and side.get_rect().intersects(b.get_rect())) and b.position.y > 76
-func _badge(k: String) -> void:
-	if k == "hall": hall()
-	else: port()
+	var v: Village = g.v; var h := v.the("hall"); var p := v.the("port"); var up := Vector3(0, 1.6, 0); var at := {}
+	if not h.is_empty() and v.rank < 3 and v.why_no_hall() == "": at.hall = ["hall_%d" % (h.lv + 1), "Your hall can grow", View.middle(h) + Vector3(0, [0, 2.1, 2.7, 3.0][h.lv], 0), hall]
+	if not p.is_empty() and g.fresh_tale: at.port = ["boat", "They have a story to tell", View.middle(p) + up, port]
+	elif not p.is_empty() and v.friend == 2 and v.the("embassy").is_empty(): at.home = ["w_guest", "The river people have a question", View.middle(p) + up, talk_guest]
+	if not v.guest.is_empty(): at.guest = ["w_guest", "A guest from the river", g.view.guest_at() + Vector3(0, .5, 0), talk_guest]
+	for k in Defs.RECIPES:
+		if v.stage(k) == "asks": var o := v.asker(k); if not o.is_empty(): at[k] = ["w_" + k, Defs.RECIPES[k].who + " has a wish", View.middle(o) + up + Vector3(.45 if o.type in ["bakery", "house"] else 0.0, 0, 0), talk_wish.bind(k)]
+	for k in badges: if not at.has(k): badges[k].visible = false
+	for k in at:
+		if not badges.has(k):
+			var n := key("", at[k][0], at[k][1], func(): _badge(k), 60); hud.add_child(n); hud.move_child(n, 0); badges[k] = n
+			for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = n.get_theme_stylebox(q); x.set_corner_radius_all(30); x.bg_color = Color(.13, .08, .05, .86) if q == "normal" else Color(.36, .23, .12, .95); x.border_color = GOLD; x.set_border_width_all(2)
+		var b: Button = badges[k]; b.set_meta("go", at[k][3]); (b.get_child(0) as TextureRect).texture = pic(at[k][0], 10).texture; b.visible = g.mode == "look" and at[k][2].is_finite()
+		if not b.visible: continue
+		b.position = g.view.cam.unproject_position(at[k][2]) - Vector2(30, 64 + 3 * sin(Time.get_ticks_msec() * .004)); b.visible = hud.get_rect().grow(-4).encloses(b.get_rect()) and b.position.y > 76 and not (side.visible and side.get_rect().intersects(b.get_rect())) and not (talk.visible and talk.get_rect().intersects(b.get_rect()))
+func _badge(k: String) -> void: (badges[k].get_meta("go") as Callable).call()
+# ---- somebody talks to you: a face, a few words, and what to do
+func close_talk() -> void:
+	talk.visible = false; build.visible = not shelf.visible
+	for c in talk.get_children(): talk.remove_child(c); c.queue_free()
+func _talk(face: String, name_: String, words_: String) -> VBoxContainer: # returns the place for everything under the words
+	if g.mode != "look": g.stop_building()
+	close_side(); close_talk(); g.sound.play("page"); talk.visible = true; build.visible = false; var h := row(22); talk.add_child(h); h.add_child(low(pic(face, 168))); var c := wide(col(9)); c.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(c); c.add_child(head(name_, 27)); var t := para("“%s”" % words_, 22); t.custom_minimum_size.x = 540; c.add_child(t); return c
+func talk_wish(k: String) -> void: # the wish, and you decide
+	var c := _talk("w_" + k, Defs.RECIPES[k].who, Defs.RECIPES[k].wish); c.add_child(_wants(k)); var f := row(10); c.add_child(f)
+	if g.v.stage(k) == "asks": f.add_child(but("I'll help", func(): g.v.help(k); close_talk(), "green", 22)); f.add_child(but("Later", close_talk, "brown", 20))
+	else: f.add_child(but("I'm on it", close_talk, "green", 22))
+func thanks(k: String) -> void: # the wish came true
+	if g.mode != "look" or on_page() or not g.running: say("%s Now you can make %s." % [Defs.RECIPES[k].thanks, Defs.a(Defs.B[k].name)], true, "w_" + k); return
+	var c := _talk("w_" + k, Defs.RECIPES[k].who, Defs.RECIPES[k].thanks); var h := row(14); c.add_child(h); h.add_child(pic(k + "_1", 118)); var d := low(wide(col(2))); h.add_child(d); d.add_child(lab("Now you can make %s!" % Defs.a(Defs.B[k].name), 24, GOOD, bold)); d.add_child(para("Hold a %s beside a %s, and join them." % Defs.RECIPES[k].of.map(func(t): return Defs.B[t].name), 19, SOFT)); var f := row(10); c.add_child(f); f.add_child(but("Wonderful!", close_talk, "gold", 22))
+func talk_guest() -> void: # only about them, and why it is good to be friends
+	var v: Village = g.v
+	if v.friend == 2 and v.the("embassy").is_empty():
+		var c := _talk("w_guest", "The river people", "We are friends now, and we would love to live here with you! May we have a place by the water? We build the house ourselves."); c.add_child(fact("gold", "They buy what you have too much of, all by themselves.")); var f := row(10); c.add_child(f); f.add_child(but("Choose a place", func(): close_talk(); g.start_building(); cat = "village"; g.pick("embassy"), "gold", 22)); f.add_child(but("Later", close_talk, "brown", 20)); return
+	var c := _talk("w_guest", "A guest from the river", v.guest.get("line", "Good evening! I only just arrived. I will have a look around, and tell you what I think.")); var h := row(5); c.add_child(h)
+	for i in Defs.HEARTS: h.add_child(pic("joy" if i < v.likes.size() or v.friend > 1 else "heart0", 34))
+	h.add_child(gap(8)); h.add_child(low(wide(para("Fill the four hearts, and they move in and buy your extras. Each hint shows you how." if v.friend < 2 else "They are your friends.", 18, SOFT)))); var f := row(10); c.add_child(f); f.add_child(but("Good evening!", close_talk, "green", 21))
+func _wants(k: String, size := 20) -> VBoxContainer: # every part of a wish with its picture, its name and how far it is
+	var c := col(4); var going: bool = g.v.quests.has(k)
+	for w in g.v.wants(k):
+		var h := row(9); var full: bool = going and w[2] >= w[3]; h.add_child(pic(w[0], size + 18)); h.add_child(low(lab(w[1], size))); h.add_child(low(lab("%d of %d" % [w[2], w[3]] if going else ("%d" % w[3]), size, GOOD if full else GOLD, textb)))
+		if full: h.add_child(low(pic("yes", size)))
+		c.add_child(h)
+	var when: String = Defs.RECIPES[k].when
+	if when != "": var h := row(9); h.add_child(pic("moon" if when == "evening" else "sun", size + 18)); h.add_child(low(lab("Then wait for the " + when, size, GOLD if g.v.ready(k) else SOFT))); c.add_child(h)
+	return c
+func _track() -> void: # the wishes you said yes to stay in sight
+	for c in tracker.get_children(): tracker.remove_child(c); c.queue_free()
+	for k in g.v.quests:
+		var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: g.sound.play("click"); talk_wish(k)); var h := row(8); b.add_child(h); h.add_child(pic("w_" + k, 46)); var l: Array = [Defs.RECIPES[k].who]
+		for w in g.v.wants(k): var full: bool = w[2] >= w[3]; h.add_child(pic(w[0], 36)); h.add_child(low(lab("%d of %d" % [w[2], w[3]], 19, GOOD if full else INK, textb))); l.append("%s: %d of %d" % [w[1], w[2], w[3]])
+		if Defs.RECIPES[k].when != "" and g.v.ready(k): h.add_child(pic("moon" if Defs.RECIPES[k].when == "evening" else "sun", 32)); h.add_child(low(lab("this evening" if Defs.RECIPES[k].when == "evening" else "in the morning", 19, GOLD, textb))); l.append("Now wait for the " + Defs.RECIPES[k].when)
+		b.tooltip_text = "\n".join(l); tracker.add_child(b)
 # ---- the shelf
 var _cards := []
 func shown(t: String) -> bool: # there is only one hall, and friends bring their buildings later
 	var f: Dictionary = Defs.B[t]; return f.cat == cat and not (f.get("one", false) and g.v.count(t, false) > 0) and f.get("friend", 0) <= maxi(0, g.v.friend - 1)
 func show_shelf() -> void:
-	close_side(); build.visible = false; shelf.visible = true; _cards = []
+	close_side(); close_talk(); build.visible = false; shelf.visible = true; _cards = []
 	for c in shelf.get_children(): shelf.remove_child(c); c.queue_free()
 	var all := col(-2); shelf.add_child(all); var tabs := row(5); all.add_child(tabs); tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	for c in Defs.CATS: tabs.add_child(_tab(c[0], c[1]))
@@ -153,7 +201,7 @@ func _join_row(foot: HBoxContainer) -> void: # you try, and you confirm
 func _card(t: String) -> Button:
 	var tool := Defs.TOOLS.has(t); var f: Dictionary = Defs.TOOLS[t] if tool else Defs.B[t]; var on: bool = g.picked == t; var locked: bool = not tool and f.rank > g.v.rank; var b := card(158, 160, func(): g.pick(t), on); var c := inside(b); var p := pic(t if tool else "%s_%d" % [t, maxi(1, g.v.hall_due) if t == "hall" else 1], 98); c.add_child(p); c.add_child(mid(lab(f.name, 18, INK, textb)))
 	if locked: var l := row(4); l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_child(pic("lock", 20)); l.add_child(lab(Defs.RANKS[f.rank].hall, 16, SOFT)); c.add_child(l); p.modulate = Color(.5, .45, .42, .75)
-	elif t == "hall": var l := row(4); l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_child(pic("safe", 24)); l.add_child(lab("Free" if g.v.hall_due else "From the chest", 16, SOFT)); c.add_child(l); _cards.append([t, p])
+	elif t == "hall": var l := row(4); l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_child(pic("safe", 24)); l.add_child(lab("Free" if g.v.hall_due else "From savings", 16, SOFT)); c.add_child(l); _cards.append([t, p])
 	elif t == "embassy": c.add_child(mid(lab("They build it", 16, SOFT))); _cards.append([t, p])
 	elif not tool: var h := costs(f.cost, 17 if f.cost.size() < 3 else 15); h.add_theme_constant_override("separation", 2 if f.cost.size() < 3 else 0); h.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(h); _cards.append([t, p])
 	else: c.add_child(gap(20))
@@ -162,17 +210,24 @@ func _tip(t: String) -> void:
 	if not is_instance_valid(tip): return
 	if t == "": tip.text = "Choose what to build. Right click or Esc puts it back."; return
 	var f: Dictionary = Defs.TOOLS.get(t, {}) if Defs.TOOLS.has(t) else Defs.B[t]; var why := "" if Defs.TOOLS.has(t) else g.v.why_not(t) as String; tip.text = f.gives + ". " + (f.text if why == "" else why + ".")
-func wish(k: String) -> void: # while two buildings glow: what is still missing
-	if is_instance_valid(tip) and g.v.book.get(k, 0) == 1: var q: Array = g.v.story(k); tip.text = "They glow! %s (%d of %d)" % [Defs.RECIPES[k].quest, q[0], q[1]]
+func wish(k: String) -> void: # while two buildings glow that can't join yet: say clearly what is missing
+	if not is_instance_valid(tip): return
+	match g.v.stage(k):
+		"found": tip.text = "Not yet. You found that these two belong together, but nobody knows how. Somebody will soon come and tell you."
+		"asks": tip.text = "Not yet. %s waits in your village and wants to talk to you first. Look for the face." % Defs.RECIPES[k].who
+		"helping": tip.text = "Not yet. Help %s first: %s." % [_small(Defs.RECIPES[k].who), ", ".join(g.v.wants(k).filter(func(w): return w[2] < w[3]).map(func(w): return "%s %d of %d" % [_small(w[1]), w[2], w[3]])) if not g.v.ready(k) else "now wait for the " + Defs.RECIPES[k].when]
+static func _small(t: String) -> String: return t if t.begins_with("Grandmother") else t.left(1).to_lower() + t.substr(1)
+func carry_there(o: Dictionary) -> void: if is_instance_valid(tip): tip.text = "Something is glowing! Carry it right beside your %s and see what happens." % g.v.name_of(o)
 func no_room(k: String) -> void: if is_instance_valid(tip): tip.text = "There is no room here for %s. It needs %d by %d tiles, so leave a little space around them." % [Defs.a(Defs.B[k].name), Defs.B[k].w, Defs.B[k].d]
 func _afford() -> void:
 	for c in _cards: c[1].modulate = Color.WHITE if g.v.why_not(c[0]) == "" else Color(.6, .55, .52, .7)
-func hide_shelf() -> void: shelf.visible = false; build.visible = true
+func hide_shelf() -> void: shelf.visible = false; build.visible = not talk.visible
 # ---- the panel at the side: one building, while the village goes on
 func close_side() -> void:
 	side.visible = false; side_of = {}
 	for c in side.get_children(): side.remove_child(c); c.queue_free()
 func building(o: Dictionary) -> void:
+	close_talk()
 	if o.type == "hall": hall(); return
 	if o.type == "port": port(); return
 	if on_page(): close()
@@ -247,7 +302,7 @@ func _sure(asked: Array, b: Button, f: Callable) -> void: # the first press only
 # ---- windows
 func open(title: String, w := 900, on_back := Callable(), note := "") -> VBoxContainer:
 	if g.sound: g.sound.play("page")
-	close(); close_side(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = on_back if on_back.is_valid() else close
+	close(); close_side(); close_talk(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = on_back if on_back.is_valid() else close
 	var dim := ColorRect.new(); dim.color = Color(.05, .03, .02, .22); dim.set_anchors_preset(Control.PRESET_FULL_RECT); page.add_child(dim); dim.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1 and back.is_valid(): back.call())
 	var m := CenterContainer.new(); m.set_anchors_preset(Control.PRESET_FULL_RECT); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(m); var p := panel(18, 7, 7); p.custom_minimum_size.x = w; m.add_child(p)
 	var in_ := PanelContainer.new(); var s := box(Color.TRANSPARENT, 13, 0, Color(BRASS, .45), 1); s.content_margin_left = 30; s.content_margin_right = 30; s.content_margin_top = 18; s.content_margin_bottom = 26; in_.add_theme_stylebox_override("panel", s); p.add_child(in_)
@@ -268,24 +323,35 @@ func recipes(sel := "") -> void:
 	if sel == "" and not found.is_empty(): var open_ := found.filter(func(k): return v.book[k] == 1); sel = open_[0] if not open_.is_empty() else found.back()
 	for k in Defs.RECIPES:
 		var how: int = v.book.get(k, 0); var c := card(156, 252, func(): recipes(k), k == sel); c.disabled = how == 0; gr.add_child(c); var x := inside(c, 4)
+		var st := v.stage(k)
 		if how == 1 and k != sel: c.add_theme_stylebox_override("normal", box(Color(.62, .46, .27, .50), 11, 0, LINE, 1))
-		if how == 0: x.add_child(mid(lab("?", 84, Color(GOLD, .5), bold))); continue
-		x.add_child(_shadow(k, 146)); x.add_child(mid(lab(Defs.B[k].name if how == 2 else Defs.RECIPES[k].who, 18, INK, bold))); var st: Array = v.story(k)
-		if how == 1: var r := row(6); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(pic("w_" + k, 46)); r.add_child(low(lab("%d of %d" % st, 18, GOLD, textb))); x.add_child(r)
-		else: var r := row(2); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(pic(Defs.RECIPES[k].of[0] + "_1", 46)); r.add_child(low(lab("+", 22, SOFT, bold))); r.add_child(pic(Defs.RECIPES[k].of[1] + "_1", 46)); x.add_child(r)
-	h.add_child(rule(true)); var d := wide(col(10)); d.custom_minimum_size.x = 300; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
-	if sel == "": d.add_child(pic("book", 150)); d.add_child(mid(para("Hold two different buildings together. If they glow, a shadow appears here, and somebody in the village tells you a wish.", 22))); return
-	var q: Dictionary = Defs.RECIPES[sel]; var f: Dictionary = Defs.B[sel]; var known: bool = v.book[sel] == 2; var st := v.story(sel); var two := row(8); two.alignment = BoxContainer.ALIGNMENT_CENTER; two.add_child(pic(q.of[0] + "_1", 84)); two.add_child(low(lab("+", 34, SOFT, bold))); two.add_child(pic(q.of[1] + "_1", 84)); var names := mid(lab("%s and %s" % [Defs.B[q.of[0]].name, Defs.B[q.of[1]].name], 19, SOFT))
-	if known:
-		d.add_child(pic(sel + "_1", 212)); d.add_child(mid(lab(f.name, 30, INK, bold))); d.add_child(two); d.add_child(names); d.add_child(mid(para(f.gives + ".", 20)))
+		if how == 0: # a riddle, so you know what to look for
+			x.add_child(mid(lab("?", 72, Color(GOLD, .55), bold))); var t := mid(para(Defs.RECIPES[k].riddle if not k in ["teagarden", "harbour"] or v.friend == 3 else "Something from far up the river.", 17, SOFT)); t.custom_minimum_size.x = 132; t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; x.add_child(t); continue
+		x.add_child(_shadow(k, 146)); x.add_child(mid(lab(Defs.B[k].name if how == 2 else {"found": "Found!", "asks": "Somebody waits", "helping": "A wish"}[st], 18, INK, bold))); var r := row(4); r.alignment = BoxContainer.ALIGNMENT_CENTER; x.add_child(r)
+		if st == "known": r.add_child(pic(Defs.RECIPES[k].of[0] + "_1", 46)); r.add_child(low(lab("+", 22, SOFT, bold))); r.add_child(pic(Defs.RECIPES[k].of[1] + "_1", 46))
+		elif st == "found": r.add_child(gap(46))
+		else: r.add_child(pic("w_" + k, 46))
+	h.add_child(rule(true)); var d := wide(col(9)); d.custom_minimum_size.x = 326; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
+	if sel == "": d.add_child(pic("book", 150)); d.add_child(mid(para("Some buildings belong together. Solve a riddle, and hold the two beside each other. If they glow, you have found one!", 22))); return
+	var q: Dictionary = Defs.RECIPES[sel]; var f: Dictionary = Defs.B[sel]; var now := v.stage(sel); var two := row(8); two.alignment = BoxContainer.ALIGNMENT_CENTER; two.add_child(pic(q.of[0] + "_1", 78)); two.add_child(low(lab("+", 34, SOFT, bold))); two.add_child(pic(q.of[1] + "_1", 78)); var names := mid(lab("%s and %s" % [Defs.B[q.of[0]].name, Defs.B[q.of[1]].name], 19, SOFT))
+	var steps := row(10); steps.alignment = BoxContainer.ALIGNMENT_CENTER; d.add_child(steps); var at: int = {"found": 1, "asks": 1, "helping": 1, "known": 2}[now] # found, help, make
+	for i in 3:
+		var p := row(4)
+		if i < at: p.add_child(pic("yes", 22))
+		p.add_child(lab(["Found", "Help", "Make"][i], 20, GOOD if i < at else (GOLD if i == at else Color(SOFT, .6)), bold)); steps.add_child(p)
+		if i < 2: steps.add_child(lab(">", 20, SOFT, bold))
+	if now == "known":
+		d.add_child(pic(sel + "_1", 200)); d.add_child(mid(lab(f.name, 30, INK, bold))); d.add_child(two); d.add_child(names); d.add_child(mid(para(f.gives + ". Hold one beside the other, and join them.", 19)))
 		if f.has("makes"): d.add_child(_makes(f, 19))
-		return
-	d.add_child(pic("w_" + sel, 190)); d.add_child(mid(lab(q.who, 28, INK, bold))); d.add_child(mid(para(q.quest, 20))); var r := row(10); r.add_child(meter(st[0], st[1])); r.add_child(low(lab("%d of %d" % st, 20, GOLD, textb))); d.add_child(r); d.add_child(two); d.add_child(names)
-	if st[0] >= st[1]: d.add_child(mid(para({"morning": "Everything is ready. Now wait for the morning.", "evening": "Everything is ready. Now wait for the evening.", "": "Everything is ready!"}[q.when], 19, GOOD)))
+	elif now == "found": d.add_child(_shadow(sel, 190)); d.add_child(two); d.add_child(names); d.add_child(mid(para("These two belong together! But how? Somebody will soon come and tell you.", 20)))
+	else:
+		d.add_child(pic("w_" + sel, 150)); d.add_child(mid(lab(q.who, 26, INK, bold))); d.add_child(two)
+		if now == "helping": d.add_child(mid(para("“%s”" % q.wish, 18, SOFT))); d.add_child(_wants(sel, 17))
+		else: d.add_child(mid(para("%s has a wish. Help first, and then you can make it." % q.who, 20))); d.add_child(but("Listen", func(): close(); talk_wish(sel), "green", 22))
 # ---- the hall, its safe and the laws
 func hall() -> void:
-	var v: Village = g.v; var h := v.the("hall"); var none := h.is_empty(); var due: int = v.hall_due; var b := open("The village chest" if none else v.name_of(h), 1240); var r := row(28); b.add_child(r); var a := col(10); a.custom_minimum_size.x = 270; r.add_child(a); var p := pic("hall_%d" % (maxi(1, due) if none else h.lv), 262); a.add_child(p)
-	a.add_child(mid(para("Before there is a hall, the chest collects what the village saves." if none and not due else ("Your village has earned this hall already. You only choose where it stands." if none else Defs.RANKS[v.rank].text), 20, SOFT)))
+	var v: Village = g.v; var h := v.the("hall"); var none := h.is_empty(); var due: int = v.hall_due; var b := open("Your " + Defs.RANKS[maxi(1, due)].hall if none else v.name_of(h), 1240); var r := row(28); b.add_child(r); var a := col(10); a.custom_minimum_size.x = 270; r.add_child(a); var p := pic("hall_%d" % (maxi(1, due) if none else h.lv), 262); a.add_child(p)
+	a.add_child(mid(para("Your village saves for its first hall. You don't have to do anything for it." if none and not due else ("Your village was already a %s before there were halls, so this one is a gift. You only choose where it stands." % Defs.RANKS[due].name if none else Defs.RANKS[v.rank].text), 20, SOFT)))
 	if none: p.modulate = Color(.35, .3, .28) if v.why_not("hall") != "" else Color.WHITE
 	else: var mv := but("Move", func(): g.carry(h), "brown", 20, "move"); mv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; a.add_child(mv)
 	r.add_child(rule(true)); var m := wide(col(9)); m.custom_minimum_size.x = 370; r.add_child(m); var next := v.rank + 1
@@ -308,7 +374,7 @@ func _hall_button(s: String, why: String, f: Callable) -> VBoxContainer:
 func _place_hall() -> void: close(); g.start_building(); cat = "village"; g.pick("hall")
 # ---- the port, the boat and the river people
 func port() -> void:
-	var v: Village = g.v; g.fresh_tale = false; var o := v.the("port"); var b := open("The port", 1180); var r := row(30); b.add_child(r); var a := wide(col(10)); a.custom_minimum_size.x = 540; r.add_child(a)
+	var v: Village = g.v; g.fresh_tale = false; var o := v.the("port"); var b := open("The port", 640 if v.tales.is_empty() else 1040); var r := row(30); b.add_child(r); var a := wide(col(10)); a.custom_minimum_size.x = 540; r.add_child(a)
 	if not v.trip.is_empty():
 		var left: float = v.trip.back - v.played; a.add_child(head("The boat is on its way")); var h := row(18); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(pic(Defs.CREW[v.trip.who].icon, 150)); h.add_child(pic("boat", 170)); a.add_child(h); a.add_child(mid(para(Defs.CREW[v.trip.who].name + " packed " + " and ".join(v.trip.with.map(func(k): return (Defs.PACK[k].name as String).to_lower())) + ".", 21))); a.add_child(meter(v.played - v.trip.from, v.trip.back - v.trip.from, 16)); a.add_child(mid(lab("Back in about %d minute%s" % [maxi(1, ceili(left / 60)), "" if left <= 60 else "s"], 20, SOFT)))
 	else:
@@ -318,18 +384,9 @@ func port() -> void:
 		for k in Defs.PACK: var f: Dictionary = Defs.PACK[k]; var c := card(128, 132, func(): _pack(k), k in packs); wide(c); var x := inside(c, 0, 4, 6); x.add_child(pic(f.icon, 66)); x.add_child(mid(lab(f.name, 17, INK, textb))); var q := costs(f.cost, 16); q.alignment = BoxContainer.ALIGNMENT_CENTER; x.add_child(q); j.add_child(c)
 		var why := v.why_no_trip(crew, packs); a.add_child(_hall_button("Set sail", why, func(): g.sail(crew, packs)))
 	if not o.is_empty(): var mv := but("Move the port", func(): g.carry(o), "brown", 18); mv.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; a.add_child(mv)
-	r.add_child(rule(true)); var c := wide(col(10)); c.custom_minimum_size.x = 480; r.add_child(c); c.add_child(head("The river people" if v.friend else "Who lives up the river?")); var top := row(14); c.add_child(top); var face := pic("w_guest", 112); top.add_child(face); var s := wide(col(6)); s.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_child(s)
-	if v.friend == 0: face.modulate = Color(.05, .03, .02, .85)
-	if v.friend:
-		var hearts := row(4); s.add_child(hearts)
-		for i in Defs.HEARTS: hearts.add_child(pic("joy" if i < v.likes.size() or v.friend > 1 else "heart0", 34))
-	s.add_child(para(["Nobody knows. Send a boat and find out.", "They visit you in the evening, and love different things. Listen to what they say.", "They are your friends, and would love a home here! You find the River Embassy under Village.", "They live with you now, and buy what you have too much of."][v.friend], 20))
-	if v.friend == 2 and v.the("embassy").is_empty(): c.add_child(but("Choose a place for them", func(): close(); g.start_building(); cat = "village"; g.pick("embassy"), "gold", 21))
-	var loved := v.likes.filter(func(k): return Defs.LIKES.has(k))
-	if v.friend == 1: for k in loved: c.add_child(fact("yes", "“%s”" % Defs.LIKES[k][0], SOFT))
-	if not v.tales.is_empty():
-		c.add_child(rule()); c.add_child(lab("From the last journey", 20, GOLD, bold)); var t: Dictionary = v.tales[0]; var q := row(12); q.add_child(low(pic(Defs.CREW[t.who].icon, 76))); q.add_child(low(wide(para(t.text, 19)))); c.add_child(q)
-		if not t.gift.is_empty(): var gift := row(8); gift.add_child(gap(80)); gift.add_child(lab("They brought home", 18, SOFT)); gift.add_child(costs(t.gift, 19)); c.add_child(gift)
+	if v.tales.is_empty(): return
+	var t: Dictionary = v.tales[0]; r.add_child(rule(true)); var c := col(12); c.custom_minimum_size.x = 380; c.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(c); c.add_child(mid(head("The last journey"))); c.add_child(pic(Defs.CREW[t.who].icon, 150)); c.add_child(mid(para("“%s”" % t.text, 20)))
+	if not t.gift.is_empty(): var gift := row(8); gift.alignment = BoxContainer.ALIGNMENT_CENTER; gift.add_child(lab("They brought home", 18, SOFT)); gift.add_child(costs(t.gift, 19)); c.add_child(gift)
 func _pack(k: String) -> void:
 	if k in packs: packs.erase(k)
 	else: packs.append(k)
@@ -343,11 +400,12 @@ func village_page() -> void:
 		for q in [[Defs.RES_NAMES[k], INK, 92, text], [short(v.res[k]), INK, 78, textb], ["+%d" % roundi(v.made[k]), GOOD, 68, text], ["-%d" % roundi(v.used[k]), BAD, 60, text]]: var n := low(lab(q[0], 21, q[1], q[3])); n.custom_minimum_size.x = q[2]; l.add_child(n)
 		c.add_child(l)
 	h.add_child(rule(true)); var d := wide(col(8)); h.add_child(d); d.add_child(head("People")); var room: int = v.homes().room; d.add_child(fact("people", "%d villagers live here, and there is room for %d." % [v.pop, room])); d.add_child(fact("c_crafts", "There is work for %d. " % v.jobs() + ("Some buildings wait for workers: build more homes." if v.jobs() > v.pop else "Everything has its workers.")))
+	if v.friend: var fr := row(5); fr.add_child(pic("w_guest", 30)); fr.add_child(low(lab("Friends from the river", 20, INK, book))); d.add_child(fr); for i in Defs.HEARTS: fr.add_child(pic("joy" if i < v.likes.size() or v.friend > 1 else "heart0", 26))
 	d.add_child(gap(4)); d.add_child(head("Happiness: %d of 100" % v.happy))
 	for q in v.joy_parts(): var l := row(10); var n := lab("%+d" % q[1], 20, GOOD if q[1] >= 0 else BAD, textb); n.custom_minimum_size.x = 44; l.add_child(n); l.add_child(lab(q[0], 20)); d.add_child(l)
 	d.add_child(para("Happy people pay more and move in sooner. Wells, gardens, benches, markets and taverns are nice places.", 18, SOFT))
 func start(can_go: bool) -> void: # the village lies behind it
-	close(); close_side(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = g.resume if can_go else func(): pass
+	close(); close_side(); close_talk(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = g.resume if can_go else func(): pass
 	var gr := Gradient.new(); gr.colors = [Color(.10, .06, .035, .92), Color(.11, .065, .04, .80), Color(.12, .07, .04, 0)]; gr.offsets = [0, .5, 1]; var gt := GradientTexture2D.new(); gt.gradient = gr; gt.width = 512; gt.height = 4; var bg := TextureRect.new(); bg.texture = gt; bg.set_anchors_preset(Control.PRESET_LEFT_WIDE); bg.offset_right = 940; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(bg)
 	var c := col(13); c.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.offset_left = 110; c.offset_right = 700; c.offset_bottom = -30; page.add_child(c); var t := lab("Hearthwood", 96, GOLD, bold); t.add_theme_constant_override("shadow_offset_y", 4); c.add_child(t); c.add_child(lab("A small village by the river", 28, INK, book)); c.add_child(gap(24))
 	if can_go: c.add_child(but("Continue", g.resume, "green", 28)); c.add_child(but("New village", g.new_village, "brown", 24)); c.add_child(but("My villages", villages, "brown", 24))
@@ -373,7 +431,7 @@ func settings() -> void:
 	line.call("gear", "Show the speed", "Pictures per second, in the corner. 60 is perfect, 30 is fine.", "Shown" if g.opt.perf else "Hidden", func(): g.set_opt("perf", not g.opt.perf); settings())
 func help() -> void:
 	var b := open("How to play", 1180, g.to_start); var h := row(26); b.add_child(h); var first := true
-	for part in [["The village", [["road", "Homes, farms and workshops need a road beside them."], ["people", "People move in when there is a free home and enough food."], ["c_homes", "Hold a house beside another to join them, up to four."], ["book", "Hold two different buildings together. If they glow, they can become something new."]]], ["The hall and the river", [["safe", "The chest fills by itself. It pays for your hall, and your hall opens new things."], ["boat", "Build a port, and send a boat up the river."], ["w_guest", "Listen to your guests. They tell you what they love."]]], ["Mouse and keys", [["move", "Hold the left button to move the map. Turn the wheel to come closer."], ["no", "Right click or Esc puts down what you hold."], ["turn", "R turns what you hold, or starts a road."], ["c_crafts", "B builds, K is the recipe book, H the hall."], ["gear", "Space pauses, 1, 2 and 3 set the speed, F11 changes the screen."]]]]:
+	for part in [["The village", [["road", "Homes, farms and workshops need a road beside them."], ["people", "People move in when there is a free home and enough food."], ["c_homes", "Hold a house beside another to join them, up to four."], ["book", "Some buildings belong together. The recipe book has a riddle for each pair."], ["w_farmstead", "A face over a building has a wish. Click it, and help."]]], ["The hall and the river", [["hall_1", "Your village saves for a hall by itself. The hall opens new things."], ["boat", "Build a port, and send a boat up the river."], ["w_guest", "Please your guests, and they move in and buy what you have too much of."]]], ["Mouse and keys", [["move", "Hold the left button to move the map. The wheel comes closer."], ["turn", "Hold the right button, or Shift and the left one, to turn the view. Home turns it back."], ["no", "A short right click or Esc puts down what you hold."], ["c_crafts", "B builds, R turns what you hold or starts a road, K is the recipe book, H the hall."], ["gear", "Space pauses, 1, 2 and 3 set the speed, F11 changes the screen."]]]]:
 		if not first: h.add_child(rule(true))
 		first = false; var c := wide(col(12)); h.add_child(c); c.add_child(head(part[0]))
 		for s in part[1]: c.add_child(fact(s[0], s[1]))

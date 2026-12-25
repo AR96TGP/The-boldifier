@@ -54,7 +54,7 @@ const B := {
 	"garden": {"name": "Flower Garden", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"gold": 10}, "road": false, "joy": 2, "keep": 0.8, "gives": "Makes people happy", "text": "A riot of colour. Bees approve."},
 	"bench": {"name": "Bench & Lantern", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 5, "gold": 5}, "road": false, "joy": 1, "keep": 0.4, "gives": "Light in the evening", "text": "A cosy spot to sit and watch the village go by."},
 	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 4.0, "job": 4, "gives": "The heart of the village, and the only building that grows",
-		"text": "Its bell calls everyone together. It is paid from the village chest, not from your own gold."},
+		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
 	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 4.0, "job": 4, "gives": "Send a boat up the river",
 		"text": "Its jetty reaches over the river. Who knows who lives up there?"},
 	# ---- what the river people bring
@@ -86,19 +86,33 @@ const B := {
 	"harbour": {"name": "Harbour", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "dock": true, "workers": 3, "makes": {"food": 40, "gold": 45}, "trade": 2.0, "keep": 18.0, "job": 0, "gives": "Fish, boats, and twice as much trade with the river people",
 		"text": "The light on the tower brings every boat home, and brings new ones too."},
 }
-# two different buildings, what they become, and the little story that has to happen first. when: "morning", "evening" or any time
+# two different buildings and what they become. First they are found, then somebody comes with a wish, and when it is fulfilled the player can make them.
+# when: "morning", "evening" or any time. wants: [what, how many more], counted from the moment you say yes, so a wish always asks for something new
 const RECIPES := {
-	"millbakery": {"of": ["windmill", "bakery"], "when": "morning", "who": "The old baker", "quest": "The old baker dreams of one morning when the whole village has fresh bread. Have a loaf for everybody when the sun comes up."},
-	"inn": {"of": ["house", "tavern"], "when": "evening", "who": "A tired traveller", "quest": "A tired traveller looks for a spare bed. Have three homes with two stories close to your tavern when the evening comes."},
-	"farmstead": {"of": ["house", "veg"], "when": "", "who": "Grandmother Ilse", "quest": "Grandmother Ilse misses her garden. Give two homes near a Vegetable Farm a garden of their own."},
-	"beergarden": {"of": ["tavern", "garden"], "when": "evening", "who": "The fiddler", "quest": "The fiddler only plays where it is pretty. Put two lanterns and two flower gardens around your tavern, and wait for the evening."},
-	"townsquare": {"of": ["market", "well"], "when": "evening", "who": "The children", "quest": "The children want to dance around the well. When the evening comes, let the village be happy: 80 or more."},
-	"bakershouse": {"of": ["house", "bakery"], "when": "morning", "who": "The sleepy baker", "quest": "The baker is always late, because everyone lives so far away. Have three homes right by the bakery when the morning comes."},
-	"piekitchen": {"of": ["fishing", "bakery"], "when": "evening", "who": "The fisherman's wife", "quest": "The fisherman's wife knows the best pie, but she only tells it at sunset by the water. Put two benches near your fishing hut and wait for the evening."},
-	"timberyard": {"of": ["lumber", "sawmill"], "when": "", "who": "The old carpenter", "quest": "The old carpenter wants to see something tall before he shares his secret. Build a home with three stories."},
-	"teagarden": {"of": ["teahouse", "garden"], "when": "morning", "who": "The tea master", "quest": "The tea master wants her first cup where she sees only flowers. Put three flower gardens around your Tea House, and wait for the morning."},
-	"harbour": {"of": ["boatbuilder", "fishing"], "when": "", "who": "The old captain", "quest": "The old captain wants to see the river once more before he settles down. Send your boat on three journeys."},
+	"millbakery": {"of": ["windmill", "bakery"], "when": "morning", "who": "The old baker", "wants": [["bread", 0]], "riddle": "One grinds, one bakes.",
+		"wish": "I dream of one morning when the whole village has fresh bread. Will you have a loaf for everybody when the sun comes up?", "thanks": "Just smell that! Now I know how the mill and the bakery belong together."},
+	"inn": {"of": ["house", "tavern"], "when": "evening", "who": "A tired traveller", "wants": [["stories", 2]], "riddle": "A full mug needs a soft pillow.",
+		"wish": "I have walked all day, and every bed is taken. If two of your homes were one story higher, there would be room for me this evening.", "thanks": "I slept like a stone! A tavern with beds, that is what every traveller needs."},
+	"farmstead": {"of": ["house", "veg"], "when": "", "who": "Grandmother Ilse", "wants": [["green", 2]], "riddle": "Home is where the cabbages are.",
+		"wish": "I miss my garden so much. Would you plant a garden at two more homes? It would do all of us good.", "thanks": "Look at them bloom! Now I know where I want to live: right beside my fields."},
+	"beergarden": {"of": ["tavern", "garden"], "when": "evening", "who": "The fiddler", "wants": [["lantern_tavern", 1], ["garden_tavern", 2]], "riddle": "Songs sound best between flowers.",
+		"wish": "I only play where it is pretty. Put a lantern and two more flower gardens around a tavern, and I play for you this evening.", "thanks": "What an evening! From now on, taverns and flowers belong together."},
+	"townsquare": {"of": ["market", "well"], "when": "evening", "who": "The children", "wants": [["garden_square", 2], ["happy", 0]], "riddle": "Where people buy, and where they drink.",
+		"wish": "We want to dance around the well! But it needs two more flower gardens near a well or a market, and everybody has to be in a good mood.", "thanks": "Again, again! We want to dance in the middle of the village every evening!"},
+	"bakershouse": {"of": ["house", "bakery"], "when": "morning", "who": "The sleepy baker", "wants": [["home_bakery", 2]], "riddle": "Who sleeps above the oven is never late.",
+		"wish": "I am always late, because everyone lives so far away. Could two more houses stand close to a bakery by tomorrow morning?", "thanks": "I was on time! But you know what would be even better? Living right above the oven."},
+	"piekitchen": {"of": ["fishing", "bakery"], "when": "evening", "who": "The fisherman's wife", "wants": [["bench_water", 2]], "riddle": "What swims meets what rises.",
+		"wish": "I know the best pie on the river. I tell you the recipe at sunset, if there are two more benches by the water to sit on.", "thanks": "So, listen: a little flour, a fresh fish, and a very hot oven. That is the whole secret."},
+	"timberyard": {"of": ["lumber", "sawmill"], "when": "", "who": "The old carpenter", "wants": [["tall", 1]], "riddle": "The axe would like to meet the saw.",
+		"wish": "Before I share my secret, I want to see that you can build. Show me one more tall home!", "thanks": "Not bad at all. Logs in on one side, planks out on the other: that is how it is done."},
+	"teagarden": {"of": ["teahouse", "garden"], "when": "morning", "who": "The tea master", "wants": [["garden_tea", 2]], "riddle": "Every cup wants something in bloom.",
+		"wish": "I want to drink my first cup where I see only flowers. Two more flower gardens around the Tea House, and I wait for the morning.", "thanks": "Do you hear it? Nothing. Only water and bees. This is how tea should taste."},
+	"harbour": {"of": ["boatbuilder", "fishing"], "when": "", "who": "The old captain", "wants": [["trips", 1]], "riddle": "One makes the boats, one knows the fish.",
+		"wish": "I want to see the river once more before I settle down. Send your boat on one more journey, and take my old map along.", "thanks": "They saw the lighthouse of my youth! Let us build one here."},
 }
+# each thing somebody can wish for: its picture and its name
+const WANTS := {"bread": ["bread", "Bread for everybody"], "stories": ["home_ell_3", "New stories on your homes"], "green": ["p_flowers", "New gardens at your homes"], "lantern_tavern": ["bench_1", "New lanterns near a tavern"], "garden_tavern": ["garden_1", "New flower gardens near a tavern"], "garden_square": ["garden_1", "New flower gardens near a well or market"], "happy": ["joy", "Happiness of the village"], "home_bakery": ["house_1", "New houses near a bakery"], "bench_water": ["bench_1", "New benches by the water"], "tall": ["home_manor_4", "Home with %d stories"], "garden_tea": ["garden_1", "New flower gardens near the Tea House"], "trips": ["boat", "Journey of your boat"]}
+const COMES := 25.0 # so many seconds after you find a recipe, somebody comes with a wish
 # ---- the river people. likes: what a guest can fall in love with, and the hint they give while it is missing
 const LIKES := {
 	"bridge": ["What a fine bridge! At home we build them just as carefully.", "How do you visit your friends on the other side? I saw no real bridge."],
@@ -141,9 +155,9 @@ const HOME_TAX := [0.0, 1.6, 2.0, 2.4, 2.8]  # what one villager pays, by the nu
 const GARDEN_TAX := 0.4                      # and more with a garden
 const GOALS := [
 	{"text": "Build a road, 4 tiles or longer", "gift": {"gold": 20}}, {"text": "Build a House beside the road", "gift": {"wood": 20}}, {"text": "Build a Vegetable Farm", "gift": {"gold": 20}}, {"text": "Build a Lumber Camp", "gift": {"gold": 25}},
-	{"text": "Join two houses: hold one beside another", "gift": {"wood": 30}}, {"text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"text": "The chest is filling up: build a Village Hall", "gift": {"gold": 80}},
+	{"text": "Join two houses: hold one beside another", "gift": {"wood": 30}}, {"text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"text": "Your village is saving for a Village Hall: click the hall above", "gift": {"gold": 80}},
 	{"text": "Click a home and add a second story", "gift": {"gold": 30}}, {"text": "Build a Sawmill", "gift": {"planks": 15}}, {"text": "Make bread: Wheat Farm, Windmill, Bakery", "gift": {"gold": 80}}, {"text": "Build a Market near your homes", "gift": {"planks": 20}},
-	{"text": "Hold a Windmill beside a Bakery and see what happens", "gift": {"gold": 60}}, {"text": "Fill the safe and 2 recipe pages, then let your hall grow", "gift": {"planks": 40}}, {"text": "Build a Tavern", "gift": {"gold": 150}}, {"text": "Finish a story from your recipe book", "gift": {"planks": 40}}, {"text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"text": "Make friends with the river people", "gift": {"gold": 150}}, {"text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}]
+	{"text": "Pick up a Windmill or a Bakery, and carry it to what glows", "gift": {"gold": 60}}, {"text": "Fill the safe and 2 recipe pages, then let your hall grow", "gift": {"planks": 40}}, {"text": "Build a Tavern", "gift": {"gold": 150}}, {"text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"text": "Make friends with the river people", "gift": {"gold": 150}}, {"text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}]
 const GOAL_SAFE := {"gold": 9, "wood": 6} # every finished goal also puts a little into the chest
 const STORY_SAFE := {"gold": 40, "wood": 15, "stone": 10} # and every filled page of the recipe book
 # what upgrades cost before version 0.3, so old villages get it back

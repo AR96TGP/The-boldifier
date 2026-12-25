@@ -1,7 +1,8 @@
 extends Node
 # Holds it all together: the mouse and the keys, building, saving.
-var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var running := false
-var _drag := Vector2.INF; var _moved := false; var _erase := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
+var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var hall_pic := 0; var running := false
+const CURSORS := {"arrow": [Input.CURSOR_ARROW, .04, .03], "point": [Input.CURSOR_POINTING_HAND, .38, .03], "open": [Input.CURSOR_BDIAGSIZE, .5, .45], "fist": [Input.CURSOR_DRAG, .5, .45], "turn": [Input.CURSOR_MOVE, .5, .5], "hammer": [Input.CURSOR_CROSS, .10, .42], "axe": [Input.CURSOR_CAN_DROP, .10, .45], "no": [Input.CURSOR_FORBIDDEN, .5, .5], "join": [Input.CURSOR_HELP, .5, .5]}
+var cursor := ""; var _cursor_px := 0; var _turning := false; var _look := 0; var _drag := Vector2.INF; var _moved := false; var _erase := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
 	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
@@ -22,7 +23,30 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.play("goal", .8)); v.glowed.connect(func(k): sound.play("melt"); fresh_page = true; ui.refresh(); ui.say("They glow! A shadow appears in your recipe book, and %s." % ((Defs.RECIPES[k].who as String).left(1).to_lower() + (Defs.RECIPES[k].who as String).substr(1) + " " + Defs.wishes(k)), true)); v.learned.connect(func(k): sound.play("rank"); fresh_page = true; ui.refresh(); ui.say("The page is filled: %s! Hold a %s beside a %s to make one." % [Defs.B[k].name, Defs.B[Defs.RECIPES[k].of[0]].name, Defs.B[Defs.RECIPES[k].of[1]].name], true)); _friends(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New things are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.play("goal", .8)); v.glowed.connect(func(k): sound.play("melt"); fresh_page = true; ui.refresh(); ui.say("You found something! These two belong together, and a shadow appears in your recipe book.", true, "book")); _wishes(); _friends(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New things are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+func _cursors() -> void: # our own pictures for the mouse, as big as the screen needs
+	var px := clampi(int(get_window().size.y / 900.0 * 44), 34, 110); if px == _cursor_px or DisplayServer.get_name() == "headless": return
+	_cursor_px = px
+	for k in CURSORS:
+		var i: Image = (load("res://ui/c_%s.png" % k) as Texture2D).get_image()
+		if i.is_compressed(): i.decompress()
+		i.clear_mipmaps(); i.resize(px, px, Image.INTERPOLATE_LANCZOS); Input.set_custom_mouse_cursor(ImageTexture.create_from_image(i), CURSORS[k][0], Vector2(CURSORS[k][1], CURSORS[k][2]) * px)
+func _point(over_map: bool) -> void: # what the mouse would do here
+	_cursors(); var k := "open"; var o := {}
+	if not over_map: k = "arrow"
+	elif _drag != Vector2.INF and _moved: k = "turn" if _turning else "fist"
+	elif mode == "road": k = "hammer"
+	elif mode == "clear": k = "axe"
+	elif not held.is_empty(): k = "join" if not join.is_empty() or not view.glowing.is_empty() else ("hammer" if held.x > -50 and v.fits(held) == "" else "no")
+	else:
+		_look += 1; if _look % 3: return # looking for the building under the mouse three times slower is still fast
+		o = view.pick(get_viewport().get_mouse_position()); if not o.is_empty(): k = "point"
+	view.under = o.get("id", 0)
+	if k != cursor: cursor = k; Input.set_default_cursor_shape(CURSORS[k][0])
+func _wishes() -> void: # somebody in the village needs you
+	v.asked.connect(func(k): sound.play("bell", .8); ui.say("%s waits beside your %s, and has a wish." % [Defs.RECIPES[k].who, v.name_of(v.asker(k)) if not v.asker(k).is_empty() else "homes"], true, "w_" + k))
+	v.helping.connect(func(_k): sound.play("goal"); ui.refresh())
+	v.learned.connect(func(k): sound.play("rank"); fresh_page = true; ui.refresh(); ui.thanks(k))
 func _friends() -> void: # what comes from the river
 	fresh_tale = false; v.sailed.connect(func(): sound.play("bell"); ui.say("The boat sets off. It is back in about a day.", true, "boat"))
 	v.landed_boat.connect(func(t): sound.play("bell"); fresh_tale = true; ui.say("Your boat is home, and they have a story to tell!", true, Defs.CREW[t.who].icon))
@@ -62,7 +86,7 @@ func pick(t: String) -> void: # from the shelf
 		if why != "": picked = ""; ui.say(why + "."); sound.play("nope")
 		else: mode = "place"; auto = true; held = v.fresh(t); sound.play("pick")
 	ui.show_shelf()
-func carry(o: Dictionary) -> void: ui.close(); ui.close_side(); start_building(); ui.cat = "tools"; picked = "move"; mode = "move"; _lift(o); ui.show_shelf()
+func carry(o: Dictionary) -> void: ui.close(); ui.close_side(); ui.close_talk(); start_building(); ui.cat = "tools"; picked = "move"; mode = "move"; _lift(o); ui.show_shelf()
 func _lift(o: Dictionary) -> void: held = o.duplicate(); auto = false; _mark = ""; sound.play("pick")
 func turn() -> void: # a quarter turn of what you hold; while joining, the next way round
 	if held.is_empty(): return
@@ -131,7 +155,7 @@ func _paint(q: Vector2i) -> void: # every tile on the way from the last one, nev
 		if absi(q.x - p.x) >= absi(q.y - p.y): p.x += signi(q.x - p.x)
 		else: p.y += signi(q.y - p.y)
 	_last = q; _mark = ""
-func _click(q: Vector2i) -> void:
+func _click(q: Vector2i, seen := Vector2.INF) -> void:
 	if not held.is_empty():
 		if held.x < -50: return
 		var why := v.fits(held); if why != "": ui.say(why + "."); sound.play("nope"); return
@@ -139,12 +163,13 @@ func _click(q: Vector2i) -> void:
 		if l.is_empty(): _put()
 		elif join.is_empty() or join.with != l: _start_join(l)
 		return
-	var o := _on(q); if o.is_empty(): ui.close_side(); return
+	var o := _on(q) if seen == Vector2.INF else view.pick(seen); if o.is_empty(): ui.close_side(); ui.close_talk(); return
 	if mode == "move": _lift(o)
 	elif mode in ["look", "choose"]: stop_building(); ui.building(o)
 func _on(q: Vector2i) -> Dictionary: return v.b[v.bld[q.y * 48 + q.x]] if Village.inside(q.x, q.y) and v.bld[q.y * 48 + q.x] else {}
 func cancel() -> void:
 	if ui.on_page(): ui.back.call()
+	elif ui.talk.visible: ui.close_talk()
 	elif ui.side.visible: ui.close_side()
 	elif not plan.is_empty(): drop_plan()
 	elif not join.is_empty(): leave_join()
@@ -168,6 +193,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				else: stop_building()
 			KEY_K: if not ui.on_page() and slot: stop_building(); ui.recipes()
 			KEY_H: if not ui.on_page() and slot: stop_building(); ui.hall()
+			KEY_HOME: view.turn_back()
 			KEY_R:
 				if not held.is_empty(): turn()
 				elif not ui.on_page(): start_building(); ui.cat = "tools"; picked = ""; pick("road")
@@ -180,21 +206,22 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _zoom(.88, e.position)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _zoom(1.136, e.position)
 		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
-			var left: bool = e.button_index == MOUSE_BUTTON_LEFT
+			var left: bool = e.button_index == MOUSE_BUTTON_LEFT and not (_turning if not e.pressed else e.shift_pressed)
 			if e.pressed:
-				_drag = e.position; _moved = false
+				_drag = e.position; _moved = false; _turning = e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and e.shift_pressed)
 				if left and paint: var q := view.tile(e.position); _erase = plan.has(q); _last = Vector2i(-99, -99); _paint(q)
 			else:
-				var was := _drag; _drag = Vector2.INF
+				var was := _drag; _drag = Vector2.INF; var turned := _turning; _turning = false
 				if was == Vector2.INF: return
 				if left and paint: ui.show_shelf()
-				elif left and not _moved: _aim(e.position, true); _click(view.tile(e.position))
-				elif not _moved and e.button_index == MOUSE_BUTTON_RIGHT and mode != "look": cancel()
+				elif left and not _moved: _aim(e.position, true); _click(view.tile(e.position), e.position)
+				elif not _moved and turned and e.button_index == MOUSE_BUTTON_RIGHT and (mode != "look" or ui.side.visible or ui.talk.visible): cancel()
 	elif e is InputEventMouseMotion:
-		if _drag != Vector2.INF and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in ["road", "clear"]: _paint(view.tile(e.position))
+		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in ["road", "clear"]: _paint(view.tile(e.position))
 		elif _drag != Vector2.INF and e.button_mask != 0:
 			if not _moved and e.position.distance_to(_drag) > 7: _moved = true
-			if _moved: view.goto += view.ground_at(e.position - e.relative) - view.ground_at(e.position); view.at = view.goto
+			if _moved and _turning: var h := get_viewport().get_visible_rect().size.y; view.turn_view(e.relative.x / h * 4.2, e.relative.y / h * 2.6)
+			elif _moved: view.goto += view.ground_at(e.position - e.relative) - view.ground_at(e.position); view.at = view.goto
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor, e.position)
 	elif e is InputEventPanGesture: _zoom(1.0 + e.delta.y * .04, e.position)
 func _zoom(k: float, p: Vector2) -> void: # towards the mouse
@@ -213,12 +240,14 @@ func _process(dt: float) -> void:
 	if v == null: return
 	var go := running and not ui.on_page(); var s := speed if go else 0; if s: v.update(minf(dt, .1) * s)
 	if go:
-		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4) * view.size * dt * .75
+		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4).rotated(Vector3.UP, view.yaw) * view.size * dt * .75
 		var over := get_viewport().gui_get_hovered_control(); var m := get_viewport().get_mouse_position()
-		if not held.is_empty() and (over == null or over == ui.hud): _aim(m)
+		if not held.is_empty() and (over == null or over == ui.hud) and not _turning: _aim(m)
+		_point(over == null or over == ui.hud)
 		if not held.is_empty() and held.x > -50: _show_held(dt)
 		_save += dt; if _save > 20: save()
 		_seen += dt; if _seen > 4 and not opt.chosen and not opt.light: _slow = _slow + dt if Engine.get_frames_per_second() < 28 else maxf(0, _slow - dt * 2); if _slow > 5: set_opt("light", true); ui.say("Lighter graphics are on now, so the game runs smoothly. You can change it in Settings.")
+	if not go: _point(false)
 	view.frame(dt, s if s else (.6 if ui.on_page() else 0.0)); sound.frame(dt, v, view, not go); if view.building: _marks()
 	_bar -= dt; if _bar < 0: _bar = .5; ui.perf.visible = opt.perf and not ui.shelf.visible; ui.perf.text = "%d pictures a second, %s graphics" % [Engine.get_frames_per_second(), "light" if opt.light else "full"]
 var _melting := false
@@ -227,6 +256,9 @@ func _show_held(dt: float) -> void:
 	# a pair whose story is not finished yet only glows
 	var shine := v.pairs(held).filter(func(q): return v.book.get(q[0], 0) < 2) if good and join.is_empty() else []; view.glowing = shine.map(func(q): return q[1])
 	var k: String = shine[0][0] if not shine.is_empty() else ""
+	if k == "" and v.book.is_empty() and join.is_empty() and v.simple(held): # the very first time, the game shows where to carry it
+		var l2 := v.b.values().filter(func(o): return o.id != held.id and v.simple(o) and Village.recipe_of(o.type, held.type) != ""); l2.sort_custom(func(p, q): return View.middle(p).distance_squared_to(View.middle(held)) < View.middle(q).distance_squared_to(View.middle(held))); view.glowing = l2.slice(0, 3).map(func(o): return o.id)
+		if not l2.is_empty(): ui.carry_there(l2[0])
 	if k != _near and not (_near == "room" and k == ""): _near = k; _near_t = 0.0; if k != "" and v.book.has(k): sound.play("melt", .5); ui.wish(k)
 	_near_t += dt; if k != "" and _near_t > .45 and not v.book.has(k): v.glow(k); ui.wish(k)
 	if l.is_empty(): # a recipe you know, but the new building is bigger than the two together

@@ -47,6 +47,9 @@ func go() -> void:
 		var lone := {}; for y in range(cy + 2, cy + 9): for x in range(cx - 8, cx + 9): var o := v.fresh("house", x, y); if v.fits(o) == "" and v.on_road(o) and v.mates(o).is_empty(): lone = o
 		m.view.jump(View.spot(lone.x, lone.y), 5.5); await process_frame; Input.warp_mouse(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); m._aim(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); await shot("carry")
 		m.view.jump(View.spot(spot.x, spot.y), 5.5); await process_frame; Input.warp_mouse(to.call()); m._aim(to.call()); m._click(Vector2i(spot.x, spot.y)); m.view._focus = 1; m.ui.show_shelf(); await shot("joining")
+	if part == 9: # the free camera: from behind, from low, from above, and at the end of the land
+		var turn := func(y: float, t: float) -> void: m.view.yaw_to = y; m.view.tilt_to = t; for i in 90: m.view.frame(.05, 0)
+		m.view.jump(c, 9); turn.call(PI, .98); await shot("behind"); turn.call(1.9, .62); await shot("low"); turn.call(-.8, 2.6); await shot("above"); m.view.jump(Vector3(22, 0, 22), 19); turn.call(.5, .62); await shot("edge"); m.view.jump(Vector3(-22, 0, 20), 14); turn.call(2.4, .62); await shot("edge-2"); v.clock = .8; m.view.jump(c, 9); m.view._lamp_wait = 0; turn.call(-2.2, .8); await shot("evening-behind")
 	if part == 8: # the shelf, with a building in the hand
 		v.friend = 3; m.view.jump(c, 9); m.start_building(); m.ui.cat = "village"; m.pick(""); m.ui.show_shelf(); await shot("shelf"); m.ui.cat = "tools"; m.pick("road"); m.ui.show_shelf(); await shot("shelf-road"); m.stop_building(); m.to_start(); await shot("start"); m.ui.help(); await shot("help")
 	if part == 6: # a pair that glows, and a transformation before it is confirmed
@@ -106,7 +109,7 @@ func go() -> void:
 		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
 		var at := View.spot(X + .5, Y + 1); m.view.jump(at, 9); await shot("new-day"); w.clock = .77; m.view._lamp_wait = 0; await shot("new-evening"); w.clock = .84; m.view.jump(at, 6); m.view._lamp_wait = 0; await shot("new-night")
 	if part == 3:
-		v.book = {"millbakery": 2, "beergarden": 1, "farmstead": 1, "inn": 2, "townsquare": 1}; m.ui.recipes(); await shot("recipes"); m.ui.recipes("beergarden"); await shot("recipe-shadow"); m.ui.recipes("millbakery"); await shot("recipe-known")
+		v.played = 900.0; v.book = {"millbakery": 2, "beergarden": 1, "farmstead": 1, "inn": 2, "townsquare": 1}; v.found = {"beergarden": 100.0, "farmstead": 100.0, "townsquare": 899.0}; m.ui.recipes(); await shot("recipes"); m.ui.close(); v.help("beergarden"); v.help("farmstead"); v.quests.beergarden.base.garden_tavern -= 1; m.ui.refresh(); m.ui.recipes("beergarden"); await shot("recipe-help"); m.ui.recipes("millbakery"); await shot("recipe-known"); m.ui.close(); v.quests.erase("farmstead"); m.ui.refresh(); m.view.jump(View.middle(v.asker("farmstead")), 8); await shot("asks"); m.ui.talk_wish("farmstead"); await shot("wish"); m.ui.close_talk(); m.ui.thanks("beergarden"); await shot("thanks"); m.ui.close_talk(); v.friend = 1; v.likes = ["lights"]; v.guest = {"said": 1, "came": 0.0, "line": Defs.LIKES.music[1]}; m.ui.talk_guest(); await shot("guest"); m.ui.close_talk(); v.guest = {}; v.quests = {}; v.friend = 0
 		for b in v.b.values():
 			if b.type == "bakery": m.view.jump(View.middle(b), 7); m.ui.building(b); await shot("page-bakery"); m.ui.close_side(); break
 		for b in v.b.values():
