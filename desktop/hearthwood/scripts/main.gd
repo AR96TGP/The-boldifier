@@ -1,10 +1,10 @@
 extends Node
 # Holds it all together: the mouse and the keys, building, saving.
-var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var running := false
+var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var running := false
 var _drag := Vector2.INF; var _moved := false; var _erase := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
-	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); ui = UI.new(); ui.g = self; add_child(ui); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
+	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
 	var last := 0; var when := 0; for i in range(1, 6): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
 	if last and _load(last): ui.start(true)
 	else: _show(Village.new(randi() % 1000000)); slot = 0; view.jump(_pretty(), 9.0); v.clock = .3; ui.start(false)
@@ -22,7 +22,15 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.play("goal", .8)); v.glowed.connect(func(k): sound.play("melt"); fresh_page = true; ui.refresh(); ui.say("They glow! A shadow appears in your recipe book, and %s." % ((Defs.RECIPES[k].who as String).left(1).to_lower() + (Defs.RECIPES[k].who as String).substr(1) + " " + Defs.wishes(k)), true)); v.learned.connect(func(k): sound.play("rank"); fresh_page = true; ui.refresh(); ui.say("The page is filled: %s! Hold a %s beside a %s to make one." % [Defs.B[k].name, Defs.B[Defs.RECIPES[k].of[0]].name, Defs.B[Defs.RECIPES[k].of[1]].name], true)); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New buildings are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; ui.refresh(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!"): sound.play("goal")); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story")); v.removed.connect(func(_o): sound.play("demolish")); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.play("goal", .8)); v.glowed.connect(func(k): sound.play("melt"); fresh_page = true; ui.refresh(); ui.say("They glow! A shadow appears in your recipe book, and %s." % ((Defs.RECIPES[k].who as String).left(1).to_lower() + (Defs.RECIPES[k].who as String).substr(1) + " " + Defs.wishes(k)), true)); v.learned.connect(func(k): sound.play("rank"); fresh_page = true; ui.refresh(); ui.say("The page is filled: %s! Hold a %s beside a %s to make one." % [Defs.B[k].name, Defs.B[Defs.RECIPES[k].of[0]].name, Defs.B[Defs.RECIPES[k].of[1]].name], true)); _friends(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): ui.say("Your village is now a %s! New things are open." % Defs.RANKS[r].name, true); sound.play("rank"); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+func _friends() -> void: # what comes from the river
+	fresh_tale = false; v.sailed.connect(func(): sound.play("bell"); ui.say("The boat sets off. It is back in about a day.", true, "boat"))
+	v.landed_boat.connect(func(t): sound.play("bell"); fresh_tale = true; ui.say("Your boat is home, and they have a story to tell!", true, Defs.CREW[t.who].icon))
+	v.visit.connect(func(on): if on: sound.play("bell"); ui.say("A guest from the river people is on the way to your port.", true, "w_guest"))
+	v.praised.connect(func(line, liked): sound.play("goal" if liked else "page", .7); ui.say("“%s”" % line, liked, "w_guest"))
+	v.friends.connect(func(step): sound.play("rank"); ui.say("The river people are your friends! They would love a home by your water." if step == 2 else "Welcome! The river people live here now, and brought a Tea House and a Boat Builder.", true, "w_guest"))
+func grow_hall() -> void: if v.grow_hall(): ui.close(); view.goto = View.middle(v.the("hall")); view.zoom = minf(view.zoom, 8.0)
+func sail(who: String, with: Array) -> void: if v.send(who, with.duplicate()): ui.crew = ""; ui.packs = []; ui.close(); view.goto = View.middle(v.the("port"))
 func resume() -> void: running = true; ui.close(); ui.refresh()
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
@@ -35,7 +43,7 @@ func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: quit(
 func louder(k: String) -> void: # music or sounds: off, quiet, normal, loud
 	opt[k] = (int(opt[k]) + 1) % 4; sound.set(k, opt[k]); set_opt(k, opt[k]); sound.play("coins")
 func set_opt(k: String, x: Variant) -> void:
-	opt[k] = x; if k == "light": opt.chosen = true; view.set_light(x)
+	opt[k] = x; if k == "light": opt.chosen = true; view.set_light(x); ui.glass.set_shader_parameter("soft", 0.0 if x else 1.0)
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE); f.store_string(JSON.stringify(opt))
 func is_full() -> bool: return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 func flip_screen() -> void: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -54,18 +62,18 @@ func pick(t: String) -> void: # from the shelf
 		if why != "": picked = ""; ui.say(why + "."); sound.play("nope")
 		else: mode = "place"; auto = true; held = v.fresh(t); sound.play("pick")
 	ui.show_shelf()
-func carry(o: Dictionary) -> void: ui.close(); start_building(); ui.cat = "tools"; picked = "move"; mode = "move"; _lift(o); ui.show_shelf()
+func carry(o: Dictionary) -> void: ui.close(); ui.close_side(); start_building(); ui.cat = "tools"; picked = "move"; mode = "move"; _lift(o); ui.show_shelf()
 func _lift(o: Dictionary) -> void: held = o.duplicate(); auto = false; _mark = ""; sound.play("pick")
 func turn() -> void: # a quarter turn of what you hold; while joining, the next way round
 	if held.is_empty(): return
 	sound.play("turn")
 	if not join.is_empty(): join.pick += 1; _mark = ""; return
 	var c := Vector2(held.x + held.w * .5, held.y + held.d * .5); held = v.turned(held); held.x = roundi(c.x - held.w * .5); held.y = roundi(c.y - held.d * .5); auto = false; _mark = ""
-func _show_it(o: Dictionary) -> void: ui.close(); view.goto = View.middle(o); view.zoom = minf(view.zoom, 8.0)
+func _show_it(o: Dictionary) -> void: ui.show_side(o)
 func add_story(o: Dictionary) -> void: if v.add_story(o): _show_it(o)
 func take_story(o: Dictionary) -> void: if v.take_story(o): sound.play("demolish"); _show_it(o)
 func plant(o: Dictionary) -> void: if v.plant_garden(o): sound.play("garden"); _show_it(o)
-func take_away(o: Dictionary) -> void: v.remove(o); ui.close()
+func take_away(o: Dictionary) -> void: v.remove(o); ui.close_side()
 # ---- joining: here you can try everything, and nothing is final before you confirm
 func _start_join(l: Array) -> void: join = {"with": l, "i": 0, "pick": 0}; view.focusing = true; sound.play("melt"); _mark = ""; ui.show_shelf()
 func choices(o: Dictionary) -> Array: # everything it could become here: homes with homes, and the recipes you know
@@ -131,12 +139,13 @@ func _click(q: Vector2i) -> void:
 		if l.is_empty(): _put()
 		elif join.is_empty() or join.with != l: _start_join(l)
 		return
-	var o := _on(q); if o.is_empty(): return
+	var o := _on(q); if o.is_empty(): ui.close_side(); return
 	if mode == "move": _lift(o)
 	elif mode in ["look", "choose"]: stop_building(); ui.building(o)
 func _on(q: Vector2i) -> Dictionary: return v.b[v.bld[q.y * 48 + q.x]] if Village.inside(q.x, q.y) and v.bld[q.y * 48 + q.x] else {}
 func cancel() -> void:
 	if ui.on_page(): ui.back.call()
+	elif ui.side.visible: ui.close_side()
 	elif not plan.is_empty(): drop_plan()
 	elif not join.is_empty(): leave_join()
 	elif mode == "move" and not held.is_empty(): held = {}; view.hide_ghost(); _mark = ""; ui.show_shelf()
@@ -157,7 +166,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				if ui.on_page(): return
 				if mode == "look": start_building()
 				else: stop_building()
-			KEY_K: if not ui.on_page(): ui.recipes()
+			KEY_K: if not ui.on_page() and slot: stop_building(); ui.recipes()
+			KEY_H: if not ui.on_page() and slot: stop_building(); ui.hall()
 			KEY_R:
 				if not held.is_empty(): turn()
 				elif not ui.on_page(): start_building(); ui.cat = "tools"; picked = ""; pick("road")
@@ -193,7 +203,12 @@ func _aim(p: Vector2, clicked := false) -> void: # the thing in your hand follow
 	if held.is_empty() or (not join.is_empty() and not clicked): return
 	var g := view.ground_at(p); var x := roundi(g.x + 24 - held.w * .5); var y := roundi(g.z + 24 - held.d * .5)
 	if not join.is_empty() and Vector2i(x, y) != Vector2i(held.x, held.y): leave_join()
-	held.x = x; held.y = y; if auto and held.w == held.d: held.turn = v.facing(held)
+	held.x = x; held.y = y
+	if auto and Defs.B[held.type].get("dock", false): # it turns by itself until its jetty reaches the river
+		for i in 4:
+			var o := v.fresh(held.type, 0, 0, i); o.lv = held.lv; o.x = roundi(g.x + 24 - o.w * .5); o.y = roundi(g.z + 24 - o.d * .5)
+			if v.fits(o) == "": held = o; break
+	elif auto and held.w == held.d: held.turn = v.facing(held)
 func _process(dt: float) -> void:
 	if v == null: return
 	var go := running and not ui.on_page(); var s := speed if go else 0; if s: v.update(minf(dt, .1) * s)
@@ -205,7 +220,7 @@ func _process(dt: float) -> void:
 		_save += dt; if _save > 20: save()
 		_seen += dt; if _seen > 4 and not opt.chosen and not opt.light: _slow = _slow + dt if Engine.get_frames_per_second() < 28 else maxf(0, _slow - dt * 2); if _slow > 5: set_opt("light", true); ui.say("Lighter graphics are on now, so the game runs smoothly. You can change it in Settings.")
 	view.frame(dt, s if s else (.6 if ui.on_page() else 0.0)); sound.frame(dt, v, view, not go); if view.building: _marks()
-	_bar -= dt; if _bar < 0: _bar = .5; ui.perf.visible = opt.perf; ui.perf.text = "%d pictures a second, %s graphics" % [Engine.get_frames_per_second(), "light" if opt.light else "full"]
+	_bar -= dt; if _bar < 0: _bar = .5; ui.perf.visible = opt.perf and not ui.shelf.visible; ui.perf.text = "%d pictures a second, %s graphics" % [Engine.get_frames_per_second(), "light" if opt.light else "full"]
 var _melting := false
 func _show_held(dt: float) -> void:
 	var good := v.fits(held) == ""; var l: Array = choices(held) if good else []; var hide: Array = [held.id] if held.id else []

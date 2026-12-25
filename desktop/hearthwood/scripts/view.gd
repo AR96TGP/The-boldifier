@@ -14,13 +14,15 @@ var stage: Node3D; var nodes := {}; var bridges := {}; var wild := {}; var tuft 
 var building := false; var _build := 0.0; var walkers := []; var crowd: Array[MultiMesh] = []; var puffs: MultiMesh; var lamps: Array[OmniLight3D] = []; var flies: MultiMesh; var fly_mat: StandardMaterial3D; var fly_at := []; var grass_nodes: Array[MultiMeshInstance3D] = []; var night := 0.0; var _dust := []; var dust: MultiMesh; var _lamp_wait := 0.0
 const ROOFS := [Color("#D9735A"), Color("#6C92C6"), Color("#7FA98A"), Color("#DDA94E"), Color("#A8799B")]
 const SHUTTERS := [0, 1, 2, 0, 2]
-const WEIGHT := {"bench": .25, "garden": .25, "well": .45, "fishing": .65, "lumber": .6, "bakery": .75, "windmill": .8, "sawmill": .75, "veg": .6, "farm": .7, "quarry": 1.0, "market": .85, "tavern": 1.0, "millbakery": 1.0, "inn": 1.0, "farmstead": .9, "beergarden": .95, "townsquare": 1.0, "bakershouse": 1.0, "piekitchen": .9, "timberyard": .95}
+const WEIGHT := {"bench": .25, "garden": .25, "well": .45, "fishing": .65, "lumber": .6, "bakery": .75, "windmill": .8, "sawmill": .75, "veg": .6, "farm": .7, "quarry": 1.0, "market": .85, "tavern": 1.0, "millbakery": 1.0, "inn": 1.0, "farmstead": .9, "beergarden": .95, "townsquare": 1.0, "bakershouse": 1.0, "piekitchen": .9, "timberyard": .95, "hall": 1.0, "port": .7, "embassy": .95, "teahouse": .7, "boatbuilder": .8, "teagarden": .85, "harbour": 1.0}
 const SAILS := {"windmill": Vector3(-.42, 1.12, .35), "millbakery": Vector3(-.5, 1.42, .12)}
 # where people sit and dance in the evening
-const DANCE := {"beergarden": [Vector3(-.95, 0, .2), Vector3(-.3, 0, .72), Vector3(.35, 0, .3), Vector3(.7, 0, .75), Vector3(1.25, 0, .25), Vector3(-1.2, 0, .62), Vector3(.05, 0, .28), Vector3(1.0, 0, .5)], "townsquare": [Vector3(-.45, 0, .12), Vector3(-.2, 0, .6), Vector3(.3, 0, .68), Vector3(.72, 0, .3), Vector3(.62, 0, -.18), Vector3(.12, 0, -.38), Vector3(-.4, 0, -.24), Vector3(-1.0, 0, .3)]}
+const DANCE := {"beergarden": [Vector3(-.95, 0, .2), Vector3(-.3, 0, .72), Vector3(.35, 0, .3), Vector3(.7, 0, .75), Vector3(1.25, 0, .25), Vector3(-1.2, 0, .62), Vector3(.05, 0, .28), Vector3(1.0, 0, .5)], "townsquare": [Vector3(-.45, 0, .12), Vector3(-.2, 0, .6), Vector3(.3, 0, .68), Vector3(.72, 0, .3), Vector3(.62, 0, -.18), Vector3(.12, 0, -.38), Vector3(-.4, 0, -.24), Vector3(-1.0, 0, .3)],
+	"teagarden": [Vector3(-1.35, 0, .85), Vector3(-.82, 0, .72), Vector3(-.62, 0, .92), Vector3(-.12, 0, .55), Vector3(.88, 0, .72), Vector3(1.38, 0, .5), Vector3(-.8, .1, -.1), Vector3(-1.05, .1, -.42)]}
+const LAMPS := ["house", "tavern", "bakery", "bench", "market", "hall", "port", "embassy", "teahouse", "boatbuilder"]
 const HOVER := .42
 var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bump := Vector4.ZERO; var _shake := 0.0; var focus_at := Vector3.ZERO; var focus_wide := 2.0; var focusing := false; var _focus := 0.0
-var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}
+var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
 static var _mesh := {}
 func _ready() -> void:
 	clay = ShaderMaterial.new(); clay.shader = load("res://shaders/clay.gdshader"); ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); water = ShaderMaterial.new(); water.shader = load("res://shaders/water.gdshader"); water.render_priority = -1
@@ -69,7 +71,8 @@ func show_village(nv: Village) -> void:
 	var all := []
 	for y in 48: for x in 48: if v.road[y * 48 + x]: all.append(Vector2i(x, y))
 	_roads(all, true); _hide_all()
-	for i in 8: crowd.append(many(model("villager_%d" % i), 24).multimesh); crowd[i].visible_instance_count = 0
+	for i in 11: crowd.append(many(model("villager_%d" % i if i < 8 else "folk_%d" % (i - 8)), 24).multimesh); crowd[i].visible_instance_count = 0 # the last three are the river people
+	boats = {}; lane = PackedVector2Array(); _lane_for = ""; guest_walk = {}
 	var ball := SphereMesh.new(); ball.radius = .085; ball.height = .17; ball.radial_segments = 10; ball.rings = 5; var pm := StandardMaterial3D.new(); pm.albedo_color = Color(.97, .95, .92, .42); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pm.roughness = 1; ball.material = pm; puffs = many(ball, 240, false, 1).multimesh; dust = many(ball, 60, false, 1).multimesh; puffs.visible_instance_count = 0; dust.visible_instance_count = 0
 	var fb := SphereMesh.new(); fb.radius = .02; fb.height = .04; fb.radial_segments = 6; fb.rings = 3; fly_mat = StandardMaterial3D.new(); fly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fb.material = fly_mat; flies = many(fb, 220, false, 1).multimesh; var sb := SphereMesh.new(); sb.radius = .026; sb.height = .052; sb.radial_segments = 6; sb.rings = 3; var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.albedo_color = Color(2.2, 1.6, .55); sb.material = sm; sparks = many(sb, 60, false, 1).multimesh; sparks.visible_instance_count = 0; glowing = []; _lit = []; fly_at = []; var r := RandomNumberGenerator.new(); r.seed = v.seed
 	while fly_at.size() < 220: var x := r.randf_range(-24, 24); var z := r.randf_range(-24, 24); if L.at(L.d, x, z) > 0.0 and L.at(L.d, x, z) < 1.6 or r.randf() < .02: fly_at.append(Vector4(x, r.randf_range(.12, .5), z, r.randf() * 6))
@@ -163,12 +166,13 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in f.smoke: smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
 		var d := Vector3([0, 1, 0, -1][int(f.door[2])], 0, [1, 0, -1, 0][int(f.door[2])]); n.set_meta("lamp", c + turn * (off + Vector3(f.door[0], .44, -f.door[1]) + d * .62))
 	else:
-		for lv in o.lv: _mi("%s_%d" % [o.type, lv + 1], n)
+		_mi("%s_%d" % [o.type, o.lv], n)
 		if SAILS.has(o.type): var s := _mi("sails", n); s.position = SAILS[o.type]; s.name = "sails"
 		if SMOKE.has(o.type): smoke.append(c + turn * SMOKE[o.type])
-		if Defs.RECIPES.has(o.type):
-			if _facts.is_empty(): _facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/recipes.json"))
-			for p in _facts[o.type].smoke: smoke.append(c + turn * Vector3(p[0], p[2], -p[1]))
+		if _facts.is_empty(): _facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/recipes.json"))
+		var fact: Dictionary = _facts.get(o.type, _facts.get("%s_%d" % [o.type, o.lv], {}))
+		if not fact.is_empty():
+			for p in fact.smoke: smoke.append(c + turn * Vector3(p[0], p[2], -p[1]))
 		var f: Dictionary = Defs.B[o.type]; n.set_meta("lamp", c + turn * (Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (f.w - 1), .42, f.d * .5 + .12)))
 	n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
 func _add(o: Dictionary, fresh: bool, from := HOVER) -> void:
@@ -184,6 +188,9 @@ func _hit(n: Node3D, o: Dictionary) -> void:
 func _pop(n: Node3D) -> void: n.scale = Vector3(1.05, .82, 1.05); var w := n.create_tween(); w.tween_property(n, "scale", Vector3.ONE, .45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 func _part(o: Dictionary) -> void: # something was added to it, or taken off
 	var n: Node3D = nodes[o.id]; var was: int = n.get_meta("lv"); var green: bool = n.get_meta("garden")
+	if o.type == "hall": # the old hall goes up in dust, and the new one falls into its place
+		for m in n.get_children(): n.remove_child(m); m.queue_free()
+		fill(n, o); _puff(middle(o), 16); _drop(n, o, HOVER * 1.6); return
 	if o.type == "house": # only homes grow
 		for m in n.get_children(): n.remove_child(m); m.queue_free()
 		fill(n, o)
@@ -250,7 +257,7 @@ func frame(dt: float, speed: float) -> void:
 	_sky(v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
 	for o in v.b.values(): if SAILS.has(o.type) and nodes.has(o.id): nodes[o.id].get_node("sails").rotation.z = -t * (.75 if v.active(o) else .1) + o.id
-	_walk(dt * speed); _smoke(); _night(dt); _glow()
+	_walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
 static func mix3(k: float, a: Variant, b: Variant, c: Variant) -> Variant: return lerp(a, b, k * 2) if k < .5 else lerp(b, c, k * 2 - 1)
 func _sky(c: float) -> void: # 0 dawn, .06 to .66 day, evening, then night until 1
 	var k := 0.0 # 0 day, .5 golden light, 1 night
@@ -264,21 +271,78 @@ func _sky(c: float) -> void: # 0 dawn, .06 to .66 day, evening, then night until
 func _walk(dt: float) -> void:
 	var want := mini(110, ceili(v.pop * .55 * (1 - .7 * night)))
 	if walkers.size() < want and randf() < .25: _spawn()
-	var n := []; n.resize(8); n.fill(0)
+	var n := []; n.resize(11); n.fill(0); _guest_walks(dt)
+	if not guest_walk.is_empty(): walkers.append(guest_walk)
 	for w in walkers.duplicate():
 		w.p += dt * w.speed; var i := int(w.p); var l: Array = w.path
-		if i >= l.size() - 1 or not v.is_road(l[i].x, l[i].y) or not v.is_road(l[i + 1].x, l[i + 1].y): walkers.erase(w); continue
+		if w.has("guest"): walkers.erase(w)
+		if i >= l.size() - 1 or not v.is_road(l[i].x, l[i].y) or not v.is_road(l[i + 1].x, l[i + 1].y): walkers.erase(w); if w.has("guest"): w.path = []
+		if i >= l.size() - 1 or w.path.is_empty(): continue
 		var a := Vector2(l[i]); var b := Vector2(l[i + 1]); var f: float = w.p - i; var d := (b - a); var p := a.lerp(b, f); w.dir = lerp_angle(w.dir, atan2(d.x, d.y), minf(1, dt * 8)); var side: Vector2 = Vector2(cos(w.dir), -sin(w.dir)) * float(w.side); var hop := absf(sin(w.p * 11))
 		var y := .075 if v.is_water(int(floorf(p.x + .5)), int(floorf(p.y + .5))) else 0.0
 		var edge := minf(minf(w.p, l.size() - 1 - w.p) * 4, 1.0); if n[w.kind] < 24: crowd[w.kind].set_instance_transform(n[w.kind], Transform3D((Basis(Vector3.UP, w.dir) * Basis(Vector3.BACK, sin(w.p * 11) * .09)).scaled(Vector3.ONE * maxf(edge * w.tall, .01)), spot(p.x + .5 + side.x, p.y + .5 + side.y) + Vector3(0, y + hop * .025, 0))); n[w.kind] += 1
-	if v.clock > .66 and v.clock < .92: # the evening belongs to the lanterns: people sit, sway and dance
+	if (v.clock > .66 and v.clock < .92) or (v.clock > .05 and v.clock < .25): # the evening belongs to the lanterns: people sit, sway and dance
 		for o in v.b.values():
-			if not DANCE.has(o.type) or not v.active(o): continue
+			if not DANCE.has(o.type) or not v.active(o) or (o.type == "teagarden") != (v.clock < .5): continue
 			var turn := Basis(Vector3.UP, o.turn * PI / 2); var c := middle(o); var some := mini(DANCE[o.type].size(), ceili(v.pop / 8.0))
 			for i in some:
 				var k: int = (i + o.id) % 8; if n[k] >= 24: continue
-				var beat := t * 5.2 + i * 1.7; var yaw: float = o.turn * PI / 2 + i * 2.1 + (t * .9 if i % 3 == 0 else sin(t * .8 + i) * .7); crowd[k].set_instance_transform(n[k], Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, sin(beat) * .13)).scaled(Vector3.ONE * smoothstep(.66, .69, v.clock) * (1 - smoothstep(.9, .92, v.clock)) + Vector3.ONE * .001), c + turn * DANCE[o.type][i] + Vector3(0, .02 + absf(sin(beat)) * .045, 0))); n[k] += 1
-	for k in 8: crowd[k].visible_instance_count = n[k]
+				var beat := t * 5.2 + i * 1.7; var yaw: float = o.turn * PI / 2 + i * 2.1 + (t * .9 if i % 3 == 0 else sin(t * .8 + i) * .7); crowd[k].set_instance_transform(n[k], Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, sin(beat) * .13)).scaled(Vector3.ONE * (smoothstep(.66, .69, v.clock) * (1 - smoothstep(.9, .92, v.clock)) if v.clock > .5 else smoothstep(.05, .08, v.clock) * (1 - smoothstep(.22, .25, v.clock))) + Vector3.ONE * .001), c + turn * DANCE[o.type][i] + Vector3(0, .02 + absf(sin(beat)) * .045, 0))); n[k] += 1
+	for k in 11: crowd[k].visible_instance_count = n[k]
+# ---- boats
+func _find_lane(o: Dictionary) -> void: # from the jetty up the river, as far as you can see
+	var key := "%d %d %d" % [o.x, o.y, o.turn]; if key == _lane_for: return
+	_lane_for = key; lane = PackedVector2Array(); var g := AStarGrid2D.new(); g.region = Rect2i(-58, -58, 117, 117); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update(); var L := v.land; var ends := []
+	for z in range(-58, 59): for x in range(-58, 59):
+		var d := L.at(L.d, x * .5, z * .5); var q := Vector2i(x, z)
+		if d > -.04: g.set_point_solid(q)
+		else: g.set_point_weight_scale(q, 1 + 5 * smoothstep(-.6, -.04, d))
+		if d < -.15 and maxi(absi(x), absi(z)) == 57: ends.append([L.at(L.fx, x * .5, z * .5) * -x + L.at(L.fz, x * .5, z * .5) * -z, q])
+	ends.sort_custom(func(a, b): return a[0] > b[0]); var turn := Basis(Vector3.UP, o.turn * PI / 2); var tip := middle(o) + turn * Vector3(0, 0, 1.75); var from := Vector2i(roundi(tip.x * 2), roundi(tip.z * 2)); var near := 99.0; var best := from
+	for z in range(-4, 5): for x in range(-4, 5):
+		var q := from + Vector2i(x, z); if g.region.has_point(q) and not g.is_point_solid(q) and Vector2(x, z).length() < near: near = Vector2(x, z).length(); best = q
+	if near > 90: return
+	for e in ends:
+		var l := g.get_id_path(best, e[1]); if l.is_empty(): continue
+		var raw := PackedVector2Array(); for q in l: raw.append(Vector2(q) * .5)
+		for k in 6: var was := raw.duplicate(); for i in range(1, raw.size() - 1): raw[i] = was[i] * .5 + (was[i - 1] + was[i + 1]) * .25
+		lane = raw; return
+func lane_long() -> float: return maxf(0, (lane.size() - 1) * .5)
+func _sail(k: String, model_: String, home: Vector3, yaw: float, far: float, out: bool) -> void: # far: how many steps from the jetty; beyond the end nobody sees it
+	if far >= lane_long() - .5 and far > 0:
+		if boats.has(k): boats[k].visible = false
+		return
+	if not boats.has(k): var m := MeshInstance3D.new(); m.mesh = model(model_); m.layers = 3; stage.add_child(m); boats[k] = m
+	var b: MeshInstance3D = boats[k]; b.visible = true; var p := home; var way := yaw
+	if far > 0:
+		var i := mini(int(far * 2), lane.size() - 2); var a := lane[i].lerp(lane[i + 1], far * 2 - i); var d := lane[mini(i + 3, lane.size() - 1)] - lane[maxi(i - 2, 0)]; if not out: d = -d
+		var s := smoothstep(0, 1.6, far); p = home.lerp(Vector3(a.x, 0, a.y), s); way = lerp_angle(yaw, atan2(d.x, d.y), s)
+	var under := 9.0; for q in bridges: under = minf(under, Vector2(p.x, p.z).distance_to(Vector2(q.x - 23.5, q.y - 23.5)))
+	b.scale = Vector3.ONE * maxf(.01, smoothstep(.25, .85, under)); b.position = Vector3(p.x, LEVEL + .012 * sin(t * 1.7 + p.x), p.z); b.rotation = Vector3(.02 * sin(t * 1.3), way, .035 * sin(t * 1.9 + 1))
+func _boats() -> void: # where they are follows from the clock, so it is always right, also after loading
+	var o := v.the("port")
+	if o.is_empty() or not nodes.has(o.id) or not nodes[o.id].visible:
+		for k in boats: boats[k].visible = false
+		return
+	_find_lane(o); var turn := Basis(Vector3.UP, o.turn * PI / 2); var c := middle(o); var yaw: float = o.turn * PI / 2; var L := lane_long(); var far := 0.0; var out := true
+	if not v.trip.is_empty(): var gone: float = v.played - v.trip.from; var left: float = v.trip.back - v.played; far = maxf(.01, minf(gone, left) * .9); out = gone < left
+	if v.trip.is_empty() or L > 1: _sail("own", "boat_own", c + turn * Vector3(.56, 0, 1.0), yaw, far, out)
+	elif boats.has("own"): boats.own.visible = false
+	var g := -1.0; var leave := false
+	if not v.guest.is_empty(): leave = v.clock > .88; g = maxf(0, (v.clock - .88) * Defs.DAY_SECONDS * 1.2) if leave else maxf(0, L - (v.played - v.guest.came) * 1.2)
+	elif v.friend == 3 and v.clock > .28 and v.clock < .52: var s: float = (v.clock - .28) * Defs.DAY_SECONDS; leave = s > 80; g = maxf(0, (s - 80) * .9) if leave else maxf(0, L - s * .9) # the trade boat
+	if g >= 0 and L > 1: _sail("guest", "boat_river", c + turn * Vector3(-.56, 0, 1.0), yaw, g, leave)
+	elif boats.has("guest"): boats.guest.visible = false
+func _guest_walks(_dt: float) -> void: # the guest looks at everything, and is back at the boat in time
+	if v.guest.is_empty() or v.played - v.guest.came < lane_long() / 1.2 or v.clock > .885: guest_walk = {}; return
+	if not guest_walk.is_empty() and not guest_walk.path.is_empty() and guest_walk.p < guest_walk.path.size() - 1.02: return
+	var port := v.the("port"); if port.is_empty(): return
+	var all := v.b.values().filter(func(o): return Defs.B[o.type].road and v.on_road(o) and o.type != "port"); if all.is_empty(): return
+	var from: Array = v.doors(port) if guest_walk.is_empty() or guest_walk.path.is_empty() else [guest_walk.path.back()]; var l: Array = v.path(from, v.doors(port) if v.clock > .84 else v.doors(all.pick_random())); if l.size() < 2: return
+	guest_walk = {"path": l, "p": 0.0, "speed": .62, "dir": guest_walk.get("dir", 0.0), "side": .1, "kind": 8, "tall": 1.12, "guest": true}
+func guest_at() -> Vector3: # for the picture above their head
+	if guest_walk.is_empty() or guest_walk.path.is_empty(): return Vector3.INF
+	var i := mini(int(guest_walk.p), guest_walk.path.size() - 2); var a := Vector2(guest_walk.path[i]).lerp(Vector2(guest_walk.path[i + 1]), clampf(guest_walk.p - i, 0, 1)); return spot(a.x + .5, a.y + .5)
 func _glow() -> void: # two buildings that could become something shine, and sparks rise from them
 	for i in _lit: if not i in glowing and nodes.has(i): for m in nodes[i].get_children(): m.set_instance_shader_parameter("tint", Color(1, 1, 1, 0))
 	_lit = glowing.duplicate(); var n := 0; var gold := Color(1, .80, .30, .20 + .12 * sin(t * 5)); var from := []
@@ -298,7 +362,7 @@ func _spawn() -> void:
 	var all := v.b.values().filter(func(o): return Defs.B[o.type].road and v.on_road(o)); var hs := all.filter(func(o): return o.type == "house"); if hs.is_empty() or all.size() < 2: return
 	var h: Dictionary = hs.pick_random(); var o: Dictionary = all.pick_random(); if o == h: return
 	var l: Array = v.path(v.doors(h), v.doors(o)) if randf() < .55 else v.path(v.doors(o), v.doors(h)); if l.size() < 2: return
-	walkers.append({"path": l, "p": 0.0, "speed": randf_range(.55, .85), "dir": 0.0, "side": randf_range(-.2, .2), "kind": randi() % 8, "tall": 1.0 if randf() < .85 else .7})
+	walkers.append({"path": l, "p": 0.0, "speed": randf_range(.55, .85), "dir": 0.0, "side": randf_range(-.2, .2), "kind": randi() % 8 if v.friend < 3 or randf() > .16 else 8 + randi() % 3, "tall": 1.0 if randf() < .85 else .7})
 func _smoke() -> void:
 	var n := 0
 	for o in v.b.values():
@@ -317,8 +381,8 @@ func _night(dt: float) -> void:
 	if night > .3: for i in 220: var f: Vector4 = fly_at[i]; var on := clampf(sin(t * 1.1 + f.w * 3) * 1.6 + .5, .01, 1) * smoothstep(.3, .8, night); flies.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * on), Vector3(f.x + .3 * sin(t * .4 + f.w), f.y + .07 * sin(t * .9 + f.w * 2), f.z + .3 * cos(t * .33 + f.w * 1.7))))
 	_lamp_wait -= dt; var max_n := 10 if light else 28
 	if _lamp_wait <= 0: # the lights nearest to where you look
-		_lamp_wait = .4; var l := v.b.values().filter(func(o): return ((o.type in ["house", "tavern", "bakery", "bench", "market"] or Defs.RECIPES.has(o.type)) or o.type == "well" and o.lv > 1) and v.active(o) and nodes.has(o.id)); l.sort_custom(func(p, q): return middle(p).distance_squared_to(at) < middle(q).distance_squared_to(at))
+		_lamp_wait = .4; var l := v.b.values().filter(func(o): return ((o.type in LAMPS or Defs.RECIPES.has(o.type))) and v.active(o) and nodes.has(o.id)); l.sort_custom(func(p, q): return middle(p).distance_squared_to(at) < middle(q).distance_squared_to(at))
 		for i in lamps.size():
 			lamps[i].visible = i < mini(l.size(), max_n) and night > .02
-			if i < l.size(): var o: Dictionary = l[i]; lamps[i].position = nodes[o.id].get_meta("lamp"); lamps[i].set_meta("e", 1.9 if o.type in ["tavern", "beergarden", "townsquare", "inn"] else 1.0)
+			if i < l.size(): var o: Dictionary = l[i]; lamps[i].position = nodes[o.id].get_meta("lamp"); lamps[i].set_meta("e", 1.9 if o.type in ["tavern", "beergarden", "townsquare", "inn", "hall", "embassy"] else 1.0)
 	for o in lamps: o.light_energy = .55 * night * float(o.get_meta("e", 1.0)) * (1 + .06 * sin(t * 7 + o.position.x * 9))

@@ -47,6 +47,8 @@ func go() -> void:
 		var lone := {}; for y in range(cy + 2, cy + 9): for x in range(cx - 8, cx + 9): var o := v.fresh("house", x, y); if v.fits(o) == "" and v.on_road(o) and v.mates(o).is_empty(): lone = o
 		m.view.jump(View.spot(lone.x, lone.y), 5.5); await process_frame; Input.warp_mouse(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); m._aim(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); await shot("carry")
 		m.view.jump(View.spot(spot.x, spot.y), 5.5); await process_frame; Input.warp_mouse(to.call()); m._aim(to.call()); m._click(Vector2i(spot.x, spot.y)); m.view._focus = 1; m.ui.show_shelf(); await shot("joining")
+	if part == 8: # the shelf, with a building in the hand
+		v.friend = 3; m.view.jump(c, 9); m.start_building(); m.ui.cat = "village"; m.pick(""); m.ui.show_shelf(); await shot("shelf"); m.ui.cat = "tools"; m.pick("road"); m.ui.show_shelf(); await shot("shelf-road"); m.stop_building(); m.to_start(); await shot("start"); m.ui.help(); await shot("help")
 	if part == 6: # a pair that glows, and a transformation before it is confirmed
 		var b2 := {}; var mill := {}; v.book = {"beergarden": 2}
 		for y in range(cy - 6, cy + 9): for x in range(cx - 9, cx + 9):
@@ -58,6 +60,32 @@ func go() -> void:
 		var hold := func(): m.start_building(); m.ui.cat = "food"; if m.picked != "windmill": m.pick("windmill")
 		hold.call(); m.held.x = mill.x; m.held.y = mill.y; m.view._build = 1; m.view.jump(View.middle(mill), 5.5); await process_frame; var there: Vector2 = m.view.cam.unproject_position(View.middle(mill)); Input.warp_mouse(there); m._aim(there); m._show_held(.3); m._show_held(.3); await shot("glow")
 		v.book["millbakery"] = 2; m._click(Vector2i(mill.x, mill.y)); m.view._focus = 1; await shot("transform")
+	if part == 7: # the hall, the port and the river people
+		var w := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7); w.rank = 3; w.pop = 170; w.goal = 17; w.friend = 3; w.happy = 88
+		for k in w.res: w.res[k] = 9e4
+		var port := {}; var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24); var top := 99.0
+		for y in 47: for x in 47: for t in 4: var o := w.fresh("port", x, y, t); var d := Vector2(x - X, y - Y).length() + (0 if t < 2 else 5); if d < top and w.fits(o) == "": top = d; port = o
+		port = w.put(port); X = port.x - (4 if port.turn == 1 else 0); Y = port.y - (3 if port.turn == 0 else 0)
+		for y in [-5, 0, 5]: w.build_roads(range(-8, 9).map(func(i): return Vector2i(X + i, Y + y)))
+		for x in [-8, 0, 8]: w.build_roads(range(-5, 6).map(func(i): return Vector2i(X + x, Y + i)))
+		w.build_roads(Village.around(w.ground(port)).filter(func(q): return not w.is_water(q.x, q.y)))
+		for k in ["hall", "harbour", "embassy", "teagarden", "teahouse", "boatbuilder", "house", "house", "bench", "house", "house", "garden", "bench", "house", "house", "house", "beergarden", "house", "house", "bench", "house"]:
+			var near := 99.0; var best := {}
+			for t in ([0, 1] if k == "harbour" else [0]): for y in range(2, 45): for x in range(2, 45):
+				var o := w.fresh(k, x, y, t); if w.fits(o) != "": continue
+				var on := w.on_road(o); var d := Vector2(x + o.w * .5 - X, y + o.d * .5 - Y).length() + (0.0 if on else 6.0)
+				if d < near: near = d; best = o
+			if best.is_empty(): print("no room for ", k); continue
+			best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best)
+			if k == "house": best.shape = "one"; best.lv = 1 + r.randi() % 3
+			elif k == "hall": best.lv = 3
+		w.tick(); w.clock = .45; m._show(w); m.slot = 0; m.resume(); w.res.merge({"gold": 1840.0, "food": 720.0, "wood": 510.0, "stone": 340.0, "planks": 260.0, "bread": 410.0}, true); w.tick(); w.clock = .43
+		for i in 70: m.view._spawn()
+		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
+		var at := View.middle(port); m.view.jump(at, 9); await shot("river-day"); print("lane ", m.view.lane_long()); m.view.jump(at + Vector3(1, 0, 1), 4.6); await shot("river-near"); m.view.jump(at, 9)
+		w.friend = 1; w.clock = .80; w.guest = {"said": 1, "came": w.played - 60}; w.trip = {"who": "fiddler", "with": ["bread", "lantern"], "from": w.played - 7, "back": w.played + 400}; m.view._lamp_wait = 0; await shot("river-evening-0"); w.played += 1; for i in 8: m.view._walk(.4)
+		m.ui.say("“%s”" % Defs.LIKES.lights[0], true, "w_guest"); await shot("river-evening"); w.trip = {}; w.guest = {}; w.friend = 3; w.trips = 2; w.tick(); w.clock = .43
+		w.tales = [{"who": "children", "text": Defs.TALES[1][0], "gift": {"gold": 105}}]; m.ui.crew = "children"; m.ui.packs = ["lantern", "basket"]; w.friend = 1; w.likes = ["lights", "music"]; m.ui.port(); await shot("port"); w.friend = 3; m.ui.close(); m.ui.building(w.the("embassy")); await shot("embassy")
 	if part == 5: # the eight new buildings together, by day and in the evening
 		var w := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); w.rank = 3; w.pop = 170; w.goal = 14
 		for k in w.res: w.res[k] = 9e4
@@ -78,11 +106,12 @@ func go() -> void:
 		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
 		var at := View.spot(X + .5, Y + 1); m.view.jump(at, 9); await shot("new-day"); w.clock = .77; m.view._lamp_wait = 0; await shot("new-evening"); w.clock = .84; m.view.jump(at, 6); m.view._lamp_wait = 0; await shot("new-night")
 	if part == 3:
-		v.book = {"millbakery": 2, "beergarden": 1, "farmstead": 1, "inn": 2, "townsquare": 1}; m.ui.recipes(); await shot("recipes"); m.ui.recipe("beergarden"); await shot("recipe-shadow"); m.ui.recipe("millbakery"); await shot("recipe-known")
+		v.book = {"millbakery": 2, "beergarden": 1, "farmstead": 1, "inn": 2, "townsquare": 1}; m.ui.recipes(); await shot("recipes"); m.ui.recipes("beergarden"); await shot("recipe-shadow"); m.ui.recipes("millbakery"); await shot("recipe-known")
 		for b in v.b.values():
-			if b.type == "bakery": m.ui.building(b); await shot("page-bakery"); break
+			if b.type == "bakery": m.view.jump(View.middle(b), 7); m.ui.building(b); await shot("page-bakery"); m.ui.close_side(); break
 		for b in v.b.values():
-			if b.type == "house" and Homes.squares(b.shape) == 4 and b.lv == 2 and not Homes.garden(b.shape, b.turn).is_empty(): b.garden = false; m.ui.building(b); await shot("page-home"); break
+			if b.type == "house" and Homes.squares(b.shape) == 4 and b.lv == 2 and not Homes.garden(b.shape, b.turn).is_empty(): b.garden = false; m.view.jump(View.middle(b), 7); m.ui.building(b); await shot("page-home"); m.ui.close_side(); break
 		m.ui.settings(); await shot("settings")
+		v.rank = 1; v.safe = {"gold": 214.0, "wood": 96.0, "stone": 60.0, "planks": 3.0}; var hp := v.fresh("hall"); hp.id = 9001; hp.x = 40; hp.y = 40; v.b[9001] = hp; v.laws = ["saving"]; m.ui.hall(); await shot("hall"); v.b.erase(9001); v.rank = 0; m.ui.hall(); await shot("chest"); v.rank = 2
 		m.ui.village_page(); await shot("page-village"); m.ui.villages(); await shot("page-villages")
 	quit()

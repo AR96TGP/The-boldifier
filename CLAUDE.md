@@ -3,13 +3,13 @@
 ## About the owner
 - Plays on an **iPhone** (Safari). Games are **landscape only**.
 - Wants every game to be playable from a **GitHub Pages link** that can be added to the iPhone Home Screen and played offline, with no extra setup. Don't offer other hosts.
-- In-game menus should be **full-screen pages**, not pop-ups. (The building shelf at the bottom of the map is the one agreed exception.)
+- On the phone, in-game menus should be **full-screen pages**, not pop-ups. (The building shelf at the bottom of the map is the one agreed exception.) On desktop it is different, see below.
 - Text people read is **Alegreya** (serif), numbers and labels are Alegreya Sans; the pixel font is only for the logo, page titles and the numbers on the map.
 - Pages should be calm: one clear main button, no patchwork of boxes in different sizes.
 
 - Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
-## Hearthwood for desktop (version 0.3 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, turning, sound, eight recipes with little quests)
+## Hearthwood for desktop (version 0.4 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, and the painted interface)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
 - How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models with a locked camera (2.5D). The phone version stays as it is, seasons included.
@@ -19,9 +19,11 @@
   - **Nothing gets upgraded, everything transforms.** There are no levels any more since 0.3.
   - Houses take one square; two, three or four join into one home (four make the seven Tetris pieces), with up to four stories. A garden only fills the empty corners inside the home's rectangle, so **a single house, a line and a manor never get one**. The look is proven in `desktop/look-test/homes/`. Joining is a choice: a state where the player tries everything and then **confirms**. After that a home can't be split, only added to, moved or demolished. Transformations work the same way.
   - Two **different** simple buildings become a new one, once (8 recipes: Mill Bakery, Inn, Farmstead, Beer Garden, Town Square, Baker's House, Pie Kitchen, Timber Yard; houses with houses need none). Holding them together glows, puts a shadow in the recipe book and starts a small quest.
-  - City Hall is the only building that upgrades. Refunds of buildings older than a day go into its safe, newer ones go back to the player. A level also needs discovered recipes.
+  - City Hall is the only building that upgrades, and it gives the village its rank. Refunds of buildings older than a day go into its safe, newer ones go back to the player. A tenth of taxes, wood, stone and planks goes in by itself. A level also needs discovered recipes.
+  - **Neighbours** become friends because of what the village is like, never through deliveries. They give hints, friendship never goes down, and they are optional.
   - Buildings turn in four directions, float while carried and drop with a bump.
-- The interface will be made with Magnific images later (old wood, stone, paper), high resolution. The owner is happy to buy credits: don't suggest cheaper ways around it. Until then the simple interface stays.
+- **The interface** (agreed with a moodboard): dark walnut glass at 45% transparency with a thin brass edge and few ornaments (made in code, `shaders/glass.gdshader`), and bright 2D icons and enamel buttons with a 3D effect, made with Magnific (Nano Banana 3, 65 credits a sheet, cut with `art/cut.py`). Every building icon is painted from a photo of its real model. **No empty pages:** one building gets a small side panel while the game goes on, bigger things get a window that is just as big as its content, only the start page fills the screen. The owner is happy to buy credits: tell the price first, don't suggest cheaper ways around it.
+- **Next:** 0.5 decorations placed freely, roads that join into wide streets and squares, the merchant, evening festivals, photo mode. 0.6 forest and mountain people, wonders. 0.7 a first minigame.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
 - One day is about 10 minutes: 7 of day, 3 of evening and night.
