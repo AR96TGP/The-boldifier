@@ -9,7 +9,7 @@
 
 - Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
-## Hearthwood for desktop (version 0.4.1 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, and the painted interface)
+## Hearthwood for desktop (version 0.5 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, the painted interface, free decorations, main streets and squares, festivals, the merchant and a photo mode)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
 - How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models seen from above. Since 0.4.1 the camera **turns freely** (right button, or Shift and the left one; no quarter turns, Home turns it back), so every side of a building must look good. The phone version stays as it is, seasons included.
@@ -23,7 +23,8 @@
   - **Neighbours** become friends because of what the village is like, never through deliveries. They give hints, friendship never goes down, and they are optional.
   - Buildings turn in four directions, float while carried and drop with a bump.
 - **The interface** (agreed with a moodboard): dark walnut glass at 45% transparency with a thin brass edge and few ornaments (made in code, `shaders/glass.gdshader`), and bright 2D icons and enamel buttons with a 3D effect, made with Magnific (Nano Banana 3, 65 credits a sheet, cut with `art/cut.py`). Every building icon is painted from a photo of its real model. **No empty pages:** one building gets a small side panel while the game goes on, bigger things get a window that is just as big as its content, only the start page fills the screen. Whoever talks to the player gets a small speech panel with a face, one thought, and why it matters: never everything at once. Own cursors (`ui/c_*.png`). The owner is happy to buy credits: tell the price first, don't suggest cheaper ways around it.
-- **Next:** 0.5 decorations placed freely, roads that join into wide streets and squares, the merchant, evening festivals, photo mode. 0.6 forest and mountain people, wonders. 0.7 a first minigame.
+- **Since 0.5:** decorations stand anywhere, not on squares, and are always paid back; roads two wide become a main street, three wide a paved square, by themselves; festivals on the square get stars for *different* decorations around it; the merchant sells rare ones. **No dead ends and nothing forced:** goals count in any order, and a village without gold always recovers (`rescue()` in `tests/rules.gd`).
+- **Next:** 0.6 forest and mountain people, longer journeys, wonders, more recipes. 0.7 a first minigame.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
 - One day is about 10 minutes: 7 of day, 3 of evening and night.

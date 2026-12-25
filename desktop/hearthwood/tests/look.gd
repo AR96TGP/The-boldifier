@@ -47,6 +47,37 @@ func go() -> void:
 		var lone := {}; for y in range(cy + 2, cy + 9): for x in range(cx - 8, cx + 9): var o := v.fresh("house", x, y); if v.fits(o) == "" and v.on_road(o) and v.mates(o).is_empty(): lone = o
 		m.view.jump(View.spot(lone.x, lone.y), 5.5); await process_frame; Input.warp_mouse(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); m._aim(m.view.cam.unproject_position(View.spot(lone.x + .5, lone.y + .5))); await shot("carry")
 		m.view.jump(View.spot(spot.x, spot.y), 5.5); await process_frame; Input.warp_mouse(to.call()); m._aim(to.call()); m._click(Vector2i(spot.x, spot.y)); m.view._focus = 1; m.ui.show_shelf(); await shot("joining")
+	if part == 10: # streets, a square with decorations, a festival, the merchant and a photograph
+		var w := Village.new(7); w.rank = 3; w.pop = 190; w.goal = 30; w.happy = 90
+		for k in w.res: w.res[k] = 9e4
+		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		for y in [0, 1]: w.build_roads(range(-11, 12).map(func(i): return Vector2i(X + i, Y + y)))
+		for y in range(-4, 2): w.build_roads(range(-2, 3).map(func(i): return Vector2i(X + i, Y + y)))
+		for x in [-9, 8]: w.build_roads(range(-6, 9).map(func(i): return Vector2i(X + x, Y + i)))
+		for y in [7]: w.build_roads(range(-9, 9).map(func(i): return Vector2i(X + i, Y + y)))
+		for k in ["hall", "tavern", "townsquare", "market", "house", "inn", "house", "bakery", "house", "house", "house", "house", "beergarden", "house", "house", "house", "house", "garden", "house", "house", "bakershouse", "house", "house", "house", "house"]:
+			var near := 99.0; var best := {}
+			for y in range(2, 45): for x in range(2, 45):
+				var o := w.fresh(k, x, y, 0); if w.fits(o) != "": continue
+				var d := Vector2(x + o.w * .5 - X, y + o.d * .5 - Y).length() + (0.0 if w.on_road(o) else 6.0)
+				if d < near: near = d; best = o
+			if best.is_empty(): continue
+			best.turn = w.facing(best) if best.w == best.d else 0; best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best)
+			if k == "house": best.shape = "one"; best.lv = 1 + r.randi() % 3; best["var"] = r.randi() % 5
+			elif k == "hall": best.lv = 3
+		w.tick(); w.clock = .35; m._show(w); m.slot = 0; m.resume(); w.res.merge({"gold": 1840.0, "food": 720.0, "wood": 510.0, "stone": 340.0, "planks": 260.0, "bread": 410.0}, true); var mid := View.spot(X + .5, Y - 1.5)
+		for k in Defs.DECO: w.own[k] = 3
+		var here := func(k: String, x: float, z: float, rot := 0.0) -> void: var d := {"type": k, "x": mid.x + x, "z": mid.z + z, "rot": rot}; if m.view.deco_ok(d): w.put_deco(d)
+		here.call("fox", 0, -.3, 0.0); here.call("carousel", -1.5, -1.4, 0.0); here.call("tulipcart", 1.7, -1.7, -.4); here.call("organ", 1.9, .2, -.9); here.call("lanterntree", -2.0, .9); here.call("maypole", 1.2, 1.1)
+		for i in 4: here.call("pot", -2.2 + i * .28, -2.3, 0.0); here.call("bunting", -1.6 + i * 1.6, 1.75, 0.0)
+		for i in 9: here.call(["pot", "planter", "lamp", "crates", "sign", "barrow", "washing", "birdbath", "picnic"][i], -5 + i * 1.2, 2.9 + .2 * (i % 2), i * .4)
+		for i in 5: here.call("hedge", -7.5 + i * .92, 3.4, 0.0); here.call("fencing", 3.5 + i * .84, -3.2, 0.0)
+		for i in 90: m.view._spawn()
+		for q in m.view.walkers: q.p = r.randf() * (q.path.size() - 1.2)
+		m.view.jump(mid + Vector3(0, 0, .5), 7); await shot("square-day"); m.view.jump(mid + Vector3(6, 0, 2), 7); await shot("street"); m.view.jump(mid + Vector3(0, 0, .5), 7); m.start_building(); m.ui.cat = "deco"; m.pick(""); await shot("deco-shelf"); m.stop_building(); m.ui.square(Vector2i(X, Y - 2)); await shot("square"); m.ui.close()
+		w.plan_feast("lanterns", Vector2i(X, Y - 2)); w.clock = .70; w.tick(); w.clock = .80; m.view._lamp_wait = 0; m.view.t = 40.0; m.view.jump(mid, 6.5); await shot("feast-lanterns"); w.feast.kind = "dance"; w.clock = .84; m.view._lamp_wait = 0; await shot("feast-dance"); w.feast.kind = "harvest"; w.clock = .75; await shot("feast-harvest"); w.feast = {}; w._open_shop(); m.ui.merchant(); await shot("merchant"); m.ui.close(); w.shop = {}; w.clock = .4
+		m.start_photo(); m.view.light_clock = .725; m.ui.dreamy = true; m.ui.photo_bar(); m.view.yaw_to = .5; m.view.tilt_to = .42; m.view.goto = mid + Vector3(2, 0, 1); m.view.zoom = 5.0; for i in 90: m.view.frame(.05, 0)
+		await shot("photo")
 	if part == 9: # the free camera: from behind, from low, from above, and at the end of the land
 		var turn := func(y: float, t: float) -> void: m.view.yaw_to = y; m.view.tilt_to = t; for i in 90: m.view.frame(.05, 0)
 		m.view.jump(c, 9); turn.call(PI, .98); await shot("behind"); turn.call(1.9, .62); await shot("low"); turn.call(-.8, 2.6); await shot("above"); m.view.jump(Vector3(22, 0, 22), 19); turn.call(.5, .62); await shot("edge"); m.view.jump(Vector3(-22, 0, 20), 14); turn.call(2.4, .62); await shot("edge-2"); v.clock = .8; m.view.jump(c, 9); m.view._lamp_wait = 0; turn.call(-2.2, .8); await shot("evening-behind")

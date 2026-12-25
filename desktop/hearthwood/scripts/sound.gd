@@ -18,7 +18,7 @@ func drop(weight: float) -> void: play("drop_light" if weight < .32 else ("drop_
 func frame(dt: float, v: Village, view: View, calm: bool) -> void: # calm: a page is open, or the game waits
 	var near := 0.0; var n := 0 # how much water you see
 	for z in range(-3, 4): for x in range(-3, 4): n += 1; if v.land.at(v.land.d, view.at.x + x * view.size * .16, view.at.z + z * view.size * .16) < 0: near += 1
-	var close := clampf(1.25 - view.size / 19.0, .3, 1.0); var night := view.night; var want := {"river": sqrt(near / n) * close, "birds": (1 - night) * (.55 + .45 * close), "crickets": night, "village": minf(1, v.pop / 60.0) * close * (1 - .75 * night)}
+	var close := clampf(1.25 - view.size / 19.0, .3, 1.0); var night := view.night; var want := {"river": sqrt(near / n) * close, "birds": (1 - night) * (.55 + .45 * close), "crickets": night, "village": minf(1, v.pop / 60.0) * close * (1.35 if v.feast.get("on", false) else 1 - .75 * night)}
 	for k in _loops:
 		var p: AudioStreamPlayer = _loops[k]; var to: float = want[k] * LOOPS[k] * STEPS[sounds] * (.45 if calm else 1.0); p.volume_linear = move_toward(p.volume_linear, to, dt * .5)
 		if p.volume_linear > .002 and not p.playing: p.play(randf() * 15)

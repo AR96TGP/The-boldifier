@@ -31,7 +31,7 @@ func words(n: Node) -> String:
 func press(t: String) -> void:
 	await wait(2)
 	for b in buttons(m.ui):
-		if b.text == t or b.text.begins_with(t + " (") or (b.text == "" and (b.tooltip_text == t or words(b).begins_with(t + " "))): ok(not b.disabled, "button %s can be pressed" % t); await click(b.get_global_rect().get_center()); return
+		if b.text == t or b.tooltip_text == t or b.text.begins_with(t + " (") or (b.text == "" and (b.tooltip_text == t or words(b).begins_with(t + " "))): ok(not b.disabled, "button %s can be pressed" % t); await click(b.get_global_rect().get_center()); return
 	ok(false, "there is a button " + t)
 func at(x: float, y: float) -> Vector2: return m.view.cam.unproject_position(View.spot(x, y))
 func put(t: String, x: int, y: int) -> void: # picks a card from the shelf and clicks the land
@@ -81,6 +81,20 @@ func _free(t: String) -> Dictionary: # where this fits, in any turn, closest to 
 	for y in 47: for x in 47: for i in 4:
 		var o := v.fresh(t, x, y, i); var d := Vector2(x - 24 - m.view.at.x, y - 24 - m.view.at.z).length(); if d < top and v.fits(o) == "": top = d; best = o
 	return best
+func _fair(cx: int, cy: int) -> void: # decorations between two fingers, a square, a festival, the merchant and a photo
+	var v: Village = m.v; v.res.merge({"gold": 5000.0, "wood": 900.0, "food": 900.0, "bread": 500.0, "stone": 500.0}, true); m.view.jump(View.spot(cx, cy), 9); await press("Build"); await press("Decorate"); ok(m.mode == "deco", "the shelf with small things opens"); await shot("shelf Decorate"); await press("Flower Pot"); ok(m.trinket.get("type", "") == "pot", "a pot in your hand")
+	var free := []; for y in range(-7, 8): for x in range(-7, 8): var q := Vector2(x + .23, y + .31); if m.view.deco_ok({"type": "pot", "x": q.x + m.view.at.x, "z": q.y + m.view.at.z}): free.append(q + Vector2(m.view.at.x, m.view.at.z))
+	var on := func(q: Vector2) -> Vector2: return m.view.cam.unproject_position(Vector3(q.x, 0, q.y))
+	free = free.filter(func(q): var p: Vector2 = on.call(q); return p.y > 130 and p.y < 560 and p.x > 60 and p.x < 1500); ok(free.size() > 12, "there is room for small things: %d" % free.size()); await click(on.call(free[0])); ok(v.deco.size() == 1 and Vector2(v.deco[1].x, v.deco[1].z).distance_to(free[0]) < .06 and not m.trinket.is_empty(), "it stands exactly there, and the next one is in your hand"); await click(on.call(free[1])); await key(KEY_ESCAPE); ok(m.trinket.is_empty() and v.deco.size() == 2, "Esc puts it away")
+	await click(on.call(free[0]) - Vector2(0, 8)); ok(m.trinket.get("id", 0) == 1, "a click picks it up again"); var rot: float = m.trinket.rot; await key(KEY_R); ok(m.trinket.rot != rot, "R turns it"); await click(on.call(free[2])); ok(v.deco.size() == 2 and Vector2(v.deco[1].x, v.deco[1].z).distance_to(free[2]) < .06, "and it moves"); await click(on.call(free[2]) - Vector2(0, 8)); await press("Take away"); ok(v.deco.size() == 1, "and goes away")
+	await press("Fence"); await click(on.call(free[5])); var one: Dictionary = v.deco[v.next_deco - 1]; var near_: Vector2 = Vector2(one.x, one.z) + Vector2(cos(one.rot), -sin(one.rot)) * .97; slide(Vector2.ZERO, on.call(near_)); m._aim_deco(on.call(near_)); ok(absf(Vector2(m.trinket.x, m.trinket.z).distance_to(Vector2(one.x, one.z)) - .84) < .01, "fences find each other"); await key(KEY_ESCAPE)
+	for o in v.b.values(): if o.type == "bakery": var c := View.middle(o) + Basis(Vector3.UP, o.turn * PI / 2) * Vector3(-.45, 0, 0); ok(m.view.height_at(c.x, c.z) > .5 and not m.view.deco_ok({"type": "pot", "x": c.x, "z": c.z}), "nothing stands inside a wall")
+	await press("Done"); var q0 := Vector2i(-1, -1)
+	for y in range(3, 44): for x in range(3, 44): if q0.x < 0 and range(9).all(func(i): return v.can_road(x + i % 3, y + i / 3) and not v.is_water(x + i % 3, y + i / 3)): q0 = Vector2i(x, y)
+	v.build_roads(range(6).map(func(i): return q0 + Vector2i(i % 3, i / 3))); ok(v.lane(q0.x, q0.y) == 1 and v.seen.has("lane1"), "a main street"); v.build_roads(range(3).map(func(i): return q0 + Vector2i(i, 2))); ok(v.lane(q0.x + 1, q0.y + 1) == 2, "a square"); m.view.jump(View.spot(q0.x + 1.5, q0.y + 1.5), 8); await wait(3); await click(at(q0.x + 1.5, q0.y + 1.5)); ok(m.ui.on_page(), "a click opens the square"); await shot("square"); v.clock = .5; await press("The Big Dance"); await press("Celebrate this evening"); ok(v.feast.get("kind", "") == "dance" and not m.ui.on_page(), "a festival is planned"); await shot("feast-planned"); v.clock = .70; v.tick(); ok(v.feast.on, "it begins"); v.clock = .78; m.view._lamp_wait = 0; await wait(4); await shot("feast"); v.clock = .91; v.tick(); await wait(2); ok(m.ui.talk.visible and v.feasts == 1, "and ends with a thank you"); await shot("feast-over"); await press("Good night!")
+func _shop() -> void:
+	var v: Village = m.v; v.clock = .23; v.last_shop = -9999.0; v.guest = {}; v.res.gold = 3000.0; v._merchant(); ok(not v.shop.is_empty(), "the merchant comes"); v.played += 60; m.view.jump(View.middle(v.the("port"))); await wait(3); await press("The merchant is here"); await shot("merchant"); await press("Buy the box"); ok(v.shop.offers[3].sold, "the box is open"); await shot("merchant-box"); var k: String = v.shop.offers[0].what; await press("Buy " + Defs.DECO[k].name); ok(v.own[k] >= 1, "it is yours"); await press("Close"); await press("Build"); await press("Decorate"); await press(Defs.DECO[k].name); ok(m.trinket.type == k, "and in your hand"); await key(KEY_ESCAPE); await press("Done"); v.shop = {}
+	await press("Take a photo"); ok(m.photo and not m.ui.hud.visible, "photo mode hides everything"); await shot("photo-bar"); await press("Night"); await press("Soft edges"); await press("Golden evening"); ok(absf(m.view.light_clock - .725) < .01, "you choose the light"); await wait(2); await shot("photo-golden"); await key(KEY_ESCAPE); ok(not m.photo and m.ui.hud.visible and m.view.light_clock < 0, "Esc ends it")
 func _turn_view() -> void: # right button turns, a short right click does not, and what you see is what you click
 	var c := root.get_visible_rect().size / 2; var was: float = m.view.yaw_to; mouse(c, true, 2); slide(c, c + Vector2(40, 0), 2); slide(c + Vector2(40, 0), c + Vector2(300, 40), 2); mouse(c + Vector2(300, 40), false, 2); await wait(2); ok(absf(m.view.yaw_to - was) > .5 and m.mode == "look", "the right button turns the view (%.2f, %s)" % [m.view.yaw_to - was, m.mode])
 	for i in 60: m.view.frame(.05, 0)
@@ -112,7 +126,7 @@ func go() -> void:
 	for w in m.view.walkers: w.p = randf() * (w.path.size() - 1.2)
 	await wait(4); await shot("village"); var o: Dictionary = {}
 	for b in v.b.values(): m.ui.building(b); await wait(2); fits("page of " + b.type)
-	m.ui.close(); m.ui.close_side(); await _turn_view(); m.view.jump(View.spot(cx, cy)); await _river(cx, cy)
+	m.ui.close(); m.ui.close_side(); await _turn_view(); m.view.jump(View.spot(cx, cy)); await _fair(cx, cy); await _river(cx, cy); await _shop()
 	for b in v.b.values(): if b.type == "bakery": o = b
 	if not o.is_empty(): m.view.jump(View.middle(o)); await wait(2); await click(at(o.x + o.w * .5, o.y + o.d * .5)); ok(m.ui.side.visible and not m.ui.on_page(), "a click opens the building at the side"); await shot("page-bakery"); await press("Close"); await _magic(o)
 	m.ui.close()
