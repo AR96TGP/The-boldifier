@@ -2,6 +2,9 @@ uniform sampler2D field : filter_linear, repeat_disable, hint_default_black; // 
 uniform float half_size = 30.0;
 uniform float t = 0.0;
 uniform float night = 0.0;
+uniform vec4 bump = vec4(0.0);   // something heavy landed: where (x, z), how long ago, how heavy
+uniform vec4 focus = vec4(0.0);  // the home you are joining: where (x, z), how wide, how quiet everything else is
+vec3 hush(vec3 c, vec2 p) { float k = focus.w * smoothstep(focus.z, focus.z + 2.2, distance(p, focus.xy)); return mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.50, .54, .62), k * .72); }
 vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }

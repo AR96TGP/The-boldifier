@@ -31,5 +31,5 @@ void fragment() {
 			c = mix(c, c * .72, line * .38 * building); float inner = smoothstep(.02, .06, min(e.x, e.y)); c = mix(c, m.rgb * m.rgb, m.a * building * mix(.45, 1.0, inner)); glow = m.rgb * m.rgb * m.a * .10 * building;
 		} else c *= mix(1.0, .72, building);
 	}
-	ALBEDO = c; EMISSION = glow + c * lit * mix(.5, .03, night); ROUGHNESS = mix(.88, .5, smoothstep(.06, -.01, d)); SPECULAR = .25;
+	c = hush(c, p); ALBEDO = c; EMISSION = glow * (1.0 - focus.w * .7) + c * lit * mix(.5, .03, night); ROUGHNESS = mix(.88, .5, smoothstep(.06, -.01, d)); SPECULAR = .25;
 }

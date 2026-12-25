@@ -1,16 +1,22 @@
 class_name View
 extends Node3D
+signal landed(weight)
 # Draws a village: the land, the water, everything that stands and walks on it, and the light of the day.
 const LEVEL := -.09
 const TALL := ["pine", "oak_", "birc", "blos", "rock", "bush", "log_", "stum"]
 const LEAVES := ["leaf", "leaf2", "leafg", "pine", "pine2", "birchleaf", "birchleaf2", "blossom", "blossom2", "mosscol"]
 const THIN := ["reed", "fernc", "lily"]
 const SWAY := {"gras": 1.6, "reed": .32, "fern": .7, "fl_w": 1.6, "fl_y": 1.6, "fl_l": 1.6, "fl_r": 1.6, "oak_": .03, "pine": .03, "birc": .03, "blos": .03, "bush": .03}
-const SMOKE := {"cottage": Vector3(-.25, 1.24, -.13), "bakery": Vector3(-.56, 1.4, -.14), "tavern": Vector3(-.66, 1.7, -.6)}
+const SMOKE := {"bakery": Vector3(-.56, 1.4, -.14), "tavern": Vector3(-.66, 1.7, -.6)}
 var v: Village; var cam: Camera3D; var at := Vector3.ZERO; var size := 9.0; var goto := Vector3.ZERO; var zoom := 9.0; var t := 0.0; var light := false
 var clay: ShaderMaterial; var ground: ShaderMaterial; var water: ShaderMaterial; var sun: DirectionalLight3D; var env: Environment; var menv: Environment; var mirror: SubViewport; var cam2: Camera3D
 var stage: Node3D; var nodes := {}; var bridges := {}; var wild := {}; var tuft := {}; var paint: Image; var paint_tex: ImageTexture; var marks: Image; var marks_tex: ImageTexture; var ghost: Node3D; var ghost_type := ""
 var building := false; var _build := 0.0; var walkers := []; var crowd: Array[MultiMesh] = []; var puffs: MultiMesh; var lamps: Array[OmniLight3D] = []; var flies: MultiMesh; var fly_mat: StandardMaterial3D; var fly_at := []; var grass_nodes: Array[MultiMeshInstance3D] = []; var night := 0.0; var _dust := []; var dust: MultiMesh; var _lamp_wait := 0.0
+const ROOFS := [Color("#D9735A"), Color("#6C92C6"), Color("#7FA98A"), Color("#DDA94E"), Color("#A8799B")]
+const SHUTTERS := [0, 1, 2, 0, 2]
+const WEIGHT := {"bench": .25, "garden": .25, "well": .45, "fishing": .65, "lumber": .6, "bakery": .75, "windmill": .8, "sawmill": .75, "veg": .6, "farm": .7, "quarry": 1.0, "market": .85, "tavern": 1.0}
+const HOVER := .42
+var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bump := Vector4.ZERO; var _shake := 0.0; var focus_at := Vector3.ZERO; var focus_wide := 2.0; var focusing := false; var _focus := 0.0
 static var _mesh := {}
 func _ready() -> void:
 	clay = ShaderMaterial.new(); clay.shader = load("res://shaders/clay.gdshader"); ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); water = ShaderMaterial.new(); water.shader = load("res://shaders/water.gdshader"); water.render_priority = -1
@@ -33,6 +39,8 @@ func model(k: String) -> Mesh:
 		elif nm in THIN: kind = 2.0
 		elif nm == "blade": kind = 3.0
 		elif nm == "glow": kind = 4.0
+		elif nm.begins_with("roof"): kind = 5.0
+		elif nm == "trim": kind = 6.0
 		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL])
 		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); cs.append_array(c); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
@@ -46,7 +54,7 @@ static func middle(o: Dictionary) -> Vector3: return Vector3(o.x + o.w * .5 - 24
 # ---- a whole village
 func show_village(nv: Village) -> void:
 	if stage: stage.queue_free()
-	v = nv; stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""
+	v = nv; stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
 	var L := v.land; var raw := PackedFloat32Array(); var n := Land.N; raw.resize(n * n * 4)
 	for i in n * n: raw[i * 4] = L.d[i]; raw[i * 4 + 1] = L.fx[i]; raw[i * 4 + 2] = L.fz[i]; raw[i * 4 + 3] = L.h[i]
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, raw.to_byte_array()); img.convert(Image.FORMAT_RGBAH); var field := ImageTexture.create_from_image(img)
@@ -62,7 +70,7 @@ func show_village(nv: Village) -> void:
 	var fb := SphereMesh.new(); fb.radius = .02; fb.height = .04; fb.radial_segments = 6; fb.rings = 3; fly_mat = StandardMaterial3D.new(); fly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fb.material = fly_mat; flies = many(fb, 220, false, 1).multimesh; fly_at = []; var r := RandomNumberGenerator.new(); r.seed = v.seed
 	while fly_at.size() < 220: var x := r.randf_range(-24, 24); var z := r.randf_range(-24, 24); if L.at(L.d, x, z) > 0.0 and L.at(L.d, x, z) < 1.6 or r.randf() < .02: fly_at.append(Vector4(x, r.randf_range(.12, .5), z, r.randf() * 6))
 	for i in 28: var o := OmniLight3D.new(); o.light_color = Color(1, .72, .36); o.omni_range = 1.9; o.omni_attenuation = 1.3; o.visible = false; stage.add_child(o); lamps.append(o)
-	v.built.connect(func(o): _add(o, true)); v.grew.connect(_part); v.removed.connect(_gone); v.moved.connect(_moved); v.roads.connect(_roads); v.cleared.connect(func(l): for q in l: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 3))
+	v.built.connect(func(o): _add(o, true)); v.grew.connect(_part); v.removed.connect(_gone); v.moved.connect(_moved); v.joined.connect(_joined); v.roads.connect(_roads); v.cleared.connect(func(l): for q in l: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 3))
 	set_light(light)
 func _ground() -> void: # fine where the shore bends, plain squares everywhere else
 	var L := v.land; var n := Land.N; var q := 25; var ps := PackedVector3Array(); var pn := PackedVector3Array(); var pi := PackedInt32Array(); var c := n / q
@@ -136,33 +144,87 @@ func _road(q: Vector2i) -> void:
 	var need := v.is_road(q.x, q.y) and v.is_water(q.x, q.y); if bridges.has(q): bridges[q].queue_free(); bridges.erase(q)
 	if need: var b := MeshInstance3D.new(); b.mesh = model("bridge"); b.layers = 3; b.position = spot(q.x + .5, q.y + .5); var ns := v.is_road(q.x, q.y - 1) or v.is_road(q.x, q.y + 1); var we := v.is_road(q.x - 1, q.y) or v.is_road(q.x + 1, q.y); b.rotation.y = PI / 2 if ns and not we else 0.0; stage.add_child(b); bridges[q] = b
 # ---- buildings
-func _name(o: Dictionary, lv: int) -> String: return ("cottage%d" % o.var if o.type == "cottage" else o.type) + "_%d" % lv
-func _mi(k: String, up: Node3D) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = model(k); m.layers = 3; up.add_child(m); return m
-func _add(o: Dictionary, fresh: bool) -> void:
-	var n := Node3D.new(); n.position = middle(o); stage.add_child(n); nodes[o.id] = n
-	for lv in o.lv: _mi(_name(o, lv + 1), n)
-	if o.type == "windmill": var s := _mi("sails", n); s.position = Vector3(-.42, 1.12, .35); s.name = "sails"
-	for q in v.tiles(o.x, o.y, o.w, o.d): _nature(q.x, q.y)
-	if fresh: _pop(n); _puff(n.position, 8)
-func _pop(n: Node3D) -> void: n.scale = Vector3(1.12, .2, 1.12); var w := n.create_tween(); w.tween_property(n, "scale", Vector3(.94, 1.14, .94), .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); w.tween_property(n, "scale", Vector3.ONE, .5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
-func _part(o: Dictionary) -> void: # a level adds its parts to the same house, and they drop into place
-	var m := _mi(_name(o, o.lv), nodes[o.id]); m.position.y = 1.3; m.scale = Vector3.ONE * .7; var w := m.create_tween().set_parallel(); w.tween_property(m, "position:y", 0.0, .55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE); w.tween_property(m, "scale", Vector3.ONE, .3); _puff(middle(o), 10)
+func weight(o: Dictionary) -> float: return minf(1.0, .35 + .06 * Homes.rooms(o.shape, o.lv)) if o.type == "house" else WEIGHT.get(o.type, .5)
+func _mi(k: String, up: Node3D, o := {}) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); m.mesh = model(k); m.layers = 3; up.add_child(m)
+	if o.has("shape"): var c: Color = ROOFS[o.var % ROOFS.size()]; m.set_instance_shader_parameter("paint", Vector4(c.r, c.g, c.b, SHUTTERS[o.var % ROOFS.size()]))
+	return m
+func home_offset(o: Dictionary) -> Vector3: # from the middle of its ground to the first square of the model, before turning
+	var c := Homes.corner(o.shape, o.turn); return Basis(Vector3.UP, -o.turn * PI / 2) * (spot(o.x + .5 - c.x, o.y + .5 - c.y) - middle(o))
+func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building under a node that stands in the middle of its ground
+	n.rotation.y = o.turn * PI / 2; var turn := Basis(Vector3.UP, n.rotation.y); var c := middle(o); var smoke := []
+	if o.type == "house":
+		var off := home_offset(o); var m := _mi("home_%s_%d" % [o.shape, o.lv], n, o); m.position = off; m.name = "home"
+		if o.garden: var g := _mi("home_%s_garden" % o.shape, n); g.position = off; g.name = "garden"
+		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in f.smoke: smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
+		var d := Vector3([0, 1, 0, -1][int(f.door[2])], 0, [1, 0, -1, 0][int(f.door[2])]); n.set_meta("lamp", c + turn * (off + Vector3(f.door[0], .44, -f.door[1]) + d * .62))
+	else:
+		for lv in o.lv: _mi("%s_%d" % [o.type, lv + 1], n)
+		if o.type == "windmill": var s := _mi("sails", n); s.position = Vector3(-.42, 1.12, .35); s.name = "sails"
+		if SMOKE.has(o.type): smoke.append(c + turn * SMOKE[o.type])
+		var f: Dictionary = Defs.B[o.type]; n.set_meta("lamp", c + turn * (Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (f.w - 1), .42, f.d * .5 + .12)))
+	n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
+func _add(o: Dictionary, fresh: bool, from := HOVER) -> void:
+	var n := Node3D.new(); n.position = middle(o); stage.add_child(n); nodes[o.id] = n; fill(n, o)
+	for q in v.ground(o): _nature(q.x, q.y)
+	if fresh: _drop(n, o, from)
+func _drop(n: Node3D, o: Dictionary, from: float) -> void: # it falls in one go, and hits the ground
+	n.position.y = from; n.scale = Vector3.ONE; var w := n.create_tween(); w.tween_property(n, "position:y", 0.0, .10 + from * .16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(_hit.bind(n, o))
+func _hit(n: Node3D, o: Dictionary) -> void:
+	var k := weight(o); var c := middle(o); _bump = Vector4(c.x, c.z, 0, k); _shake = maxf(_shake, k * k * .055); landed.emit(k)
+	var w := n.create_tween(); w.tween_property(n, "scale", Vector3(1 + .07 * k, 1 - .16 * k, 1 + .07 * k), .05); w.tween_property(n, "scale", Vector3(1 - .025 * k, 1 + .06 * k, 1 - .025 * k), .10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); w.tween_property(n, "scale", Vector3.ONE, .30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	for q in Village.around(v.ground(o)): if randf() < .35 + k * .6: _puff(spot(q.x + .5, q.y + .5).lerp(c, .28), 1 + int(k * 2.2))
+func _pop(n: Node3D) -> void: n.scale = Vector3(1.05, .82, 1.05); var w := n.create_tween(); w.tween_property(n, "scale", Vector3.ONE, .45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+func _part(o: Dictionary) -> void: # something was added to it, or taken off
+	var n: Node3D = nodes[o.id]; var was: int = n.get_meta("lv"); var green: bool = n.get_meta("garden")
+	if o.type == "house":
+		for m in n.get_children(): n.remove_child(m); m.queue_free()
+		fill(n, o)
+		for q in v.ground(o): _nature(q.x, q.y)
+		if o.lv > was: # the new story hangs in the air, falls, and the whole house feels it
+			var m: MeshInstance3D = n.get_node("home"); var cut: float = .1 + .54 + .45 * (o.lv - 2) - .015; m.set_instance_shader_parameter("grow", Vector4(cut, .8, 0, 0)); var w := m.create_tween(); w.tween_method(func(h: float): m.set_instance_shader_parameter("grow", Vector4(cut, h, 0, 0)), .8, 0.0, .24).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(_hit.bind(n, o))
+		elif o.garden and not green:
+			var g: Node3D = n.get_node("garden"); g.scale = Vector3(1, .02, 1); g.create_tween().tween_property(g, "scale", Vector3.ONE, .6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+			for q in v.garden_tiles(o): _puff(spot(q.x + .5, q.y + .5), 5)
+		else: _pop(n); _puff(middle(o), 8)
+		return
+	var m := _mi("%s_%d" % [o.type, o.lv], n); n.set_meta("lv", o.lv); m.position.y = 1.1; var w := m.create_tween(); w.tween_property(m, "position:y", 0.0, .26).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(_hit.bind(n, o))
 func _gone(o: Dictionary) -> void:
-	nodes[o.id].queue_free(); nodes.erase(o.id); _puff(middle(o), 10); for q in v.tiles(o.x, o.y, o.w, o.d): _grass(q.x, q.y)
+	nodes[o.id].queue_free(); nodes.erase(o.id); _puff(middle(o), 12)
+	for q in v.ground(o): _grass(q.x, q.y)
 func _moved(o: Dictionary, before: Array) -> void:
-	nodes[o.id].position = middle(o); _pop(nodes[o.id]); _puff(middle(o), 8)
 	for q in before: _grass(q.x, q.y)
-	for q in v.tiles(o.x, o.y, o.w, o.d): _nature(q.x, q.y)
-func tint(o: Dictionary, c: Color) -> void: if nodes.has(o.id): for m in nodes[o.id].get_children(): m.set_instance_shader_parameter("tint", c)
-func show_ghost(o: Dictionary, good: bool, dt := .016) -> void:
-	var key: String = "%s%d%d" % [o.type, o.lv, o.var]
-	if ghost_type != key:
-		hide_ghost(); ghost_type = key; ghost = Node3D.new(); stage.add_child(ghost)
-		for lv in o.lv: _mi(_name(o, lv + 1), ghost)
-		if o.type == "windmill": _mi("sails", ghost).position = Vector3(-.42, 1.12, .35)
-	ghost.position = ghost.position.lerp(middle(o), 1 - exp(-dt * 30)) if ghost.position != Vector3.ZERO else middle(o); ghost.position.y = .06
-	for m in ghost.get_children(): m.set_instance_shader_parameter("tint", Color(.75, 1, .6, .14) if good else Color(1, .25, .15, .5))
-func hide_ghost() -> void: if ghost: ghost.queue_free(); ghost = null; ghost_type = ""
+	var n: Node3D = nodes[o.id]; for m in n.get_children(): n.remove_child(m); m.queue_free()
+	n.position = middle(o); fill(n, o); n.visible = true; _hidden.erase(o.id); _drop(n, o, HOVER)
+	for q in v.ground(o): _nature(q.x, q.y)
+func _joined(o: Dictionary, gone: Array) -> void: # the old houses are gone, one home falls into their place
+	for a in gone:
+		nodes[a.id].queue_free(); nodes.erase(a.id); _hidden.erase(a.id)
+		for q in v.ground(a): _grass(q.x, q.y)
+	_add(o, true, .2)
+func show_ghost(o: Dictionary, good: bool, dt := .016, melt := false, hide := []) -> void: # what you hold floats, leans when you move it, and melts into a home beside it
+	var key: String = "%s%d%d%s%s" % [o.type, o.lv, o.var, o.get("shape", ""), o.get("garden", false)]
+	if hide != _hidden:
+		for i in _hidden: if not i in hide and nodes.has(i): nodes[i].visible = true
+		for i in hide: if nodes.has(i): nodes[i].visible = false
+		_hidden = hide.duplicate()
+	var to := middle(o) + Vector3(0, (.10 + .015 * sin(t * 4.5)) if melt else (HOVER + .035 * sin(t * 2.7)), 0)
+	if ghost_type != key or (melt and ghost.has_meta("melt") and ghost.get_meta("melt") != o.turn):
+		var from := ghost.position if ghost else to - Vector3(0, .3, 0); var yaw: float = ghost.rotation.y if ghost else o.turn * PI / 2
+		if ghost: ghost.queue_free()
+		ghost_type = key; ghost = Node3D.new(); stage.add_child(ghost); fill(ghost, o); ghost.position = to if melt else from; ghost.rotation = Vector3(0, o.turn * PI / 2 if melt else yaw, 0); _was = ghost.position
+		if melt: ghost.set_meta("melt", o.turn); ghost.scale = Vector3(1.08, .86, 1.08)
+	var k := 1 - exp(-dt * 24); ghost.position = ghost.position.lerp(to, k); ghost.scale = ghost.scale.lerp(Vector3.ONE * (1 + (.008 * sin(t * 4.5) if melt else 0.0)), 1 - exp(-dt * 9)); var speed := (ghost.position - _was) / maxf(dt, .001); _was = ghost.position; speed.y = 0
+	_lean = _lean.lerp((speed * .045).limit_length(.24) if not melt else Vector3.ZERO, 1 - exp(-dt * 9)); var yaw2 := lerp_angle(ghost.rotation.y, o.turn * PI / 2, 1 - exp(-dt * 18)); ghost.basis = Basis(Vector3.RIGHT, _lean.z) * Basis(Vector3.BACK, -_lean.x) * Basis(Vector3.UP, yaw2).scaled(ghost.scale)
+	for m in ghost.get_children(): m.set_instance_shader_parameter("tint", (Color(1, .95, .7, .10 + .05 * sin(t * 4.5)) if melt else Color(.75, 1, .6, .05)) if good else Color(1, .25, .15, .5))
+func hide_ghost() -> void:
+	for i in _hidden: if nodes.has(i): nodes[i].visible = true; _pop(nodes[i])
+	_hidden = []; _lean = Vector3.ZERO
+	if ghost: ghost.queue_free(); ghost = null; ghost_type = ""
+func let_go() -> void: # it was placed: the real one takes over from the one in the hand
+	for i in _hidden: if nodes.has(i): nodes[i].visible = true
+	_hidden = []; _lean = Vector3.ZERO
+	if ghost: ghost.queue_free(); ghost = null; ghost_type = ""
 func mark(l: Dictionary) -> void: # tile -> colour
 	marks.fill(Color(0, 0, 0, 0))
 	for q in l: if Village.inside(q.x, q.y): marks.set_pixel(q.x, q.y, l[q])
@@ -174,7 +236,10 @@ func jump(p: Vector3, z := 0.0) -> void: goto = p; at = p; if z > 0: zoom = z; s
 func frame(dt: float, speed: float) -> void:
 	if v == null: return
 	t += dt; goto.x = clampf(goto.x, -22, 22); goto.z = clampf(goto.z, -22, 22); zoom = clampf(zoom, 4.0, 19.0); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
-	var dir := Vector3(1, .98, 1).normalized(); cam.size = size; cam.position = at + dir * 60; cam.look_at(at); cam.near = 60 - size * 1.3 - 4; cam.far = 60 + size * 1.3 + 3; sun.directional_shadow_max_distance = cam.far
+	var dir := Vector3(1, .98, 1).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 60; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
+	_bump.z += dt; if _bump.z > 1.6: _bump.w = 0.0
+	_focus = lerpf(_focus, 1.0 if focusing else 0.0, 1 - exp(-dt * 7)); for m in [clay, ground, water]: m.set_shader_parameter("bump", _bump); m.set_shader_parameter("focus", Vector4(focus_at.x, focus_at.z, focus_wide, _focus))
+	cam.near = 60 - size * 1.3 - 4; cam.far = 60 + size * 1.3 + 3; sun.directional_shadow_max_distance = cam.far
 	if not light: mirror.size = Vector2i(get_viewport().get_visible_rect().size * .5); cam2.size = size; cam2.near = cam.near; cam2.far = cam.far; var b := cam.global_basis; cam2.global_transform = Transform3D(Basis(b.x, -Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z)), Vector3(cam.position.x, 2 * LEVEL - cam.position.y, cam.position.z))
 	_sky(v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
@@ -202,15 +267,16 @@ func _walk(dt: float) -> void:
 		var edge := minf(minf(w.p, l.size() - 1 - w.p) * 4, 1.0); if n[w.kind] < 24: crowd[w.kind].set_instance_transform(n[w.kind], Transform3D((Basis(Vector3.UP, w.dir) * Basis(Vector3.BACK, sin(w.p * 11) * .09)).scaled(Vector3.ONE * maxf(edge * w.tall, .01)), spot(p.x + .5 + side.x, p.y + .5 + side.y) + Vector3(0, y + hop * .025, 0))); n[w.kind] += 1
 	for k in 8: crowd[k].visible_instance_count = n[k]
 func _spawn() -> void:
-	var all := v.b.values().filter(func(o): return Defs.B[o.type].road and v.on_road(o)); var hs := all.filter(func(o): return o.type == "cottage"); if hs.is_empty() or all.size() < 2: return
+	var all := v.b.values().filter(func(o): return Defs.B[o.type].road and v.on_road(o)); var hs := all.filter(func(o): return o.type == "house"); if hs.is_empty() or all.size() < 2: return
 	var h: Dictionary = hs.pick_random(); var o: Dictionary = all.pick_random(); if o == h: return
 	var l: Array = v.path(v.doors(h), v.doors(o)) if randf() < .55 else v.path(v.doors(o), v.doors(h)); if l.size() < 2: return
 	walkers.append({"path": l, "p": 0.0, "speed": randf_range(.55, .85), "dir": 0.0, "side": randf_range(-.2, .2), "kind": randi() % 8, "tall": 1.0 if randf() < .85 else .7})
 func _smoke() -> void:
 	var n := 0
 	for o in v.b.values():
-		if not SMOKE.has(o.type) or n > 234 or not v.active(o): continue
-		var c: Vector3 = middle(o) + SMOKE[o.type]; if absf(c.x - at.x) + absf(c.z - at.z) > size * 2.4: continue
+		if n > 234 or not nodes.has(o.id) or not nodes[o.id].visible or not v.active(o): continue
+		var spots: Array = nodes[o.id].get_meta("smoke"); if spots.is_empty(): continue
+		var c: Vector3 = spots[0]; if absf(c.x - at.x) + absf(c.z - at.z) > size * 2.4: continue
 		for i in 3: var f := fmod(t * .22 + i / 3.0 + o.id * .37, 1.0); puffs.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * smoothstep(0.0, .15, f) * (1 - f) * (.7 + f * 1.1)), c + Vector3(f * .14 + sin(t + i * 2 + o.id) * .02, f * .48, f * -.05))); n += 1
 	puffs.visible_instance_count = n; n = 0
 	for q in _dust.duplicate():
@@ -223,8 +289,8 @@ func _night(dt: float) -> void:
 	if night > .3: for i in 220: var f: Vector4 = fly_at[i]; var on := clampf(sin(t * 1.1 + f.w * 3) * 1.6 + .5, .01, 1) * smoothstep(.3, .8, night); flies.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * on), Vector3(f.x + .3 * sin(t * .4 + f.w), f.y + .07 * sin(t * .9 + f.w * 2), f.z + .3 * cos(t * .33 + f.w * 1.7))))
 	_lamp_wait -= dt; var max_n := 10 if light else 28
 	if _lamp_wait <= 0: # the lights nearest to where you look
-		_lamp_wait = .4; var l := v.b.values().filter(func(o): return o.type in ["cottage", "tavern", "bakery", "bench", "market"] and v.active(o)); l.sort_custom(func(p, q): return middle(p).distance_squared_to(at) < middle(q).distance_squared_to(at))
+		_lamp_wait = .4; var l := v.b.values().filter(func(o): return (o.type in ["house", "tavern", "bakery", "bench", "market"] or o.type == "well" and o.lv > 1) and v.active(o) and nodes.has(o.id)); l.sort_custom(func(p, q): return middle(p).distance_squared_to(at) < middle(q).distance_squared_to(at))
 		for i in lamps.size():
 			lamps[i].visible = i < mini(l.size(), max_n) and night > .02
-			if i < l.size(): var o: Dictionary = l[i]; lamps[i].position = middle(o) + (Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (o.w - 1), .42, o.d * .5 + .12)); lamps[i].set_meta("e", 1.0 if o.type != "tavern" else 1.8)
+			if i < l.size(): var o: Dictionary = l[i]; lamps[i].position = nodes[o.id].get_meta("lamp"); lamps[i].set_meta("e", 1.0 if o.type != "tavern" else 1.8)
 	for o in lamps: o.light_energy = .55 * night * float(o.get_meta("e", 1.0)) * (1 + .06 * sin(t * 7 + o.position.x * 9))

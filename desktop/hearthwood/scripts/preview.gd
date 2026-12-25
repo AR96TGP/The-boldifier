@@ -1,0 +1,13 @@
+class_name Preview
+extends SubViewportContainer
+# A building on its own, slowly turning, for the pages.
+var g: Node; var _v: SubViewport; var _n: Node3D; var _cam: Camera3D; var _t := .0
+func _ready() -> void:
+	stretch = true; mouse_filter = Control.MOUSE_FILTER_IGNORE; _v = SubViewport.new(); _v.own_world_3d = true; _v.transparent_bg = true; _v.msaa_3d = Viewport.MSAA_4X; add_child(_v)
+	_cam = Camera3D.new(); _cam.projection = Camera3D.PROJECTION_ORTHOGONAL; _cam.far = 60; var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.86, .88, .97); e.ambient_light_energy = .62; _cam.environment = e; _v.add_child(_cam)
+	var s := DirectionalLight3D.new(); s.light_color = Color(1, .92, .79); s.light_energy = 1.2; s.shadow_enabled = true; s.directional_shadow_max_distance = 50; s.shadow_normal_bias = 2; _v.add_child(s); s.look_at_from_position(Vector3(-.35, .95, .85) * 10, Vector3.ZERO); _n = Node3D.new(); _v.add_child(_n)
+func show_it(o: Dictionary) -> void:
+	for c in _n.get_children(): _n.remove_child(c); c.queue_free()
+	var q := o.duplicate(); q.x = 0; q.y = 0; var body := Node3D.new(); _n.add_child(body); g.view.fill(body, q); var high: float = .1 + .54 + .45 * (o.lv - 1) + .75; var wide := Vector2(o.w, o.d).length() + .5
+	_cam.size = maxf(wide, high * .82 + wide * .58) * 1.04; var at := Vector3(0, high * .42, 0); _cam.position = at + Vector3(1, .85, 1).normalized() * 25; _cam.look_at(at)
+func _process(dt: float) -> void: _t += dt; _n.rotation.y = sin(_t * .35) * .9

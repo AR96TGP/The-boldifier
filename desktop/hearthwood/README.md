@@ -3,9 +3,11 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 
 - `scripts/defs.gd`: every number of the game (prices, what things make, levels, ranks, hints). All amounts are per minute.
 - `scripts/village.gd`: the rules, without any drawing. `scripts/land.gd`: a random land from one number.
-- `scripts/view.gd`: draws it all. `scripts/ui.gd`: bar, shelf and pages. `scripts/main.gd`: mouse, keys, saving.
+- `scripts/homes.gd`: the shapes one to four houses can make. `village.gd` has the rules for joining (`mates`, `melted`, `join`), stories and gardens.
+- `scripts/view.gd`: draws it all. `scripts/ui.gd`: bar, shelf and pages. `scripts/main.gd`: mouse, keys, joining, saving. `scripts/sound.gd`: what you hear. `scripts/preview.gd`: a building turning on a page.
 - `shaders/`: one clay material for everything that stands on the land, the ground with its roads, and the water.
-- `art/`: Blender scripts that make every model and picture (Python 3.13, `pip install bpy==5.3.1`): `python plants.py`, `python buildings.py`, then `python icons.py 0 1`. A building's `_2` and `_3` models hold only the parts that level adds.
+- `art/`: Blender scripts that make every model and picture (Python 3.13, `pip install bpy==5.3.1`): `python plants.py`, `python buildings.py`, then `python icons.py 0 1`. A building's `_2` and `_3` models hold only the parts that level adds. `python homes.py` makes all homes (11 shapes, 1 to 4 stories, gardens) by rules, plus `models/homes.json`; with `0 3`, `1 3`, `2 3` it runs in three parts and the json files must be put together.
+- `sounds/`: made with ElevenLabs (sound effects and music), then cut and levelled by `art/sounds.py`.
 - Saved villages are in `%APPDATA%/Godot/app_userdata/Hearthwood/villages`.
 
 ## Tests (run after every change)

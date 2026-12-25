@@ -5,11 +5,12 @@ cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; co = bpy.data.objects.new('
 sun = bpy.data.lights.new('s', 'SUN'); sun.energy = 3.4; sun.angle = .12; sun.color = (1, .9, .76); so = bpy.data.objects.new('s', sun); S.collection.objects.link(so); so.rotation_euler = Vector((-.35, -.85, .95)).to_track_quat('Z', 'Y').to_euler()
 S.world.use_nodes = True; bg = S.world.node_tree.nodes.get('Background') or S.world.node_tree.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value = (.72, .8, .95, 1); bg.inputs[1].default_value = .85
 S.render.engine = 'CYCLES'; S.cycles.samples = 14; S.cycles.use_denoising = True; S.cycles.max_bounces = 3; S.render.film_transparent = True; S.view_settings.view_transform = 'Standard'; S.view_settings.exposure = -.1; S.render.image_settings.color_mode = 'RGBA'; S.render.threads_mode = 'FIXED'; S.render.threads = 2
-jobs = [(k, [v], 128) for k, v in ICONS.items()]
-for n in ('cottage0', 'cottage1', 'cottage2', 'veg', 'fishing', 'farm', 'windmill', 'bakery', 'lumber', 'quarry', 'sawmill', 'well', 'market', 'tavern', 'garden', 'bench'):
+import homes; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+jobs = [(k, [v], 128) for k, v in ICONS.items()] + [('house_1', [lambda: homes.home('one', 1)], 512)] + [(f'home_{k}_{n}', [lambda k=k, n=n: homes.home(k, n)], 256) for k, n in (('corner', 1), ('zig', 2), ('ell', 3), ('manor', 4))]
+for n in ('veg', 'fishing', 'farm', 'windmill', 'bakery', 'lumber', 'quarry', 'sawmill', 'well', 'market', 'tavern', 'garden', 'bench'):
     lv = 1
     while f'{n}_{lv}' in SHAPES: jobs.append((f'{n}_{lv}', [SHAPES[f'{n}_{q}'] for q in range(1, lv + 1)] + ([sails] if n == 'windmill' else []), 512)); lv += 1
-for name, fs, px in jobs[part::parts]:
+for name, fs, px in [j for j in jobs if not only or j[0] in only][part::parts]:
     kit.R.seed(5); begin(); shift.m = 0
     for f in fs:
         shift.m = len(CUR); k = len(CUR); f()

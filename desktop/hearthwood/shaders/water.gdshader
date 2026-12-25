@@ -31,5 +31,5 @@ void fragment() {
 	c = mix(c, vec3(.93, .97, .96) * light_tint, clamp(edge * .62 + ring * .26 + st * .22, 0.0, .8));
 	// sun or moon sparkling on the small waves
 	float gl = pow(max(dot(n, normalize(vec3(.10, 1.0, .06))), 0.0), 900.0) * smoothstep(.62, .8, vn(p * 30.0 + t * 1.3)) * smoothstep(.06, .2, lap); c += vec3(.9, .95, 1.0) * gl * mix(.35, .38, night);
-	ALBEDO = vec3(.0); EMISSION = c; ROUGHNESS = .13; SPECULAR = .55; ALPHA = smoothstep(.012, -.022, d + (level - s.a < 0.0 ? .02 : 0.0));
+	ALBEDO = vec3(.0); EMISSION = hush(c, p); ROUGHNESS = .13; SPECULAR = .55; ALPHA = smoothstep(.012, -.022, d + (level - s.a < 0.0 ? .02 : 0.0));
 }
