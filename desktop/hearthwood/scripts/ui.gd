@@ -453,13 +453,13 @@ func port() -> void:
 			for k in Defs.FOLKS:
 				var f: Dictionary = Defs.FOLKS[k]; var yes := v.open_to(k); var c := card(176, 96, func(): aim = k; port(), aim == k); wide(c); c.disabled = not yes; c.tooltip_text = f.place if yes else f.far; var x := row(8); x.set_anchors_preset(Control.PRESET_FULL_RECT); x.offset_left = 9; x.offset_right = -6; x.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(x); var p := low(pic(f.map, 72)); x.add_child(p); var y := low(wide(col(0))); x.add_child(y); w.add_child(c)
 				if not yes: p.modulate = Color(.35, .30, .27, .8)
-				y.add_child(para({"river": "The river", "forest": "The great forest", "mountain": "The blue mountains"}[k], 18)); y.add_child(lab("about %d minutes" % roundi(v.trip_time(crew, k) / 60) if yes else "Nobody knows the way", 15, SOFT))
+				y.add_child(para({"river": "The river", "forest": "The forest", "mountain": "Mountains"}[k], 18)); y.add_child(lab("%d minutes" % roundi(v.trip_time(crew, k) / 60) if yes else "Unknown", 15, SOFT))
 		a.add_child(head("Who goes?")); var h := row(10); a.add_child(h)
 		for k in Defs.CREW: var f: Dictionary = Defs.CREW[k]; var c := card(174, 196, func(): crew = k; port(), crew == k); wide(c); var x := inside(c, 0, 4, 8); x.add_child(pic(f.icon, 100)); x.add_child(mid(lab(f.name, 18, INK, bold))); var t := mid(para(f.text, 15, SOFT)); t.custom_minimum_size.x = 150; t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; x.add_child(t); h.add_child(c)
 		a.add_child(head("What do they pack? Choose two")); var j := row(10); a.add_child(j)
 		for k in Defs.PACK: var f: Dictionary = Defs.PACK[k]; var c := card(128, 132, func(): _pack(k), k in packs); wide(c); var x := inside(c, 0, 4, 6); x.add_child(pic(f.icon, 66)); x.add_child(mid(lab(f.name, 17, INK, textb))); var q := costs(f.cost, 16); q.alignment = BoxContainer.ALIGNMENT_CENTER; x.add_child(q); j.add_child(c)
-		var why := v.why_no_trip(crew, packs, aim); a.add_child(_hall_button("Set sail", why, func(): g.sail(crew, packs, aim)))
-	if not o.is_empty(): var mv := but("Move the port", func(): g.carry(o), "brown", 18); mv.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; a.add_child(mv)
+		var why := v.why_no_trip(crew, packs, aim); var last := row(12); a.add_child(last); last.add_child(wide(_hall_button("Set sail", why, func(): g.sail(crew, packs, aim)))); last.add_child(low(but("Move the port", func(): g.carry(o), "brown", 18)))
+	if not o.is_empty() and not v.trip.is_empty(): var mv := but("Move the port", func(): g.carry(o), "brown", 18); mv.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; a.add_child(mv)
 	if v.tales.is_empty(): return
 	var t: Dictionary = v.tales[0]; r.add_child(rule(true)); var c := col(12); c.custom_minimum_size.x = 380; c.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(c); c.add_child(mid(head("The last journey"))); c.add_child(pic(Defs.CREW[t.who].icon, 150)); c.add_child(mid(para("“%s”" % t.text, 20)))
 	if t.has("deco"): c.add_child(pic("d_" + t.deco, 104)); c.add_child(mid(para("A souvenir: %s. You find it under Decorate." % Defs.a(Defs.DECO[t.deco].name), 18, GOOD)))

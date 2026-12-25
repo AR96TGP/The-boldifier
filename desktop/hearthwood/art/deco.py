@@ -1,6 +1,6 @@
 # Small things to put down freely: a flower pot, a washing line, a stone fox. Each stands around (0, 0), the front looks to -y. python deco.py [name,name]
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from river import *; import homes, kit, recipes
-PAL.update(terra='#C97B52', terra2='#B56A44', bronze='#B9824A', bronze2='#9C6A3A', moonglow='#F4E6B0', linen='#F5ECDA')
+PAL.update(terra='#C97B52', terra2='#B56A44', bronze='#B9824A', bronze2='#9C6A3A', moonglow='#F4E6B0', shine='#FFE08A', shinerose='#FF9EC4', shineblue='#9DB4FF', linen='#F5ECDA')
 def blooms(x, y, z, r=.09, n=9, seed=1, ms=('rose', 'white', 'gold', 'lilac', 'heart')):
     q = B(seed); ball((x, y, z), r * .8, 'leafg', (1, 1, .7), lump=.2); [ball((x + math.cos(i * 2.4) * r * (.35 + .6 * q.random()), y + math.sin(i * 2.4) * r * (.35 + .6 * q.random()), z + r * (.45 + .3 * q.random())), r * .3, ms[i % len(ms)], sub=1) for i in range(n)]
 def wire(a, b, sag=.08, n=8, r=.005):
@@ -36,9 +36,12 @@ def fox():
     z = plinth(); ball((0, .03, z + .1), .085, 'stone', (.85, 1.1, 1.25), sub=2); ball((0, -.03, z + .15), .065, 'stone3', (.9, .8, 1.3), sub=2); ball((0, -.06, z + .27), .065, 'stone', (1, 1, .9), sub=2); cyl((0, -.13, z + .255), .03, .08, 'stone3', r2=.01, rot=(math.pi / 2, 0, 0), n=10, bevel=0); [cyl((s * .04, -.045, z + .345), .026, .07, 'stone', r2=.003, n=6, bevel=0) for s in (-1, 1)]; [cyl((s * .035, -.07, z + .06), .02, .13, 'stone3', bevel=0, n=8) for s in (-1, 1)]
     [ball((.09 + .05 * math.sin(t * 2.6), .06 - t * .1, z + .035 + .012 * i), .042 - .004 * i, ('stone', 'stone3')[i > 4], sub=1) for i, t in enumerate([j / 6 for j in range(7)])]
 def sundial(): z = plinth(.13, .2); cyl((0, 0, z + .015), .15, .03, 'bronze', bevel=.006, n=20); [box((math.cos(a) * .115, math.sin(a) * .115, z + .032), (.03, .01, .006), 'gold', 0, (0, 0, a)) for a in [math.pi / 6 * i for i in range(12)]]; put(mesh([(0, -.09, 0), (0, .08, 0), (0, .08, .13), (.012, -.09, 0), (.012, .08, 0), (.012, .08, .13)], [(0, 1, 2), (3, 5, 4), (0, 2, 5, 3), (1, 4, 5, 2), (0, 3, 4, 1)]), 'gold2', (0, 0, z + .03))
+def crescent(r, m='shine', d=.05, bev=.018):  # a real moon, standing, open to the right; its middle is (0, 0, 0)
+    q = r * .80; x = r * .42; ca = (r * r + x * x - q * q) / (2 * x * r); a0 = math.acos(ca); b0 = math.atan2(math.sin(a0) * r, ca * r - x); n = 22; P = [(math.cos(a) * r, math.sin(a) * r) for a in [a0 + (2 * math.pi - 2 * a0) * i / n for i in range(n + 1)]] + [(x + math.cos(b) * q, math.sin(b) * q) for b in [-b0 - (2 * math.pi - 2 * b0) * i / n for i in range(1, n)]]
+    k = len(P); return put(mesh([(a, -d / 2, b) for a, b in P] + [(a, d / 2, b) for a, b in P], [tuple(range(k)), tuple(reversed(range(k, 2 * k)))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]), m, bevel=bev)
 def moonlamp():
     cyl((0, 0, .03), .1, .06, 'stone2', bevel=.012, n=12); cyl((0, 0, .3), .02, .54, 'bronze2', bevel=0, n=8)
-    for i in range(15): a = .75 + (2 * math.pi - 1.5) * i / 14; r = .17; ball((math.cos(a) * r * .95, 0, .74 + math.sin(a) * r), .022 + .042 * math.sin(math.pi * i / 14), 'glow', sub=1)
+    n = len(CUR); crescent(.18); turn(n, 0, 0, .74, 0)
     wire((.05, 0, .86), (.05, 0, .74), 0, 1, .004); [(cyl((.05, 0, .71), .012, .012, 'gold', bevel=0, n=5), ball((.05, 0, .71), .028, 'gold', (1, .4, 1), sub=1))]
 def tulipcart():
     box((0, 0, .17), (.44, .26, .09), 'cloth1', .015); [cyl((s * .24, .02, .12), .115, .03, 'white', rot=(0, math.pi / 2, 0), n=16, bevel=.006) for s in (-1, 1)]; [cyl((s * .258, .02, .12), .03, .02, 'gold', rot=(0, math.pi / 2, 0), n=8, bevel=0) for s in (-1, 1)]; [beam((s * .12, -.24, .16), (.022, .24, .022), 'timber2') for s in (-1, 1)]; q = B(3)

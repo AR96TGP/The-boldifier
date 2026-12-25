@@ -10,6 +10,7 @@ def mat(n):
     m = bpy.data.materials.new(n); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = srgb(PAL[n]); b.inputs['Roughness'].default_value = .62
     m.diffuse_color = srgb(PAL[n])
     if n == 'glow': b.inputs['Emission Color'].default_value = srgb('#FFC45E'); b.inputs['Emission Strength'].default_value = 1.6
+    elif n[:5] == 'shine': b.inputs['Emission Color'].default_value = srgb(PAL[n]); b.inputs['Emission Strength'].default_value = .5
     elif n == 'water': b.inputs['Roughness'].default_value = .18
     MATS[n] = m; return m
 CUR = []

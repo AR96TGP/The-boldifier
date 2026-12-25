@@ -3,9 +3,11 @@ extends SceneTree
 func _init() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 5; var bad := 0
 	for k in Defs.RECIPES:
+		if OS.has_environment("PART") and Defs.RECIPES.keys().find(k) % 2 != int(OS.get_environment("PART")): continue
 		var of: Array = Defs.RECIPES[k].of; var all := 0; var good := 0; var off := 0.0
 		for s in [42, 7, 501, 3]:
-			var v := Village.new(s); v.rank = 3; v.friend = 3; var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24)
+			var v := Village.new(s); v.rank = 3; for w in v.folk: v.folk[w].step = 3
+			var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24)
 			for g in v.res: v.res[g] = 9e9
 			for y in [-8, -3, 2, 7]: v.build_roads(range(-14, 15).map(func(i): return Vector2i(cx + i, cy + y)))
 			for x in [-12, -4, 4, 12]: v.build_roads(range(-10, 11).map(func(i): return Vector2i(cx + x, cy + i)))

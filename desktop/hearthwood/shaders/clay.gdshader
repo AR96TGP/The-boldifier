@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 // One material for everything that stands on the land. The vertex colour is the clay's colour; UV.x is how much it sways, UV.y what it is:
-// 0 plain, 1 crown of leaves, 2 thin leaf, 3 grass, 4 window or lantern, 5 roof tile, 6 shutters: the last two take the colour of the home. 10 is added for trees and rocks, which duck down while you build.
+// 0 plain, 1 crown of leaves, 2 thin leaf, 3 grass, 4 window or lantern, 5 roof tile, 6 shutters: these two take the colour of the home, 7 shines all night in its own colour. 10 is added for trees and rocks, which duck down while you build.
 #include "common.gdshaderinc"
 uniform float duck = 0.0;
 uniform float dim = 0.0; // late at night most windows go dark
@@ -26,10 +26,11 @@ void fragment() {
 	bool leafy = kind > .5 && kind < 1.5, leaf = kind > 1.5 && kind < 2.5, grass = kind > 2.5 && kind < 3.5, lamp = kind > 3.5 && kind < 4.5;
 	if (grass) NORMAL = normalize((VIEW_MATRIX * vec4(0, 1, 0, 0)).xyz); else if (leaf) NORMAL = normalize((VIEW_MATRIX * vec4(.2, 1, .2, 0)).xyz); else if (!FRONT_FACING) NORMAL = -NORMAL;
 	vec3 c = pow(COLOR.rgb, vec3(2.2)); float r = h1(floor(o.xz * 37.0)), r2 = h1(floor(o.xz * 53.0) + 9.0);
-	if (kind > 4.5 && kind < 5.5) c = pow(paint.rgb, vec3(2.2)) * mix(1.0, dot(c, vec3(.3, .6, .1)) / .324, .62); else if (kind > 5.5) c = paint.a < .5 ? vec3(.115, .378, .367) : (paint.a < 1.5 ? vec3(.62, .13, .10) : vec3(.72, .42, .09));
+	if (kind > 4.5 && kind < 5.5) c = pow(paint.rgb, vec3(2.2)) * mix(1.0, dot(c, vec3(.3, .6, .1)) / .324, .62); else if (kind > 5.5 && kind < 6.5) c = paint.a < .5 ? vec3(.115, .378, .367) : (paint.a < 1.5 ? vec3(.62, .13, .10) : vec3(.72, .42, .09));
 	if (leafy || leaf) c *= mix(vec3(.90, .97, .88), vec3(1.10, 1.03, .86), r) * mix(.93, 1.06, r2) * mix(.80, 1.13, smoothstep(-.7, .8, wn.y));
 	if (grass) c = grass_tone(o.xz) * mix(.86, 1.34, smoothstep(0.0, .1, v_h)) * mix(.92, 1.08, r);
 	vec3 e = vec3(0.0);
 	if (lamp) { vec3 w = floor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 2.6); float on = step(dim * .8, h1(w.xz + w.y * 3.1)); e = vec3(1.0, .50, .13) * mix(.10, 1.25 * on + .02, night); c = mix(c, vec3(.95, .74, .40), .5) * mix(1.0, .5, night); }
+	if (kind > 6.5 && kind < 7.5) { e = c * mix(.10, 1.15, night); c *= mix(1.0, .35, night); }
 	c = hush(mix(c, tint.rgb, tint.a), wp); ALBEDO = c; EMISSION = e + tint.rgb * tint.a * .16; ROUGHNESS = .74; SPECULAR = .22; if (leafy) BACKLIGHT = c * .12;
 }

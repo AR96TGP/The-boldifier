@@ -50,6 +50,7 @@ func model(k: String) -> Mesh:
 		elif nm == "glow": kind = 4.0
 		elif nm.begins_with("roof"): kind = 5.0
 		elif nm == "trim": kind = 6.0
+		elif nm.begins_with("shine"): kind = 7.0
 		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL])
 		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); cs.append_array(c); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
