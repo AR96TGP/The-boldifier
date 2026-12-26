@@ -176,7 +176,7 @@ func cheer(t: String, n: int, minutes := 10.0) -> void: # good news makes everyb
 static func inside(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < M and y < M
 func is_road(x: int, y: int) -> bool: return inside(x, y) and road[y * M + x] == 1
 # canals: which tiles, in the order they were dug, and what follows from it (scripts/canals.gd)
-var canal := PackedByteArray(); var dug := []; var late := {}; var _from_where := {}; var _stream := {}; var _net := PackedInt32Array(); var _net_old := true; var _home := {}; var _tied := {}
+var canal := PackedByteArray(); var dug := []; var late := {}; var _from_where := {}; var _stream := {}; var _net := PackedInt32Array(); var _net_old := true; var _home := {}; var _tied := {}; var _palace := false
 func is_canal(x: int, y: int) -> bool: return inside(x, y) and canal[y * M + x] == 1
 func soaked(x: int, y: int) -> bool: return inside(x, y) and (land.water[y * M + x] == 1 or canal[y * M + x] == 1)
 var river := PackedByteArray() # the water that leads out of the valley, not the ponds

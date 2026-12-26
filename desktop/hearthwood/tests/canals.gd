@@ -66,6 +66,6 @@ func check(n: int) -> void:
 	while not line_.is_empty():
 		var e: Array = line_.pop_back(); for s in Canals.N4:
 			var p: Vector2i = e[0] + s; var o: Dictionary = v.b.get(v.bld[p.y * M + p.x], {}) if Village.inside(p.x, p.y) else {}
-			if (v.is_road(p.x, p.y) if e[1] == 0 else v.soaked(p.x, p.y)) and not home.has([p, e[1]]): home[[p, e[1]]] = true; line_.append([p, e[1]])
+			if (v.is_road(p.x, p.y) if e[1] == 0 else v.is_canal(p.x, p.y)) and not home.has([p, e[1]]): home[[p, e[1]]] = true; line_.append([p, e[1]])
 			if o.get("type", "") == "dock" and (e[1] == 0 or v.is_canal(e[0].x, e[0].y)): for q in Village.around(v.ground(o)): for k in 2: if (v.is_road(q.x, q.y) if k == 0 else v.is_canal(q.x, q.y)) and not home.has([q, k]): home[[q, k]] = true; line_.append([q, k])
 	for o in v.b.values(): if o.type != "hall" and Defs.B[o.type].road: var by := Village.around(v.ground(o)).any(func(q): return v.is_road(q.x, q.y) and home.has([q, 0]) or v.is_canal(q.x, q.y) and home.has([q, 1])); if by != Canals.linked(v, o): ok(false, "round %d: %s at %d %d linked %s, really %s" % [n, o.type, o.x - X, o.y - Y, Canals.linked(v, o), by]); return

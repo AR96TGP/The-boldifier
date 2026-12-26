@@ -2,7 +2,7 @@ class_name Waterways extends Node3D
 # How canals look: water between walls of stone, and edges that change by themselves with what stands beside them.
 const TURN := [PI, PI / 2, 0.0, -PI / 2] # the pieces are made for the south side; north, east, south, west
 const HUMP := .12
-var g: View; var v: Village; var old := true; var born := {}; var info: Image; var tex: ImageTexture; var parts: Node3D; var wet: ShaderMaterial; var fall: ShaderMaterial; var boats := []; var fleet := []; var edges := {}; var springs := []
+var g: View; var v: Village; var old := true; var born := {}; var info: Image; var tex: ImageTexture; var parts: Node3D; var wet: ShaderMaterial; var fall: ShaderMaterial; var boats := []; var fleet := []; var edges := {}; var springs := []; var on := {} # on: tiles of a river bank that a canal goes through
 func _init(view: View) -> void:
 	g = view; v = g.v; info = Image.create(Defs.MAP, Defs.MAP, false, Image.FORMAT_RGBA8); info.fill(Color(0, .502, .502)); tex = ImageTexture.create_from_image(info); wet = ShaderMaterial.new(); wet.shader = load("res://shaders/canal.gdshader"); fall = ShaderMaterial.new(); fall.shader = load("res://shaders/fall.gdshader"); g.ground.set_shader_parameter("canal", tex)
 	for k in ["canal", "canal_soft"]: wet.set_shader_parameter(k, tex)
@@ -23,7 +23,7 @@ func lift(x: float, y: float) -> float: # how high a street is here: x and y in 
 	return hump((x - q.x if Canals.over(v, q.x, q.y) else y - q.y) - .5)
 func _kind(q: Vector2i, i: int) -> String: # what this side of a tile looks like
 	var p := q + Canals.N4[i]; if v.is_canal(p.x, p.y): return ""
-	if v.is_water(p.x, p.y): return "mouth"
+	if v.is_water(p.x, p.y) and not Canals.mouth(v, q, i).is_empty(): return "mouth"
 	if Canals.spring_of(v, q) == q and i == _spring_side(q): return "spring"
 	if v.is_road(q.x, q.y) and (i % 2 == 1) == Canals.over(v, q.x, q.y): return "wall"
 	if v.is_road(p.x, p.y): return "rail"
@@ -37,7 +37,7 @@ func _spring_side(q: Vector2i) -> int: # opposite the canal, but better where yo
 	return free[0] if not free.is_empty() else 0
 func build() -> void:
 	old = false; if parts: parts.queue_free(); parts = null
-	info.fill(Color(0, .502, .502)); edges = {}; springs = []
+	info.fill(Color(0, .502, .502)); edges = {}; springs = []; var before := on; on = {}
 	if v.dug.is_empty(): tex.update(info); fleet = []; for m in boats: m.visible_instance_count = 0
 	if v.dug.is_empty(): return
 	parts = Node3D.new(); add_child(parts); var put := {}; var water := []; var flow := _flow()
@@ -48,14 +48,20 @@ func build() -> void:
 		edges[q] = k
 		for s in 4:
 			var p: Vector2i = q + Canals.N4[s]; var at := Transform3D(Basis(Vector3.UP, TURN[s]), c); var right: String = k[(s + 3) % 4]
-			if k[s] == "mouth": info.set_pixel(p.x, p.y, Color(.5, .502 + f.x * .4, .502 + f.y * .4)); water.append([View.spot(p.x + .5, p.y + .5), born.get(q, -9.0)])
+			if k[s] == "mouth":
+				var l := Canals.mouth(v, q, s); var end: Vector2i = l.pop_back(); info.set_pixel(end.x, end.y, Color(.5, .502, .502)); var c2 := c
+				for e in l:
+					var c3 := View.spot(e.x + .5, e.y + .5); on[e] = true; info.set_pixel(e.x, e.y, Color(1, .502 + f.x * .4, .502 + f.y * .4)); water.append([c3, born.get(q, -9.0)]); c2 = c3; g._nature(e.x, e.y); g._grass(e.x, e.y)
+					for side in [1, 3]: _add(put, "canal_low", Transform3D(Basis(Vector3.UP, TURN[(s + side) % 4]), c3))
+				for turn in [s, (s + 1) % 4]: _add(put, "canal_post", Transform3D(Basis(Vector3.UP, TURN[turn]), c2)) # two posts at the entrance
 			elif k[s] != "": _add(put, "canal_" + k[s], at)
 			if k[s] == "spring": springs.append([at, born.get(q, -9.0)])
 			if bridge and (s % 2 == 0) == Canals.over(v, q.x, q.y) and not (v.is_canal(p.x, p.y) and v.is_road(p.x, p.y) and Canals.over(v, p.x, p.y) == Canals.over(v, q.x, q.y)): _add(put, "canal_para", at)
 			var two := q + Canals.N4[s] + Canals.N4[(s + 3) % 4]; if bridge: continue
-			if k[s] != "" and right != "" and "spring" != k[s] and "spring" != right: _add(put, "canal_post", at)
+			if k[s] != "" and right != "" and not k[s] in ["spring", "mouth"] and not right in ["spring", "mouth"]: _add(put, "canal_post", at)
 			elif k[s] == "" and right == "" and not v.is_canal(two.x, two.y): _add(put, "canal_inner", at)
 		if bridge: _add(put, "canal_bridge", Transform3D(Basis(Vector3.UP, 0.0 if Canals.over(v, q.x, q.y) else PI / 2), c))
+	for e in before: if not on.has(e): g._grass(e.x, e.y)
 	for k in put: var m := g.many(g.model("royal/" + k), put[k].size()); m.reparent(parts); for i in put[k].size(): m.multimesh.set_instance_transform(i, put[k][i])
 	_water(water); tex.update(info)
 	for s in springs: _fall(s[0])

@@ -400,7 +400,8 @@ func _deco_grid() -> GridContainer: # many small things: a picture, a price, and
 		var b := card(100, 98, func(): g.pick_deco(k), g.picked == k); b.tooltip_text = f.name; var c := inside(b, 0, 4, 5); var p := pic("d_" + k, 62); c.add_child(p); var h := row(2); h.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(h)
 		if rare: h.add_child(pic("star", 18)); h.add_child(lab("%d" % g.v.own[k], 16, GOLD, textb))
 		elif not g.v.deco_open(k): h.add_child(pic("lock", 19)); p.modulate = Color(.3, .26, .24, .8); b.tooltip_text = "Opens with your " + Defs.PHASES[f.phase].name
-		else: var c_ := g.v.deco_price(k) as Dictionary; for q in c_: h.add_child(pic(q, 19)); h.add_child(lab(str(c_[q]), 15, INK, textb))
+		elif "".join(g.v.deco_price(k).values()).length() > 5: h.add_theme_constant_override("separation", 1) # long prices
+		if not rare and g.v.deco_open(k): var c_ := g.v.deco_price(k) as Dictionary; var tight := "".join(c_.values()).length() > 5; for q in c_: h.add_child(pic(q, 14 if tight else 19)); h.add_child(lab(str(c_[q]), 13 if tight else 15, INK, textb))
 		if g.v.why_no_deco(k) != "" and (rare or g.v.deco_open(k)): p.modulate = Color(.6, .55, .52, .7)
 		if g.v.unseen.has(k): bubble(b, "!", -7, 8)
 		b.mouse_entered.connect(func(): _tip(k)); b.mouse_exited.connect(func(): _tip(g.picked)); gr.add_child(b)
@@ -651,6 +652,7 @@ func hall() -> void:
 	var stands := h if not none else v.the("camp")
 	if not stands.is_empty(): var mv := but("Move" if not chest else "Move the camp", func(): g.carry(stands), "brown", 20, "move"); mv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; a.add_child(mv)
 	r.add_child(rule(true)); var m := wide(col(9)); m.custom_minimum_size.x = 370; r.add_child(m); var next := v.rank + 1
+	if v.rank == 3 and not none: var two := row(8); m.add_child(two); two.add_child(but("The palace", func(): _at_wonders = false; hall(), "brown" if _at_wonders else "gold", 18)); two.add_child(but("The wonders", func(): _at_wonders = true; hall(), "gold" if _at_wonders else "brown", 18))
 	if none and due: m.add_child(head("Ready to build")); m.add_child(para("It costs nothing.", 20)); m.add_child(_hall_button("Choose a place", "", _place_hall))
 	elif next > 4 or next == 4 and _at_wonders: _wonders(m)
 	elif v.step: _step_page(m, chest)
@@ -669,8 +671,7 @@ func hall() -> void:
 	for k in Defs.LAWS:
 		var l: Dictionary = Defs.LAWS[k]; var on := v.law(k); var q := row(10); q.add_child(low(pic(l.icon, 40))); var c := wide(col(1)); q.add_child(c); c.add_child(lab(l.name, 21, INK, bold)); c.add_child(lab(l.good, 17, GOOD)); c.add_child(lab(l.bad, 17, BAD)); var u := low(but("In use" if on else "Use", func(): v.set_law(k, not on); g.sound.play("page" if on else "law"); hall(), "green" if on else "brown", 18)); u.disabled = not on and v.laws.size() >= v.rank; u.custom_minimum_size.x = 96; q.add_child(u); w.add_child(q)
 func _step_page(m: VBoxContainer, chest: bool) -> void: # everything the next step needs, and what it brings
-	var v: Village = g.v; if v.rank == 3: var two := row(8); m.add_child(two); two.add_child(but("The palace", func(): _at_wonders = false; hall(), "gold", 18)); two.add_child(but("The wonders", func(): _at_wonders = true; hall(), "brown", 18))
-	var p := v.phase + 1; var n: Dictionary = Defs.PHASES[p]; var hall_: bool = n.need[0][0] == "hall"; m.add_child(head("To become a " + n.name)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 7); m.add_child(gr); if chest: gr.columns = 1
+	var v: Village = g.v; var p := v.phase + 1; var n: Dictionary = Defs.PHASES[p]; var hall_: bool = n.need[0][0] == "hall"; m.add_child(head("To become a " + n.name)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 7); m.add_child(gr); if chest: gr.columns = 1
 	for q in v.needs(p):
 		if q[0].begins_with("hall_"): continue
 		var l := row(9); l.add_child(pic(q[0], 32)); l.tooltip_text = q[1]; l.mouse_filter = Control.MOUSE_FILTER_PASS; var b := meter(q[2], q[3]); if not chest: b.custom_minimum_size.x = 60; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -681,15 +682,14 @@ func _step_page(m: VBoxContainer, chest: bool) -> void: # everything the next st
 	if not hall_: m.add_child(mid(para("It happens by itself, as soon as everything is there.", 18, GOLD))); return
 	var none := v.the("hall").is_empty(); m.add_child(_hall_button("Choose a place" if none else "Let it grow", v.why_not("hall") if none else v.why_no_hall(), _place_hall if none else func(): g.grow_hall()))
 func _wonders(m: VBoxContainer) -> void: # what comes after the biggest hall
-	var v: Village = g.v; if v.rank == 3: var two := row(8); m.add_child(two); two.add_child(but("The palace", func(): _at_wonders = false; hall(), "brown", 18)); two.add_child(but("The wonders", func(): _at_wonders = true; hall(), "gold", 18))
-	else: m.add_child(head("Wonders"))
+	var v: Village = g.v; if v.rank > 3: m.add_child(head("Wonders"))
 	m.add_child(para("There is only one of each in the whole world. The safe pays for them, and every people brings the plans for one.", 19, SOFT))
 	for k in Defs.WONDERS:
 		var f: Dictionary = Defs.B[k]; var who: Dictionary = Defs.FOLKS[f.folk]; var at: int = v.the(k).get("lv", 0); var open_: bool = v.folk[f.folk].step == 3; var c := card(370, 126, func(): wonder(k), false); c.disabled = not open_; c.tooltip_text = f.name if open_ else ""; m.add_child(c); var h := row(12); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 12; h.offset_right = -12; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(h); var p := low(pic(k + "_3", 100)); h.add_child(p); var x := low(wide(col(3))); h.add_child(x)
 		if not open_: p.modulate = Color(.12, .09, .07, .85); x.add_child(lab("Still a secret", 21, INK, bold)); x.add_child(para("%s bring the plans once they live here." % who.name, 16, SOFT)); continue
 		x.add_child(lab(f.name, 22, INK, bold)); x.add_child(para(f.gives + ".", 16, SOFT)); x.add_child(lab("Finished!" if at == 3 else ("Step %d of 3" % (at + 1) if at else "Ready to begin"), 17, GOOD if at == 3 else GOLD, bold))
 func wonder(k: String) -> void: # the plan of one wonder, and its next step
-	var v: Village = g.v; var f: Dictionary = Defs.B[k]; var w: Dictionary = Defs.WONDERS[k]; var o := v.the(k); var b := open(f.name, 880, hall); var r := row(28); b.add_child(r); var a := col(8); a.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(a); a.add_child(pic(k + "_3", 300)); r.add_child(rule(true)); var m := wide(col(11)); m.custom_minimum_size.x = 440; r.add_child(m)
+	_at_wonders = true; var v: Village = g.v; var f: Dictionary = Defs.B[k]; var w: Dictionary = Defs.WONDERS[k]; var o := v.the(k); var b := open(f.name, 880, hall); var r := row(28); b.add_child(r); var a := col(8); a.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(a); a.add_child(pic(k + "_3", 300)); r.add_child(rule(true)); var m := wide(col(11)); m.custom_minimum_size.x = 440; r.add_child(m)
 	m.add_child(para(f.text, 21)); m.add_child(fact("star", f.gives + ".", GOOD)); m.add_child(rule()); _wonder_step(k, m, func(): wonder(k)); if o.is_empty(): return
 	var see := but("Show me", func(): close(); g.view.goto = View.middle(o), "brown", 19); see.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; a.add_child(see)
 func _wonder_step(k: String, m: VBoxContainer, again: Callable) -> void: # three steps, what the next one costs, and how full the safe is

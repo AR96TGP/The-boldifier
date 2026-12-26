@@ -17,7 +17,7 @@ func go() -> void:
 		if m.view.royal and m.view.front > 500 and m.ui.reveal.showing() and shots == 2: shots = 3; await wait(30); await shot("k3-title"); break
 	ok(m.view.royal and m.view.front > 500 and m.view._wait.is_empty(), "the stone has run through every street: %s, %d left" % [m.view.front, m.view._wait.size()]); ok(m.ui.reveal.showing() and words(m.ui.reveal).contains("Kingdom"), "then the title: " + words(m.ui.reveal)); looks(v, "after the change")
 	m.ui.reveal.clear(); m.ui.reveal.quick = true; var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); m._show(u); await wait(4); ok(m.view.royal, "after loading at once"); looks(u, "after loading")
-	for k in ["house", "bakery", "well"]: u.res.gold = 9e6; u.res.wood = 9e6; u.res.stone = 9e6; var o := find_place(u, k); if not o.is_empty(): o = u.put(o); await wait(1); ok(royal_(o) if ResourceLoader.exists("res://models/royal/%s_1.glb" % k) or k == "house" else true, "a new %s is made of stone, too" % k)
+	for k in ["house", "bakery", "well"]: u.res.gold = 9e6; u.res.wood = 9e6; u.res.stone = 9e6; var o := find_place(u, k); if not o.is_empty(): o = u.put(o); await wait(1); ok(royal_(o) if ResourceLoader.exists("res://models/baked/royal/%s_1.res" % k) or k == "house" else true, "a new %s is made of stone, too" % k)
 	m.ui.way(); await wait(2); ok(words(m.ui).contains("From a tent to a kingdom") and words(m.ui).contains("Empire"), "the way page"); await shot("k4-way"); m.ui.close(); m.ui.hall(); await wait(2); ok(words(m.ui).contains("Royal Palace") and words(m.ui).contains("Wonders"), "the palace page"); await shot("k5-palace"); m.ui.close()
 	print("ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
 func find_place(v: Village, t: String) -> Dictionary:
@@ -30,4 +30,4 @@ func looks(v: Village, at_: String) -> void: # stone for all that belongs to the
 		var c: String = Defs.B[o.type].cat; var r := royal_(o)
 		if c in ["land", "wonder"]: ok(not r, "%s: %s never changes" % [at_, o.type])
 		elif not r: plain[o.type] = plain.get(o.type, 0) + 1
-	ok(plain.keys().all(func(k): return not ResourceLoader.exists("res://models/royal/%s_1.glb" % k) and k != "house"), "%s: these stayed as they were: %s" % [at_, plain]); print(at_, ", without a stone version: ", plain)
+	ok(plain.keys().all(func(k): return not ResourceLoader.exists("res://models/baked/royal/%s_1.res" % k) and k != "house"), "%s: these stayed as they were: %s" % [at_, plain]); print(at_, ", without a stone version: ", plain)

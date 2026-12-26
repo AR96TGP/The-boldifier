@@ -187,13 +187,16 @@ func efforts() -> void: # every new building can be earned on every map, by hand
 			var before: String = Defs.OPENS[t][0]; for g in v.res: v.res[g] = 150.0
 			if Defs.B.has(before): v.open[before] = true
 			if Defs.B.has(before) and v.count(before, false) == 0: v.put(find(v, before))
+			if t == "dock": # only a kingdom has canals
+				for g in v.res: v.res[g] = 9000.0
+				var c := v.land.start + Vector2(Defs.MID, Defs.MID); for y in range(-14, 15): if v.dug.size() < 10: Canals.build(v, range(-8, 9).map(func(i): return Vector2i(int(c.x) + i, int(c.y) + y)))
 			for g in v.res: v.res[g] = 0.0
 			v._after(); ok(Efforts.open(v, t) and not v.opened(t) and v.why_not(t).begins_with("First: "), "map %d: %s asks for something: %s" % [s, t, v.why_not(t)]); if not Efforts.open(v, t): continue
 			var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; same.call(t)
 			match e.kind:
 				"spots":
 					ok(q.spots.size() == e.n, "map %d: %d places for %s, wanted %d" % [s, q.spots.size(), t, e.n])
-					if e.has("pay"): ok(not Efforts.hit(v, t, 0), t + " needs something first"); v.res.merge({"wood": 20.0, "planks": 20.0}, true)
+					if e.has("pay"): ok(not Efforts.hit(v, t, 0), t + " needs something first"); v.res.merge({"wood": 20.0, "planks": float(e.pay.get("planks", 20))}, true)
 					if e.at in ["rock", "tree"]: v.bld[q.spots[0][1] * Defs.MAP + q.spots[0][0]] = 999; var was: Array = q.spots[0].duplicate(); v._after(); ok(q.spots.size() == e.n and not was in q.spots, t + ": another place when something was built there"); v.bld[was[1] * Defs.MAP + was[0]] = 0
 					var gold: float = v.res.wood + v.res.stone; for i in q.spots.size(): for k in e.hits: ok(Efforts.hit(v, t, i), "%s: hit %d %d" % [t, i, k])
 					ok(not e.has("gift") or v.res.wood + v.res.stone == gold + e.n * e.gift.values()[0], t + ": you keep what you get")

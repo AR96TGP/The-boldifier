@@ -41,6 +41,9 @@ func set_light(on: bool) -> void: # lighter graphics for computers without a big
 # ---- models: all their colours in one mesh, with simpler versions for when they are small on the screen
 func model(k: String) -> Mesh:
 	if _mesh.has(k): return _mesh[k]
+	var out: ArrayMesh = load(baked(k)) if ResourceLoader.exists(baked(k)) else cook(k); out.surface_set_material(0, clay); _mesh[k] = out; return out
+static func baked(k: String) -> String: return "res://models/baked/%s.res" % k # made by art/bake.gd, so nothing has to be put together while you play
+static func cook(k: String) -> ArrayMesh:
 	var src: Node = (load("res://models/%s.glb" % k) as PackedScene).instantiate(); var mesh: Mesh = (src.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var tall := 10.0 if k.left(4) in TALL else 0.0
 	for s in mesh.get_surface_count():
@@ -57,20 +60,20 @@ func model(k: String) -> Mesh:
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
 	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); if ix.size() > 300: im.generate_lods(25, 60, [])
-	var out := im.get_mesh(); out.surface_set_material(0, clay); _mesh[k] = out; return out
+	return im.get_mesh()
 # ---- the kingdom: the same buildings, another kit
 var ways: Waterways; var royal := false; var front := 999.0; var heart := Vector3.ZERO; var _dress := false; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
 func look(k: String) -> String: # the stone version, if this is a building of a kingdom and there is one
 	if k in ["hall_4", "dock_1"]: return "royal/" + k # only a kingdom has these
 	if not _dress: return k
-	if not _fine.has(k): _fine[k] = ResourceLoader.exists("res://models/royal/%s.glb" % k)
+	if not _fine.has(k): _fine[k] = ResourceLoader.exists("res://models/baked/royal/%s.res" % k)
 	return "royal/" + k if _fine[k] else k
 func stone(p: Vector3) -> bool: return royal and Vector2(p.x - heart.x, p.z - heart.z).length() <= front
 func warm() -> void: # have the stone models ready before the big moment, one now and then
 	var seen_ := {}; _warm = []
 	for o in v.b.values():
 		var l := ["home_%s_%d" % [o.shape, o.lv]] + (["home_%s_garden" % o.shape] if o.garden else []) if o.type == "house" else ["%s_%d" % [o.type, o.lv]]
-		for k in l: if not seen_.has(k) and ResourceLoader.exists("res://models/royal/%s.glb" % k): seen_[k] = true; _warm.append("royal/" + k)
+		for k in l: if not seen_.has(k) and ResourceLoader.exists("res://models/baked/royal/%s.res" % k): seen_[k] = true; _warm.append("royal/" + k)
 	_warm.append_array(["royal/hall_4", "royal/bridge", "royal/d_lamp", "royal/sails"])
 func crown() -> void: # it begins at the palace, and runs through every street
 	royal = true; front = 0.0; heart = middle(v.the("hall")) if not v.the("hall").is_empty() else goto; _wait = nodes.keys().filter(func(i): return v.b.has(i)); _wait.sort_custom(func(a, b): return nodes[a].position.distance_squared_to(heart) < nodes[b].position.distance_squared_to(heart)); warm()
@@ -95,7 +98,7 @@ static func spot(x: float, y: float) -> Vector3: return Vector3(x - Defs.MID, 0,
 static func middle(o: Dictionary) -> Vector3: return Vector3(o.x + o.w * .5 - Defs.MID, 0, o.y + o.d * .5 - Defs.MID)
 # ---- a whole village
 func show_village(nv: Village) -> void:
-	if stage: stage.queue_free()
+	if stage: stage.queue_free(); ways = null
 	spot_mark = null; squares = []; border = null; own_img = Image.create(4, 4, false, Image.FORMAT_R8); own_tex = ImageTexture.create_from_image(own_img); ground.set_shader_parameter("owned", own_tex)
 	v = nv; royal = v.phase >= 8; front = 999.0; _wait = []; _warm = []; ground.set_shader_parameter("royal_far", 999.0 if royal else 0.0); stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
 	var L := v.land; var raw := PackedFloat32Array(); var n := Land.N; raw.resize(n * n * 4)
@@ -200,7 +203,7 @@ func _nature(x: int, y: int) -> void: # take away what grows here
 			wild[key] = stay
 	_grass(x, y)
 func _grass(x: int, y: int) -> void: # grass comes back when a house or a road goes
-	var i := y * Defs.MAP + x; var gone := v.bld[i] != 0 or v.road[i] != 0 or v.canal[i] != 0
+	var i := y * Defs.MAP + x; var gone := v.bld[i] != 0 or v.road[i] != 0 or v.canal[i] != 0 or ways != null and ways.on.has(Vector2i(x, y))
 	for q in tuft.get(Vector2i(x, y), []): q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * .0001), Vector3(0, -3, 0)) if gone else q[2])
 func _hide_all() -> void: for y in Defs.MAP: for x in Defs.MAP: if v.bare[y * Defs.MAP + x]: _nature(x, y)
 # ---- roads
