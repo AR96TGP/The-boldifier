@@ -19,3 +19,8 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 
 ## The tavern and the hard economy (0.7)
 `scripts/roofs.gd` holds the rules of the dice game Five Roofs, without pictures; `tests/dice.gd` plays it hundreds of times (PART=0..4, one for each opponent) and checks that the dice are honest and nobody always wins. `scripts/tavern.gd` is the room, the people and the buttons; the models come from `art/tavern.py` (`t_*.glb`, people in pieces that can move). Prices rise in `Village.price`, stores fill in `_stores`, and `HOURS=9.5 PART=42` lets a robot play `rules.gd` for a long time and prints when it reached everything.
+
+## Sound (0.7.1)
+- `scripts/sound.gd` plays everything. `play` is now, `soon` is in a moment, `rise` builds up first and calls you at the top (the hall grows, a wonder is finished), `voice` is what a new building says.
+- Music belongs to the place: start page, village (morning, afternoon, evening, night), festival, tavern. When a big tune plays, the music steps back (`QUIET`).
+- New sounds: put the mp3s in a folder, `python3 art/sounds.py <folder>` cuts and levels them. Then `python3 tests/sounds.py` (nothing missing, nothing unused) and `tests/music.gd`.

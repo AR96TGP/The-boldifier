@@ -92,11 +92,11 @@ func _spots() -> Array: # kept dice stand in a row in front of whoever rolls, th
 	for j in free.size(): out[free[j]] = Vector3((j - (free.size() - 1) * .5) * .106 + .012 * sin(j * 5.1), Z + .037, (-.040 if mine_ else .030) + .020 * cos(j * 2.7))
 	return out
 func _throw_dice(l: Array) -> void:
-	var to := _spots(); var from := _cup if game.turn == 0 else SEAT + Vector3(.24, 1.02, .42); if game.turn == 1: _throw = 0.0
+	var to := _spots(); var from := _cup if game.turn == 0 else SEAT + Vector3(.24, 1.02, .42); var lead := 0.0 if fast else .34; if game.turn == 1: _throw = 0.0 # first you hear the cup
 	for j in l.size():
-		var i: int = l[j]; var d: Dictionary = dice[i]; d.f = game.dice[i].face; d.yaw = randf_range(-.32, .32); d.u = 0.0; d.wait = j * .055 + (.0 if game.turn == 0 else .16); d.from = from; d.to = to[i]; d.axis = Vector3(randf_range(-1, 1), randf_range(-.3, .3), randf_range(-1, 1)).normalized(); d.spin = randf_range(9, 15); d.hit = 0
+		var i: int = l[j]; var d: Dictionary = dice[i]; d.f = game.dice[i].face; d.yaw = randf_range(-.32, .32); d.u = 0.0; d.wait = lead + j * .055 + (.0 if game.turn == 0 else .16); d.from = from; d.to = to[i]; d.axis = Vector3(randf_range(-1, 1), randf_range(-.3, .3), randf_range(-1, 1)).normalized(); d.spin = randf_range(9, 15); d.hit = 0
 	for i in dice.size(): if not i in l: dice[i].to = to[i]
-	g.sound.play("pick", .6, .8); _busy(1.15 + l.size() * .055)
+	g.sound.play("shake", .5 + .08 * l.size()); g.sound.soon(lead + .3, "dice_1" if randf() < .5 else "dice_2", .3 + .1 * l.size()); _busy(1.15 + lead + l.size() * .055)
 func _busy(t: float) -> void: _wait = maxf(_wait, t * (.05 if fast else 1.0))
 func _move_dice(dt: float) -> void:
 	for i in dice.size():
@@ -110,8 +110,8 @@ func _move_dice(dt: float) -> void:
 			elif u < .82: h = .055 * sin((u - .55) / .27 * PI)
 			else: h = .015 * sin((u - .82) / .18 * PI)
 			p.y = lerpf(d.from.y, d.to.y, minf(1, u / .55)) + h; n.position = p; n.basis = (Basis(d.axis, (1 - e) * d.spin) * up(d.f, d.yaw)).scaled(Vector3.ONE * SIZE)
-			if d.hit == 0 and u > .55: d.hit = 1; g.sound.play("drop_light", .5, 1.9)
-			elif d.hit == 1 and u > .82: d.hit = 2; g.sound.play("drop_light", .22, 2.3)
+			if d.hit == 0 and u > .55: d.hit = 1; g.sound.play("die", .55, .95)
+			elif d.hit == 1 and u > .82: d.hit = 2; g.sound.play("die", .25, 1.1)
 		else:
 			var lift: float = .012 if i == _hover and game and game.turn == 0 else 0.0; n.position = n.position.lerp(d.to + Vector3(0, lift, 0), 1 - exp(-dt * 14)); n.basis = Basis(n.basis.get_rotation_quaternion().slerp(up(d.f, d.yaw * (.3 if game and i < game.dice.size() and game.dice[i].keep else 1.0)).get_rotation_quaternion(), 1 - exp(-dt * 10))).scaled(Vector3.ONE * SIZE)
 func die_at(p: Vector2) -> int: # the die under the mouse
@@ -124,7 +124,7 @@ func _table_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index == 1:
 		var i := die_at(e.position); if i < 0 or state != "play": return
 		if _cheat >= 0 and game.turn == 1: _catch(i); return
-		if game.turn == 0 and _wait <= 0 and game.rolls > 0 and game.dice[i].face != 5: game.keep(i); g.sound.play("click"); _settle(); _draw()
+		if game.turn == 0 and _wait <= 0 and game.rolls > 0 and game.dice[i].face != 5: game.keep(i); g.sound.play("die"); _settle(); _draw()
 func _settle() -> void: var to := _spots(); for i in dice.size(): dice[i].to = to[i]
 # ---- the little streets
 func _build(side: int, n: int) -> void:
@@ -132,7 +132,7 @@ func _build(side: int, n: int) -> void:
 		var h: Node3D = _town[side].pop_back(); var w := h.create_tween(); w.tween_property(h, "position", h.position + Vector3(.5, .5, 0), .5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.parallel().tween_property(h, "rotation", Vector3(2, 1, 3), .5); w.tween_callback(h.queue_free)
 	while _town[side].size() < n:
 		var i: int = _town[side].size(); var c: Color = View.ROOFS[(i * 2 + side * 3) % 5]; var h := Node3D.new(); _r.add_child(h); var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.126, .004, .102); bm.material = _mat("plot", Color(.47, .62, .33)); m.mesh = bm; h.add_child(m); _put("home_one_%d" % [1, 2, 1, 2, 3][(i + side) % 5], Vector3(0, .002, 0), .098, 0, c, h); h.scale = Vector3.ONE * (1.0 if side == 0 else .97)
-		var to := Vector3(-.30 + i * .15, Z + .0205, .329 if side == 0 else -.281); h.position = to + Vector3(0, .34, 0); _town[side].append(h); var w := h.create_tween(); w.tween_interval(.02 if fast else .28 * (i % 2)); w.tween_property(h, "position", to, .22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(func(): g.sound.play("drop_mid", .5, 1.5)); w.tween_property(h, "scale", Vector3(1.1, .8, 1.1), .05); w.tween_property(h, "scale", Vector3.ONE, .25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		var to := Vector3(-.30 + i * .15, Z + .0205, .329 if side == 0 else -.281); h.position = to + Vector3(0, .34, 0); _town[side].append(h); var w := h.create_tween(); w.tween_interval(.02 if fast else .28 * (i % 2)); w.tween_property(h, "position", to, .22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(func(): g.sound.play("roof", 1.0, .94 + .05 * i)); w.tween_property(h, "scale", Vector3(1.1, .8, 1.1), .05); w.tween_property(h, "scale", Vector3.ONE, .25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 func _bowl(n: int) -> void: # coins for the bet, from both of you
 	for c in _coins: c.queue_free()
 	_coins = []; var k := clampi(ceili(sqrt(n) * 1.5), 0, 30)
@@ -140,22 +140,22 @@ func _bowl(n: int) -> void: # coins for the bet, from both of you
 # ---- a game
 func start() -> void:
 	if not v.stake(who, bet): g.sound.play("nope"); return
-	game = Roofs.new(who, bet, mine.slice(0, 3), 11 if fast else -1); state = "play"; _over = false; _cheat = -1; _todo = []; g.sound.play("coins"); _build(0, 0); _build(1, 0); _bowl(bet * 2); mood("smile"); _new_dice(); speak("You begin!" if game.turn == 0 else "I begin!"); _busy(1.2); _draw()
+	game = Roofs.new(who, bet, mine.slice(0, 3), 11 if fast else -1); state = "play"; _over = false; _cheat = -1; _todo = []; g.sound.play("bowl"); _build(0, 0); _build(1, 0); _bowl(bet * 2); mood("smile"); _new_dice(); speak("You begin!" if game.turn == 0 else "I begin!"); _busy(1.2); _draw()
 func roll() -> void:
 	if state != "play" or game.turn != 0 or _wait > 0 or game.rolls <= 0 or game.lost(): return
 	var l := game.roll(); if l.is_empty(): speak("You are keeping all of them. Let one go, or stop here."); g.sound.play("nope"); return
-	_throw_dice(l); _draw(); if game.lost(): _after(1.3, _foxes)
+	_throw_dice(l); _draw(); if game.lost(): _after(1.65, _foxes)
 func stop() -> void: if state == "play" and game.turn == 0 and _wait <= 0 and game.rolled(): _end_turn()
 func helper(k: String) -> void:
 	if state != "play" or game.turn != 0 or _wait > 0: return
 	var why := game.can_help(k); if why != "": speak(why + "."); g.sound.play("nope"); return
 	_help(k); _draw()
 func _help(k: String) -> void:
-	var i := game.help(k); g.sound.play("melt", .8); speak("%s helps%s. %s" % [Roofs.HELPERS[k].name, "" if game.turn == 0 else " " + Roofs.PEOPLE[who].name.to_lower(), Roofs.HELPERS[k].text])
+	var i := game.help(k); g.sound.play("helper"); speak("%s helps%s. %s" % [Roofs.HELPERS[k].name, "" if game.turn == 0 else " " + Roofs.PEOPLE[who].name.to_lower(), Roofs.HELPERS[k].text])
 	while dice.size() < game.dice.size(): dice.append(_fresh(dice.size()))
 	if i >= 0: dice[i].f = game.dice[i].face; dice[i].n.position.y += .09
 	_settle(); _busy(1.0)
-func _foxes() -> void: speak("Three foxes! They run off with everything."); mood("smile" if game.turn == 0 else "oh"); _react = 1.0 if game.turn == 0 else 0.0; g.sound.play("nope"); _busy(1.6); _after(1.6, _end_turn)
+func _foxes() -> void: speak("Three foxes! They run off with everything."); mood("smile" if game.turn == 0 else "oh"); _react = 1.0 if game.turn == 0 else 0.0; g.sound.play("foxes"); g.sound.soon(.9, "laugh", .9 if game.turn == 1 else .4); _busy(1.6); _after(1.6, _end_turn)
 func _end_turn() -> void:
 	var side := game.turn; _cheat = -1; var q := game.stop(); _build(side, game.houses[side] + int(q.wind)); var l := []
 	if q.houses: l.append("%s house%s" % [["", "One", "Two"][q.houses], "" if q.houses == 1 else "s"])
@@ -163,16 +163,18 @@ func _end_turn() -> void:
 	if q.foxes: l.append("%s" % ("a fox runs over" if q.foxes == 1 else "two foxes run over"))
 	if not q.lost: speak("Nothing this time." if l.is_empty() else ", ".join(l).left(1).to_upper() + ", ".join(l).substr(1) + ("!" if q.houses else "."))
 	mood(("smile" if q.houses else "calm") if side == 1 else ("oh" if q.houses == 2 else "calm")); if side == 1 and q.houses == 2: _react = .8
-	if q.houses: g.sound.play("join", .6)
-	if q.wind: _after(1.3, func(): speak("Both streets are full! A gust of wind takes one roof from each. On we go!"); g.sound.play("demolish", .5); _build(0, game.houses[0]); _build(1, game.houses[1]); _busy(1.4))
+	if q.lantern: g.sound.soon(.35, "lantern")
+	if q.foxes and not q.lost: g.sound.soon(.5, "fox")
+	if q.houses == 2: g.sound.soon(.8, "laugh", .8)
+	if q.wind: _after(1.3, func(): speak("Both streets are full! A gust of wind takes one roof from each. On we go!"); g.sound.play("gust"); _build(0, game.houses[0]); _build(1, game.houses[1]); _busy(1.4))
 	_busy(1.3 + .3 * q.houses); _draw(); if q.over: _after(1.5, _finish)
 	else: _after(1.4 + (1.5 if q.wind else 0.0), func(): _new_dice(); _draw())
 func _finish() -> void:
-	var won := game.winner == 0; state = "over"; _over = true; var got := v.played_roofs(who, bet, won); mood("sad" if won else "smile"); _react = 1.0; _bowl(0); g.sound.play("rank" if won else "page"); if won: g.sound.play("coins")
+	var won := game.winner == 0; state = "over"; _over = true; var got := v.played_roofs(who, bet, won); mood("sad" if won else "smile"); _react = 1.0; _bowl(0); g.sound.play("win" if won else "lose"); if won: g.sound.soon(1.0, "bowl"); g.sound.soon(3.6, "acorns")
 	_draw(got)
 func _catch(i: int) -> void: # you looked closely at Grandmother's hands
 	if i != _cheat: speak("That one is all right, my dear."); return
-	game.caught(i); dice[i].f = game.dice[i].face; dice[i].n.position.y += .08; _cheat = -1; mood("oh"); _react = .6; g.sound.play("goal"); speak("Oh! How did that happen? You have good eyes, my dear."); _todo = []; _busy(1.8); _after(1.8, _end_turn)
+	game.caught(i); dice[i].f = game.dice[i].face; dice[i].n.position.y += .08; _cheat = -1; mood("oh"); _react = .6; g.sound.play("caught"); speak("Oh! How did that happen? You have good eyes, my dear."); _todo = []; _busy(1.8); _after(1.8, _end_turn)
 func _after(t: float, f: Callable) -> void: _todo.append([t * (.05 if fast else 1.0), f])
 func _think() -> void: # the other one moves, not too fast, so you can see what happens
 	var q := game.think()
@@ -185,7 +187,7 @@ func _think() -> void: # the other one moves, not too fast, so you can see what 
 			for i in game.dice.size(): game.dice[i].keep = game.rolled() and i in q.keep
 			_settle(); if game.rolled(): _busy(.55); _after(.55, _their_roll)
 			else: _their_roll()
-func _their_roll() -> void: var l := game.roll(); _throw_dice(l); _draw(); _busy(1.9); if game.lost(): _after(1.4, _foxes)
+func _their_roll() -> void: var l := game.roll(); _throw_dice(l); _draw(); _busy(2.2); if game.lost(): _after(1.75, _foxes)
 func speak(s: String) -> void: if _say and is_instance_valid(_say): _say.text = s; _quiet()
 func _process(dt: float) -> void:
 	if _sub.size != get_window().size and get_window().size.x > 0: _sub.size = get_window().size; _draw.call_deferred()

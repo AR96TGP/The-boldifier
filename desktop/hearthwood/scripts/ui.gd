@@ -159,7 +159,7 @@ func talk_guest() -> void: # only about them, and why it is good to be friends
 func talk_letter() -> void: # they are far away and ask what to do
 	var q: Dictionary = g.v.fork(); if q.is_empty(): return
 	var c := _talk(Defs.CREW[g.v.trip.who].icon, "A letter from your boat", q.text); var h := row(10); c.add_child(h)
-	for i in 2: h.add_child(but(q.ways[i][0], func(): g.v.answer(i); g.sound.play("goal"); close_talk(); say("The pigeon flies back with your answer.", true, "pigeon"), "gold", 21))
+	for i in 2: h.add_child(but(q.ways[i][0], func(): g.v.answer(i); g.sound.play("letter"); close_talk(); say("The pigeon flies back with your answer.", true, "pigeon"), "gold", 21))
 	h.add_child(but("Later", close_talk, "brown", 19)); c.add_child(para("If no answer comes, they decide by themselves.", 17, SOFT))
 func wonder_done(k: String) -> void: # the biggest moment there is
 	var w: Dictionary = Defs.WONDERS[k]; var f: Dictionary = Defs.FOLKS[Defs.B[k].folk]
@@ -340,7 +340,7 @@ func acorn_shelf(o := {}) -> void: # what you can't get in any other way
 		x.add_child(mid(lab(name_, 18, INK, bold))); var t := mid(para(text_, 15, SOFT)); t.custom_minimum_size = Vector2(156, 62); t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; x.add_child(t)
 		if mine and q[1] == "dice": var on: bool = v.dice == q[0]; x.add_child(_centre(but("In use" if on else "Use", func(): v.dice = "" if on else q[0]; acorn_shelf(o), "green" if on else "brown", 18)))
 		elif mine: x.add_child(mid(lab("Yours: click a home", 16, GOOD, textb)))
-		else: var y := but(str(cost), func(): if v.take_shelf(i): g.sound.play("goal"); acorn_shelf(o), "gold", 20, "acorn"); y.tooltip_text = "Take " + name_; y.disabled = why != ""; x.add_child(_centre(y))
+		else: var y := but(str(cost), func(): if v.take_shelf(i): g.sound.play("acorns"); acorn_shelf(o), "gold", 20, "acorn"); y.tooltip_text = "Take " + name_; y.disabled = why != ""; x.add_child(_centre(y))
 	b.add_child(mid(para("Decorations wait for you under Decorate. Roof colours are in the panel of every home.", 18, SOFT)))
 func _centre(c: Control) -> Control: c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; return c
 func _roofs(o: Dictionary, c: VBoxContainer) -> void: # a new colour whenever you like
@@ -440,7 +440,7 @@ func hall() -> void:
 		var why: String = v.why_not("hall") if none else v.why_no_hall(); m.add_child(_hall_button("Choose a place" if none else "Let it grow", why, _place_hall if none else func(): g.grow_hall()))
 	r.add_child(rule(true)); var w := wide(col(13)); w.custom_minimum_size.x = 400; r.add_child(w); var t2 := row(10); w.add_child(t2); t2.add_child(head("Laws")); t2.add_child(low(lab("%d of %d in use" % [v.laws.size(), v.rank] if v.rank else "They come with your Village Hall", 19, SOFT)))
 	for k in Defs.LAWS:
-		var l: Dictionary = Defs.LAWS[k]; var on := v.law(k); var q := row(10); q.add_child(low(pic(l.icon, 40))); var c := wide(col(1)); q.add_child(c); c.add_child(lab(l.name, 21, INK, bold)); c.add_child(lab(l.good, 17, GOOD)); c.add_child(lab(l.bad, 17, BAD)); var u := low(but("In use" if on else "Use", func(): v.set_law(k, not on); g.sound.play("page"); hall(), "green" if on else "brown", 18)); u.disabled = not on and v.laws.size() >= v.rank; u.custom_minimum_size.x = 96; q.add_child(u); w.add_child(q)
+		var l: Dictionary = Defs.LAWS[k]; var on := v.law(k); var q := row(10); q.add_child(low(pic(l.icon, 40))); var c := wide(col(1)); q.add_child(c); c.add_child(lab(l.name, 21, INK, bold)); c.add_child(lab(l.good, 17, GOOD)); c.add_child(lab(l.bad, 17, BAD)); var u := low(but("In use" if on else "Use", func(): v.set_law(k, not on); g.sound.play("page" if on else "law"); hall(), "green" if on else "brown", 18)); u.disabled = not on and v.laws.size() >= v.rank; u.custom_minimum_size.x = 96; q.add_child(u); w.add_child(q)
 func _wonders(m: VBoxContainer) -> void: # what comes after the biggest hall
 	var v: Village = g.v; m.add_child(head("Wonders")); m.add_child(para("There is only one of each in the whole world. The safe pays for them, and every people brings the plans for one.", 19, SOFT))
 	for k in Defs.WONDERS:

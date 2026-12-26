@@ -2,6 +2,7 @@ extends SceneTree
 # Plays with a real mouse in the real window: godot --path . -s tests/play.gd   (SHOTS=folder for pictures)
 var m: Node; var bad := 0; var shots := OS.get_environment("SHOTS")
 func ok(c: bool, t: String) -> void: if not c: bad += 1; print("WRONG: ", t)
+func _until(t: String) -> void: for i in 150: if not words(m.ui).contains(t): await process_frame # the riser comes first
 func wait(n := 2) -> void: for i in n: await process_frame
 func fits(k: String) -> void: # nothing sticks out of the screen or out of its card
 	var all := root.get_visible_rect().grow(1); var todo := [m.ui]
@@ -86,7 +87,7 @@ func _far() -> void: # into the forest, a letter on the way, new friends, and a 
 	v.rank = 3; v.the("hall").lv = 3; v.safe.gold = 0.0; await press("Your hall"); await shot("wonders"); await press("Elder Tree"); await shot("wonder-plan"); await press("Add it"); ok(v.why_not("elder") == "", "your own things go into the safe"); await press("Choose a place"); ok(m.held.get("type", "") == "elder", "a wonder in your hand"); var w := _free("elder"); m.view.jump(View.middle(w)); await wait(2); await click(at(w.x + 1.5, w.y + 1.5)); ok(v.the("elder").get("lv", 0) == 1, "the seed is in the ground: %s" % m.ui.news.text); await wait(1)
 	if m.mode != "look": await press("Done")
 	for i in 2: v.played += 600; v.give("elder"); await wait(2); m.ui.show_side(v.the("elder")); await shot("side-wonder"); await press("Build the next step"); ok(v.the("elder").lv == i + 2, "step %d" % (i + 2)); await wait(2)
-	ok(m.ui.talk.visible, "somebody thanks you"); await shot("wonder-done"); await press("How beautiful!"); m.ui.recipes(); await press("Page 2"); await shot("book-2"); await press("Page 1"); await press("Close"); await press("Build"); await press("Village"); await shot("shelf-village"); await press("Food"); await shot("shelf-food"); await press("Done"); v.res.merge({"gold": 3000.0}, true)
+	await _until("How beautiful!"); ok(m.ui.talk.visible, "somebody thanks you"); await shot("wonder-done"); await press("How beautiful!"); m.ui.recipes(); await press("Page 2"); await shot("book-2"); await press("Page 1"); await press("Close"); await press("Build"); await press("Village"); await shot("shelf-village"); await press("Food"); await shot("shelf-food"); await press("Done"); v.res.merge({"gold": 3000.0}, true)
 func _dice() -> void: # into the tavern, a whole game of Five Roofs, and the acorn shelf
 	var v: Village = m.v; v.res.gold = 5000.0; v.clock = .4; var o := {}
 	for q in v.b.values(): if Village.counts_as(q, "tavern"): o = q
