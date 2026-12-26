@@ -1,0 +1,98 @@
+--- /tmp/claude-0/s/320770739051/scratchpad/send12/t/Hearthwood/scripts/land.gd	2026-12-26 03:26:44.000000000 +0000
++++ /tmp/claude-0/s/320770739051/scratchpad/land/Hearthwood/scripts/land.gd	2026-12-26 11:22:16.406269731 +0000
+@@ -1,7 +1,7 @@
+ class_name Land
+ # The land of one village from one random number: flat grass, a wandering river, a lake, ponds, forest. The middle always has a good place to start.
+-const HALF := 30.0         # the land you see; the 48 by 48 tiles you can build on lie in the middle, forest all around
+-const N := 400
++const HALF := 54.0         # the land you see; the 48 by 48 tiles you can build on lie in the middle, forest all around
++const N := 725
+ const CELL := 2.0 * HALF / N
+ var seed: int
+ var d := PackedFloat32Array(); var fx := PackedFloat32Array(); var fz := PackedFloat32Array(); var h := PackedFloat32Array()
+@@ -19,7 +19,7 @@
+ 	# the river: its direction drifts, and it is never the same width twice
+ 	var ang := [0.0, PI / 2, PI, -PI / 2][_r.randi() % 4] as float + _r.randf_range(-.25, .25); var dir := Vector2.from_angle(ang); var p := -dir * HALF * 1.2 + dir.orthogonal() * _r.randf_range(-9, 9)
+ 	var pts: Array[Vector2] = []; var a := ang; var turn := 0.0; var wn := noise(1, 26); var wide := PackedFloat32Array()
+-	while pts.size() < 900:
++	while pts.size() < 1700:
+ 		turn = turn * .95 + _r.randfn(0, .021) + .012 * sin(ang - a); a += clampf(turn, -.12, .12); pts.append(p); wide.append(clampf(.66 + .3 * wn.get_noise_1d(pts.size() * .9), .42, .95)); p += Vector2.from_angle(a) * .12
+ 		if p.dot(dir) > HALF * 1.15: break
+ 	var best := 0
+@@ -34,9 +34,9 @@
+ 				if v < d[o + x]: d[o + x] = v; who[o + x] = i
+ 	# the lake on its way, and a few ponds: pools that flowed together
+ 	var pools: Array = [[pts[mid], _r.randi_range(4, 6), 1.9, 1.0]]
+-	for i in _r.randi_range(1, 3):
++	for i in 7:
+ 		for t in 40:
+-			var o := Vector2(_r.randf_range(-21, 21), _r.randf_range(-21, 21)); var ok := at(d, o.x, o.y) >= far - .01 and o.distance_to(pts[mid]) > 9
++			var o := Vector2(_r.randf_range(-44, 44), _r.randf_range(-44, 44)); var ok := at(d, o.x, o.y) >= far - .01 and o.distance_to(pts[mid]) > 9
+ 			for q in pools: ok = ok and o.distance_to(q[0]) > 7
+ 			if ok: pools.append([o, _r.randi_range(2, 4), 1.0, .0]); break
+ 	for pool in pools:
+@@ -102,19 +102,19 @@
+ 		_grid[g].append(Vector3(x, z, r))
+ func _grow() -> void:
+ 	var f1 := noise(4, 13); var f2 := noise(5, 5); var pinef := noise(6, 16); var mead := noise(7, 7); var reed := noise(8, 3.2); var M := HALF - .3
+-	for i in 15000:
++	for i in 48000:
+ 		var x := _r.randf_range(-M, M); var z := _r.randf_range(-M, M); var dd := at(d, x, z)
+ 		if dd < .4 or not _far(x, z, .28): continue
+-		var edge := smoothstep(21.5, 25.5, maxf(absf(x), absf(z))); var f := f1.get_noise_2d(x, z) + .45 * f2.get_noise_2d(x, z) + edge * 1.3 - .9 * smoothstep(8.5, 4.5, Vector2(x, z).distance_to(start))
++		var edge := smoothstep(46, 50, maxf(absf(x), absf(z))); var f := f1.get_noise_2d(x, z) + .45 * f2.get_noise_2d(x, z) + edge * 1.3 - .9 * smoothstep(8.5, 4.5, Vector2(x, z).distance_to(start))
+ 		if f > .3 or (f > -.2 and _r.randf() < .02): var pine := pinef.get_noise_2d(x, z) > .12; _put(["pine_a", "pine_b"][_r.randi() % 2] if _r.randf() < (.85 if pine else .12) else ["oak_a", "oak_b", "oak_c", "oak_a", "oak_b", "birch_a", "blossom_a"][_r.randi() % 7], x, z, .22, _r.randf_range(.85, 1.3), _r.randf_range(-.05, .05))
+-	for i in 9000: # stones, reeds and lilies follow the water
++	for i in 29000: # stones, reeds and lilies follow the water
+ 		var x := _r.randf_range(-M, M); var z := _r.randf_range(-M, M); var dd := at(d, x, z)
+ 		if dd > .16: continue
+ 		var q := reed.get_noise_2d(x, z)
+ 		if dd > -.16 and q < -.22 and _far(x, z, .04): _put("stone_" + "abc"[_r.randi() % 3], x, z, .05, _r.randf_range(.5, 1.3), _r.randf_range(-.2, .2))
+ 		elif dd > -.2 and dd < .03 and q > .18 and _far(x, z, .04): _put("reed_" + "ab"[_r.randi() % 2], x, z, .05, _r.randf_range(.8, 1.25))
+ 		elif dd < -.5 and q > .05 and absf(at(fx, x, z)) + absf(at(fz, x, z)) < .25 and _far(x, z, .24): _put("lily", x, z, .2, _r.randf_range(.9, 1.4))
+-	for i in 16000:
++	for i in 51000:
+ 		var x := _r.randf_range(-M, M); var z := _r.randf_range(-M, M); var dd := at(d, x, z)
+ 		if dd < .22 or not _far(x, z, .13): continue
+ 		var m := mead.get_noise_2d(x, z); var k := _r.randf()
+@@ -126,6 +126,6 @@
+ 		elif k < .046: _put(["log_a", "stump_a"][_r.randi() % 2], x, z, .2, _r.randf_range(.85, 1.15))
+ 		elif k < .055: _put("shroom", x, z, .04, _r.randf_range(.8, 1.2))
+ 		elif k < .075: _put("fern", x, z, .07, _r.randf_range(.8, 1.3))
+-	for i in 62000:
++	for i in 190000:
+ 		var x := _r.randf_range(-M, M); var z := _r.randf_range(-M, M); var dd := at(d, x, z)
+ 		if dd > .08 and _r.randf() < .36 + .5 * mead.get_noise_2d(x, z) + (.4 if dd < .5 else 0.0): tufts.append_array([x, z, _r.randf() * TAU, _r.randf_range(.7, 1.35)])
+--- /tmp/claude-0/s/320770739051/scratchpad/send12/t/Hearthwood/scripts/view.gd	2026-12-26 03:26:44.000000000 +0000
++++ /tmp/claude-0/s/320770739051/scratchpad/land/Hearthwood/scripts/view.gd	2026-12-26 11:26:28.811277889 +0000
+@@ -22,7 +22,7 @@
+ 	"nightmarket": [Vector3(-1.2, 0, .82), Vector3(-.45, 0, .55), Vector3(-.1, 0, .85), Vector3(.45, 0, .5), Vector3(.75, 0, .25), Vector3(1.05, 0, .82), Vector3(1.3, 0, -.05), Vector3(.7, 0, -.4)], "hotspringinn": [Vector3(-.35, 0, .72), Vector3(-.1, 0, .2), Vector3(1.1, 0, .72), Vector3(1.2, 0, .05), Vector3(-.4, 0, .3)]}
+ const LAMPS := ["house", "tavern", "bakery", "bench", "market", "hall", "port", "embassy", "teahouse", "boatbuilder", "embassy_forest", "greenhouse", "beekeeper", "embassy_mountain", "smithy", "bathhouse", "elder", "moonfountain", "startower"]
+ const HOVER := .42
+-const EDGE := 52.0 # how far the forest goes on beyond the land
++const EDGE := 88.0 # how far the forest goes on beyond the land
+ var yaw := 0.0; var yaw_to := 0.0; var tilt := .98; var tilt_to := .98; var under := 0 # the building under the mouse
+ var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bump := Vector4.ZERO; var _shake := 0.0; var focus_at := Vector3.ZERO; var focus_wide := 2.0; var focusing := false; var _focus := 0.0
+ var trinkets := {}; var hand: Node3D; var hand_type := ""; var hidden_deco := 0; var lanes_img: Image; var lanes_tex: ImageTexture; var avenue: Node3D; var shine := []; var sky_lights: MultiMesh; var tables: MultiMesh; var light_clock := -1.0; var lowest := .60; var _under := 0; var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
+@@ -114,7 +114,7 @@
+ 	var pn := PackedVector3Array(); pn.resize(ps.size()); pn.fill(Vector3.UP); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi
+ 	var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; var m: ShaderMaterial = ground; g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g)
+ 	var r := RandomNumberGenerator.new(); r.seed = v.seed + 5; var by := {}; var kinds := ["pine_a", "pine_b", "pine_a", "oak_a", "oak_b", "birch_a", "oak_c", "blossom_a"]
+-	for i in 3600:
++	for i in 7000:
+ 		var p := Vector2(r.randf_range(-EDGE, EDGE), r.randf_range(-EDGE, EDGE)); if maxf(absf(p.x), absf(p.y)) < Land.HALF - .2 or L.at(L.d, p.x, p.y) < .5: continue
+ 		by.get_or_add([kinds[r.randi() % 8], floori(p.x / 13), floori(p.y / 13)], []).append(p)
+ 	for k in by:
+@@ -386,10 +386,10 @@
+ func frame(dt: float, speed: float) -> void:
+ 	if v == null: return
+ 	t += dt; zoom = clampf(zoom, 4.0, 19.0); yaw = lerpf(yaw, yaw_to, 1 - exp(-dt * 16)); tilt = lerpf(tilt, tilt_to, 1 - exp(-dt * 16)); _stay(); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
+-	var dir := Vector3(sin(PI / 4 + yaw) * sqrt(2), tilt, cos(PI / 4 + yaw) * sqrt(2)).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 60; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
++	var dir := Vector3(sin(PI / 4 + yaw) * sqrt(2), tilt, cos(PI / 4 + yaw) * sqrt(2)).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 120; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
+ 	_bump.z += dt; if _bump.z > 1.6: _bump.w = 0.0
+ 	_focus = lerpf(_focus, 1.0 if focusing else 0.0, 1 - exp(-dt * 7)); for m in [clay, ground, water]: m.set_shader_parameter("bump", _bump); m.set_shader_parameter("focus", Vector4(focus_at.x, focus_at.z, focus_wide, _focus))
+-	var deep := size * maxf(1.3, .72 * sqrt(2) / maxf(tilt, .3) + .15); cam.near = maxf(1, 60 - deep - 4); cam.far = 60 + deep + 3; sun.directional_shadow_max_distance = cam.far
++	var deep := size * maxf(1.3, .72 * sqrt(2) / maxf(tilt, .3) + .15); cam.near = maxf(1, 60 - deep - 4); cam.far = 260.0; sun.directional_shadow_max_distance = cam.far
+ 	if not light: mirror.size = Vector2i(get_viewport().get_visible_rect().size * .5); cam2.size = size; cam2.near = cam.near; cam2.far = cam.far; var b := cam.global_basis; cam2.global_transform = Transform3D(Basis(b.x, -Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z)), Vector3(cam.position.x, 2 * LEVEL - cam.position.y, cam.position.z))
+ 	_sky(light_clock if light_clock >= 0 else v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
+ 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
