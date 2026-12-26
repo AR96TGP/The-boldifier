@@ -23,7 +23,7 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); _lands(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): sound.rise("rank", func(): pass); _title_of(2 * r + 1, ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); _lands(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(_ranked); _seen = 0; _slow = 0
 func _steps() -> void: # what opens next, and what your settlement has become
 	fresh_way = false; v.opens.connect(func(l):
 		if "port" in l and v.tasks.has("port"): sound.soon(.35, "horn", 1.6) # somebody out there has seen your jetty
@@ -34,9 +34,18 @@ func _steps() -> void: # what opens next, and what your settlement has become
 	v.worked.connect(func(t, _q, last): var e: Dictionary = Efforts.ALL[t]; sound.play(e.last if last and e.has("last") and e.last != "sail" else e.sound); if last and e.has("last") and e.last == "sail": sound.soon(.4, "sail"); ui.refresh())
 	v.phased.connect(func(p):
 		fresh_way = true
+		if p == 8: _crown(); return
 		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
 		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
+func _ranked(r: int) -> void: # the hall has grown
+	if r == 4: return # a palace has a moment of its own
+	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
+func _crown() -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
+	ui.reveal.clear(); ui.close(); ui.close_side(); ui.close_talk(); stop_building(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
+	if not h.is_empty(): view.goto = View.middle(h)
+	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
+	view.crowned.connect(func(): ui.reveal.clear(); sound.play("newland"); _title_of(8); ui.reveal.cards(_extra(8)), CONNECT_ONE_SHOT)
 func _lands() -> void: # the land under the clouds
 	v.auto = false; v.scouting.connect(func(_i): sound.play("whistle"); ui.say("The scout sets off, and will be back in about a minute.", true, "w_scout"); ui.refresh())
 	v.dared.connect(func(): sound.play("whistle"); ui.say("The scout wants to look behind another cloud!", true, "w_scout"); ui.refresh())
@@ -81,6 +90,7 @@ func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
 	if not small.is_empty(): l.append(["Decorations" if p == 3 else "More decorations", "d_" + {3: "hedge", 4: "lamp", 5: "picnic"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if p == 8: l.append(["Canals", "canal", "Water with stone edges, drawn like a road. You find them under Roads & Tools."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l
 func _cursors() -> void: # our own pictures for the mouse, as big as the screen needs

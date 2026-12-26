@@ -2,7 +2,7 @@
 # python gothic.py [part parts] [name,name]   writes models/royal/*.glb, homes.json and recipes.json
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
-PAL.update(gwall='#9AA3AE', gwall2='#A7AFB9', gwall3='#8B95A2', pale='#EBE1CE', pale2='#D9CDB7', pale3='#C7BCA8', shiner='#D8574E', shineb='#4F83D6', shineg='#57A878', shiney='#F2B53C', crest='#2F5FB3', goldc='#F0B93C', slab1='#D5D3D0', slab2='#C6C5C5', slab3='#E0DDD8', bluesail='#5F88C2', oakb='#8A5A3A', oakb2='#754A2E')
+PAL.update(gwall='#A2A6AB', gwall2='#AFB2B6', gwall3='#93989F', pale='#EBE1CE', pale2='#D9CDB7', pale3='#C7BCA8', shiner='#D8574E', shineb='#4F83D6', shineg='#57A878', shiney='#F2B53C', crest='#2F5FB3', goldc='#F0B93C', slab1='#D5D3D0', slab2='#C6C5C5', slab3='#E0DDD8', bluesail='#5F88C2', oakb='#8A5A3A', oakb2='#754A2E')
 SWAP = {'cream': 'gwall', 'plaster': 'gwall', 'timber': 'pale', 'timber2': 'pale2', 'cobble': 'slab1', 'cobble2': 'slab2', 'path': 'slab1', 'path2': 'slab2', 'path3': 'slab3', 'darkwood': 'pale2'}
 plain = [0]; put0 = kit.put
 def put(me, m, *a, **k):
@@ -241,7 +241,10 @@ def cloth_at(x, y, z, h=.3): n = len(CUR); cloth(0, 0, .09, h); turn(n, x, y, z,
 def rose_y(x, y, z, r): cyl((x, y, z), r + .028, .05, 'pale', bevel=0, n=12, rot=(math.pi / 2, 0, 0)); cyl((x, y - .012, z), r, .05, 'glow', bevel=0, n=12, rot=(math.pi / 2, 0, 0)); [gem((x + math.cos(b) * r * .5, y - .039, z + math.sin(b) * r * .5), r * .34, GEMS[i]) for i, b in enumerate([j * math.pi / 2 + .78 for j in range(4)])]
 friends.turret = turret; ROYAL['goldenmill_1'] = (mill(friends, 'goldenmill'), 3, 2); ROYAL['barn_1'] = (also(friends.barn, red='gwall', red2='gwall', red4='gwall2', white='pale'), 2, 2); wm = buildings.SHAPES['windmill_1']
 def windmill_(): old = buildings.cyl; buildings.cyl = mcyl; wm(); buildings.cyl = old
-buildings.SHAPES['windmill_1'] = windmill_; ROYAL['hall_4'] = (palace, 3, 2); PLAIN = ('boat_own', 'boat_river', 'folk_0', 'folk_1', 'folk_2', 'folk_3', 'folk_4', 'folk_5', 'folk_6', 'camp', 'camp_1', 'elder_1', 'elder_2', 'elder_3', 'moonfountain_1', 'moonfountain_2', 'moonfountain_3', 'startower_1', 'startower_2', 'startower_3')
+buildings.SHAPES['windmill_1'] = windmill_; buildings.SHAPES['market_1'] = also(buildings.SHAPES['market_1'], stone3='slab3'); ROYAL['hall_4'] = (palace, 3, 2); PLAIN = ('boat_own', 'boat_river', 'folk_0', 'folk_1', 'folk_2', 'folk_3', 'folk_4', 'folk_5', 'folk_6', 'camp', 'camp_1', 'elder_1', 'elder_2', 'elder_3', 'moonfountain_1', 'moonfountain_2', 'moonfountain_3', 'startower_1', 'startower_2', 'startower_3')
+def lamp(): # along the main streets
+    cyl((0, 0, .03), .065, .06, 'pale2', bevel=0, n=8); cyl((0, 0, .30), .022, .52, 'pale', bevel=0, n=8); cyl((0, 0, .16), .034, .03, 'pale2', bevel=0, n=8); box((0, 0, .62), (.09, .09, .12), 'glow', 0, taper=1.25); [box((a * .052, b * .052, .62), (.012, .012, .13), 'pale', 0) for a in (-1, 1) for b in (-1, 1)]; cyl((0, 0, .73), .095, .10, 'gwall3', r2=.012, bevel=0, n=4, rot=(0, 0, math.pi / 4)); finial(0, 0, .785, .8)
+buildings.SHAPES['d_lamp'] = lamp
 def others(names, info): # what is counted from its first square, and what stands round (0, 0)
     tot = {}
     for k, q in ROYAL.items():

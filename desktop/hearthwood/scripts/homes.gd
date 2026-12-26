@@ -3,6 +3,10 @@ class_name Homes
 const NAMES := {"one": "House", "two": "Double House", "line": "Row House", "corner": "Corner House", "long": "Long House", "manor": "Manor", "wing": "House with a Wing", "ell": "Corner House", "ell2": "Corner House", "zig": "Zigzag House", "zag": "Zigzag House"}
 const MOST := 4
 static var _info := {}; static var _known := {}
+static var _stone := {}
+static func smoke(k: String, stone: bool) -> Array: # where the smoke comes out: the kingdom builds higher roofs
+	if stone and _stone.is_empty(): _stone = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/homes.json"))
+	return (_stone if stone else {}).get(k, info(k)).smoke
 static func info(k: String) -> Dictionary: # what homes.py wrote down about every model
 	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string("res://models/homes.json"))
 	return _info[k]

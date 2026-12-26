@@ -5,6 +5,7 @@ uniform sampler2D marks : filter_nearest, repeat_disable, hint_default_transpare
 uniform sampler2D lanes : filter_nearest, repeat_disable, hint_default_black; // 0 path, 1 main street, 2 paved square
 uniform sampler2D owned : filter_nearest, repeat_disable, hint_default_black; // which of the 16 pieces of land are yours
 uniform float building = 0.0;
+uniform vec2 royal_at = vec2(0.0); uniform float royal_far = 0.0; // the streets of a kingdom, as far as the change has come
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec2 cells(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); float d = length(o + .15 + .7 * h2(i + o) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return vec2(a, b); }
@@ -16,19 +17,23 @@ void fragment() {
 	vec3 soil = mix(vec3(.27, .26, .125), vec3(.37, .355, .185), vn(p * 6.0)); float bank = 1.0 - smoothstep(-.03, .022, d + (vn(p * 2.4 + 8.0) - .5) * .06);
 	vec3 c = mix(g * mix(.93, 1.0, smoothstep(.02, .22, d)), soil, bank);
 	// roads: flat stones set in the grass, the edge never quite straight
-	float rd = (texture(paint, p / 96.0 + .5).r - .5) * 2.0 + (vn(p * 3.1) - .5) * .09 + (vn(p * 9.0) - .5) * .05; float path = 0.0;
+	bool fine = royal_far > 0.0 && distance(p, royal_at) + (vn(p * 1.1) - .5) * 1.6 < royal_far; float raw = (texture(paint, p / 96.0 + .5).r - .5) * 2.0;
+	float rd = raw + ((vn(p * 3.1) - .5) * .09 + (vn(p * 9.0) - .5) * .05) * (fine ? .25 : 1.0); float path = 0.0;
 	if (rd < .12 && d > -.02) {
 		vec2 s = cells(p * 4.6 + vn(p * 2.0) * .4); float stone = smoothstep(.05, .17, s.y - s.x), tone = h1(floor(p * 4.6 + s.x)); float big = vn(p * 2.3 + 11.0);
 		vec3 slab = mix(vec3(.50, .435, .355), vec3(.63, .565, .47), big) * (.95 + .1 * vn(p * 16.0)); vec3 seam = mix(vec3(.345, .30, .20), g * .82, smoothstep(-.24, .0, rd) * .8);
+		if (fine) { s = cells(p * 3.5 + vn(p * 2.0) * .25); stone = smoothstep(.04, .13, s.y - s.x); big = vn(p * 2.0 + 11.0); slab = mix(vec3(.50, .505, .51), vec3(.67, .665, .65), big) * (.95 + .1 * vn(p * 16.0)); seam = mix(vec3(.33, .33, .32), g * .82, smoothstep(-.24, .0, rd) * .8); }
 		int kind = int(texelFetch(lanes, ivec2(clamp(p + 48.0, 0.0, 95.9)), 0).r * 255.0 + .5);
 		if (kind == 1) { // a main street: rows of cut stones
 			vec2 q = p * 4.0; float line = floor(q.y); vec2 f2 = vec2(q.x * .62 + .5 * mod(line, 2.0), q.y); vec2 f = fract(f2); float e = min(min(f.x, 1.0 - f.x) / .62, min(f.y, 1.0 - f.y)); stone = smoothstep(.03, .12, e); tone = h1(floor(f2));
 			slab = mix(vec3(.545, .475, .40), vec3(.66, .59, .50), tone) * (.95 + .1 * vn(p * 16.0)); seam = vec3(.37, .315, .235);
+			if (fine) { q = p * 3.0; line = floor(q.y); f2 = vec2(q.x * .62 + .5 * mod(line, 2.0), q.y); f = fract(f2); e = min(min(f.x, 1.0 - f.x) / .62, min(f.y, 1.0 - f.y)); stone = smoothstep(.02, .08, e); tone = h1(floor(f2)); slab = mix(vec3(.54, .545, .55), vec3(.71, .705, .69), tone) * (.95 + .1 * vn(p * 16.0)); seam = vec3(.40, .40, .39); float in_ = abs(raw + .245); if (in_ < .026) { slab = vec3(.045, .13, .40); stone = 1.0; } }
 		} else if (kind == 2) { // a square: big slabs, with a small dark stone where four of them meet
 			vec2 q = p * 2.0; vec2 f = abs(fract(q) - .5); vec2 k3 = abs(fract(q + .5) - .5); float dia = k3.x + k3.y - .2; float e = dia < 0.0 ? -dia : min(.5 - max(f.x, f.y), dia); stone = smoothstep(.012, .05, e); tone = h1(floor(q));
 			slab = dia < 0.0 ? vec3(.44, .385, .36) : mix(vec3(.62, .555, .475), vec3(.71, .645, .555), mod(floor(q.x) + floor(q.y), 2.0) * .7 + tone * .3) * (.95 + .1 * vn(p * 14.0)); seam = vec3(.42, .36, .28);
+			if (fine) { slab = dia < 0.0 ? vec3(.05, .14, .40) : mix(vec3(.47, .485, .51), vec3(.74, .73, .70), mod(floor(q.x) + floor(q.y), 2.0) * .75 + tone * .25) * (.95 + .1 * vn(p * 14.0)); seam = vec3(.42, .42, .41); }
 		}
-		if (kind > 0 && rd > -.17) { float along = abs(dFdx(rd)) + abs(dFdy(rd)); vec2 f = abs(fract(p * 2.5) - .5); float joint = smoothstep(.0, .045, min(f.x, f.y) * step(.0, along) + .0); slab = vec3(.70, .64, .56) * (.94 + .12 * vn(p * 9.0)); stone = smoothstep(.17, .145, -rd) * mix(.55, 1.0, joint); } // the kerb
+		if (kind > 0 && rd > -.17) { float along = abs(dFdx(rd)) + abs(dFdy(rd)); vec2 f = abs(fract(p * 2.5) - .5); float joint = smoothstep(.0, .045, min(f.x, f.y) * step(.0, along) + .0); slab = (fine ? vec3(.80, .755, .67) : vec3(.70, .64, .56)) * (.94 + .12 * vn(p * 9.0)); stone = smoothstep(.17, .145, -rd) * mix(.55, 1.0, joint); } // the kerb
 		path = smoothstep(.03, -.03, rd + (1.0 - stone) * .10); c = mix(c, mix(seam, slab, stone), path); c *= 1.0 - .16 * smoothstep(.09, .0, abs(rd - .03)) * (1.0 - path);
 	}
 	// the bed: pebbles, seen through the water

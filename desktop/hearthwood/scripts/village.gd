@@ -132,12 +132,13 @@ func have(k: String) -> int:
 		"trips": return trips
 		"bread": return int(res.bread >= 1)
 		"hall": return rank
+		"pieces": return pieces()
 	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
 func opened(t: String) -> bool: return not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t))
 func near_open(t: String) -> bool: return tasks.has(t) or have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
 func may_join() -> bool: return not step or rank >= 1
 func cost_of(p: int) -> Dictionary: return {} if p >= Defs.PHASES.size() else (Defs.RANKS[Defs.PHASES[p].rank].safe if Defs.PHASES[p].need[0][0] == "hall" else Defs.PHASES[p].get("cost", {})) # what this step takes out of the chest
-func next_cost() -> Dictionary: return cost_of(phase + 1) if step else (Defs.RANKS[rank + 1].safe if rank < 3 else {})
+func next_cost() -> Dictionary: return cost_of(phase + 1) if step else (Defs.RANKS[rank + 1].safe if rank < 4 else {})
 func why_no_step(p: int) -> String: # what the people still miss before this step
 	if not step: return safe_lacks(cost_of(p))
 	var n: int = Defs.PHASES[p].need.reduce(func(a, q): return q[1] if q[0] == "pop" else a, 0); if pop < n: return "First grow to %d people" % n
@@ -257,9 +258,10 @@ func fill_chest(part := 1.0) -> bool:
 	_after(); return true
 func pages() -> int: return book.values().count(2)
 func why_no_hall() -> String: # why the hall can't grow yet
-	if rank >= 3: return "A City Hall is as big as it gets"
-	if step and rank and phase < 2 * rank + 2: return "First become a " + Defs.PHASES[2 * rank + 2].name # Market Village, then Great Town
-	var w := why_no_step(2 * rank + 3) if step and rank else lacks(rank + 1); var n: int = Defs.RANKS[rank + 1].recipes - pages()
+	if rank >= 4: return "A Royal Palace is as big as it gets"
+	var to: int = Defs.HALL_PHASE[rank + 1]; if step and rank and phase < to - 1: return "First become a " + Defs.PHASES[to - 1].name # Market Village, then Great Town
+	var land_: int = Defs.PHASES[to].need.reduce(func(a, q): return q[1] if q[0] == "pieces" else a, 0) - pieces(); if land_ > 0: return "A kingdom needs more land: win %d more piece%s" % [land_, "" if land_ == 1 else "s"]
+	var w := why_no_step(to) if step and rank else lacks(rank + 1); var n: int = Defs.RANKS[rank + 1].recipes - pages()
 	if n > 0: w += (", and you need " if w != "" else "You need ") + "%d more recipe%s in your book" % [n, "" if n == 1 else "s"]
 	return w
 func grow_hall() -> bool:
@@ -924,7 +926,7 @@ func tick() -> void:
 	_dare()
 	var green := garden_food(); res.food += green * f; made.food += green
 	var H := homes(); var bn: float = pop * (H.fine / float(maxi(1, H.room))) * Defs.BREAD_EACH; bread_ok = res.bread >= bn * f; var eatb := minf(res.bread, bn * f); res.bread -= eatb; used.bread += eatb / f
-	var part := Defs.TENTH * (2.0 if law("saving") else 1.0) if rank < 3 or not dreams().is_empty() else 0.0 # a City Hall has all it needs, until it dreams of a wonder
+	var part := Defs.TENTH * (2.0 if law("saving") else 1.0) if rank < 4 or not dreams().is_empty() else 0.0 # a palace has all it needs, until it dreams of a wonder
 	if law("hearths") and res.wood > 40: var burn := minf(res.wood - 40, pop * .12 * f); res.wood -= burn; used.wood += burn / f
 	for k in Defs.TITHE: var give: float = minf(made[k] * part, maxf(0, res[k]) / f); res[k] -= give * f; safe[k] += give * f; made[k] -= give
 	var tax := taxes(); var run := running(); broke = (broke and res.gold < 60) or res.gold + (tax * (1 - part) + made.gold - run) * f < 0
