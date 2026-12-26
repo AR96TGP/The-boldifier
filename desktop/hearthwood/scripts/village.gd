@@ -647,8 +647,8 @@ func near(o: Dictionary, t: String) -> bool:
 	return false
 func room(o: Dictionary) -> int: return 2 * Homes.rooms(o.shape, o.lv) if o.type == "house" else int(Defs.B[o.type].get("people", 0))
 func pays(o: Dictionary) -> float:
-	if o.type != "house": return 2.0
-	return (Defs.HOME_TAX[o.lv] if bread_ok else 1.6) + (Defs.GARDEN_TAX if o.garden else 0.0) # each villager, each minute
+	if o.type != "house": return Defs.HOME_TAX[2]
+	return (Defs.HOME_TAX[o.lv] if bread_ok else Defs.HOME_TAX[1]) + (Defs.GARDEN_TAX if o.garden else 0.0) # each villager, each minute
 func homes() -> Dictionary:
 	var all := 0; var fine := 0; var high := 0
 	for o in b.values():
