@@ -32,6 +32,7 @@ func go() -> void:
 			if k == "balloon": ok(n.has_node("air") and n.get_node("air").rotation != Vector3.ZERO, "the balloon sways")
 			if k == "oak": ok(n.get_node("swing").has_node("kid"), "somebody is on the swing"); ok(P.birds.visible_instance_count == 5, "birds")
 			if k == "bees": ok(P.bees.visible_instance_count == 26, "bees")
+		v.clock = .85; m.view._sky(.85); for k in F: var n: Node3D = m.view.nodes[v.the("find_" + k).id]; ok((n.get_meta("lamp") != View.middle(v.the("find_" + k))) == Places.LAMP.has(k), k + ": light only where a lantern stands")
 		# a wall of houses around a place: they still find a way, or stay at home, but nobody walks through a house
 		var o := v.the("find_giant"); var c := View.middle(o); for g in v.res: v.res[g] = 90000.0
 		for q in Village.around(v.ground(o)): v.build_roads([q])

@@ -8,6 +8,7 @@ const AT := { # where they stand while they wait for help, and afterwards. x and
 const HERD := [Vector3(-.75, 0, .55), Vector3(.2, 0, .1), Vector3(-.6, 0, -.6), Vector3(.45, 0, .95)]
 const STAYS := {"stage": [Vector2(-.58, .72), Vector2(.58, .72), Vector2(-.32, .72), Vector2(.32, .72), Vector2(-.58, 1.09), Vector2(.58, 1.09), Vector2(-.32, 1.09), Vector2(.32, 1.09)], "spring": [Vector2(-.30, .22), Vector2(.18, .12), Vector2(-.05, -.28), Vector2(-.48, -.12), Vector2(.98, -.72)]} # on the benches, and in the warm water
 const DAY := {"ponies": [Vector2(-.75, 1.44), Vector2(.80, 1.44), Vector2(1.44, .30)], "stage": [Vector2(-.58, .72), Vector2(.32, .72), Vector2(.58, 1.09)], "bees": [Vector2(-1.30, .55), Vector2(1.36, .30), Vector2(.95, 1.10)], "orchard": [Vector2(-1.25, .75), Vector2(1.30, .55), Vector2(.10, 1.40)]}
+const LAMP := {"oak": Vector3(0, .55, .75), "spring": Vector3(-.9, .45, .9), "tower": Vector3(-.58, .45, .9), "stage": Vector3(-.98, .45, .2), "crystals": Vector3(-1, .45, .8), "balloon": Vector3(.8, .45, .7)} # only where a lantern or a window really shines
 const PACE := .85; const ROUND := 1.47
 var view: View; var who := {}; var bees: MultiMesh; var birds: MultiMesh; var motes: MultiMesh; var _ways := {}; var _herd := {}; var _t := 0.0; var _m := 0; var glow: OmniLight3D; var shown := 0
 func _init(w: View) -> void: view = w

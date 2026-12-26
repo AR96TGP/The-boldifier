@@ -54,5 +54,6 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 ## Living places (0.8.2)
 - `scripts/places.gd` (a child of the view): the twelve people (`models/who_*`, made after their portraits), what moves (swing, balloon, ponies, bees, birds, the breath of the giant, coloured sparks), and the visitors. It only works for places you can see.
 - `AT`: where somebody stands while they wait for help, and afterwards. `STAYS`: the seats in the theatre and in the warm water. Guests come from the nearest road or meadow (`_way`), go round the place and to their spot (`_along`). Where they are follows from the clock alone, so nothing has to be saved.
+- `LAMP`: light on the grass only where a lantern or a window of the model really shines.
 - Parts that move are models of their own (`oak_swing`, `balloon_air`, `pony_*`); with `ICON=1` `art/finds.py` puts them back into the picture for the card.
 - `tests/places.gd` watches every place for a whole day on three maps: who is there, when, and that nobody walks through a house, over water or under the clouds.

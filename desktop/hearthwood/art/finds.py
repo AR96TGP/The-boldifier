@@ -23,8 +23,11 @@ def stones(): # they lean towards each other, and each has a sign that glows
         a = 2 * math.pi * i / 7 + .25; h = (1.15, .92, 1.28, .98, 1.18, .88, 1.05)[i]; x, y = P(a, 1.0); n = len(CUR); box((0, 0, h / 2), (.36, .22, h), ('stonew', 'stone3', 'stonew2')[i % 3], .07, (0, 0, 0), .72, .03); ball((0, 0, .02), .22, 'mossy', (1.2, .9, .5), lump=.2, sub=2); ball((.04, 0, h), .12, 'mossy2', (1.1, .8, .4), sub=1); s = h * .56
         k = i % 4; [box((0, -.112, s + dz), (w, .012, .022), 'shine', 0, (0, r, 0)) for dz, w, r in (((0, .14, .8), (0, .14, -.8)), ((.05, .13, 0), (-.05, .13, 0), (0, .12, 1.57)), ((0, .15, 1.57), (.05, .1, .7), (.05, .1, -.7)), ((.06, .1, .8), (.06, .1, -.8), (-.06, .1, -.8), (-.06, .1, .8)))[k]]; turn(n, x, y, 0, a + math.pi / 2 + math.pi)
     ball((1, 1, .1), .09, 'shine', sub=2); [pebble(*P(a, .6 + .1 * (i % 2)), .05) for i, a in enumerate((.9, 2.2, 3.6, 5.1))]
+PAL.update(hot2='#9CD9E1', hot3='#A9DFE5')
+def warm(x, y, r, seed, n): # softer towards the middle, without an edge you notice
+    n0 = len(CUR); pool(x, y, r, seed, n); CUR[n0 + 1].scale = (.01, .01, .01); CUR[n0 + 1].location = (x, y, .05); [cyl((x, y, .112 + i * .002), r * q, .004, m, bevel=0, n=22) for i, (q, m) in enumerate(((.74, 'hot2'), (.45, 'hot3')))]
 def spring_(mud=False): # steam, warm stones and a bench for the towels
-    lawn(1.42, 9); pool(.92, .96, .74, 5, 17); pool(1.98, 1.72, .3, 7, 9)
+    lawn(1.42, 9); warm(.92, .96, .74, 5, 17); warm(1.98, 1.72, .3, 7, 9)
     if mud: q2 = B(3); [ball((x, y, .1), r, m, (1.2, 1.1, .35), lump=.2, sub=2) for x, y, r, m in ((.7, .8, .4, 'soil2'), (1.15, 1.15, .42, 'soil'), (.8, 1.25, .34, 'soil2'), (1.2, .7, .34, 'soil'), (1.98, 1.72, .27, 'soil2'))]
     [boulder(*p) for p in ((.18, 1.78, .34, 'stone3', (1, 1, .9)), (.62, 2.06, .26, 'stone', (1, 1, 1)), (1.12, 2.02, .22, 'stone2', (1, 1, .8)), (2.1, .42, .2, 'stone', (1, 1, .7)))]
     if ICON: steam(.92, .96, .26, 9, 3); steam(1.98, 1.72, .22, 4, 6); steam(.7, 1.3, .5, 5, 9)
