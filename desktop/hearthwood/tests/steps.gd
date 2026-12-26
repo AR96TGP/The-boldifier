@@ -69,6 +69,9 @@ func go() -> void:
 	v.pop = 95; v.mood = 70.0; v.safe.merge({"gold": 1200.0, "wood": 500.0, "stone": 300.0}, true); v.res.bread = 50.0; v.res.merge({"gold": 900.0, "wood": 900.0, "stone": 300.0, "planks": 200.0}, true); v.open.merge({"market": true, "sawmill": true}); var mk: Dictionary = _beside(cy, cx, "market"); if mk.is_empty(): v.build_roads(range(-6, 7).map(func(i): return Vector2i(cx + i, cy + 6))); mk = v.fresh("market", cx - 2, cy + 7)
 	v.put(mk); v._after(); ok(v.phase == 4 and v.has_book(), "a Market Village, phase %d" % v.phase); v.rank = 2; ok(v.why_no_hall() == "First become a Great Town", "the way counts: " + v.why_no_hall()); v.rank = 1; await _on(); for i in 1500: if not m.ui.talk.visible: await wait(1)
 	ok(m.ui.talk.visible and words(m.ui.talk).contains("mother's book"), "Grandmother Ilse brings the book"); await shot("s-book"); await press("Open the book"); await shot("s-recipes"); await press("Close"); m.ui.village_page(); await shot("s-village"); await press("Close")
+	# the jetty: three posts, and then a horn answers from the river
+	ok(Efforts.open(v, "port"), "the harbour master comes with the Market Village"); v.res.planks = 200.0; m.sound.log.clear(); for i in v.tasks.port.spots.size(): for k in 3: m.ui.work("port", i)
+	ok(v.opened("port") and not m.sound.log.has("horn"), "the jetty stands"); await wait(20); ok(m.sound.log.has("horn"), "and a horn answers: %s" % [m.sound.log]); await _on()
 	var said := {}; for k in Defs.RECIPES: said[m.ui._riddle(k)] = true
 	ok(said.size() == Defs.RECIPES.size(), "every recipe has its own riddle")
 	# the dice: keeping all of them costs no roll, and you can let one go
