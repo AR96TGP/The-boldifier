@@ -174,7 +174,7 @@ func _badges() -> void: # small pictures over a building that has something to t
 		var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]
 		if q.new or e.kind == "give":
 			var o: Dictionary = v.b.get(q.by, {}); if o.is_empty(): o = h if not h.is_empty() else v.the("camp")
-			if not o.is_empty(): at["ask_" + t] = [e.face, e.who + " needs your help", View.middle(o) + up + (Vector3(0, 1.3, 0) if t.begins_with("find_") else Vector3(.5 * (n_ % 3), .25 * n_, 0)), talk_effort.bind(t)]; n_ += 1
+			if not o.is_empty(): at["ask_" + t] = [e.face, e.who + " needs your help", View.middle(o) + up + (Vector3(0, 1.3, 0) if t.begins_with("find_") else Vector3(.95 * (n_ % 3), .25 * n_, -.95 * (n_ % 3))), talk_effort.bind(t)]; n_ += 1
 		if not q.new and e.kind == "spots" and not (e.get("night", false) and (v.clock < .72 or v.clock > .98)): for i in q.spots.size(): if q.spots[i][2] < e.hits: at["work_%s_%d" % [t, i]] = [e.tool, e.short, View.spot(q.spots[i][0] + .5, q.spots[i][1] + .5) + Vector3(0, {"tree": 1.15, "rock": .45}.get(e.at, .55), 0), work.bind(t, i)]
 	for i in 16:
 		if v.mine[i] == 2 and not v.the("find_" + v.kind_of(i)).is_empty(): at["land_%d" % i] = ["newland", "Move in here", View.middle(v.the("find_" + v.kind_of(i))) + Vector3(0, 3.0, 0), talk_land.bind(i)]

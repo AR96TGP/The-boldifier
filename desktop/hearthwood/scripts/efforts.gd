@@ -55,7 +55,8 @@ const BONUS := .25 # a good place gives up to a quarter more, and a bad one neve
 const GOOD := {"windmill": ["e_wind", "windy", "flour"], "fishing": ["e_drop", "good for fish", "food"], "lumber": ["clear", "close to trees", "wood"], "quarry": ["stone", "full of rocks", "stone"]}
 # ---- one effort from start to end. In the village: tasks[building] = {n: how much is done, spots: [[x, y, hits]], finds: [[x, y, how good]]}
 static func start(v: Village, t: String) -> void:
-	v.tasks[t] = {"n": 0, "spots": [], "finds": [], "paid": false, "new": true, "on": false, "by": (v.b.keys()[(v.next * 7) % v.b.size()] if v.b.size() else 0)}; if ALL[t].kind == "spots": _places(v, t)
+	var here := v.b.keys().filter(func(i): return Defs.B[v.b[i].type].cat != "land") # beside which building they wait
+	v.tasks[t] = {"n": 0, "spots": [], "finds": [], "paid": false, "new": true, "on": false, "by": (here[(v.next * 7 + v.tasks.size() * 3) % here.size()] if here.size() else 0)}; if ALL[t].kind == "spots": _places(v, t)
 static func open(v: Village, t: String) -> bool: return v.tasks.has(t) and not v.open.has(t) # somebody is waiting for you to do it
 static func need(v: Village, t: String) -> int: return maxi(1, mini(ALL[t].n, v.tasks[t].spots.size())) if ALL[t].kind == "spots" else ALL[t].n
 static func have(v: Village, t: String) -> int:

@@ -632,7 +632,7 @@ func _night(dt: float) -> void:
 	_magic_night(dt); _lamp_wait -= dt; var max_n := 10 if light else 28
 	if _lamp_wait <= 0: # the lights nearest to where you look
 		_lamp_wait = .4; var l := []
-		for o in v.b.values(): if (o.type in LAMPS or Defs.RECIPES.has(o.type)) and v.active(o) and nodes.has(o.id): l.append([nodes[o.id].get_meta("lamp"), 1.9 if o.type in ["tavern", "beergarden", "townsquare", "inn", "hall", "embassy", "embassy_forest", "embassy_mountain", "greenhouse", "nightmarket", "orchidhouse", "hotspringinn"] else 1.0])
+		for o in v.b.values(): if (o.type in LAMPS or Defs.RECIPES.has(o.type) or Defs.B[o.type].cat == "land") and (v.active(o) or Defs.B[o.type].cat == "land") and nodes.has(o.id): l.append([nodes[o.id].get_meta("lamp"), 1.9 if o.type in ["tavern", "beergarden", "townsquare", "inn", "hall", "embassy", "embassy_forest", "embassy_mountain", "greenhouse", "nightmarket", "orchidhouse", "hotspringinn"] else 1.0])
 		for k in Defs.WONDERS: var o := v.the(k); if o.get("lv", 0) == 3: for h in [Vector3(.9, .9, 1.0), Vector3(-1.0, 1.0, .8), Vector3(0, 1.7, 1.1)]: l.append([middle(o) + h, 2.4])
 		for d in v.deco.values(): if Defs.DECO[d.type].get("lamp", false): l.append([Vector3(d.x, .6, d.z), 1.0])
 		for p in shine: l.append([p, .9])

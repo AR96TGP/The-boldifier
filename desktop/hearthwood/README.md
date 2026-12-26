@@ -41,3 +41,9 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `Defs.PHASES` has the people, the happiness and the cost of every step; halls take their cost from `RANKS[].safe`. `v.unseen` is what the red bubbles count, `ui.bubble()` draws one.
 - `art/efforts.py` makes the pinwheel, the flag, the holes, the boat, the posts and the seeds.
 - `tests/exp.gd` is a player with a purpose who prints when every step comes: `A=10` seconds for every move, `LAZY=1` never looks after anything, `BLIND=1` ignores good places, `NEGLECT=60` forgets everything for an hour and then recovers, `HOURS`, `SEED`. `tests/rules.gd` proves on seven maps that every effort can be done.
+
+## New land under the clouds (0.8)
+- The map is 96 by 96 tiles (`Defs.MAP`, `Defs.MID` is the middle), in 16 pieces of 24. `scripts/land.gd` makes the middle exactly as before 0.8, with the same dice in the same order, and everything around it with dice of its own. `Land.new(seed, old)`: `old` keeps the ring of forest in villages from before 0.8. `Village._bigger` moves such a save over by 24 tiles.
+- `v.mine[piece]`: 0 under clouds, 1 seen, 2 helped, 3 yours. `look_at` sends the scout, `uncover` opens the clouds, `move_in` pays. What waits there are twelve `find_*` buildings (`Defs.B`), their wishes are efforts (`Efforts.ALL`), the models come from `art/finds.py` (`_1` before you helped, `_2` after).
+- `scripts/clouds.gd` and `shaders/clouds.gdshader`: about 2,000 clay balls, small ones near your land, big ones deep inside. Every ball knows its size before and after, so one number (`k`) rolls them away. Only the outer ones throw shadows. `View._pieces` hides everything that lies deep under the clouds.
+- `tests/land.gd` plays all of it with a real mouse, `PART=100 tests/rules.gd` wins all twelve pieces on three maps. The bigger land costs about as many triangles and draw calls as 0.7.6 did.
