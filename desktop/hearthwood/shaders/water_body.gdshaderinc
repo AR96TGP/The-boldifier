@@ -10,7 +10,7 @@ varying vec3 w;
 uniform sampler2D canal : filter_nearest, repeat_disable, hint_default_black; // r: 1 a canal, 0.5 where it opens into a river
 uniform sampler2D canal_soft : filter_linear, repeat_disable, hint_default_black; // gb: where it flows
 void vertex() { VERTEX.y -= .24 * (1.0 - smoothstep(0.0, 1.5, t - INSTANCE_CUSTOM.x)); w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float dug(ivec2 q) { return texelFetch(canal, clamp(q, ivec2(0), ivec2(95)), 0).r; }
+float dug(ivec2 q) { return min(q.x, q.y) < 0 || max(q.x, q.y) > 95 ? 0.0 : texelFetch(canal, q, 0).r; }
 vec4 bed_at(vec2 p) { // straight walls, and a flat bed
 	vec2 q = p + 48.0, f = fract(q) - .5; ivec2 i = ivec2(floor(q)); float far = .5;
 	if (dug(i) > .9) { if (dug(i + ivec2(1, 0)) < .2) far = min(far, .365 - f.x); if (dug(i - ivec2(1, 0)) < .2) far = min(far, .365 + f.x); if (dug(i + ivec2(0, 1)) < .2) far = min(far, .365 - f.y); if (dug(i - ivec2(0, 1)) < .2) far = min(far, .365 + f.y); }

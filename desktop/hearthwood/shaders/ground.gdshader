@@ -8,7 +8,7 @@ uniform float building = 0.0;
 uniform vec2 royal_at = vec2(0.0); uniform float royal_far = 0.0; // the streets of a kingdom, as far as the change has come
 uniform sampler2D canal : filter_nearest, repeat_disable, hint_default_black; // r: 1 a canal, 0.5 where it opens into a river
 varying vec3 w; varying float dug;
-float cut(ivec2 q) { return texelFetch(canal, clamp(q, ivec2(0), ivec2(95)), 0).r; }
+float cut(ivec2 q) { return min(q.x, q.y) < 0 || max(q.x, q.y) > 95 ? 0.0 : texelFetch(canal, q, 0).r; }
 float mouth(vec2 p) { // the river bank gives way where a canal comes in
 	vec2 q = p + 48.0, f = fract(q); ivec2 i = ivec2(floor(q)); float me = cut(i), k = 0.0; if (me < .2) return 0.0;
 	for (int j = 0; j < 4; j++) { ivec2 s = j == 0 ? ivec2(1, 0) : (j == 1 ? ivec2(-1, 0) : (j == 2 ? ivec2(0, 1) : ivec2(0, -1))); float o = cut(i + s); if (o < .2 || (o > .9) == (me > .9)) continue;
