@@ -37,7 +37,7 @@ func _try(v: Village, t: String, cx: int, cy: int, blind: bool) -> bool:
 	if p.is_empty(): return false
 	if not blind and Efforts.GOOD.has(t):
 		for i in 40:
-			var x := v.fresh(t, clampi(cx + randi_range(-12, 12), 0, 46), clampi(cy + randi_range(-12, 12), 0, 46)); if v.fits(x) == "" and Efforts.bonus(v, x) > Efforts.bonus(v, p): p = x
+			var x := v.fresh(t, clampi(cx + randi_range(-12, 12), 24, 70), clampi(cy + randi_range(-12, 12), 24, 70)); if v.fits(x) == "" and Efforts.bonus(v, x) > Efforts.bonus(v, p): p = x
 	var m := v.mates(p); var o := v.put(p) if m.is_empty() else v.join(p, m[0], 0); if o.is_empty(): return false
 	lead(v, o, Vector2i(cx, cy)); return true
 func _act(v: Village, cx: int, cy: int, i: int, lazy: bool, blind: bool) -> bool:

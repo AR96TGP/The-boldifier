@@ -450,6 +450,7 @@ func drop_tool() -> void:
 	if tool: tool.queue_free()
 	tool = null; tool_type = ""; leaves = null
 # ---- every frame
+func cloudy(q: Vector2i) -> bool: return v.mine[Land.piece(q.x, q.y)] == 0 if Village.inside(q.x, q.y) else maxi(absi(q.x - 48), absi(q.y - 48)) > 49 # over the clouds, those behind the last land too
 func tile(screen: Vector2) -> Vector2i: var p := ground_at(screen); return Vector2i(floori(p.x + Defs.MID), floori(p.z + Defs.MID))
 func ground_at(screen: Vector2) -> Vector3: var o := cam.project_ray_origin(screen); var n := cam.project_ray_normal(screen); return o - n * (o.y / n.y)
 func turn_view(dx: float, dy: float) -> void: yaw_to -= dx; tilt_to = clampf(tilt_to + dy, lowest, 2.8)

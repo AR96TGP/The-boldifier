@@ -229,12 +229,12 @@ func lands() -> void: # look, help, move in: all twelve pieces, on different map
 		var n := 0
 		while v.pieces() < 12 and n < 40:
 			n += 1; var next_ := range(16).filter(func(i): return v.can_see(i)); if next_.is_empty(): break
-			var i: int = next_[n % next_.size()]; v.res.food = 900.0
-			if v.pieces() == 1 and v.phase == 4: ok(v.why_no_look(i).contains("Town"), "one piece first: " + v.why_no_look(i)); v.phase = 7
+			var i: int = next_[n % next_.size()]; v.res.food = 900.0; v.pop = 700 if v.phase == 7 else 60
+			if v.pieces() == 1 and v.phase == 4: ok(v.why_no_look(i).contains("150 of them") and v.why_no_look(i).contains("Now it is 60"), "one piece first: " + v.why_no_look(i)); v.pop = 150; ok(v.reach() == 2, "then two"); var said := [0]; v.dared.connect(func(): said[0] += 1); v.phase = 7; v.pop = 700; v.tick(); v.tick(); ok(said[0] == 1, "the scout says so, once: %s" % [said]); v.pop = 700
 			ok(v.look_at(i), "map %d: the scout goes to %d: %s" % [s, i, v.why_no_look(i)]); ok(not v.look_at(next_[0]), "one scout"); var u0 := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u0.pack()) == JSON.stringify(v.pack()), "saved while the scout is away" + _diff(v, u0))
-			for q in 30: v.res.food = 900.0; v.update(5)
+			for q in 30: v.res.food = 900.0; v.pop = 700 if v.phase == 7 else 60; v.update(5)
 			var k := v.kind_of(i); var t := "find_" + k; kinds[k] = true; ok(v.mine[i] == 1 and got[-1] == k and Efforts.open(v, t) and v.count(t, false) == 1, "map %d: %s behind the clouds" % [s, k]); if not Efforts.open(v, t): continue
-			var at: Dictionary = v.the(t); ok(Land.piece(at.x, at.y) == i and Land.piece(at.x + 2, at.y + 2) == i and not v.active(at) and v.stat(at, "joy") >= 0, k + " stands in its piece"); ok(v.fits(v.fresh("house", (i % 4) * 24 + 2, (i / 4) * 24 + 2)) != "", "you see it, but it is not yours"); ok(not v.move(at, v.fresh(t, at.x, at.y)) , k + " stays where it is")
+			var at: Dictionary = v.the(t); ok(Land.piece(at.x, at.y) == i and Land.piece(at.x + 2, at.y + 2) == i and not v.active(at) and v.stat(at, "joy") == 0, k + " stands in its piece"); ok(v.fits(v.fresh("house", (i % 4) * 24 + 2, (i / 4) * 24 + 2)) != "", "you see it, but it is not yours"); ok(not v.move(at, v.fresh(t, at.x, at.y)) , k + " stays where it is")
 			var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; for g in v.res: v.res[g] = 700.0
 			match e.kind:
 				"spots":
@@ -246,10 +246,13 @@ func lands() -> void: # look, help, move in: all twelve pieces, on different map
 				"seek": for j in e.n: var h := Efforts.hint(v, t, at.x, at.y); ok(h.is_finite() and Land.piece(int(h.x), int(h.y)) == i and Efforts.seek(v, t, int(h.x), int(h.y)) == "", "map %d: %s place %d %s" % [s, k, j, h])
 				"evening": v.clock = .67; for j in 40: v.mood = 80.0; v.tick(); v.clock += .008
 			v.tick(); v._after(); ok(v.mine[i] == 2, "map %d: %s is grateful, %s" % [s, k, q]); v.res.gold = 0.0; ok(not v.move_in(i), "not for nothing"); var c := v.land_cost(); for g in c: v.res[g] = float(c[g])
-			paid += c.gold; var joy: float = v.joy_parts()[1][1]; ok(v.move_in(i) and v.mine[i] == 3 and v.res.gold <= 2201 and v.active(at), "map %d: %s is yours" % [s, k]); var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), k + " is saved" + _diff(v, u))
+			paid += c.gold; var joy := []; for h in [.15, .4, .8]: v.clock = h; joy.append(v.smiles())
+			ok(v.move_in(i) and v.mine[i] == 3 and v.res.gold <= 2201 and v.active(at), "map %d: %s is yours" % [s, k]); var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), k + " is saved" + _diff(v, u))
+			for j in 3: # the card keeps its promise, in a village of any size
+				var f: Dictionary = Defs.B[t]; v.clock = [.15, .4, .8][j]; var more: int = v.smiles() - joy[j]; var said_ := int(v.gift_of(k).get_slice("happiness +", 1)) if f.gives.contains("happiness") else 0; ok(more == (said_ if f.has("smile") or f.has(["morn", "", "eve"][j]) else 0), "%s promises %s, gives %d" % [k, f.gives, more]); ok(v.smiles() == 0 or v.joy_parts().any(func(q): return q[0] == "The places behind the clouds" and q[1] == v.smiles()), "and you can read it under the heart")
 			var house := v.fresh("house", (i % 4) * 24 + 2, (i / 4) * 24 + 2); ok(v.fits(house) == "" or v.is_water(house.x, house.y) or v.bld[house.y * Defs.MAP + house.x] > 0, "now you can build there: " + v.fits(house))
 		ok(v.pieces() == 12 and kinds.size() == 12, "map %d: all twelve, %d" % [s, v.pieces()]); v._after(); ok("lands" in v.done and "look" in v.done and "land" in v.done, "and the goals count"); print("twelve pieces cost %d gold" % paid) if s == 42 else null
-		var food: float = v.made.food; v.b = v.b.duplicate(); v.tick(); ok(v.made.food >= 60 and v.made.gold >= 24, "honey and apples: %d food, %d gold" % [v.made.food, v.made.gold])
+		var food: float = v.made.food; v.b = v.b.duplicate(); v.tick(); var was := [v.made.food, v.made.gold]; v.pop = 0; v.tick(); var few: float = v.made.food; v.pop = 250; var tells := v.gift_of("orchard"); v.tick(); ok(absf(v.made.food - few * 2) < 1 and tells.contains("Now 52 food"), "they grow with the village: %d, %d, %s" % [few, v.made.food, tells]); ok(was[0] >= 46 and was[1] >= 16, "honey and apples: %d food, %d gold" % [v.made.food, v.made.gold])
 	# an old village keeps every tile where it was
 	var o := Village.new(42, true); var cx := int(o.land.start.x + Defs.MID); var cy := int(o.land.start.y + Defs.MID); for g in o.res: o.res[g] = 900.0
 	o.build_roads(range(-4, 5).map(func(i): return Vector2i(cx + i, cy))); var h := o.place("house", cx - 2, cy - 1); var d: Dictionary = JSON.parse_string(JSON.stringify(o.pack())); d.v = 10; for k in ["mine", "scout", "old"]: d.erase(k)

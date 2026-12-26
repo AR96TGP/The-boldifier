@@ -237,12 +237,17 @@ func work(t: String, i: int) -> void: # one hit
 	var v: Village = g.v; var why := Efforts.why_not(v, t); if why != "": g.sound.play("nope"); say(why + ".", false, Efforts.ALL[t].face); return
 	Efforts.hit(v, t, i); refresh()
 # ---- the land under the clouds
-func talk_scout(i: int) -> void:
-	var v: Village = g.v; var t := "find_" + v.kind_of(i); var why := v.why_no_look(i); var c := _talk("w_scout", "The scout", Efforts.ALL[t].rumour + (" Shall I go and look?" if why == "" or why.begins_with("You need") else "")); var h := row(10); c.add_child(h); h.add_child(low(lab("For the way", 19, SOFT))); h.add_child(low(costs(Defs.LOOK, 19))); var f := row(10); c.add_child(f)
+func _one(s: String) -> HBoxContainer: var f := row(10); f.add_child(but(s, close_talk, "brown", 20)); return f # one button, as wide as its words
+func talk_scout(i: int) -> void: # -1: the clouds behind the last land
+	var v: Village = g.v
+	if i < 0: _talk("w_scout", "The scout", "These clouds are thicker than all the others. I have never seen them open. But sometimes, very early, I hear bells behind them.").add_child(_one("How strange!")); return
+	var t := "find_" + v.kind_of(i); var why := v.why_no_look(i); var go := why == "" or why.begins_with("You need") or why.begins_with("The scout"); var c := _talk("w_scout", "The scout", (Efforts.ALL[t].rumour + (" Shall I go and look?" if why == "" or why.begins_with("You need") else "")) if go else Efforts.ALL[t].first)
+	if not go: c.add_child(fact("cloud", why + ".", SOFT)); c.add_child(_one("All right")); return # a first rumour, and what it still takes
+	var h := row(10); c.add_child(h); h.add_child(low(lab("For the way", 19, SOFT))); h.add_child(low(costs(Defs.LOOK, 19))); var f := row(10); c.add_child(f)
 	var b := but("Go and look", func(): v.look_at(i); close_talk(), "green", 22, "spyglass"); b.disabled = why != ""; f.add_child(b); f.add_child(but("Later", close_talk, "brown", 20)); if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
 func talk_land(i: int) -> void: # you have helped: do you want to live here?
 	var v: Village = g.v; if v.mine[i] != 2: return
-	var t := "find_" + v.kind_of(i); var c := _talk(Efforts.ALL[t].face, Defs.B[t].name, "Do you want to live here? Then all this land is yours: 24 by 24 tiles, and everything on it."); c.add_child(fact("star", Defs.B[t].gives + ".", GOOD)); var why := v.why_no_move_in(i); var h := row(10); c.add_child(h); h.add_child(low(costs(v.land_cost(), 20))); var f := row(10); c.add_child(f)
+	var t := "find_" + v.kind_of(i); var c := _talk(Efforts.ALL[t].face, Defs.B[t].name, "Do you want to live here? Then all this land is yours: 24 by 24 tiles, and everything on it."); c.add_child(fact("star", v.gift_of(v.kind_of(i)), GOOD)); var why := v.why_no_move_in(i); var h := row(10); c.add_child(h); h.add_child(low(costs(v.land_cost(), 20))); var f := row(10); c.add_child(f)
 	var b := but("Move in", func(): v.move_in(i); close_talk(), "gold", 23, "newland"); b.disabled = why != ""; f.add_child(b); f.add_child(but("Later", close_talk, "brown", 20)); if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
 func talk_find(o: Dictionary) -> void: # a click on a place you have found
 	var i := Land.piece(o.x, o.y); if g.v.mine[i] == 1: talk_effort(o.type)
@@ -396,7 +401,7 @@ func _card(t: String) -> Button:
 	elif locked: var l := row(4); l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_child(pic("lock", 20)); l.add_child(lab(Defs.OPENS[t][2].replace("Opens with your ", "").replace("First build a ", "").replace("First become a ", "").replace("Opens with ", "") if shut else Defs.RANKS[f.rank].hall, 15, SOFT)); c.add_child(l); p.modulate = Color(.32, .28, .26, .8)
 	elif t == "hall": var l := row(4); l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_child(pic("safe", 24)); l.add_child(lab("Free" if g.v.hall_due else "From savings", 16, SOFT)); c.add_child(l); _cards.append([t, p])
 	elif not tool and f.get("friend", 0) == 1: c.add_child(mid(lab("They build it", 16, SOFT))); _cards.append([t, p])
-	elif not tool: var h := costs(g.v.price(t), 17 if f.cost.size() < 3 else 15); h.add_theme_constant_override("separation", 2 if f.cost.size() < 3 else 0); h.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(h); _cards.append([t, p])
+	elif not tool: var pr: Dictionary = g.v.price(t); var signs := "".join(pr.values()).length(); var h := costs(pr, 17 if f.cost.size() < 3 and signs < 9 else (15 if signs < 9 else (13 if signs < 13 else 11))); h.add_theme_constant_override("separation", 2 if f.cost.size() < 3 else 0); h.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(h); _cards.append([t, p])
 	else: c.add_child(gap(20))
 	if g.v.unseen.has(t) or t == "house" and g.v.unseen.has("join"): bubble(b, "!", -7, 8)
 	b.mouse_entered.connect(func(): _tip(t)); b.mouse_exited.connect(func(): _tip(g.picked)); return b
@@ -467,7 +472,9 @@ func _makes(f: Dictionary, size := 20) -> HBoxContainer:
 	l.add_child(low(lab("a minute", size - 2, SOFT))); return l
 func _work(o: Dictionary, c: VBoxContainer) -> void:
 	var v: Village = g.v; var f: Dictionary = Defs.B[o.type]; var w: Dictionary = v.work.get(o.id, {}); c.add_child(para(f.text, 19, SOFT))
-	if f.has("makes"): c.add_child(_makes(f))
+	if f.has("makes"):
+		var f_ := f.duplicate(true); for k in f_.makes: f_.makes[k] *= v.more_people() if f.cat == "land" else 1.0
+		c.add_child(_makes(f_))
 	if Efforts.bonus(v, o) >= .01: c.add_child(fact(Efforts.GOOD[o.type][0], Efforts.praise(v, o), GOOD))
 	if f.has("workers"): c.add_child(fact("people", "Workers: %d of %d" % [v.staff().get(o.id, 0), f.workers]))
 	if f.has("people"): c.add_child(fact("people", "Home for %d, and they do all the work" % f.people))

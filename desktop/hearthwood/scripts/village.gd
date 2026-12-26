@@ -1,6 +1,6 @@
 class_name Village
 # The rules, without any drawing, so they can be tested alone.
-signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text); signal phased(p); signal opens(l); signal tasked(t); signal worked(t, at, last); signal scouting(i); signal scout_back(i); signal seen_land(i, kind); signal helped_land(i, kind); signal won_land(i, kind)
+signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text); signal phased(p); signal opens(l); signal tasked(t); signal worked(t, at, last); signal scouting(i); signal scout_back(i); signal dared; signal seen_land(i, kind); signal helped_land(i, kind); signal won_land(i, kind)
 const M := Defs.MAP
 var seed: int; var land: Land
 var road := PackedByteArray(); var bld := PackedInt32Array(); var bare := PackedByteArray()
@@ -44,7 +44,7 @@ func kind_of(i: int) -> String:
 	for k in land.finds: if land.finds[k][0] == i: return k
 	return ""
 func pieces() -> int: return mine.count(3) - 4
-func reach() -> int: return [0, 0, 0, 0, 1, 4, 8, 12][phase] # so far your people dare to go
+func reach() -> int: return Defs.LANDS_AT.filter(func(n): return pop >= n).size() if phase >= 4 else 0 # behind so many clouds your people dare to look
 static func beside(i: int) -> Array: return [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].map(func(s): return Vector2i(i % 4, i / 4) + s).filter(func(q): return q.x >= 0 and q.y >= 0 and q.x < 4 and q.y < 4).map(func(q): return q.y * 4 + q.x)
 func can_see(i: int) -> bool: return mine[i] == 0 and beside(i).any(func(j): return mine[j] == 3) # a cloud right beside your land
 func why_no_look(i: int) -> String:
@@ -52,12 +52,12 @@ func why_no_look(i: int) -> String:
 	if not can_see(i): return "Too far away. First win the land in between"
 	if reach() == 0: return "Your people dare to go there once you are a " + Defs.PHASES[4].name
 	var n := 0; for q in mine: n += int(q > 0)
-	if n - 4 >= reach(): return "Your people dare to go further once you are a " + Defs.PHASES[mini(7, phase + 1)].name
+	if n - 4 >= reach(): return "Your people dare to go further once %d of them live here. Now it is %d" % [Defs.LANDS_AT[mini(11, n - 4)], pop]
 	if not scout.is_empty(): return "The scout is still away"
 	return missing(Defs.LOOK)
 func look_at(i: int) -> bool:
 	if why_no_look(i) != "": return false
-	pay(Defs.LOOK); scout = {"to": i, "from": played, "back": played + Defs.LOOK_TIME * (.6 if has_find("tower") else 1.0)}; scouting.emit(i); _after(); return true
+	pay(Defs.LOOK); scout = {"to": i, "from": played, "back": played + Defs.LOOK_TIME * (.5 if has_find("tower") else 1.0)}; scouting.emit(i); _after(); return true
 var auto := true # without a window the clouds open at once
 func _scouts() -> void:
 	if scout.is_empty() or played < scout.back or scout.get("home", false): return
@@ -66,7 +66,7 @@ func _scouts() -> void:
 func uncover(i: int) -> void: # the clouds open, and there is something behind them
 	scout = {}; if mine[i]: return
 	mine[i] = 1; _good.clear(); _enough.clear(); var k := kind_of(i); var o := fresh("find_" + k, land.finds[k][1], land.finds[k][2]); o.id = next; next += 1; o.born = played; b[o.id] = o; _stand(o); built.emit(o); Efforts.start(self, "find_" + k); tasks["find_" + k].by = o.id; seen_land.emit(i, k); _after()
-func land_cost() -> Dictionary: var n := pieces(); var c := {"gold": roundi(500 * pow(1.42, n) / 10) * 10, "wood": roundi(120 * pow(1.12, n) / 5) * 5, "stone": roundi(80 * pow(1.12, n) / 5) * 5}; return c
+func land_cost() -> Dictionary: var n := pieces(); var c := {"gold": roundi(350 * pow(1.28, n) / 10) * 10, "wood": roundi(120 * pow(1.12, n) / 5) * 5, "stone": roundi(80 * pow(1.12, n) / 5) * 5}; return c
 func why_no_move_in(i: int) -> String: return "First help whoever lives there" if mine[i] < 2 else ("It is yours already" if mine[i] == 3 else missing(land_cost()))
 func move_in(i: int) -> bool:
 	if why_no_move_in(i) != "": return false
@@ -76,6 +76,19 @@ func _land_done(i: int, k: String, quiet: bool) -> void:
 	mine[i] = 2; open["find_" + k] = true; var o := the("find_" + k)
 	if k in CHANGES and not o.is_empty(): o.lv = 2; if not quiet: grew.emit(o)
 	if not quiet: helped_land.emit(i, k)
+func more_people() -> float: return 1 + pop / Defs.LAND_GROWS # what lies behind the clouds grows with the village
+func smiles() -> int: # what the places behind the clouds do for happiness right now, exactly as their cards say
+	var n := 0; var when := "eve" if clock > .66 and clock < .92 else ("morn" if clock > .05 and clock < .25 else "")
+	for k in land.finds: if has_find(k): var f: Dictionary = Defs.B["find_" + k]; n += f.get("smile", 0) + f.get(when, 0)
+	return n
+func gift_of(k: String) -> String: # in words, and with the number of today
+	var f: Dictionary = Defs.B["find_" + k]; var s: String = f.gives + "."; for g in f.get("makes", {}): s += " Now %d %s a minute." % [roundi(f.makes[g] * more_people()), g]
+	return s
+var _dared := -1
+func _dare() -> void: # more people, more courage: now and then the scout wants to go further
+	var r := reach(); if _dared < 0: _dared = r
+	if r <= _dared: return
+	_dared = r; if r > 1 and range(16).any(func(i): return can_see(i) and why_no_look(i) in ["", "The scout is still away", missing(Defs.LOOK)]): dared.emit()
 func has_find(k: String) -> bool: return mine[land.finds[k][0]] == 3
 # ---- efforts, good places and what you have not looked at yet
 var tasks := {}; var unseen := {}; var known := {}; var _grows := {}; var _good := {}; var _enough := {}; var _wind := PackedFloat32Array(); var _damp := PackedFloat32Array()
@@ -877,6 +890,7 @@ func joy_parts() -> Array:
 	var news := 0.0; var best := ""; var top := 0.0 # all the good news together, and the best of it by name
 	for q in glad: if q[2] > played: var x: float = q[1] * (q[2] - played) / q[3]; news += x; if x > top: top = x; best = q[0]
 	if news >= .5: l.append(["Good news: " + best.left(1).to_lower() + best.substr(1), roundi(minf(news, 12))])
+	if smiles(): l.append(["The places behind the clouds", smiles()])
 	if parties(): l.append(["An evening under the lanterns" if clock > .5 else "A morning at the Tea Garden", parties()])
 	if wonder("elder"): l.append(["The Elder Tree blooms", 12])
 	if law("hearths") and res.wood > 40: l.append(["Warm hearths", 8])
@@ -904,8 +918,10 @@ func tick() -> void:
 		if why == "" and w <= 0: why = "people"
 		for k in t.get("uses", {}): var need: float = t.uses[k] * w * f; var left: float = maxf(0, res[k] - (40.0 if k in ["wood", "planks"] else 0.0)); if need > left: w *= left / need; if left < .5: why = k
 		for k in t.get("uses", {}): res[k] -= t.uses[k] * w * f; used[k] += t.uses[k] * w
+		if t.cat == "land": more *= more_people()
 		for k in t.makes: res[k] += t.makes[k] * w * f * more; made[k] += t.makes[k] * w * more
 		work[o.id] = {"w": w, "why": why}
+	_dare()
 	var green := garden_food(); res.food += green * f; made.food += green
 	var H := homes(); var bn: float = pop * (H.fine / float(maxi(1, H.room))) * Defs.BREAD_EACH; bread_ok = res.bread >= bn * f; var eatb := minf(res.bread, bn * f); res.bread -= eatb; used.bread += eatb / f
 	var part := Defs.TENTH * (2.0 if law("saving") else 1.0) if rank < 3 or not dreams().is_empty() else 0.0 # a City Hall has all it needs, until it dreams of a wonder

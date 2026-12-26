@@ -2,6 +2,12 @@ extends "res://tests/steps.gd"
 # The land under the clouds with a real mouse: the scout, all twelve wishes, the song of the stones, and moving in
 func go() -> void:
 	root.size = Vector2i(1600, 900); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(4); m.opt.chosen = true; seed(7); m.new_village(); var v: Village = m.v; m.ui.reveal.clear(); m.ui.set_process(true); var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID)
+	# the first minute: every cloud already has a rumour, and says what it takes
+	var e0: Array = m.view.edge_of(7); m.view.jump(Vector3(e0[1].x - 3, 0, e0[1].y), 12); await wait(4); var said := {}
+	for z in [Vector3(e0[1].x + 1, 0, e0[1].y + 2), Vector3(36, 0, 36)]:
+		m.view.jump(z - Vector3(3, 0, 0), 12); await wait(4); await click(m.view.cam.unproject_position(z)); ok(m.ui.talk.visible and not words(m.ui.talk).contains("Go and look"), "a rumour in the first minute: " + words(m.ui.talk)); said[words(m.ui.talk)] = true; if said.size() == 1: await shot("l-first")
+		await press("All right")
+	ok(said.size() == 2 and said.keys()[0].contains("once you are a Market Village") and said.keys()[1].contains("Too far away"), "every cloud has its own: %s" % [said.keys()]); m.ui.talk_scout(-1); await wait(2); await shot("l-outer"); await press("How strange!"); ok(m.view.cloudy(Vector2i(120, 40)) and m.view.cloudy(Vector2i(80, 40)) and not m.view.cloudy(Vector2i(48, 48)), "clouds are where you see them")
 	v.build_roads(range(-6, 7).map(func(i): return Vector2i(cx + i, cy))); v.place("house", cx - 2, cy - 1); v.rank = 1; for t in Defs.OPENS: v.open[t] = true
 	v.phase = 4; v.pop = 60; v.res.food = 900.0; v.done = Defs.GOALS.map(func(g): return g.id).filter(func(k): return not k in ["look", "land", "lands"]); v._next_goal(); m.ui.refresh(); m.ui.reveal.clear(); ok(m.view.clouds.count > 500 and m.view.clouds.count < 6000, "there are clouds: %d" % m.view.clouds.count)
 	# you can't leave your land, nor build under the clouds
@@ -11,6 +17,9 @@ func go() -> void:
 	await click(m.view.cam.unproject_position(Vector3(e[1].x + 1, 0, e[1].y + 2))); ok(m.ui.talk.visible, "a click on the clouds works, too"); await press("Go and look"); ok(not v.scout.is_empty() and v.res.food == 860 and m.sound.log.has("whistle"), "the scout sets off"); await wait(3); ok(m.view.scout_fig != null and words(m.ui).contains("back in 1:"), "you see the scout and the time"); await shot("l-away")
 	v.played = v.scout.back + 1; v.tick(); for q in 200: if v.mine[i] == 0: await wait(1)
 	var k := v.kind_of(i); var t := "find_" + k; ok(v.mine[i] == 1 and m.view.clouds.moving < 1 and m.sound.log.has("clouds"), "the clouds roll away"); await _ready_to_go(); ok(m.view.clouds.moving >= 1 and m.ui.reveal.shown[-1] == Defs.B[t].name, "and there is %s" % [m.ui.reveal.shown]); await shot("l-behind"); await _on(); ok(m.view.border != null, "a golden line")
+	# more people, more courage
+	v._dared = v.reach(); v.pop = 150; v._dare(); for q in 1500: if not m.ui.news.text.contains("another cloud"): await wait(1)
+	ok(m.ui.news.text.contains("another cloud"), "the scout speaks up: " + m.ui.news.text)
 	# every wish, one after the other
 	v.phase = 7; m.ui.reveal.quick = true; for q in 16: if v.mine[q] == 0: v.uncover(q)
 	await wait(5); ok(range(16).all(func(q): return v.mine[q] > 0), "all clouds are gone from the middle"); var n := 0

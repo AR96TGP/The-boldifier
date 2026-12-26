@@ -39,13 +39,14 @@ func _steps() -> void: # what opens next, and what your settlement has become
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
 func _lands() -> void: # the land under the clouds
 	v.auto = false; v.scouting.connect(func(_i): sound.play("whistle"); ui.say("The scout sets off, and will be back in about a minute.", true, "w_scout"); ui.refresh())
+	v.dared.connect(func(): sound.play("whistle"); ui.say("The scout wants to look behind another cloud!", true, "w_scout"); ui.refresh())
 	v.scout_back.connect(func(i): ui.say("The scout is back, and waves with both arms!", true, "w_scout"); _when_free(func(): v.uncover(i)))
 	v.seen_land.connect(func(i, k):
 		var t: String = "find_" + k; ui.close_side(); ui.close_talk(); view.open_land(i); sound.play("clouds"); ui.refresh(); ui.reveal.title("Behind the clouds you find", Defs.B[t].name, Defs.B[t].text, t + "_1", "herald", [Efforts.ALL[t].face, "%s waits there, and needs your help." % Efforts.ALL[t].who]); ui.reveal.wait(3.0))
 	v.helped_land.connect(func(i, k):
-		var t: String = "find_" + k; ui.refresh(); ui.reveal.cards([[Defs.B[t].name, t + "_1", Defs.B[t].gives + "."]], "You have helped", [Efforts.ALL[t].face, "“%s”" % Efforts.ALL[t].end]); sound.later(1.0, func(): _when_free(func(): ui.talk_land(i))))
+		var t: String = "find_" + k; ui.refresh(); ui.reveal.cards([[Defs.B[t].name, t + "_1", v.gift_of(k)]], "You have helped", [Efforts.ALL[t].face, "“%s”" % Efforts.ALL[t].end]); sound.later(1.0, func(): _when_free(func(): ui.talk_land(i))))
 	v.won_land.connect(func(i, k):
-		var t: String = "find_" + k; sound.play("newland"); view.goto = Vector3((i % 4) * 24 - 36, 0, (i / 4) * 24 - 36); view.zoom = minf(view.most, 17.0); ui.refresh(); ui.reveal.title("This land is yours now", Defs.B[t].name, Defs.B[t].gives, t + "_1", "", ["newland", "There is room for 24 by 24 tiles more. Build here whatever you like."]))
+		var t: String = "find_" + k; sound.play("newland"); view.goto = Vector3((i % 4) * 24 - 36, 0, (i / 4) * 24 - 36); view.zoom = minf(view.most, 17.0); ui.refresh(); ui.reveal.title("This land is yours now", Defs.B[t].name, v.gift_of(k), t + "_1", "", ["newland", "There is room for 24 by 24 tiles more. Build here whatever you like."]))
 # ---- the stones sing, and you sing back
 const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682, 2.0, 2.245]
 var song := []; var sung := 0; var hearing := false; var _song_for := 0
@@ -100,7 +101,7 @@ func _point(over_map: bool) -> void: # what the mouse would do here
 	elif not held.is_empty(): k = "join" if not join.is_empty() or not view.glowing.is_empty() else ("hammer" if held.x > -50 and v.fits(held) == "" else "no")
 	else:
 		_look += 1; if _look % 3: return # looking for the building under the mouse three times slower is still fast
-		o = view.pick(get_viewport().get_mouse_position()); var q := view.tile(get_viewport().get_mouse_position()); if not o.is_empty() or (mode == "look" and v.lane(q.x, q.y) == 2) or (mode in ["look", "choose", "move"] and view.pick_deco(get_viewport().get_mouse_position())): k = "point"
+		o = view.pick(get_viewport().get_mouse_position()); var q := view.tile(get_viewport().get_mouse_position()); if not o.is_empty() or (mode == "look" and (v.lane(q.x, q.y) == 2 or view.cloudy(q))) or (mode in ["look", "choose", "move"] and view.pick_deco(get_viewport().get_mouse_position())): k = "point"
 	view.under = o.get("id", 0)
 	if k != cursor: cursor = k; Input.set_default_cursor_shape(CURSORS[k][0])
 func _fair() -> void: # what is new on the streets, on the square and at the port
@@ -331,7 +332,7 @@ func _click(q: Vector2i, seen := Vector2.INF) -> void:
 	var o := _on(q) if seen == Vector2.INF else view.pick(seen)
 	if o.is_empty():
 		ui.close_side(); ui.close_talk()
-		if mode == "look" and Village.inside(q.x, q.y) and v.can_see(Land.piece(q.x, q.y)) and v.reach() > 0: ui.talk_scout(Land.piece(q.x, q.y))
+		if mode == "look" and view.cloudy(q): ui.talk_scout(Land.piece(q.x, q.y) if Village.inside(q.x, q.y) else -1)
 		elif mode == "look" and v.lane(q.x, q.y) == 2: ui.square(q)
 		return
 	if mode == "move": _lift(o)

@@ -30,7 +30,7 @@ func rarely(k: String, t: float, loud := 1.0) -> void: # ten houses in a row don
 func forget() -> void: _later.clear() # another village
 func drop(weight: float) -> void: play("drop_light" if weight < .32 else ("drop_mid" if weight < .74 else "drop_heavy"), .6 + weight * .4, 1.12 - weight * .2)
 func voice(o: Dictionary) -> void: # a new building says what it is
-	var b: Dictionary = Defs.B[o.type]; var c: String = b.get("cat", ""); var k := "b_folk" if b.get("joy", 0) >= 3 else ""
+	var b: Dictionary = Defs.B[o.type]; var c: String = b.get("cat", ""); var k := "b_folk" if b.get("joy", 0) >= 3 or b.has("smile") or b.has("eve") or b.has("morn") else ""
 	if o.type == "house": k = "b_home"
 	elif o.type in ["well", "fishing", "port"]: k = "b_water"
 	elif c in ["food", "crafts"]: k = "b_farm" if c == "food" else "b_craft"
