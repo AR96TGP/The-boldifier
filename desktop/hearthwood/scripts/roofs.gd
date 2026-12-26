@@ -41,7 +41,7 @@ func begin() -> void: # a new turn: foxes take dice, unless there is light
 	dice = []; rolls = 3; easy = false
 	for i in n: dice.append({"face": -1, "keep": false})
 func roll() -> Array: # returns which dice fell
-	if rolls <= 0 or over: return []
+	if rolls <= 0 or over or dice.all(func(d): return d.keep or d.face == 5): return [] # nothing to roll: then it costs no roll
 	rolls -= 1; var out := []
 	for i in dice.size(): if not dice[i].keep and dice[i].face != 5: dice[i].face = r.randi() % 6; out.append(i)
 	return out

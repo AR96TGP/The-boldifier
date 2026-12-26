@@ -22,6 +22,7 @@ def things(a, rows, cols): # every blob belongs to the cell its middle lies in
 def square(im, px, pad=.03):
     s = int(max(im.size) * (1 + pad * 2)); o = Image.new('RGBA', (s, s)); o.paste(im, ((s - im.width) // 2, (s - im.height) // 2)); p = np.asarray(o).astype(float); al = p[..., 3:] / 255; p[..., :3] *= al # colours without a dark or light edge
     r = np.stack([np.asarray(Image.fromarray(p[..., i].astype('f')).resize((px, px), Image.LANCZOS)) for i in range(4)], -1); al = np.clip(r[..., 3:], 1, 255) / 255; r[..., :3] /= al; return Image.fromarray(np.clip(r, 0, 255).astype('uint8'))
+if want('S10'): [square(im, 512).save(f"{home}/icons/{(('camp_1', 'p_settlement', 'p_hamlet'), ('p_greattown', 'p_kingdom', 'p_empire'), ('broom', 'worker', 'way'))[r][c]}.png") for (r, c), im in things(np.asarray(Image.open(f'{src}/S10.png').convert('RGBA')), 3, 3)]
 CURSORS = [['arrow', 'point', 'open'], ['fist', 'turn', 'hammer'], ['axe', 'no', 'join']]
 load = lambda k: np.asarray(Image.open(f'{src}/{k}.png').convert('RGBA'))
 for k, names in SMALL.items():

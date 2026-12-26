@@ -24,3 +24,10 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `scripts/sound.gd` plays everything. `play` is now, `soon` is in a moment, `rise` builds up first and calls you at the top (the hall grows, a wonder is finished), `voice` is what a new building says.
 - Music belongs to the place: start page, village (morning, afternoon, evening, night), festival, tavern. When a big tune plays, the music steps back (`QUIET`).
 - New sounds: put the mp3s in a folder, `python3 art/sounds.py <folder>` cuts and levels them. Then `python3 tests/sounds.py` (nothing missing, nothing unused) and `tests/music.gd`.
+
+## Step by step (0.7.3)
+- A new village is made with `Village.new(seed)` and then `begin()`: that puts the camp on the land and sets `step`, and one thing opens the next (`Defs.OPENS`, `opened`). Villages from before 0.7.3 have `step` off and know everything.
+- `Defs.PHASES` is the way from Camp to City (`phase`, `needs`); the halls are the big steps in between (`rank`). Kingdom and empire are only shown.
+- Taxes need work: one worker feeds a family of four (`busy`). Happiness (`mood`) moves slowly towards `joy_parts`; nice places wear out (`care`, `worn`, `look_after`), good news fades (`cheer`). Nobody leaves before five sad minutes or a minute and a half of hunger.
+- Decorations stand on a grid of a quarter square (`Defs.STEP`), turn in quarters, get a price that rises, and remember what was paid (`cost`). `shaders/landing.gdshader` shows where they land.
+- `tests/steps.gd` plays the first hour with a real mouse.

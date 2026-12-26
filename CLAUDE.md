@@ -9,7 +9,7 @@
 
 - Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
-## Hearthwood for desktop (version 0.7.2 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, the painted interface, free decorations, main streets and squares, festivals, the merchant, a photo mode, the forest and mountain people, journeys with letters, wonders, barns and rising prices, and the dice game in the tavern with lucky acorns)
+## Hearthwood for desktop (version 0.7.3 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, the painted interface, free decorations, main streets and squares, festivals, the merchant, a photo mode, the forest and mountain people, journeys with letters, wonders, barns and rising prices, and the dice game in the tavern with lucky acorns)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
 - How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models seen from above. Since 0.4.1 the camera **turns freely** (right button, or Shift and the left one; no quarter turns, Home turns it back), so every side of a building must look good. The phone version stays as it is, seasons included.
@@ -28,7 +28,9 @@
 - **Since 0.7:** things are earned. Prices rise with every building of a kind, stores are limited (barns), wonders cost a fortune and treasures from journeys. Playing time for a person: Village 30 minutes, Town 2 hours, City 5, all wonders 8 to 10 (the robots in `tests/rules.gd` need about 17, 70 and 215 minutes and 6 to 7 hours). No fast buttons, only pause. The first 30 minutes stay quick, something new about every 10 minutes, never a dead end.
   - **Five Roofs** in the tavern: first person, fixed camera, the village goes on meanwhile. More luck than thinking, **honest dice, never hidden odds**, no tricks to make people chase their losses. You bet gold; winners also get **lucky acorns**: only won, never lost and **never sold for money**, for unique things on the acorn shelf.
 - **Since 0.7.1:** 74 sounds (ElevenLabs, always tell the price). Every place has its own music, a riser comes before the big moments, every kind of building says hello. Losing sounds funny, never cruel.
-- **Next, agreed:** earning new land piece by piece, then a kingdom (15 hours) and an empire (30 hours) with their own building styles, where the player decides which homes change. Fishing as a second minigame.
+- **Since 0.7.3 (the owner's remarks after playing):** nothing is there from the start, **everything is earned step by step**: Camp, Settlement, Hamlet, Village, Market Village, Town, Great Town, City. One building opens the next; joining homes comes with the Village Hall, decorations in groups, the recipe book from Grandmother Ilse with the Market Village. No money without work. Happiness has to be looked after, but people don't run away at once. Decorations: a small grid, quarter turns, a mark where they land, and always movable by a click. Every goal says how far it is and leads somewhere useful. Never the same riddle twice.
+- **Wanted later:** a real tutorial for new players, bigger barns or barns that join, and a **kingdom that looks clearly different from the village** (more than stone walls and castles). The empire's look is approved, Roman or not.
+- **Next, agreed:** new land under **clay clouds** (approved, `desktop/look-test/new-land/`), piece by piece: look, help, move in. Then a kingdom (15 hours) and an empire (30 hours) with their own building styles, where the player decides which homes change. Fishing as a second minigame.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
 - One day is about 10 minutes: 7 of day, 3 of evening and night.
@@ -41,6 +43,9 @@
 - To publish: build the game, copy the built files into its folder on that branch, push, and give the link.
 - Hearthwood shows its version number on the start page: raise `version` in `game/package.json` with every publish and tell the owner which number to look for.
 - Each game folder needs `manifest.webmanifest` (`display: fullscreen`, `orientation: landscape`, `scope: ./`), `apple-touch-icon.png`, the `apple-mobile-web-app-*` meta tags (status bar `black-translucent`) and a service worker for offline play.
+
+## Skills
+- `.claude/skills/game-visual-polish/`: the owner's skill for better graphics with named techniques, layer by layer with before and after pictures. Use it for looks.
 
 ## Games in this repo
 - `game/`: **Hearthwood**, a cozy isometric pixel-art village builder (Vite + TypeScript). See `game/README.md`.

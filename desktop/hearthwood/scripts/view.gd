@@ -64,6 +64,7 @@ static func middle(o: Dictionary) -> Vector3: return Vector3(o.x + o.w * .5 - 24
 # ---- a whole village
 func show_village(nv: Village) -> void:
 	if stage: stage.queue_free()
+	spot_mark = null
 	v = nv; stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
 	var L := v.land; var raw := PackedFloat32Array(); var n := Land.N; raw.resize(n * n * 4)
 	for i in n * n: raw[i * 4] = L.d[i]; raw[i * 4 + 1] = L.fx[i]; raw[i * 4 + 2] = L.fz[i]; raw[i * 4 + 3] = L.h[i]
@@ -212,12 +213,14 @@ func height_at(x: float, z: float) -> float: # how high a building is here: 0 on
 		if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
 		var hit: Dictionary = _solid[m.mesh].intersect_ray(a, d); if not hit.is_empty(): high = maxf(high, hit.position.y)
 	return high
+func long(k: String) -> Vector3: # long pieces are stretched a little, so they meet on the small grid
+	return Vector3(Defs.LINES[k] / (2 * Defs.DECO[k].long), 1, 1) if Defs.LINES.has(k) else Vector3.ONE
 func deco_ok(d: Dictionary) -> bool: return v.deco_fits(d) and height_at(d.x, d.z) < .2
 func _deco(d: Dictionary, there: bool, fresh: bool) -> void:
 	if trinkets.has(d.id): trinkets[d.id].queue_free(); trinkets.erase(d.id)
 	if not there: _puff(Vector3(d.x, 0, d.z), 3); return
-	var m := MeshInstance3D.new(); m.mesh = model("d_" + d.type); m.layers = 3; m.position = Vector3(d.x, height_at(d.x, d.z), d.z); m.rotation.y = d.rot; stage.add_child(m); trinkets[d.id] = m
-	if fresh: var y := m.position.y; m.position.y = y + .3; var w := m.create_tween(); w.tween_property(m, "position:y", y, .13).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(func(): _puff(Vector3(d.x, 0, d.z), 3); landed.emit(.2)); w.tween_property(m, "scale", Vector3(1.08, .86, 1.08), .05); w.tween_property(m, "scale", Vector3.ONE, .25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	var m := MeshInstance3D.new(); m.mesh = model("d_" + d.type); m.layers = 3; m.position = Vector3(d.x, height_at(d.x, d.z), d.z); m.rotation.y = d.rot; m.scale = long(d.type); stage.add_child(m); trinkets[d.id] = m
+	if fresh: var y := m.position.y; m.position.y = y + .3; var w := m.create_tween(); w.tween_property(m, "position:y", y, .13).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(func(): _puff(Vector3(d.x, 0, d.z), 3); landed.emit(.2)); w.tween_property(m, "scale", Vector3(1.08, .86, 1.08) * long(d.type), .05); w.tween_property(m, "scale", long(d.type), .25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 func sweep(l: Array) -> int: # after something was built or moved here: what is inside a wall now goes back to the player
 	var n := 0
 	for d in v.deco.values():
@@ -230,17 +233,25 @@ func pick_deco(screen: Vector2) -> int: # the decoration under the mouse, or 0
 	var from := cam.project_ray_origin(screen); var ray := cam.project_ray_normal(screen); var near := INF; var best := 0
 	for id in trinkets:
 		var m: MeshInstance3D = trinkets[id]; var inv := m.global_transform.affine_inverse(); var a := inv * from; var b := inv.basis * ray; if m.mesh.get_aabb().grow(.05).intersects_ray(a, b) == null: continue
-		var d := m.position.distance_to(from); if d < near: near = d; best = id
-	return best
+		var d: float = (inv.basis.inverse() * ((m.mesh.get_aabb().grow(.05).intersects_ray(a, b) as Vector3) - a)).length(); if d < near: near = d; best = id
+	deco_far = near; return best
+var deco_far := INF; var pick_far := INF # how far away the last things were that you pointed at
 func show_hand(d: Dictionary, good: bool, dt: float) -> void: # the small thing in your hand
 	if hand_type != d.type:
 		if hand: hand.queue_free()
-		var m := MeshInstance3D.new(); m.mesh = model("d_" + d.type); m.layers = 3; stage.add_child(m); hand = m; hand_type = d.type; hand.position = Vector3(d.x, .3, d.z); hand.rotation.y = d.rot
+		var m := MeshInstance3D.new(); m.mesh = model("d_" + d.type); m.layers = 3; stage.add_child(m); hand = m; hand.scale = long(d.type); hand_type = d.type; hand.position = Vector3(d.x, .3, d.z); hand.rotation.y = d.rot
 	var to := Vector3(d.x, (minf(height_at(d.x, d.z), .2) if good else 0.0) + .13 + .015 * sin(t * 3), d.z); hand.position = hand.position.lerp(to, 1 - exp(-dt * 26)); hand.rotation.y = lerp_angle(hand.rotation.y, d.rot, 1 - exp(-dt * 18)); (hand as MeshInstance3D).set_instance_shader_parameter("tint", Color(.75, 1, .6, .06) if good else Color(1, .25, .15, .5))
-	var id: int = d.get("id", 0); if id != hidden_deco: _unhide(); hidden_deco = id; if trinkets.has(id): trinkets[id].visible = false
+	_where(d, good); var id: int = d.get("id", 0); if id != hidden_deco: _unhide(); hidden_deco = id; if trinkets.has(id): trinkets[id].visible = false
+func _where(d: Dictionary, good: bool) -> void: # the place where it will land, on its own small grid
+	if spot_mark == null:
+		var pm := PlaneMesh.new(); pm.size = Vector2(3.5, 3.5); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/landing.gdshader"); sm.render_priority = 2; pm.material = sm; spot_mark = MeshInstance3D.new(); spot_mark.mesh = pm; spot_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(spot_mark)
+	var box: AABB = model("d_" + d.type).get_aabb(); var h := Vector2(box.size.x * long(d.type).x, box.size.z) * .5 + Vector2(.05, .05); if absf(sin(d.rot)) > .7: h = Vector2(h.y, h.x)
+	spot_mark.position = Vector3(d.x, .035, d.z); var sm2: ShaderMaterial = spot_mark.mesh.material; sm2.set_shader_parameter("half_box", h.clamp(Vector2(.1, .1), Vector2(1.2, 1.2))); sm2.set_shader_parameter("colour", Color(.62, .98, .42) if good else Color(1, .36, .24)); sm2.set_shader_parameter("middle", Vector2(d.x, d.z))
+var spot_mark: MeshInstance3D
 func _unhide() -> void: if trinkets.has(hidden_deco): trinkets[hidden_deco].visible = true
 func drop_hand() -> void:
 	_unhide(); hidden_deco = 0; hand_type = ""
+	if spot_mark: spot_mark.queue_free(); spot_mark = null
 	if hand: hand.queue_free(); hand = null
 # ---- an evening on the square
 func _feast(n: Array) -> void:
@@ -379,7 +390,7 @@ func pick(screen: Vector2) -> Dictionary: # the building you really see there, a
 			if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
 			var hit: Dictionary = _solid[m.mesh].intersect_ray(a, b)
 			if not hit.is_empty(): var d: float = (m.global_transform * hit.position).distance_to(from); if d < near: near = d; best = v.b[id]
-	if best.is_empty(): var q := tile(screen); if Village.inside(q.x, q.y): best = v.b.get(v.bld[q.y * 48 + q.x], {})
+	pick_far = near; if best.is_empty(): var q := tile(screen); if Village.inside(q.x, q.y): best = v.b.get(v.bld[q.y * 48 + q.x], {})
 	return best
 static var _solid := {}
 func jump(p: Vector3, z := 0.0) -> void: goto = p; at = p; if z > 0: zoom = z; size = z

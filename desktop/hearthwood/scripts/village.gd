@@ -1,10 +1,15 @@
 class_name Village
 # The rules, without any drawing, so they can be tested alone.
-signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text)
+signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text); signal phased(p); signal opens(l)
 const M := Defs.MAP
 var seed: int; var land: Land
 var road := PackedByteArray(); var bld := PackedInt32Array(); var bare := PackedByteArray()
-var b := {}; var next := 1; var res := {}; var pop := 0; var happy := 60; var rank := 0; var goal := 0; var merges := 0; var book := {} # the recipes: 1 = a shadow and its story, 2 = known
+var b := {}; var next := 1; var res := {}; var pop := 0; var rank := 0; var goal := 0; var merges := 0; var book := {} # the recipes: 1 = a shadow and its story, 2 = known
+var mood := 60.0; var happy: int: # moves slowly, up and down, towards what people feel
+	get: return roundi(mood)
+	set(x): mood = x
+var step := false; var phase := 0; var open := {} # step: this village began as a camp, and one thing opens the next
+var glad := []; var tidy := 0.0; var _sad := 0.0; var _hunger := 0.0 # glad: good news that fades. tidy: when streets and decorations were looked after
 var quests := {}; var found := {} # wishes you said yes to, and when a recipe was found
 var safe := {}; var laws := []; var hall_due := 0 # an old village that has earned its hall already
 var trip := {}; var trips := 0; var tales := []; var heard := {}; var guest := {}; var keep := {}; var sold := {} 
@@ -26,6 +31,41 @@ func _init(s: int) -> void:
 	for k in ["gold"] + Defs.TITHE: safe[k] = 0.0
 	for k in Defs.PRICES: keep[k] = 200
 	_find_river()
+func begin() -> void: # a new village: a tent, a fire and a chest
+	step = true; var best := {}; var top := 1e9; var cx := int(land.start.x + 24); var cy := int(land.start.y + 24)
+	for y in range(cy - 9, cy + 9): for x in range(cx - 9, cx + 9):
+		if y <= cy and y + 1 >= cy: continue # the first road usually runs here
+		var o := fresh("camp", x, y); var far := Vector2(x + 1 - cx, (y + 1 - cy) * 1.2 + 2.5).length(); if far < top and fits(o) == "": top = far; best = o
+	if not best.is_empty(): best.id = next; next += 1; best.born = played; b[best.id] = best; _stand(best)
+	_next_goal()
+# ---- step by step: what is open, and the way from a camp to a city
+func have(k: String) -> int:
+	match k:
+		"pop": return pop
+		"phase": return phase
+		"pages": return pages()
+		"trips": return trips
+		"bread": return int(res.bread >= 1)
+		"hall": return rank
+	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
+func opened(t: String) -> bool: return not step or not Defs.OPENS.has(t) or open.has(t) or have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1]
+func may_join() -> bool: return not step or rank >= 1
+func has_book() -> bool: return not step or phase >= 4
+func needs(p: int) -> Array: # [picture, name, have, need] of everything that leads to this phase
+	var out := []
+	for q in Defs.PHASES[p].need:
+		if q[0] == "hall": out.append(["hall_%d" % q[1], Defs.RANKS[q[1]].hall, mini(rank, q[1]) - q[1] + 1 if rank >= q[1] else 0, 1]); continue
+		var n: Array = Defs.NEEDS.get(q[0], [q[0] + "_1", Defs.B.get(q[0], {}).get("name", "")]); out.append([n[0], n[1], mini(have(q[0]), q[1]), q[1]])
+	return out
+func _look_around(quiet := false) -> void: # does something new open?
+	while phase < Defs.PHASES.size() - 1 and Defs.PHASES[phase + 1].need.all(func(q): return have(q[0]) >= q[1]) or phase < Defs.PHASES.size() - 1 and rank > Defs.PHASES[phase].rank and rank >= Defs.PHASES[phase + 1].rank:
+		phase += 1; if not quiet: cheer("Your %s is growing" % Defs.PHASES[phase].name, 12); phased.emit(phase)
+	if not step: return
+	var l := []
+	for t in Defs.OPENS: if not open.has(t) and opened(t): open[t] = true; l.append(t)
+	if not l.is_empty() and not quiet: opens.emit(l)
+func cheer(t: String, n: int, minutes := 10.0) -> void: # good news makes everybody happier for a while, and then it is an old story
+	glad = glad.filter(func(q): return q[0] != t and q[2] > played); glad.append([t, n, played + minutes * 60, minutes * 60])
 static func inside(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < M and y < M
 func is_road(x: int, y: int) -> bool: return inside(x, y) and road[y * M + x] == 1
 var river := PackedByteArray() # the water that leads out of the valley, not the ponds
@@ -86,6 +126,7 @@ func why_not(t: String) -> String: # what stops you from building this at all
 	var f: Dictionary = Defs.B[t]
 	if f.cat == "wonder": return why_no_wonder(t)
 	if f.has("folk") and f.friend > maxi(0, folk[f.folk].step - 1): return "%s bring this %s" % [Defs.FOLKS[f.folk].name, "when you are friends" if f.friend == 1 else "once they live here"]
+	if not opened(t): return Defs.OPENS[t][2]
 	if f.rank > rank: return "Opens with your " + Defs.RANKS[f.rank].hall
 	if f.get("one", false) and count(t, false) > 0: return "You already have one"
 	if t == "hall" and not hall_due: return lacks(1)
@@ -102,6 +143,15 @@ func safe_lacks(c: Dictionary) -> String:
 	var l := []
 	for k in c: if safe[k] < c[k]: l.append("%d %s" % [ceili(c[k] - safe[k]), k])
 	return "" if l.is_empty() else "The savings still need " + " and ".join(l)
+func chest_gap() -> Dictionary: # what you could put into the chest from your own things, but never your last coins
+	var c := {}; if rank >= 3: return c
+	var n: Dictionary = Defs.RANKS[rank + 1].safe
+	for k in n: var x := mini(ceili(n[k] - safe[k]), int(res[k]) - (20 if k == "gold" else 10)); if x > 0: c[k] = x
+	return c
+func fill_chest(part := 1.0) -> bool:
+	var c := chest_gap(); if c.is_empty(): return false
+	for k in c: var x := ceilf(c[k] * part); res[k] -= x; safe[k] += x
+	_after(); return true
 func pages() -> int: return book.values().count(2)
 func why_no_hall() -> String: # why the hall can't grow yet
 	if rank >= 3: return "A City Hall is as big as it gets"
@@ -152,9 +202,11 @@ func put(o: Dictionary) -> Dictionary: # pays for it and builds it
 	var cost := price(o.type); pay(cost); o = o.duplicate(); o.cost = cost; o.id = next; o.born = played; next += 1; b[o.id] = o; _stand(o)
 	if o.type == "hall":
 		if hall_due == 0: for k in Defs.RANKS[1].safe: safe[k] -= Defs.RANKS[1].safe[k]
-		rank = maxi(rank, o.lv); hall_due = 0; built.emit(o); ranked.emit(rank); _after(); return o
+		rank = maxi(rank, o.lv); hall_due = 0; built.emit(o); var c := the("camp"); if not c.is_empty(): _leave(c); b.erase(c.id); removed.emit(c) # the chest moves into the hall
+		ranked.emit(rank); _after(); return o
 	if Defs.B[o.type].get("friend", 0) == 1: folk[Defs.B[o.type].folk].step = 3; friends.emit(Defs.B[o.type].folk, 3)
 	if Defs.B[o.type].cat == "wonder": o.day = day(); pay_safe(Defs.WONDERS[o.type].steps[0]); treasure[Defs.B[o.type].folk] -= Defs.TREASURE[0]
+	if count(o.type, false) == 1 and Defs.B[o.type].cat != "homes": cheer("Your first " + Defs.B[o.type].name, 5)
 	built.emit(o); _after(); return o
 var wharf := {} # the water in front of a jetty stays free for boats
 func _stand(o: Dictionary) -> void:
@@ -188,6 +240,7 @@ func give_back(c: Dictionary, o: Dictionary) -> void: # new things come back to 
 		elif safe.has(k): safe[k] += floorf(c[k] * .5)
 # ---- homes that grow together
 func mates(o: Dictionary) -> Array: # with whom this house could join here: a list of choices, each a list of ids
+	if not may_join(): return []
 	if o.type != "house" or o.lv > 1: return []
 	var ids := {}; var n := Homes.squares(o.shape); var out := []
 	for q in around(house_tiles(o)):
@@ -258,7 +311,7 @@ func ways(o: Dictionary, k: String, id: int) -> Array: # where the new building 
 				var front := near_road.any(func(q): return is_road(q.x, q.y) and not (q - s) in near_road and (q - s).x >= x and (q - s).x < x + w and (q - s).y >= y and (q - s).y < y + d); out.append([on * 4 + (4 if front else 0) + (5 if t < 2 else 0) - 2.0 * Vector2(x + w * .5 - (lo.x + hi.x + 1) * .5, y + d * .5 - (lo.y + hi.y + 1) * .5).length(), n])
 	out.sort_custom(func(p, q): return p[0] > q[0]); return out.map(func(p): return p[1]).slice(0, 8)
 func glow(k: String) -> void: # it was held beside its partner for the first time: a shadow in the book, and nothing else yet
-	if book.has(k): return
+	if book.has(k) or not has_book(): return
 	book[k] = 1; found[k] = played; glowed.emit(k); _after()
 func transform(o: Dictionary, k: String, id: int, pick := 0) -> Dictionary:
 	if book.get(k, 0) < 2 or not [k, id] in pairs(o) or fits(o) != "" or (o.id == 0 and why_not(o.type) != ""): return {}
@@ -322,7 +375,7 @@ func _stories() -> void:
 		if stage(k) == "asks" and not found.get(k + "!", false): found[k + "!"] = true; asked.emit(k)
 	for k in quests.keys():
 		if not _now(Defs.RECIPES[k].when): quests[k].wait = false; continue
-		if not quests[k].wait and ready(k): quests.erase(k); book[k] = 2; into_safe(Defs.STORY_SAFE); learned.emit(k)
+		if not quests[k].wait and ready(k): quests.erase(k); book[k] = 2; cheer("A wish came true", 8); into_safe(Defs.STORY_SAFE); learned.emit(k)
 func parties() -> int: # evenings at the beer garden and on the town square
 	var n := 0.0
 	if clock > .66 and clock < .92: for o in b.values(): if active(o): n = maxf(n, stat(o, "party"))
@@ -559,25 +612,37 @@ func _look_at_roads() -> void: # the first time, somebody notices
 	lane(0, 0)
 	for k in [1, 2]: if not seen.has("lane%d" % k) and _lanes.has(k): seen["lane%d" % k] = true; widened.emit(k)
 # ---- decorations: they stand where you put them, not on squares
+func deco_open(k: String) -> bool: # a wish brings the plan for what it asks for
+	if not step or Defs.DECO[k].has("rare") or phase >= Defs.DECO[k].phase: return true
+	for q in book: if book[q] == 1 and stage(q) in ["asks", "helping"] and Defs.RECIPES[q].wants.any(func(w): return w[0] == k): return true
+	return false
+func deco_price(k: String) -> Dictionary: # one more of the same costs a little more
+	var c := {}; var n := 0
+	for d in deco.values(): n += int(d.type == k)
+	for q in Defs.DECO[k].cost: c[q] = ceili(Defs.DECO[k].cost[q] * pow(1 + Defs.DECO_RISE, n))
+	return c
 func why_no_deco(k: String) -> String:
 	if Defs.DECO[k].has("rare"): return "" if own.get(k, 0) > 0 else "You have none of these left"
-	return missing(Defs.DECO[k].cost)
+	if not deco_open(k): return "Opens with your " + Defs.PHASES[Defs.DECO[k].phase].name
+	return missing(deco_price(k))
 func deco_fits(d: Dictionary) -> bool: # whether a building is in the way, only the picture knows
 	if absf(d.x) > 23.8 or absf(d.z) > 23.8 or land.at(land.d, d.x, d.z) < .06 or is_water(floori(d.x + 24), floori(d.z + 24)) and is_road(floori(d.x + 24), floori(d.z + 24)): return false
 	for o in deco.values(): if o.id != d.get("id", 0) and Vector2(o.x - d.x, o.z - d.z).length_squared() < .0081: return false
 	return true
 func put_deco(d: Dictionary) -> Dictionary:
 	if why_no_deco(d.type) != "" or not deco_fits(d): return {}
+	var cost := {} if Defs.DECO[d.type].has("rare") else deco_price(d.type)
 	if Defs.DECO[d.type].has("rare"): own[d.type] -= 1
-	else: pay(Defs.DECO[d.type].cost)
-	var n := {"id": next_deco, "type": d.type, "x": snappedf(d.x, .001), "z": snappedf(d.z, .001), "rot": snappedf(d.rot, .001)}; next_deco += 1; deco[n.id] = n; _count_deco(); decorated.emit(n, true); _after(); return n
+	else: pay(cost)
+	if not deco.values().any(func(q): return q.type == d.type): cheer("Something new to look at", 4)
+	var n := {"id": next_deco, "type": d.type, "x": snappedf(d.x, .001), "z": snappedf(d.z, .001), "rot": snappedf(d.rot, .001), "cost": cost}; next_deco += 1; deco[n.id] = n; _count_deco(); decorated.emit(n, true); _after(); return n
 func move_deco(id: int, to: Dictionary) -> bool:
-	var d: Dictionary = deco[id]; var t := {"id": id, "type": d.type, "x": snappedf(to.x, .001), "z": snappedf(to.z, .001), "rot": snappedf(to.rot, .001)}; if not deco_fits(t): return false
+	var d: Dictionary = deco[id]; var t := {"id": id, "type": d.type, "x": snappedf(to.x, .001), "z": snappedf(to.z, .001), "rot": snappedf(to.rot, .001), "cost": d.get("cost", {})}; if not deco_fits(t): return false
 	decorated.emit(d, false); deco[id] = t; _count_deco(); decorated.emit(t, true); _after(); return true
 func take_deco(id: int) -> void: # you always get back what you paid
 	var d: Dictionary = deco[id]; deco.erase(id)
 	if Defs.DECO[d.type].has("rare"): own[d.type] = own.get(d.type, 0) + 1
-	else: for k in Defs.DECO[d.type].cost: res[k] += Defs.DECO[d.type].cost[k]
+	else: for k in d.get("cost", {}): res[k] += d.cost[k]
 	_count_deco(); decorated.emit(d, false); _after()
 var _in_way := {}; var _pretty := 0.0
 func _count_deco() -> void: # different things count, a hundred flower pots hardly do
@@ -657,7 +722,11 @@ func homes() -> Dictionary:
 			if o.type != "house" or o.lv > 1: fine += room(o); high += 1
 	return {"room": all, "fine": fine, "houses": high}
 # ---- people and work
-func staff() -> Dictionary:
+var _rev := 0; var _staff := {}; var _staff_at := ""
+func staff() -> Dictionary: # who works where: worked out once, until something changes
+	var now := "%s %d %d %d" % [played, pop, _rev, b.size()]; if now == _staff_at: return _staff
+	_staff = _staff_new(); _staff_at = now; return _staff
+func _staff_new() -> Dictionary:
 	var l := b.values().filter(func(o): return Defs.B[o.type].get("workers", 0) > 0 and active(o)); l.sort_custom(func(p, q): var i: int = Defs.B[p.type].job; var j: int = Defs.B[q.type].job; return i < j if i != j else p.id < q.id); var left := pop; var out := {}
 	for o in l: var n := mini(left, Defs.B[o.type].workers); left -= n; out[o.id] = n
 	return out
@@ -665,27 +734,56 @@ func jobs() -> int:
 	var n := 0
 	for o in b.values(): if active(o): n += Defs.B[o.type].get("workers", 0)
 	return n
+func busy() -> float: # who works brings home enough for the family: 1 when everybody has somebody who works
+	if pop == 0: return 1.0
+	var n := 0; var st := staff()
+	for i in st: n += st[i]
+	for o in b.values(): if o.type != "house" and Defs.B[o.type].has("people") and active(o): n += Defs.B[o.type].people
+	return minf(1.0, n * Defs.FAMILY / pop)
+func care(o: Dictionary) -> float: # people get used to nice places: they need a little love now and then
+	return 1.0 if law("care") else 1.0 - Defs.USED_TO[2] * smoothstep(Defs.USED_TO[0], Defs.USED_TO[1], played - o.get("cared", o.born))
+func _tidy() -> float: return 1.0 if law("care") else 1.0 - Defs.USED_TO[2] * smoothstep(Defs.USED_TO[0], Defs.USED_TO[1], played - tidy)
+func worn() -> float: # 0 everything is as good as new, 1 nobody looks any more
+	var all := _pretty; var lost := _pretty * (1 - _tidy())
+	for o in b.values(): var j := stat(o, "joy"); if j > 0: all += j; lost += j * (1 - care(o))
+	return lost / all / Defs.USED_TO[2] if all > 0 else 0.0
+func care_cost() -> Dictionary:
+	var n := _pretty * (1 - _tidy())
+	for o in b.values(): n += stat(o, "joy") * (1 - care(o))
+	n *= 1 + pop / 120.0; return {"gold": ceili(n), "wood": ceili(n * .4)}
+func look_after() -> bool: # sweep, paint, and new flowers everywhere
+	var c := care_cost(); if worn() < .05 or missing(c) != "": return false
+	pay(c); tidy = played; for o in b.values(): o.cared = played
+	_after(); return true
+func may_sell() -> bool: return count("market") > 0 or here("river")
+func sell(k: String, n: int) -> int: # what you have too much of, for a little gold
+	if not may_sell() or not Defs.PRICES.has(k): return 0
+	n = mini(n, int(res[k])); res[k] -= n; res.gold += n * Defs.PRICES[k]; _after(); return roundi(n * Defs.PRICES[k])
 func running() -> float:
 	var n := 0.0
 	for o in b.values(): n += Defs.B[o.type].get("keep", 0.0)
-	return n * clampf(pop / 90.0, .12, 1.0) * (Defs.CHEAPER if here("mountain") else 1.0)
+	return n * clampf(pop / 90.0, .12, 1.0) * (Defs.CHEAPER if here("mountain") else 1.0) + (pop * .1 if law("care") else 0.0)
 func market_bonus() -> float: # the best three markets count
 	var l := []; var n := 0.0
 	for o in b.values(): if stat(o, "tax") > 0 and active(o): l.append(stat(o, "tax"))
 	l.sort()
 	for v in l.slice(-3): n += v
 	return n
-func taxes() -> float: # every villager pays by the home they live in
+func taxes() -> float: # every villager pays by the home they live in, when somebody in the family has work
 	var all := homes().room as int; var t := 0.0
 	if all == 0: return 0.0
 	for o in b.values(): if active(o): t += room(o) * pays(o)
-	return t * pop / all * (1 + market_bonus()) * (.8 + happy / 250.0) * (.85 if law("fair") else 1.0) * (.9 if law("fields") else 1.0)
+	return t * pop / all * busy() * (1 + market_bonus()) * (.8 + happy / 250.0) * (.85 if law("fair") else 1.0) * (.9 if law("fields") else 1.0)
 func joy_parts() -> Array:
 	var joy := 0.0
-	for o in b.values(): if active(o): joy += stat(o, "joy")
-	lane(0, 0); joy += _pretty + minf(6, _lanes.count(1) * .25) + minf(9, _lanes.count(2) * .4)
-	var l := [["Just living here", 35], ["Nice places", roundi(52 * minf(1.25, joy / (4 + pop * .2)))]]
-	if played - last_feast < Defs.DAY_SECONDS and last_stars: l.append(["Everybody talks about the festival", 3 + last_stars * 3])
+	for o in b.values(): if active(o): joy += stat(o, "joy") * care(o)
+	lane(0, 0); joy += _pretty * _tidy() + minf(6, _lanes.count(1) * .25) + minf(9, _lanes.count(2) * .4)
+	var l := [["Just living here", 30], ["Nice places", roundi(44 * minf(1, joy / (5 + pop * .28)))]]
+	if pop > 3: var w := busy(); l.append(["Every family has work", 5] if w >= 1 else ["Some families have no work", -ceili(14 * (1 - w))])
+	if played - last_feast < Defs.DAY_SECONDS and last_stars: l.append(["Everybody talks about the festival", maxi(1, roundi((5 + last_stars * 4) * (1 - (played - last_feast) / Defs.DAY_SECONDS)))])
+	var news := 0.0; var best := ""; var top := 0.0 # all the good news together, and the best of it by name
+	for q in glad: if q[2] > played: var x: float = q[1] * (q[2] - played) / q[3]; news += x; if x > top: top = x; best = q[0]
+	if news >= .5: l.append(["Good news: " + best.left(1).to_lower() + best.substr(1), roundi(minf(news, 20))])
 	if parties(): l.append(["An evening under the lanterns" if clock > .5 else "A morning at the Tea Garden", parties()])
 	if wonder("elder"): l.append(["The Elder Tree blooms", 12])
 	if law("hearths") and res.wood > 40: l.append(["Warm hearths", 8])
@@ -736,7 +834,7 @@ func tick() -> void:
 	_g += 1
 	if _g % 3 == 0: _slow_tick(H, eat)
 	var sum := 0; for p in joy_parts(): sum += p[1]
-	happy = clampi(sum, 0, 100); _stories(); changed.emit()
+	sum = clampi(sum, 0, 100); mood = move_toward(mood, sum, .6 if sum > mood else .3); _stories(); changed.emit()
 func _stores(had: Dictionary) -> void: # what does not fit is not made. What you had before never gets less
 	full.clear()
 	for k in res:
@@ -745,11 +843,16 @@ func _stores(had: Dictionary) -> void: # what does not fit is not made. What you
 	for k in ["wood", "stone", "planks"]: if full.has(k): say("Your stores are full of %s, so nobody makes more. A Barn gives you more room." % k, false, "full", 240); break
 func _slow_tick(H: Dictionary, eat: float) -> void: # every 15 seconds
 	pop = mini(pop, H.room); var spare: float = made.food - eat * 1.15 + res.food / 4.0
+	_hunger = _hunger + 15 if hungry else 0.0; _sad = _sad + 15 if happy < 25 and pop > 6 else (0.0 if happy > 34 else _sad)
+	if _sad >= 300: pop = maxi(6, pop - maxi(1, pop / 60)); say("People were unhappy for a long time, so some families are leaving. Look at the heart above to see what they miss.", false, "sad2", 90)
+	elif _sad >= 45: say("People are unhappy. If that doesn't change, some families will leave. Look at the heart above to see what they miss.", false, "sad", 150)
 	if hungry:
-		if pop > 4: pop = maxi(4, pop - maxi(1, roundi((eat - made.food) * .2))); say("Not enough food, so some people left. Build a Vegetable Farm or a Fishing Hut.", false, "hunger", 60)
+		if _hunger < 90: say("Your people are hungry! Build a Vegetable Farm or a Fishing Hut before families leave.", false, "hungry", 60)
+		elif pop > 4: pop = maxi(4, pop - maxi(1, roundi((eat - made.food) * .1))); say("Not enough food for a long time, so some families left. Build a Vegetable Farm or a Fishing Hut.", false, "hunger", 60)
 	elif pop < H.room and (spare >= 1 or pop < 6): pop += clampi(roundi((H.room - pop) * .3 * (.5 + happy / 100.0)), 1, maxi(1, floori(spare)) if pop >= 6 else 6); pop = mini(pop, H.room)
 	_after()
 func _after() -> void:
+	_rev += 1; _look_around()
 	for i in Defs.GOALS.size(): # in any order: nobody has to decorate or go to sea
 		var q: Dictionary = Defs.GOALS[i]
 		if q.id in done or not _goal_done(i): continue
@@ -766,6 +869,9 @@ func _goal_done(i: int) -> bool:
 		"road": return road_count() >= 4
 		"join": return merges > 0
 		"hall": return rank >= 1
+		"six": return pop >= 6
+		"hamlet": return phase >= 2
+		"marketvillage": return phase >= 4
 		"story": return homes().houses > 0
 		"deco":
 			var kinds := {}
@@ -785,7 +891,16 @@ func _goal_done(i: int) -> bool:
 		"city": return rank >= 3
 	return count(Defs.GOALS[i].id) >= 1
 # ---- saving
-func pack() -> Dictionary: return {"v": 8, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
+func goal_steps() -> Array: # how far the next goal is: [picture, name, have, need]
+	if goal >= Defs.GOALS.size(): return []
+	var id: String = Defs.GOALS[goal].id; var out := []
+	if id in ["hall", "town", "city"]:
+		var n: Dictionary = Defs.RANKS[{"hall": 1, "town": 2, "city": 3}[id]]
+		for k in n.safe: out.append([k, Defs.RES_NAMES[k], mini(int(safe[k]), n.safe[k]), n.safe[k]])
+		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
+	elif id in ["six", "hamlet", "marketvillage"]: out = needs({"six": 1, "hamlet": 2, "marketvillage": 4}[id])
+	return out
+func pack() -> Dictionary: return {"v": 9, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
 static func unpack(s: Dictionary) -> Village:
 	var v := Village.new(int(s.seed)); v.road = Marshalls.base64_to_raw(s.road); v.bare = Marshalls.base64_to_raw(s.bare)
 	var old := int(s.v) < 2; v.merges = int(s.get("merges", 1))
@@ -844,7 +959,16 @@ static func unpack(s: Dictionary) -> Village:
 	for o in v.b.values(): if o.has("cost"): for k in o.cost: o.cost[k] = int(o.cost[k])
 	for t in v.tales: if t.has("found"): t.found = int(t.found)
 	if int(s.v) < 8: v._next_goal() # the list of goals has grown
-	v._count_deco(); return v
+	if int(s.v) >= 9:
+		v.step = s.step; v.phase = int(s.phase); v.open = s.open; v.tidy = float(s.tidy); v.mood = float(s.mood)
+		for q in s.glad: v.glad.append([q[0], int(q[1]), float(q[2]), float(q[3])])
+		for d in v.deco.values(): for k in d.get("cost", {}): d.cost[k] = int(d.cost[k])
+	else: # older villages know everything already, and what is nice there counts as new
+		v.tidy = v.played; for o in v.b.values(): o.cared = v.played
+		for d in v.deco.values(): d.cost = Defs.DECO_OLD.get(d.type, {}).duplicate()
+		v._look_around(true); for q in [["six", 1], ["hamlet", 2], ["marketvillage", 4]]: if v.phase >= q[1] and not q[0] in v.done: v.done.append(q[0])
+		v.goal = 0; v._next_goal()
+	v._count_deco(); v._look_around(true); return v
 # ---- walking
 func path(from: Array, to: Array) -> Array: var l := _path(from, to, true); return l if not l.is_empty() or _in_way.is_empty() else _path(from, to, false)
 func _path(from: Array, to: Array, around_: bool) -> Array: # the shortest way along the roads, around statues and tables

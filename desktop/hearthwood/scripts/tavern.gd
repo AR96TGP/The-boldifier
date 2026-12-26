@@ -264,7 +264,8 @@ func _choose(k: String) -> void:
 	_draw()
 func _play_box() -> void:
 	var me := game.turn == 0; var idle := _wait <= 0 and _todo.is_empty(); var p: PanelContainer = ui.panel(13, 14, 12); _low.add_child(p); var c: VBoxContainer = ui.col(8); p.add_child(c); c.add_child(ui.mid(ui.lab("Your street", 19, UI.GOLD, ui.bold))); var s := _score(0); s.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(s); var n := game.now() if me and game.rolled() else {}
-	var first := me and not game.rolled(); var a: Button = ui.but("Roll the dice" if first else "Roll again (%d left)" % game.rolls, roll, "green", 22, "dice"); a.disabled = not me or not idle or game.rolls <= 0 or game.lost(); a.custom_minimum_size.x = 250; c.add_child(a); var text := "That's it"
+	var first := me and not game.rolled(); var a: Button = ui.but("Roll the dice" if first else "Roll again (%d left)" % game.rolls, roll, "green", 22, "dice"); var stuck := me and not first and game.rolls > 0 and game.dice.all(func(d): return d.keep or d.face == 5); a.disabled = not me or not idle or game.rolls <= 0 or game.lost() or stuck; a.custom_minimum_size.x = 250; c.add_child(a); if stuck: var tell: Label = ui.para("You keep them all. Click a die to let it go.", 16, UI.SOFT); tell.custom_minimum_size.x = 240; c.add_child(ui.mid(tell))
+	var text := "That's it"
 	if not n.is_empty(): text = "Nothing, stop" if not n.houses else ("Build a house" if n.houses == 1 else "Build two houses")
 	var b: Button = ui.but(text, stop, "gold" if not n.is_empty() and n.houses else "brown", 22); b.disabled = not me or not idle or first or game.lost(); c.add_child(b); _corner(p, 1, 1)
 	if not game.helpers[0].is_empty():
