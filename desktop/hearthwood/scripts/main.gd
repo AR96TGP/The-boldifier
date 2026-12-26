@@ -227,7 +227,7 @@ func start_building() -> void:
 	if mode in ["seek", "song"]: stop_building()
 	if mode == "look": mode = "choose"; view.building = true; ui.show_shelf(); _mark = ""
 func stop_building() -> void: _let_go(); mode = "look"; picked = ""; view.building = false; ui.hide_shelf()
-func _let_go() -> void: seeking = ""; sound.breeze = 0.0; view.drop_tool(); view.held_wind = -1.0; _r = false; trinket = {}; view.drop_hand(); view.glowing = []; plan = {}; held = {}; join = {}; view.focusing = false; view.hide_ghost(); _mark = ""
+func _let_go() -> void: seeking = ""; sound.breeze = 0.0; view.drop_tool(); view.held_wind = -1.0; _r = false; trinket = {}; view.drop_hand(); view.glowing = []; plan = {}; _legs = []; _from = NOWHERE; held = {}; join = {}; view.focusing = false; view.hide_ghost(); _mark = ""
 func pick(t: String) -> void: # from the shelf
 	_let_go(); if t == picked: t = ""
 	picked = t; mode = "choose"
@@ -295,7 +295,38 @@ func plan_cost() -> Dictionary:
 	for q in plan: var k := v.road_cost(q.x, q.y); c.gold += k.gold; c.wood += k.get("wood", 0)
 	if c.wood == 0: c.erase("wood")
 	return c
-func drop_plan() -> void: plan = {}; _mark = ""; ui.show_shelf()
+func drop_plan() -> void: plan = {}; _legs = []; _from = NOWHERE; _mark = ""; ui.show_shelf()
+# ---- a road is drawn in straight lines: click where it begins, move the mouse without holding anything, click at every corner, and Build confirms all of it
+const NOWHERE := Vector2i(-99, -99)
+var _from := NOWHERE; var _legs := []; var _across := false # where the line begins that follows the mouse, everything you have clicked so far [new tiles, where it began], and whether the line runs along x
+func _free_way(q: Vector2i) -> bool: return Village.inside(q.x, q.y) and (v.is_road(q.x, q.y) or v.can_road(q.x, q.y))
+func line_to(q: Vector2i) -> Array: # left, right, up or down, never a zigzag, and only as far as the way is free
+	var l := []; if _from == NOWHERE or q == NOWHERE: return l
+	var d := q - _from; var along := absi(d.x); var other := absi(d.y); if not _across: var h := along; along = other; other = h
+	if other > along + 1 or along == 0: _across = not _across # near the diagonal it keeps its direction, so it does not flicker
+	var way := Vector2i(signi(d.x), 0) if _across else Vector2i(0, signi(d.y)); var p := _from
+	for i in absi(d.x if _across else d.y):
+		p += way; if not _free_way(p): break
+		l.append(p)
+	return l
+func _tap(q: Vector2i) -> void: # one click while you plan a road
+	if _from == NOWHERE:
+		if not _free_way(q): sound.play("nope"); ui.say("A road can't begin here.", false); return
+		_leg([q], NOWHERE); _from = q
+	elif q == _from: end_line(); return # the last tile once more: this line is finished
+	else:
+		var l := line_to(q); if l.is_empty(): sound.play("nope"); ui.say("Something is in the way.", false); return
+		_leg(l, _from); _from = l[-1]
+	sound.play("pick"); _mark = ""; ui.show_shelf()
+func _leg(l: Array, from: Vector2i) -> void:
+	var fresh_ := l.filter(func(p): return not plan.has(p) and v.can_road(p.x, p.y)); for p in fresh_: plan[p] = true
+	_legs.append([fresh_, from])
+func end_line() -> void: _from = NOWHERE; _mark = ""; ui.show_shelf()
+func undo_leg() -> void: # one click back
+	if mode != "road" or _legs.is_empty(): drop_plan(); return
+	var a: Array = _legs.pop_back(); for p in a[0]: plan.erase(p)
+	if _from != NOWHERE: _from = a[1]
+	_mark = ""; ui.show_shelf()
 func do_plan() -> void:
 	var n := plan.size(); if n == 0: return
 	if mode == "road":
@@ -343,6 +374,7 @@ func cancel() -> void:
 	elif ui.on_page(): ui.back.call()
 	elif ui.talk.visible: ui.close_talk()
 	elif ui.side.visible: ui.close_side()
+	elif _from != NOWHERE: end_line()
 	elif not plan.is_empty(): drop_plan()
 	elif not trinket.is_empty(): trinket = {}; picked = ""; view.drop_hand(); ui.show_shelf()
 	elif not join.is_empty(): leave_join()
@@ -391,17 +423,21 @@ func _unhandled_input(e: InputEvent) -> void:
 			var left: bool = e.button_index == MOUSE_BUTTON_LEFT and not (_turning if not e.pressed else e.shift_pressed)
 			if e.pressed:
 				_drag = e.position; _moved = false; _turning = e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and e.shift_pressed)
-				if left and paint: var q := view.tile(e.position); _erase = plan.has(q); _last = Vector2i(-99, -99); _paint(q)
+				if left and mode == "road": _began = view.tile(e.position); _tap(_began)
+				elif left and paint: var q := view.tile(e.position); _erase = plan.has(q); _last = Vector2i(-99, -99); _paint(q)
 			else:
 				var was := _drag; _drag = Vector2.INF; var turned := _turning; _turning = false
 				if was == Vector2.INF: return
-				if left and paint: ui.show_shelf()
+				if left and mode == "road": # whoever holds the button and lets go somewhere else gets the same straight line
+					var q := view.tile(e.position); if q != _began and _from == _began: _tap(q); end_line()
+				elif left and paint: ui.show_shelf()
 				elif left and not _moved and photo: pass
 				elif left and not _moved and mode == "deco": _click_deco(e.position)
 				elif left and not _moved: _aim(e.position, true); _click(view.tile(e.position), e.position)
 				elif not _moved and turned and e.button_index == MOUSE_BUTTON_RIGHT and (mode != "look" or ui.side.visible or ui.talk.visible): cancel()
 	elif e is InputEventMouseMotion:
-		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in ["road", "clear"]: _paint(view.tile(e.position))
+		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in ["road", "clear"]:
+			if mode == "clear": _paint(view.tile(e.position))
 		elif _drag != Vector2.INF and e.button_mask != 0:
 			if not _moved and e.position.distance_to(_drag) > 7: _moved = true
 			if _moved and _turning: var h := get_viewport().get_visible_rect().size.y; view.turn_view(e.relative.x / h * 4.2, e.relative.y / h * 2.6)
@@ -464,14 +500,18 @@ func _show_held(dt: float) -> void:
 		view.show_ghost(held, good, dt, false, hide); _melting = false; return
 	var h := home_now(); if not _melting: _melting = true; if join.is_empty(): sound.play("melt", .6)
 	var ids: Array = l[join.get("i", 0) % l.size()].ids; view.focus_at = View.middle(h); view.focus_wide = maxf(h.w, h.d) * .75; view.show_ghost(h, true, dt, true, hide + ids)
-var _over := Vector2i(-99, -99) # the square under the mouse, while you plan a road
+var _began := Vector2i(-99, -99); var _over := Vector2i(-99, -99) # the square under the mouse, while you plan a road
 func _marks() -> void:
-	var key := "%s%s%d%d%d%d%s" % [_over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %s %s" % [v.road_count(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
+	var key := "%s%s%s%d%d%d%d%s" % [_from, _over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %s %s" % [v.road_count(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
 	_mark = key; var l := {}; var hot: bool = mode == "road" or mode == "clear"
 	for i in Defs.MAP * Defs.MAP: if v.road[i]: l[Vector2i(i % Defs.MAP, i / Defs.MAP)] = Color(1, .84, .5, .55 if hot else .3)
 	for o in v.b.values(): if o.id != held.get("id", 0): for q in v.ground(o): l[q] = Color(1, .95, .82, .5)
-	if hot and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if mode == "road" else Color(1, .62, .4, .5)) if (v.can_road(_over.x, _over.y) if mode == "road" else v.can_clear(_over.x, _over.y, view.wild_at)) else Color(1, .4, .28, .45)
-	for q in plan: l[q] = Color(.66, .95, .5, .9) if mode == "road" else Color(1, .62, .4, .85)
+	if hot and _from == NOWHERE and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if mode == "road" else Color(1, .62, .4, .5)) if (v.can_road(_over.x, _over.y) if mode == "road" else v.can_clear(_over.x, _over.y, view.wild_at)) else Color(1, .4, .28, .45)
+	for q in plan: l[q] = Color(.52, .90, .36, .95) if mode == "road" else Color(1, .62, .4, .85)
+	if _from != NOWHERE: # the line that follows the mouse is lighter, until you click
+		var loose := line_to(_over); for q in loose: if not plan.has(q): l[q] = Color(.78, 1, .60, .80)
+		l[_from] = Color(1, .92, .42, .95); var end: Vector2i = loose[-1] if not loose.is_empty() else _from; var d := _over - end; var next_ := end + (Vector2i(signi(d.x), 0) if _across else Vector2i(0, signi(d.y))); if _over != NOWHERE and next_ != end and Village.inside(next_.x, next_.y) and not _free_way(next_): l[next_] = Color(1, .4, .28, .75)
+		ui.road_tip(loose.filter(func(q): return not plan.has(q) and v.can_road(q.x, q.y)))
 	if not held.is_empty() and held.x > -50:
 		var r: float = v.stat(held, "reach"); if r > 0: for y in range(held.y - r, held.y + held.d + r): for x in range(held.x - r, held.x + held.w + r): var q := Vector2i(x, y); var o := _on(q); l[q] = Color(.72, 1, .62, .8) if not o.is_empty() and o.type == "house" else (l.get(q, Color(.62, .85, 1, .24)) as Color)
 		var good := v.fits(held) == ""; var m: Array = choices(held) if good else []

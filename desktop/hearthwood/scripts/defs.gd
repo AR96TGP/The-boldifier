@@ -305,7 +305,7 @@ const PRICES := {"food": .22, "wood": .25, "stone": .35, "planks": .8, "wheat": 
 const KEEP := [100, 200, 400, 800, -1]
 const TRADE := 12.0 # of each kind, every minute at most
 const TOOLS := {
-	"road": {"name": "Road", "gives": "2 gold each, bridges 10 gold and 4 wood", "text": "Drag to mark a road, then press Build. Over water it becomes a bridge."},
+	"road": {"name": "Road", "gives": "2 gold each, bridges 10 gold and 4 wood", "text": "Click where it begins, at every corner and at the end, then press Build. Over water it becomes a bridge."},
 	"clear": {"name": "Clear", "gives": "Takes away roads, trees and rocks", "text": "Drag to mark, then press Clear. Trees give 2 wood, rocks give 2 stone."},
 	"move": {"name": "Move", "gives": "Free, as often as you like", "text": "Click a building to pick it up, then click where it should stand."},
 }

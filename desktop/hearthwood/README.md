@@ -57,3 +57,6 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `LAMP`: light on the grass only where a lantern or a window of the model really shines.
 - Parts that move are models of their own (`oak_swing`, `balloon_air`, `pony_*`); with `ICON=1` `art/finds.py` puts them back into the picture for the card.
 - `tests/places.gd` watches every place for a whole day on three maps: who is there, when, and that nobody walks through a house, over water or under the clouds.
+
+## Drawing roads (0.8.4)
+`_tap`, `line_to` and `undo_leg` in `scripts/main.gd`: the first click is the beginning (`_from`), `line_to(mouse)` is the one straight line that follows it and stops in front of whatever stands in the way, every click adds a leg to `_legs`, and only `do_plan` builds. The last tile clicked once more, Esc or a right click ends the line; Undo takes back one click. `tests/roads.gd` plays it with a real mouse, wild movements included.

@@ -365,7 +365,7 @@ func show_shelf() -> void:
 	var foot := row(10); foot.custom_minimum_size.y = 50; in_.add_child(foot); tip = wide(lab("", 19, INK, book)); tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.custom_minimum_size.x = 560; foot.add_child(tip)
 	if g.mode in ["road", "clear"]:
 		var n: int = g.plan.size(); if n and g.mode == "road": foot.add_child(low(costs(g.plan_cost())))
-		var c := but("Undo", func(): g.drop_plan(), "brown", 19); c.disabled = n == 0; foot.add_child(low(c)); var ok := but("Build %d" % n if g.mode == "road" else "Clear %d" % n, func(): g.do_plan(), "green", 21); ok.disabled = n == 0; ok.custom_minimum_size.x = 130; foot.add_child(low(ok))
+		var c := but("Undo", func(): g.undo_leg(), "brown", 19); c.disabled = n == 0 and g._legs.is_empty(); foot.add_child(low(c)); var ok := but("Build %d" % n if g.mode == "road" else "Clear %d" % n, func(): g.do_plan(), "green", 21); ok.disabled = n == 0; ok.custom_minimum_size.x = 130; foot.add_child(low(ok))
 	if not g.join.is_empty(): _join_row(foot); return
 	if not g.trinket.is_empty() and g.trinket.has("id"): foot.add_child(low(but("Take away", func(): g.take_deco(), "red", 19)))
 	if not g.held.is_empty() or not g.trinket.is_empty(): var back_ := key("", "turn", "Turn the other way (Shift and R). Or hold R and move the mouse.", func(): g.turn(-1), 42); (back_.get_child(0) as TextureRect).flip_h = true; foot.add_child(low(back_)); foot.add_child(low(but("Turn (R)", func(): g.turn(), "brown", 19, "turn")))
@@ -405,6 +405,11 @@ func _card(t: String) -> Button:
 	else: c.add_child(gap(20))
 	if g.v.unseen.has(t) or t == "house" and g.v.unseen.has("join"): bubble(b, "!", -7, 8)
 	b.mouse_entered.connect(func(): _tip(t)); b.mouse_exited.connect(func(): _tip(g.picked)); return b
+func road_tip(loose: Array) -> void: # what the next click does, and how long the line is right now
+	if not is_instance_valid(tip): return
+	if g._from == g.NOWHERE: tip.text = "Click where the road begins." if g.plan.is_empty() else "Press Build when you like it, or click where another line begins."; return
+	var gold := 0; for q in loose: gold += g.v.road_cost(q.x, q.y).gold
+	tip.text = "Now move the mouse. Click where the road turns, or where it ends." if loose.is_empty() else "%d %s, %d gold. Click where it turns or ends, then press Build." % [loose.size(), "tile" if loose.size() == 1 else "tiles", gold]
 func _tip(t: String) -> void:
 	if not is_instance_valid(tip): return
 	if cat == "deco":
@@ -412,7 +417,7 @@ func _tip(t: String) -> void:
 		else: tip.text = "%s. %s%s" % [Defs.DECO[t].name, Defs.DECO[t].text, " The more different things, the happier everybody is." if not Defs.DECO[t].has("rare") else ""]
 		return
 	if t == "": tip.text = "Choose what to build. Right click or Esc puts it back."; return
-	if t == "road": tip.text = "First mark the squares: click them one by one, or drag. Then press Build." if g.plan.is_empty() else "Click a green square again to take it out. Press Build when you like it."; return
+	if t == "road": road_tip([]); return
 	var f: Dictionary = Defs.TOOLS.get(t, {}) if Defs.TOOLS.has(t) else Defs.B[t]; var why := "" if Defs.TOOLS.has(t) else g.v.why_not(t) as String; tip.text = f.gives + ". " + (f.text if why == "" else why + ".")
 func wish(k: String) -> void: # while two buildings glow that can't join yet: say clearly what is missing
 	if not is_instance_valid(tip): return

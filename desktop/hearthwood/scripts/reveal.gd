@@ -24,7 +24,7 @@ func cards(l: Array, top := "New to build", note := []) -> void: # each one: [na
 func _free() -> bool: return g.v != null and g.running and not ui.on_page() and not ui.talk.visible and not g.photo and g.tavern == null and ui.hud.visible
 func _process(dt: float) -> void:
 	if _now.is_empty():
-		if _line.is_empty() or not _free() or g.mode == "seek" or not g.plan.is_empty() or not g.join.is_empty() or g._drag != Vector2.INF: return
+		if _line.is_empty() or not _free() or g.mode == "seek" or not g.plan.is_empty() or g._from != g.NOWHERE or not g.join.is_empty() or g._drag != Vector2.INF: return
 		_hold -= dt; if _hold <= 0: _begin(_line.pop_front())
 		return
 	_t += dt; if not _free(): _stop()
