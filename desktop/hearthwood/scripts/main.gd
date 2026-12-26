@@ -23,13 +23,20 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.say("You found something! These two belong together, and a shadow appears in your recipe book.", true, "book")); _wishes(); _fair(); _friends(); _steps(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): sound.rise("rank", func(): ui.say("Your village is now a %s! New things are open." % Defs.RANKS[r].name, true)); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "")); _wishes(); _fair(); _friends(); _steps(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): sound.rise("rank", func(): pass); _title_of(2 * r + 1, ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
 func _steps() -> void: # what opens next, and what your settlement has become
-	fresh_way = false; v.opens.connect(func(l): var names: Array = l.map(func(t): return Defs.B[t].name); ui.say("New: %s." % ", ".join(names), true, l[0] + "_1"))
+	fresh_way = false; v.opens.connect(func(l): ui.reveal.cards(l.map(func(t): return [Defs.B[t].name, t + "_1", Defs.B[t].gives + "."])))
 	v.phased.connect(func(p):
 		fresh_way = true
-		if not Defs.PHASES[p].need[0][0] == "hall": sound.play("unlock"); ui.say("Your %s is now a %s!" % [Defs.PHASES[p - 1].name, Defs.PHASES[p].name], true, Defs.PHASES[p].icon)
+		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
+		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
+func _title_of(p: int, loud := "herald") -> void: ui.reveal.title("Your %s is now a" % Defs.PHASES[p - 1].name, Defs.PHASES[p].name, Defs.PHASES[p].text, Defs.PHASES[p].icon, loud)
+func _extra(p: int) -> Array: # what else a new step opens, besides buildings
+	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
+	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
+	if not small.is_empty(): l.append(["Decorations" if p == 3 else "More decorations", "d_" + {3: "hedge", 4: "lamp", 5: "picnic"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	return l
 func _cursors() -> void: # our own pictures for the mouse, as big as the screen needs
 	var px := clampi(int(get_window().size.y / 900.0 * 44), 34, 110); if px == _cursor_px or DisplayServer.get_name() == "headless": return
 	_cursor_px = px
@@ -52,8 +59,8 @@ func _point(over_map: bool) -> void: # what the mouse would do here
 	view.under = o.get("id", 0)
 	if k != cursor: cursor = k; Input.set_default_cursor_shape(CURSORS[k][0])
 func _fair() -> void: # what is new on the streets, on the square and at the port
-	v.widened.connect(func(k): sound.play("unlock"); ui.say("Your roads joined into a main street! Trees and lamps come by themselves." if k == 1 else "Your roads joined into a paved square! Click it: you can celebrate festivals here.", true, "road"))
-	v.feasting.connect(func(on): if on: sound.play("bell"); ui.say("%s begins! Everybody comes to the square." % Defs.FEASTS[v.feast.kind].name, true, Defs.FEASTS[v.feast.kind].icon); view.goto = View.spot(v.feast.x + .5, v.feast.y + .5) if mode == "look" and not ui.on_page() and not photo else view.goto)
+	v.widened.connect(func(k): sound.play("unlock"); ui.reveal.title("Your roads joined into", "A main street" if k == 1 else "A paved square", "Trees and lamps come by themselves" if k == 1 else "Click it, and celebrate festivals here", "", ""); ui.say("Your roads joined into a main street! Trees and lamps come by themselves." if k == 1 else "Your roads joined into a paved square! Click it: you can celebrate festivals here.", true, "road"))
+	v.feasting.connect(func(on): if on: sound.play("bell"); ui.reveal.title("This evening", Defs.FEASTS[v.feast.kind].name, "Everybody comes to the square", Defs.FEASTS[v.feast.kind].icon); view.goto = View.spot(v.feast.x + .5, v.feast.y + .5) if mode == "look" and not ui.on_page() and not photo else view.goto)
 	v.feasted.connect(func(k, n, prize, gold): sound.play("rank"); ui.feast_over(k, n, prize, gold))
 	v.merchant.connect(func(on): if on: sound.play("cart"); ui.say("The merchant has arrived at your port. She stays until the afternoon.", true, "w_merchant"))
 	v.bought.connect(func(what, text): sound.play("gift" if what != "boot" else "page"); ui.say(text, true, "d_" + what if Defs.DECO.has(what) else what))
@@ -115,18 +122,18 @@ func stand_up() -> void: # the village has gone on without you
 func _wishes() -> void: # somebody in the village needs you
 	v.asked.connect(func(k): sound.play("knock"); ui.say("%s waits beside your %s, and has a wish." % [Defs.RECIPES[k].who, v.name_of(v.asker(k)) if not v.asker(k).is_empty() else "homes"], true, "w_" + k))
 	v.helping.connect(func(_k): sound.play("helper"); ui.refresh())
-	v.learned.connect(func(k): sound.play("unlock"); fresh_page = true; ui.refresh(); ui.thanks(k))
+	v.learned.connect(func(k): sound.play("unlock"); fresh_page = true; ui.refresh(); ui.thanks(k); ui.reveal.cards([[Defs.B[k].name, k + "_1", Defs.B[k].gives + "."]], "A new recipe"))
 func _friends() -> void: # what comes by boat
 	fresh_tale = false; v.sailed.connect(func(): sound.play("sail"); ui.say("The boat sets off. It is back in about %d minutes." % roundi((v.trip.back - v.played) / 60), true, "boat"))
 	v.landed_boat.connect(func(t): sound.play("horn"); fresh_tale = true; ui.say("Your boat is home, and they have a story to tell!", true, Defs.CREW[t.who].icon))
 	v.letter.connect(func(): sound.play("letter"); ui.say("A letter from your boat! They need your advice.", true, "pigeon"))
 	v.visit.connect(func(on): if on: sound.play("horn", .7, 1.15); ui.say("A guest %s is on the way to your port." % Defs.FOLKS[v.guest.who].from, true, Defs.FOLKS[v.guest.who].icon))
 	v.praised.connect(func(line, liked): sound.play("goal" if liked else "page", .7); ui.say("“%s”" % line, liked, Defs.FOLKS[v.guest.who].icon))
-	v.friends.connect(func(who, step): sound.play("friends"); var f: Dictionary = Defs.FOLKS[who]; ui.say(("%s are your friends! They would love to live here. %s" % [f.name, f.next] if step == 2 else "Welcome! %s live here now, and brought %s." % [f.name, f.brings]).strip_edges(), true, f.icon))
-	v.wondered.connect(func(k): sound.rise("wonder", func(): _when_free(func(): ui.wonder_done(k))))
+	v.friends.connect(func(who, step): sound.play("friends"); var f: Dictionary = Defs.FOLKS[who]; ui.reveal.title("New friends" if step == 2 else "Welcome home", f.name, "They would love to live here" if step == 2 else "They live here now, and brought something along", f.icon, ""); ui.say(("%s are your friends! They would love to live here. %s" % [f.name, f.next] if step == 2 else "Welcome! %s live here now, and brought %s." % [f.name, f.brings]).strip_edges(), true, f.icon); if step == 3: ui.reveal.cards(Defs.B.keys().filter(func(t): return Defs.B[t].get("folk", "") == who and Defs.B[t].get("friend", 0) == 2).map(func(t): return [Defs.B[t].name, t + "_1", Defs.B[t].gives + "."])))
+	v.wondered.connect(func(k): sound.rise("wonder", func(): _when_free(func(): ui.wonder_done(k))); ui.reveal.title("A wonder of the world", Defs.B[k].name, Defs.B[k].gives, k + "_3", ""); ui.reveal.wait(Sound.TOP + .05))
 	v.starfall.connect(func(k, n): sound.play("star"); ui.say("A star fell last night! In the grass you find %d %s." % [n, k], true, "shooting"))
 func _when_free(f: Callable) -> void: # not while you sit in the tavern, take a photograph, read or build
-	if tavern or photo or ui.on_page() or mode != "look": sound.later(1.0, func(): _when_free(f))
+	if tavern or photo or ui.on_page() or mode != "look" or ui.reveal.busy(): sound.later(1.0, func(): _when_free(f))
 	else: f.call()
 func grow_wonder(k: String) -> void: if v.grow_wonder(k): ui.close(); view.goto = View.middle(v.the(k)); view.zoom = minf(view.zoom, 8.0)
 func grow_hall() -> void: if v.grow_hall(): ui.close(); view.goto = View.middle(v.the("hall")); view.zoom = minf(view.zoom, 8.0)
@@ -134,7 +141,7 @@ func sail(who: String, with: Array, to := "river") -> void: if v.send(who, with.
 func resume() -> void: running = true; ui.close(); ui.refresh()
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
-	for i in range(1, 6): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); return
+	for i in range(1, 6): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); ui.reveal.title("A new beginning", "Your Camp", "A tent, a fire, and a chest that is nearly empty", "camp_1"); ui.reveal.wait(.7); return
 	ui.villages(true)
 func play(i: int) -> void: save(); if i == slot or _load(i): resume()
 func forget(i: int) -> void: DirAccess.remove_absolute(_file(i)); if i == slot: slot = 0

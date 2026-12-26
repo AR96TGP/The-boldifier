@@ -3,9 +3,9 @@ extends Node
 # Everything you hear: small sounds, the places around you, and music that belongs to where you are.
 const LOUD := {"click": .45, "page": .6, "turn": .5, "pick": .6, "nope": .5, "melt": .55, "coins": .6, "goal": .55, "rank": .8, "road": .8, "chop": .7, "garden": .7, "bell": .35, "rooster": .16, "demolish": .7, "drop_light": .7, "drop_mid": .9, "drop_heavy": 1.0, "join": .95, "story": .8,
 	"b_home": .42, "b_farm": .5, "b_craft": .42, "b_water": .5, "b_folk": .3, "deco": .5, "demolish_big": .85, "block": .95, "brush": .5, "law": .5, "gift": .5, "full": .6, "found": .55, "unlock": .7, "riser": .62, "knock": .5, "letter": .55, "sail": .55, "horn": .3, "cart": .42, "star": .5, "shutter": .6, "acorns": .6,
-	"sit": .5, "shake": .7, "dice_1": .85, "dice_2": .85, "die": .5, "roof": .8, "fox": .4, "foxes": .6, "lantern": .7, "gust": .7, "helper": .3, "caught": .5, "bowl": .6, "laugh": .4, "win": .8, "lose": .6, "friends": .7, "wonder": .8}
+	"card": .75, "flip": .55, "tuck": .55, "herald": .75, "sit": .5, "shake": .7, "dice_1": .85, "dice_2": .85, "die": .5, "roof": .8, "fox": .4, "foxes": .6, "lantern": .7, "gust": .7, "helper": .3, "caught": .5, "bowl": .6, "laugh": .4, "win": .8, "lose": .6, "friends": .7, "wonder": .8}
 const LOOPS := {"river": .9, "birds": .5, "crickets": .55, "village": .55, "tavern": .8, "feast": .6}
-const QUIET := {"rank": 3.6, "win": 5.0, "lose": 4.5, "friends": 5.0, "wonder": 7.5, "riser": 2.3} # while these play, the music steps back
+const QUIET := {"rank": 3.6, "win": 5.0, "lose": 4.5, "friends": 5.0, "wonder": 7.5, "riser": 2.3, "herald": 3.2} # while these play, the music steps back
 const TOP := 2.1 # seconds until the riser is at its top
 const PAUSE := {"title": 14.0, "tavern": 2.5, "feast": 1.5} # and the village has long pauses
 const STEPS := [0.0, .35, .7, 1.0]; const STEP_NAMES := ["Off", "Quiet", "Normal", "Loud"]

@@ -10,7 +10,8 @@ func _ready() -> void:
 	book = load("res://fonts/book-400.woff2"); bold = load("res://fonts/book-700.woff2"); text = load("res://fonts/label-400.woff2"); textb = load("res://fonts/label-700.woff2")
 	glass = ShaderMaterial.new(); glass.shader = load("res://shaders/glass.gdshader")
 	look = Theme.new(); look.set_stylebox("panel", "TooltipPanel", box(Color(.10, .06, .04, .94), 8, 9, BRASS, 1)); look.set_font("font", "TooltipLabel", text); look.set_font_size("font_size", "TooltipLabel", 18); look.set_color("font_color", "TooltipLabel", INK)
-	hud = Control.new(); hud.theme = look; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hud); _hud()
+	hud = Control.new(); hud.theme = look; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hud); _hud(); reveal = Reveal.new(self); reveal.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(reveal)
+var reveal: Reveal
 # ---- small pieces
 func box(c: Color, r := 14, pad := 0, border := Color.TRANSPARENT, w := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_content_margin_all(pad); s.border_color = border; s.set_border_width_all(w); s.anti_aliasing = true; return s
@@ -136,7 +137,8 @@ func say(s: String, good := false, who := "") -> void:
 	news.text = s; news.get_parent().get_parent().visible = true; news.add_theme_color_override("font_color", GOLD if good else INK); news_pic.visible = who != ""; _news_t = 6.0 if who == "" else 11.0
 	if who != "": news_pic.texture = pic(who, 10).texture
 func _process(dt: float) -> void:
-	if _news_t > 0:
+	news.get_parent().get_parent().modulate.a = move_toward(news.get_parent().get_parent().modulate.a, 0.0 if reveal.showing() else 1.0, dt * 5) # one thing at a time
+	if _news_t > 0 and not reveal.showing():
 		_news_t -= dt; _shown += dt; if not _line.is_empty() and _shown > 3.2: var q: Array = _line.pop_front(); _news_t = 0; say(q[0], q[1], q[2])
 		if _news_t <= 0: news.get_parent().get_parent().visible = false
 	if side.visible: # only as tall as what is in it

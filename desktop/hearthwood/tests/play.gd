@@ -2,13 +2,13 @@ extends SceneTree
 # Plays with a real mouse in the real window: godot --path . -s tests/play.gd   (SHOTS=folder for pictures)
 var m: Node; var bad := 0; var shots := OS.get_environment("SHOTS")
 func ok(c: bool, t: String) -> void: if not c: bad += 1; print("WRONG: ", t)
-func _until(t: String) -> void: for i in 150: if not words(m.ui).contains(t): await process_frame # the riser comes first
+func _until(t: String) -> void: for i in 900: if not words(m.ui.talk).contains(t): await process_frame # the riser and the big title come first
 func wait(n := 2) -> void: for i in n: await process_frame
 func fits(k: String) -> void: # nothing sticks out of the screen or out of its card
 	var all := root.get_visible_rect().grow(1); var todo := [m.ui]
 	while todo.size():
 		var n: Node = todo.pop_back()
-		if n is Control and not n.is_visible_in_tree(): continue
+		if n is Reveal or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside
 		if n is Label or n is Button or n is TextureRect: ok(all.encloses(n.get_global_rect()) or n.size.x > 890, "%s: '%s' is on the screen %s" % [k, n.text if n is not TextureRect else "picture", n.get_global_rect()])
 		if n is Button:
 			for c in n.get_children(): for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])

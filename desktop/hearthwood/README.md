@@ -31,3 +31,6 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - Taxes need work: one worker feeds a family of four (`busy`). Happiness (`mood`) moves slowly towards `joy_parts`; nice places wear out (`care`, `worn`, `look_after`), good news fades (`cheer`). Nobody leaves before five sad minutes or a minute and a half of hunger.
 - Decorations stand on a grid of a quarter square (`Defs.STEP`), turn in quarters, get a price that rises, and remember what was paid (`cost`). `shaders/landing.gdshader` shows where they land.
 - `tests/steps.gd` plays the first hour with a real mouse.
+
+## Big moments (0.7.4)
+`scripts/reveal.gd` shows titles (`ui.reveal.title(top, big, sub, icon, sound)`) and cards that turn around (`ui.reveal.cards([[name, picture, text]], top)`), one after the other. They wait while a page, a talk, the tavern or the camera is open, never catch the mouse, and a click sends them away sooner. `shaders/rays.gdshader` is the light behind them, `shaders/dusk.gdshader` the dark cloud that keeps words readable.
