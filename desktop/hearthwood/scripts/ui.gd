@@ -67,10 +67,10 @@ func inside(b: Button, sep := 1, top := 6, bottom := 8) -> VBoxContainer: var c 
 # ---- over the map
 func _hud() -> void:
 	var top := row(8); top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.offset_left = 14; top.offset_right = -14; top.offset_top = 14; hud.add_child(top)
-	var p := panel(); bar = row(4); p.add_child(bar); top.add_child(p); p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: village_page()); p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; p.tooltip_text = "Your village in numbers"
-	top.add_child(fill()); var q := panel(); var h := row(5); q.add_child(h); top.add_child(q); dial = Dial.new(); dial.custom_minimum_size = Vector2(100, 42); dial.sun = pic("sun", 10).texture; dial.moon = pic("moon", 10).texture; h.add_child(dial); h.add_child(gap(5))
+	var p := panel(); bar = row(3); p.add_child(bar); top.add_child(p); p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: village_page()); p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; p.tooltip_text = "Your village in numbers"
+	top.add_child(fill()); var q := panel(); var h := row(5); q.add_child(h); top.add_child(q); dial = Dial.new(); dial.custom_minimum_size = Vector2(94, 42); dial.sun = pic("sun", 10).texture; dial.moon = pic("moon", 10).texture; h.add_child(dial); h.add_child(gap(5))
 	var stop_ := key("II", "", "Pause (Space)", func(): g.set_speed(0 if g.speed else 1), 40); speeds.append(stop_); h.add_child(stop_)
-	h.add_child(gap(3)); chest_button = key("", "safe", "Your chest: it saves for the next hall", func(): hall()); h.add_child(chest_button); book_button = key("", "book", "Recipe book", func(): recipes()); h.add_child(book_button); h.add_child(key("", "camera", "Take a photo", func(): g.start_photo())); h.add_child(key("", "gear", "Menu", func(): g.to_start()))
+	h.add_child(gap(3)); chest_button = key("", "safe", "Your chest: it saves for the next hall", func(): hall(), 40); h.add_child(chest_button); book_button = key("", "book", "Recipe book", func(): recipes(), 40); h.add_child(book_button); map_button = key("", "compass", "Map of your land (M)", func(): land_map(), 40); h.add_child(map_button); h.add_child(key("", "camera", "Take a photo", func(): g.start_photo(), 40)); h.add_child(key("", "gear", "Menu", func(): g.to_start(), 40))
 	var left := col(6); left.position = Vector2(14, 80); hud.add_child(left); var gp := panel(10, 14, 5); var gc := col(4); gp.add_child(gc); goal = lab("", 19, INK, book); gc.add_child(goal); steps = row(6); gc.add_child(steps); left.add_child(gp); gp.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: _go_goal()); var np := panel(10, 12, 6); var nr := row(10); np.add_child(nr); news_pic = pic("w_guest", 52); nr.add_child(news_pic); news = low(lab("", 20, INK, book)); nr.add_child(news); left.add_child(np); np.visible = false
 	tracker = col(6); left.add_child(tracker); left.move_child(tracker, 1); left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gp.mouse_filter = Control.MOUSE_FILTER_STOP; np.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,7 +80,7 @@ func _hud() -> void:
 	side = panel(14, 18, 14); side.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); side.grow_horizontal = Control.GROW_DIRECTION_BEGIN; side.offset_right = -14; side.offset_top = 84; side.custom_minimum_size.x = 392; side.visible = false; hud.add_child(side)
 	talk = panel(16, 22, 16); talk.visible = false; talk.custom_minimum_size.x = 780; hud.add_child(talk)
 	perf = lab("", 16, Color(INK, .9), text); perf.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); perf.grow_vertical = Control.GROW_DIRECTION_BEGIN; perf.offset_left = 14; perf.offset_bottom = -10; hud.add_child(perf)
-var dial: Dial; var way_button: Button; var steps: HBoxContainer; var _steps_was := ""
+var map_button: Button; var dial: Dial; var way_button: Button; var steps: HBoxContainer; var _steps_was := ""
 class Dial extends Control: # sun and moon, and a needle that wanders between them
 	var x := 0.0; var sun: Texture2D; var moon: Texture2D
 	func _draw() -> void:
@@ -116,11 +116,11 @@ func refresh() -> void: # numbers in the bar
 		for k in ["people", "joy"] + Defs.BAR.filter(func(r): return Defs.RES_RANK[r] <= v.rank):
 			if k == "gold": bar.add_child(rule(true)); bar.add_child(gap(4))
 			if k == "joy": bar.add_child(gap(4))
-			bar.add_child(pic(k, 38)); var c := row(5); var n := lab("0", 22, INK, textb); var d := low(lab("", 16, SOFT)); c.add_child(n); c.add_child(d); c.custom_minimum_size.x = 68 if k in Defs.RES else 40; bar.add_child(c); nums[k] = [n, d]
+			bar.add_child(pic(k, 34)); var c := row(4); var n := lab("0", 21, INK, textb); var d := low(lab("", 15, SOFT)); c.add_child(n); c.add_child(d); c.custom_minimum_size.x = 60 if k in Defs.RES else 38; bar.add_child(c); nums[k] = [n, d]
 			if k in Defs.PRICES: c.mouse_filter = Control.MOUSE_FILTER_PASS
 	nums.people[0].text = str(v.pop); nums.people[1].text = "of %d" % v.homes().room; nums.joy[0].text = str(v.happy)
 	for k in Defs.RES:
-		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "full" if v.full.has(k) else ("" if absf(d) < .5 else "%+d" % roundi(d)); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
+		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "full" if v.full.has(k) else ("" if absf(d) < .5 else ("%+d" % roundi(d) if absf(d) < 1000 else ("+" if d > 0 else "-") + "%.1fk" % (absf(d) / 1000))); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
 	goal.get_parent().visible = v.goal < Defs.GOALS.size()
 	if v.goal < Defs.GOALS.size():
 		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text); var l := v.goal_steps(); if l.size() > 3: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
@@ -129,7 +129,7 @@ func refresh() -> void: # numbers in the bar
 			_steps_was = str(l); for c in steps.get_children(): steps.remove_child(c); c.queue_free()
 			if Efforts.open(v, gid): steps.add_child(pic(Efforts.ALL[gid].face, 40))
 			for q in l: var p := pic(q[0], 26); p.tooltip_text = q[1]; steps.add_child(p); steps.add_child(low(lab("%d of %d" % [q[2], q[3]], 18, GOOD if q[2] >= q[3] else INK, textb))); steps.add_child(gap(5))
-	lit(speeds[0], g.speed == 0)
+	lit(speeds[0], g.speed == 0); map_button.visible = v.phase >= 4 or not v.step
 	_bubbles()
 	dial.x = smoothstep(0.0, 1.0, v.clock / .76) * .5 + v.clock / .76 * .5 if v.clock < .76 else 1 - (v.clock - .76) / .24; dial.queue_redraw()
 	var left_ := ceili(((.68 if v.clock < .68 else 1.0) - v.clock) * Defs.DAY_SECONDS / 60); dial.tooltip_text = ("Evening comes in about %d minute%s" if v.clock < .68 else "The sun comes up in about %d minute%s") % [left_, "" if left_ == 1 else "s"]
@@ -204,7 +204,7 @@ func new_in(c: String) -> Array: # what you have not looked at yet, on this tab
 var _looking := [] # new things that lie open in front of you: once you go on, they are not new any more
 func _seen() -> void: if not _looking.is_empty(): g.v.see(_looking); _looking = []
 func _bubbles() -> void:
-	var v: Village = g.v; bubble(build, "!" if Defs.CATS.any(func(c): return not new_in(c[0]).is_empty()) else ""); bubble(way_button, "!" if g.fresh_way else ""); bubble(book_button, "!" if g.fresh_page else "")
+	var v: Village = g.v; bubble(build, "!" if Defs.CATS.any(func(c): return not new_in(c[0]).is_empty()) else ""); bubble(way_button, "!" if g.fresh_way else ""); bubble(book_button, "!" if g.fresh_page else ""); bubble(map_button, "!" if g.fresh_map else "")
 	bubble(chest_button, "!" if v.unseen.has("laws") or v.hall_due > 0 or (v.rank == 0 and v.opened("hall") and v.why_not("hall") == "") or (v.rank > 0 and v.rank < 3 and v.why_no_hall() == "") else "")
 # ---- somebody asks you for something, and at the end there is a new building
 func talk_effort(t: String) -> void:
@@ -321,19 +321,30 @@ func _wants(k: String, size := 20) -> VBoxContainer: # every part of a wish with
 	var when: String = Defs.RECIPES[k].when
 	if when != "": var h := row(9); h.add_child(pic("moon" if when == "evening" else "sun", size + 18)); h.add_child(low(lab("Then wait for the " + when, size, GOLD if g.v.ready(k) else SOFT))); c.add_child(h)
 	return c
-func _track() -> void: # the wishes you said yes to stay in sight
+var _all := false # every wish at the side, or only the one that matters most
+func _row(f := Callable()) -> Array: # one line at the side: [the glass, what is inside]
+	var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var h := row(8); b.add_child(h)
+	if f.is_valid(): b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(x): if x is InputEventMouseButton and x.pressed and x.button_index == 1: g.sound.play("click"); f.call())
+	return [b, h]
+func _track() -> void: # what you said yes to stays in sight: the most important one, and the others behind a small button
+	var v: Village = g.v; var l := [] # [how important, the line]: 0 you can finish it now, 1 the scout, 2 new, 3 everything else
 	for c in tracker.get_children(): tracker.remove_child(c); c.queue_free()
-	if not g.v.feast.is_empty() and not g.v.feast.on: var fp := panel(10, 9, 5); fp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var fh := row(8); fp.add_child(fh); fh.add_child(pic(Defs.FEASTS[g.v.feast.kind].icon, 38)); fh.add_child(low(lab(Defs.FEASTS[g.v.feast.kind].name + ", this evening", 19, GOLD, textb))); tracker.add_child(fp)
-	if not g.v.scout.is_empty(): var sp := panel(10, 9, 5); sp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var sh := row(8); sp.add_child(sh); sh.add_child(pic("w_scout", 46)); sh.add_child(pic("cloud", 34)); var left_ := maxi(0, int(g.v.scout.back - g.v.played)); sh.add_child(low(lab("back in %d:%02d" % [left_ / 60, left_ % 60] if left_ else "is back!", 19, INK, textb))); tracker.add_child(sp)
-	for t in g.v.tasks:
-		if not Efforts.open(g.v, t) or g.v.goal < Defs.GOALS.size() and Defs.GOALS[g.v.goal].id == t: continue # the goal above says it already
-		var e: Dictionary = Efforts.ALL[t]; var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(x): if x is InputEventMouseButton and x.pressed and x.button_index == 1: g.sound.play("click"); talk_effort(t)); var h := row(8); b.add_child(h); h.add_child(pic(e.face, 46)); h.add_child(pic(e.tool, 34)); h.add_child(low(lab(progress(t), 19, INK, textb))); b.tooltip_text = "%s, for a %s" % [e.short, Defs.B[t].name]; tracker.add_child(b)
-		if g.v.tasks[t].new: h.add_child(low(lab("New", 17, GOLD, bold)))
-	for k in g.v.quests:
-		var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: g.sound.play("click"); talk_wish(k)); var h := row(8); b.add_child(h); h.add_child(pic("w_" + k, 46)); var l: Array = [Defs.RECIPES[k].who]
-		for w in g.v.wants(k): var full: bool = w[2] >= w[3]; h.add_child(pic(w[0], 36)); h.add_child(low(lab("%d of %d" % [w[2], w[3]], 19, GOOD if full else INK, textb))); l.append("%s: %d of %d" % [w[1], w[2], w[3]])
-		if Defs.RECIPES[k].when != "" and g.v.ready(k): h.add_child(pic("moon" if Defs.RECIPES[k].when == "evening" else "sun", 32)); h.add_child(low(lab("this evening" if Defs.RECIPES[k].when == "evening" else "in the morning", 19, GOLD, textb))); l.append("Now wait for the " + Defs.RECIPES[k].when)
-		b.tooltip_text = "\n".join(l); tracker.add_child(b)
+	if not v.scout.is_empty(): var r := _row(); r[1].add_child(pic("w_scout", 46)); r[1].add_child(pic("cloud", 34)); var left_ := maxi(0, int(v.scout.back - v.played)); r[1].add_child(low(lab("back in %d:%02d" % [left_ / 60, left_ % 60] if left_ else "is back!", 19, INK, textb))); l.append([1, r[0]])
+	if not v.feast.is_empty() and not v.feast.on: var r := _row(); r[1].add_child(pic(Defs.FEASTS[v.feast.kind].icon, 38)); r[1].add_child(low(lab(Defs.FEASTS[v.feast.kind].name + ", this evening", 19, GOLD, textb))); l.append([2, r[0]])
+	for t in v.tasks:
+		if not Efforts.open(v, t) or v.goal < Defs.GOALS.size() and Defs.GOALS[v.goal].id == t: continue # the goal above says it already
+		var e: Dictionary = Efforts.ALL[t]; var r := _row(func(): talk_effort(t)); r[1].add_child(pic(e.face, 46)); r[1].add_child(pic(e.tool, 34)); r[1].add_child(low(lab(progress(t), 19, INK, textb))); r[0].tooltip_text = "%s, for a %s" % [e.short, Defs.B[t].name]; if v.tasks[t].new: r[1].add_child(low(lab("New", 17, GOLD, bold)))
+		l.append([0 if e.kind == "give" and Efforts.why_not(v, t) == "" else (2 if v.tasks[t].new else 3), r[0]])
+	for k in v.quests:
+		var r := _row(func(): talk_wish(k)); var h: HBoxContainer = r[1]; h.add_child(pic("w_" + k, 46)); var tell: Array = [Defs.RECIPES[k].who]
+		for w in v.wants(k): var full: bool = w[2] >= w[3]; h.add_child(pic(w[0], 36)); h.add_child(low(lab("%d of %d" % [w[2], w[3]], 19, GOOD if full else INK, textb))); tell.append("%s: %d of %d" % [w[1], w[2], w[3]])
+		if Defs.RECIPES[k].when != "" and v.ready(k): h.add_child(pic("moon" if Defs.RECIPES[k].when == "evening" else "sun", 32)); h.add_child(low(lab("this evening" if Defs.RECIPES[k].when == "evening" else "in the morning", 19, GOLD, textb))); tell.append("Now wait for the " + Defs.RECIPES[k].when)
+		r[0].tooltip_text = "\n".join(tell); l.append([2, r[0]])
+	var sorted := []; for n in 4: for q in l: if q[0] == n: sorted.append(q[1])
+	for i in sorted.size():
+		if i == 0 or _all: tracker.add_child(sorted[i])
+		else: sorted[i].queue_free()
+	if sorted.size() > 1: var r := _row(func(): _all = not _all; _track()); r[1].add_child(low(lab("Show less" if _all else "+%d more" % (sorted.size() - 1), 18, GOLD, textb))); r[0].tooltip_text = "" if _all else "Everybody who waits for you"; tracker.add_child(r[0])
 # ---- the shelf
 var _cards := []
 func shown(t: String) -> bool: # there is only one hall, and friends bring their buildings later
@@ -407,6 +418,7 @@ func _card(t: String) -> Button:
 	b.mouse_entered.connect(func(): _tip(t)); b.mouse_exited.connect(func(): _tip(g.picked)); return b
 func road_tip(loose: Array) -> void: # what the next click does, and how long the line is right now
 	if not is_instance_valid(tip): return
+	if g.mode == "clear": tip.text = ("Click where to begin. It takes away roads, trees and rocks." if g.plan.is_empty() else "Press Clear when you like it, or click where another line begins.") if g._from == g.NOWHERE else ("Now move the mouse. Click where the line turns, or where it ends." if loose.is_empty() else "%d more. Click where it turns or ends, then press Clear." % loose.size()); return
 	if g._from == g.NOWHERE: tip.text = "Click where the road begins." if g.plan.is_empty() else "Press Build when you like it, or click where another line begins."; return
 	var gold := 0; for q in loose: gold += g.v.road_cost(q.x, q.y).gold
 	tip.text = "Now move the mouse. Click where the road turns, or where it ends." if loose.is_empty() else "%d %s, %d gold. Click where it turns or ends, then press Build." % [loose.size(), "tile" if loose.size() == 1 else "tiles", gold]
@@ -417,7 +429,7 @@ func _tip(t: String) -> void:
 		else: tip.text = "%s. %s%s" % [Defs.DECO[t].name, Defs.DECO[t].text, " The more different things, the happier everybody is." if not Defs.DECO[t].has("rare") else ""]
 		return
 	if t == "": tip.text = "Choose what to build. Right click or Esc puts it back."; return
-	if t == "road": road_tip([]); return
+	if t in ["road", "clear"]: road_tip([]); return
 	var f: Dictionary = Defs.TOOLS.get(t, {}) if Defs.TOOLS.has(t) else Defs.B[t]; var why := "" if Defs.TOOLS.has(t) else g.v.why_not(t) as String; tip.text = f.gives + ". " + (f.text if why == "" else why + ".")
 func wish(k: String) -> void: # while two buildings glow that can't join yet: say clearly what is missing
 	if not is_instance_valid(tip): return
@@ -570,6 +582,12 @@ func close() -> void:
 	hud.visible = true; back = Callable()
 func on_page() -> bool: return page != null
 func head(s: String, size := 26) -> Label: return lab(s, size, GOLD, bold)
+# ---- the map
+func on_map() -> bool: return page != null and not page.find_children("*", "Control", true, false).filter(func(c): return c is LandMap).is_empty()
+func land_map() -> void:
+	if not map_button.visible: return
+	g.fresh_map = false; var v: Village = g.v; var n := v.pieces(); var b := open("Your land", 0, Callable(), "%d of 12 new pieces are yours" % n if n else "Everything you know so far"); b.add_theme_constant_override("separation", 8)
+	var line := mid(lab("Click to go there.", 20, SOFT, book)); var paper := LandMap.new(g, func(s: String): line.text = s); b.add_child(paper); b.add_child(line); paper.mouse_exited.connect(func(): line.text = "The red frame is what you see right now.")
 # ---- the recipe book
 func _shadow(k: String, px: int) -> TextureRect: # a page that is not filled yet only shows a dark shape
 	var p := pic(k + "_1", px)

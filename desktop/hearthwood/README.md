@@ -60,3 +60,6 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 
 ## Drawing roads (0.8.4)
 `_tap`, `line_to` and `undo_leg` in `scripts/main.gd`: the first click is the beginning (`_from`), `line_to(mouse)` is the one straight line that follows it and stops in front of whatever stands in the way, every click adds a leg to `_legs`, and only `do_plan` builds. The last tile clicked once more, Esc or a right click ends the line; Undo takes back one click. `tests/roads.gd` plays it with a real mouse, wild movements included.
+
+## The painted map (0.8.5)
+`scripts/map.gd` (class LandMap) and `shaders/map.gdshader`: the shader washes paper, water and grass from the same field as the real ground, and the script draws streets, trees, houses with their roof colours and clouds once, with little brushes it paints itself. `spot` and `ground` go from the land to the paper and back, turned like the view. `_marks` are the round pictures, they push each other apart. `ui.land_map()` opens it, `g.fresh_map` is its bubble. `_track` in `scripts/ui.gd` sorts who waits at the side: what you can finish now, the scout, what is new, the rest. `tests/map.gd` plays the map, clearing and the side with a real mouse.

@@ -306,7 +306,7 @@ const KEEP := [100, 200, 400, 800, -1]
 const TRADE := 12.0 # of each kind, every minute at most
 const TOOLS := {
 	"road": {"name": "Road", "gives": "2 gold each, bridges 10 gold and 4 wood", "text": "Click where it begins, at every corner and at the end, then press Build. Over water it becomes a bridge."},
-	"clear": {"name": "Clear", "gives": "Takes away roads, trees and rocks", "text": "Drag to mark, then press Clear. Trees give 2 wood, rocks give 2 stone."},
+	"clear": {"name": "Clear", "gives": "Takes away roads, trees and rocks", "text": "Click where to begin, at every corner and at the end, then press Clear. Trees give 2 wood, rocks give 2 stone."},
 	"move": {"name": "Move", "gives": "Free, as often as you like", "text": "Click a building to pick it up, then click where it should stand."},
 }
 # homes: what the next story costs for each square that rises, and what must be nearby
