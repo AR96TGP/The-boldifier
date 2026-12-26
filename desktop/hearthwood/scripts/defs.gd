@@ -12,11 +12,11 @@ const BREAD_EACH := 0.24     # bread for everyone in homes with 2 stories or mor
 # the hall gives the village its rank. safe: what must lie in the chest or the safe; recipes: how many pages must be filled
 const RANKS := [
 	{"name": "Hamlet", "hall": "", "safe": {}, "recipes": 0, "text": "A handful of cottages in a clearing."},
-	{"name": "Village", "hall": "Village Hall", "safe": {"gold": 240, "wood": 170}, "recipes": 0, "text": "Millers, bakers and sawyers are moving in.", "gives": ["Homes with 2 stories", "Bread, planks and a market", "A Tavern with a table for dice", "A port for your first boat"]},
-	{"name": "Town", "hall": "Town Hall", "safe": {"gold": 3000, "wood": 1100, "stone": 500}, "recipes": 2, "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "Two laws at the same time", "Much more room in your stores"]},
-	{"name": "City", "hall": "City Hall", "safe": {"gold": 30000, "wood": 6000, "stone": 4000, "planks": 2000}, "recipes": 5, "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "Three laws at the same time", "The plans for the wonders"]}]
+	{"name": "Village", "hall": "Village Hall", "safe": {"gold": 450, "wood": 180, "stone": 99}, "recipes": 0, "text": "Millers, bakers and sawyers are moving in.", "gives": ["Homes with 2 stories", "Bread, planks and a market", "A Tavern with a table for dice", "A port for your first boat"]},
+	{"name": "Town", "hall": "Town Hall", "safe": {"gold": 3000, "wood": 1200, "stone": 660, "planks": 360}, "recipes": 2, "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "Two laws at the same time", "Much more room in your stores"]},
+	{"name": "City", "hall": "City Hall", "safe": {"gold": 18000, "wood": 7200, "stone": 3960, "planks": 2160}, "recipes": 5, "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "Three laws at the same time", "The plans for the wonders"]}]
 # ---- what makes things worth something: prices rise with every building of the same kind, and there is only so much room for goods
-const RISE := {"house": .03, "garden": .06, "bench": .06, "well": .10} # so much more for each one that stands already
+const RISE := {"house": .02, "garden": .06, "bench": .06, "well": .10} # so much more for each one that stands already
 const RISES := .2 # and for every other building
 const STORE := [160, 320, 560, 900] # room for each kind of goods, by the rank of the village; gold always finds a pocket
 const BARN := 260 # and so much more with every barn
@@ -38,19 +38,19 @@ const B := {
 	"veg": {"name": "Vegetable Farm", "cat": "food", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 15, "gold": 15}, "road": true, "workers": 2, "makes": {"food": 24}, "keep": 3, "job": 0, "gives": "Makes food for 24",
 		"text": "Rows of cabbages, pumpkins and carrots. The main food of the village."},
 	"fishing": {"name": "Fishing Hut", "cat": "food", "w": 2, "d": 1, "rank": 0, "cost": {"wood": 25, "gold": 15}, "road": true, "water": true, "workers": 1, "makes": {"food": 16}, "keep": 3, "job": 0, "gives": "Makes food for 16",
-		"text": "Needs only one worker. It must stand next to water."},
+		"text": "It must stand next to water. The more water around it, the more fish."},
 	"farm": {"name": "Wheat Farm", "cat": "food", "w": 2, "d": 2, "rank": 1, "cost": {"wood": 15, "gold": 20}, "road": true, "workers": 2, "makes": {"wheat": 32}, "keep": 3, "job": 1, "gives": "Makes wheat for the Windmill",
 		"text": "Golden fields. Wheat becomes flour, and flour becomes bread."},
 	"windmill": {"name": "Windmill", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 30}, "road": true, "workers": 1, "uses": {"wheat": 24}, "makes": {"flour": 24}, "keep": 4, "job": 1, "gives": "Turns wheat into flour",
-		"text": "Its sails never stop turning."},
+		"text": "It works anywhere. In a windy place it makes a little more."},
 	"bakery": {"name": "Bakery", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 20, "stone": 15, "gold": 40}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 24}, "keep": 6, "job": 1, "gives": "Turns flour into bread",
 		"text": "Homes need bread for their third story. When food runs out, people eat spare bread."},
 	"barn": {"name": "Barn", "cat": "crafts", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 60, "stone": 30, "gold": 45}, "road": true, "keep": 1.0, "gives": "Room for 260 more wood, food, stone and everything else",
 		"text": "Dry, tidy, and guarded by two cats. When your stores are full, nobody makes more."},
 	"lumber": {"name": "Lumber Camp", "cat": "crafts", "w": 2, "d": 1, "rank": 0, "cost": {"gold": 25}, "road": true, "workers": 2, "makes": {"wood": 28}, "keep": 4, "job": 2, "gives": "Makes wood",
-		"text": "Works just as well anywhere. The trees on your map are only for looks."},
+		"text": "It works anywhere. Close to many trees it makes a little more."},
 	"quarry": {"name": "Stone Quarry", "cat": "crafts", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 20, "gold": 30}, "road": true, "workers": 3, "makes": {"stone": 20}, "keep": 6, "job": 2, "gives": "Makes stone",
-		"text": "Works just as well anywhere. The rocks on your map are only for looks."},
+		"text": "It works anywhere. Where many rocks lie it makes a little more."},
 	"sawmill": {"name": "Sawmill", "cat": "crafts", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 30, "stone": 10, "gold": 40}, "road": true, "workers": 2, "uses": {"wood": 16}, "makes": {"planks": 12}, "keep": 6, "job": 3, "gives": "Turns wood into planks",
 		"text": "Planks are for finer buildings and for the third story of homes. It always leaves you 40 wood."},
 	"well": {"name": "Village Well", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"stone": 15, "gold": 5}, "road": false, "joy": 4, "reach": 5, "keep": 1, "gives": "Lets homes grow to 2 stories",
@@ -61,7 +61,7 @@ const B := {
 		"text": "Warm hearth, cheerful songs and honey mead. Click it, sit down and play Five Roofs."},
 	"garden": {"name": "Flower Garden", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"gold": 10}, "road": false, "joy": 2, "keep": 0.4, "gives": "Makes people happy", "text": "A riot of colour. Bees approve."},
 	"bench": {"name": "Bench & Lantern", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 5, "gold": 5}, "road": false, "joy": 1, "keep": 0.2, "gives": "Light in the evening", "text": "A cosy spot to sit and watch the village go by."},
-	"camp": {"name": "Your Camp", "cat": "start", "w": 2, "d": 2, "rank": 0, "cost": {}, "one": true, "road": false, "keep": 0, "gives": "The chest for your Village Hall", "text": "Everything begins here. A tenth of all you earn goes into the chest, and one day it builds your Village Hall."},
+	"camp": {"name": "Your Camp", "cat": "start", "w": 2, "d": 2, "rank": 0, "cost": {}, "one": true, "road": false, "keep": 0, "gives": "The chest for your next big step", "text": "Everything begins here. A tenth of all you earn goes into the chest, and it pays for every step on your way."},
 	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 2, "job": 4, "gives": "The heart of the village, and the only building that grows",
 		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
 	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 2, "job": 4, "gives": "Send a boat on a journey",
@@ -135,20 +135,21 @@ const B := {
 }
 # ---- step by step (since 0.7.3): a village begins as a camp, and one thing opens the next. [what, how many], and what to tell the player
 const OPENS := {
-	"veg": ["house", 1, "First build a House"], "lumber": ["veg", 1, "First build a Vegetable Farm"], "well": ["pop", 6, "Opens with 6 people"], "fishing": ["phase", 1, "Opens with your Settlement"],
-	"quarry": ["well", 1, "First build a Village Well"], "bench": ["quarry", 1, "First build a Stone Quarry"], "garden": ["phase", 2, "Opens with your Hamlet"], "barn": ["phase", 2, "Opens with your Hamlet"], "hall": ["phase", 2, "First become a Hamlet"],
+	"veg": ["house", 1, "First build a House"], "lumber": ["veg", 1, "First build a Vegetable Farm"], "well": ["phase", 1, "Opens with your Settlement"], "fishing": ["pop", 26, "Opens with 26 people"],
+	"quarry": ["well", 1, "First build a Village Well"], "bench": ["pop", 36, "Opens with 36 people"], "garden": ["phase", 2, "Opens with your Hamlet"], "barn": ["pop", 30, "Opens with 30 people"], "hall": ["phase", 2, "First become a Hamlet"],
 	"sawmill": ["phase", 3, "Opens with your Village"], "farm": ["phase", 3, "Opens with your Village"], "windmill": ["farm", 1, "First build a Wheat Farm"], "bakery": ["windmill", 1, "First build a Windmill"],
 	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"]}
 # the way of a settlement. need: [what, how many]; a hall is the big step in between. Kingdom and empire come later
 const PHASES := [
 	{"name": "Camp", "icon": "camp_1", "rank": 0, "need": [], "text": "A tent, a fire, and a chest that is nearly empty.", "gives": ["Houses and roads", "Your first farm", "A Lumber Camp"]},
-	{"name": "Settlement", "icon": "p_settlement", "rank": 0, "need": [["pop", 6], ["veg", 1], ["lumber", 1]], "text": "A few roofs, and everybody knows everybody.", "gives": ["A Fishing Hut", "A Stone Quarry"]},
-	{"name": "Hamlet", "icon": "p_hamlet", "rank": 0, "need": [["pop", 16], ["well", 1], ["quarry", 1]], "text": "Smoke from many chimneys, and children in the street.", "gives": ["Flower gardens", "A Barn", "The plan for a Village Hall"]},
-	{"name": "Village", "icon": "hall_1", "rank": 1, "need": [["hall", 1]], "text": "Millers, bakers and sawyers are moving in.", "gives": ["Houses can join", "Wheat, bread and planks", "The first decorations", "Laws"]},
-	{"name": "Market Village", "icon": "market_1", "rank": 1, "need": [["pop", 60], ["market", 1], ["bread", 1]], "text": "On market days you can hear it from far away.", "gives": ["A Port and your first boat", "More decorations", "The old recipe book"]},
-	{"name": "Town", "icon": "hall_2", "rank": 2, "need": [["hall", 2]], "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "All decorations", "Much more room in your stores"]},
-	{"name": "Great Town", "icon": "p_greattown", "rank": 2, "need": [["pop", 320], ["pages", 4], ["trips", 2]], "text": "Nobody knows everybody any more, but everybody says hello.", "gives": ["The plan for a City Hall"]},
-	{"name": "City", "icon": "hall_3", "rank": 3, "need": [["hall", 3]], "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "The plans for the wonders"]}]
+	{"name": "Settlement", "icon": "p_settlement", "rank": 0, "cost": {"gold": 60, "wood": 24}, "need": [["pop", 8], ["veg", 1], ["lumber", 1]], "text": "A few roofs, and everybody knows everybody.", "gives": ["A Village Well", "A Stone Quarry"]},
+	{"name": "Hamlet", "icon": "p_hamlet", "rank": 0, "cost": {"gold": 160, "wood": 64, "stone": 35}, "happy": 50, "need": [["pop", 20], ["well", 1], ["quarry", 1]], "text": "Smoke from many chimneys, and children in the street.", "gives": ["Flower gardens", "A Fishing Hut", "A Barn", "The plan for a Village Hall"]},
+	{"name": "Village", "icon": "hall_1", "rank": 1, "happy": 55, "need": [["hall", 1], ["pop", 45]], "text": "Millers, bakers and sawyers are moving in.", "gives": ["Houses can join", "Wheat, bread and planks", "The first decorations", "Laws"]},
+	{"name": "Market Village", "icon": "market_1", "rank": 1, "cost": {"gold": 1100, "wood": 440, "stone": 242}, "happy": 60, "need": [["pop", 90], ["market", 1], ["bread", 1]], "text": "On market days you can hear it from far away.", "gives": ["A Port and your first boat", "More decorations", "The old recipe book"]},
+	{"name": "Town", "icon": "hall_2", "rank": 2, "happy": 65, "need": [["hall", 2], ["pop", 170]], "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "All decorations", "Much more room in your stores"]},
+	{"name": "Great Town", "icon": "p_greattown", "rank": 2, "cost": {"gold": 7500, "wood": 3000, "stone": 1650, "planks": 900}, "happy": 68, "need": [["pop", 290], ["pages", 4], ["trips", 2]], "text": "Nobody knows everybody any more, but everybody says hello.", "gives": ["The plan for a City Hall"]},
+	{"name": "City", "icon": "hall_3", "rank": 3, "happy": 70, "need": [["hall", 3], ["pop", 450]], "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "The plans for the wonders"]}]
+const LIVING := [46, 43, 38, 34, 32, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
 const LATER := [["Kingdom", "p_kingdom"], ["Empire", "p_empire"]] # still behind the clouds
 const NEEDS := {"pop": ["people", "People"], "bread": ["bread", "Bread in the store"], "pages": ["book", "Recipes in your book"], "trips": ["boat", "Journeys"], "hall": ["hall_1", ""]}
 const FAMILY := 4.0 # one worker brings home enough for so many people
@@ -298,12 +299,12 @@ const HOME_TAX := [0.0, 1.1, 1.4, 1.75, 2.15]  # what one villager pays, by the 
 const GARDEN_TAX := 0.2                      # and more with a garden
 const GOALS := [
 	{"id": "road", "text": "Build a road, 4 tiles or longer", "gift": {"gold": 20}}, {"id": "house", "text": "Build a House beside the road", "gift": {"wood": 20}}, {"id": "veg", "text": "Build a Vegetable Farm", "gift": {"gold": 20}}, {"id": "lumber", "text": "Build a Lumber Camp", "gift": {"gold": 25}},
-	{"id": "six", "text": "More houses! Make room for 6 people", "gift": {"wood": 20}}, {"id": "well", "text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"id": "quarry", "text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"id": "hamlet", "text": "Grow to 16 people, and become a Hamlet", "gift": {"gold": 30}},
+	{"id": "six", "text": "Grow to 8 people and fill the chest, for a Settlement", "gift": {"wood": 20}}, {"id": "well", "text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"id": "quarry", "text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"id": "hamlet", "text": "Grow to 20 people and fill the chest, for a Hamlet", "gift": {"gold": 30}},
 	{"id": "hall", "text": "Fill the chest for your Village Hall", "gift": {"gold": 80}}, {"id": "join", "text": "Join two houses: hold one beside another", "gift": {"wood": 40}}, {"id": "barn", "text": "Build a Barn, so you have room for more", "gift": {"gold": 40}}, {"id": "sawmill", "text": "Build a Sawmill", "gift": {"planks": 15}},
 	{"id": "bread", "text": "Make bread: Wheat Farm, Windmill, Bakery", "gift": {"gold": 80}}, {"id": "story", "text": "Click a home and add a second story", "gift": {"gold": 30}}, {"id": "market", "text": "Build a Market near your homes", "gift": {"planks": 20}}, {"id": "deco", "text": "Put down three different decorations", "gift": {"gold": 60}},
-	{"id": "marketvillage", "text": "Grow to 60 people, and become a Market Village", "gift": {"gold": 80}}, {"id": "tavern", "text": "Build a Tavern", "gift": {"gold": 150}}, {"id": "dice", "text": "Win a game of Five Roofs: click your Tavern", "gift": {"gold": 80}}, {"id": "find", "text": "Use the old book: carry a Windmill beside your Bakery", "gift": {"gold": 60}},
+	{"id": "marketvillage", "text": "Grow to 90 people and fill the chest, for a Market Village", "gift": {"gold": 80}}, {"id": "tavern", "text": "Build a Tavern", "gift": {"gold": 150}}, {"id": "dice", "text": "Win a game of Five Roofs: click your Tavern", "gift": {"gold": 80}}, {"id": "find", "text": "Use the old book: carry a Windmill beside your Bakery", "gift": {"gold": 60}},
 	{"id": "wish", "text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "town", "text": "Fill the safe of your hall and find 2 recipes, for a Town Hall", "gift": {"planks": 40}}, {"id": "wide", "text": "Make a road two tiles wide, and see what happens", "gift": {"stone": 40}},
-	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}},
+	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "greattown", "text": "Become a Great Town", "gift": {"gold": 200}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}},
 	{"id": "mountain", "text": "Send your boat up to the blue mountains", "gift": {"stone": 120}}, {"id": "wonder", "text": "Finish a wonder: the plans are in your City Hall", "gift": {"gold": 1000}}]
 const GOALS_BEFORE := ["road", "house", "veg", "lumber", "join", "well", "quarry", "hall", "story", "sawmill", "bread", "market", "find", "town", "tavern", "wish", "port", "friends", "city"] # their order until version 0.4.1
 const GOAL_SAFE := {"gold": 9, "wood": 6} # every finished goal also puts a little into the chest

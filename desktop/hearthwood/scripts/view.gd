@@ -87,6 +87,7 @@ func show_village(nv: Village) -> void:
 	while fly_at.size() < 220: var x := r.randf_range(-24, 24); var z := r.randf_range(-24, 24); if L.at(L.d, x, z) > 0.0 and L.at(L.d, x, z) < 1.6 or r.randf() < .02: fly_at.append(Vector4(x, r.randf_range(.12, .5), z, r.randf() * 6))
 	for i in 28: var o := OmniLight3D.new(); o.light_color = Color(1, .72, .36); o.omni_range = 1.9; o.omni_attenuation = 1.3; o.visible = false; stage.add_child(o); lamps.append(o)
 	v.built.connect(func(o): _add(o, true)); v.grew.connect(_part); v.removed.connect(_gone); v.moved.connect(_moved); v.joined.connect(_joined); v.roads.connect(_roads); v.cleared.connect(func(l): for q in l: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 3))
+	works = {}; tool = null; tool_type = ""; v.worked.connect(_worked); v.tasked.connect(func(_t): show_works()); v.opens.connect(func(_l): show_works()); v.built.connect(func(_o): show_works()); v.moved.connect(func(_o, _b): show_works()); show_works()
 	set_light(light)
 func _ground() -> void: # fine where the shore bends, plain squares everywhere else
 	var L := v.land; var n := Land.N; var q := 25; var ps := PackedVector3Array(); var pn := PackedVector3Array(); var pi := PackedInt32Array(); var c := n / q
@@ -375,6 +376,49 @@ func mark(l: Dictionary) -> void: # tile -> colour
 	marks.fill(Color(0, 0, 0, 0))
 	for q in l: if Village.inside(q.x, q.y): marks.set_pixel(q.x, q.y, l[q])
 	marks_tex.update(marks)
+# ---- what you do with your own hands: seeds, trees, rocks, a boat, holes and little flags
+var works := {}; var tool: Node3D; var tool_type := ""; var held_wind := -1.0; var _spin_ := 0.0; var _leaf_t := 0.0; var leaves: CPUParticles3D
+func show_works() -> void: # everything that stands on the map for an effort
+	var want := {}
+	for t in v.tasks:
+		if not Efforts.open(v, t): continue
+		var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]
+		for s in q.spots:
+			var full: bool = s[2] >= e.hits; var k: String = {"flowers": "e_seeds" if not full else "", "shore": "e_boat" if not full else "", "river": "e_post" if full else ""}.get(e.at, ""); if k != "": want["%s %d %d" % [k, s[0], s[1]]] = [k, s[0], s[1], 0.0]
+		for f in q.finds: var k := "e_pole" if e.field == "wind" else ("e_spring" if f[2] >= Efforts.enough(v, t) else "e_hole"); want["%s %d %d" % [k, f[0], f[1]]] = [k, f[0], f[1], f[2]]
+	for k in works.keys(): if not want.has(k): var n: Node3D = works[k]; works.erase(k); var w := n.create_tween(); w.tween_interval(2.5 if k.begins_with("e_p") or k.begins_with("e_s") else .05); w.tween_property(n, "scale", Vector3.ONE * .01, .35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK); w.tween_callback(n.queue_free)
+	for k in want:
+		if works.has(k): continue
+		var q: Array = want[k]; var n := Node3D.new(); stage.add_child(n); n.position = spot(q[1] + .5, q[2] + .5); n.rotation.y = float((q[1] * 7 + q[2] * 3) % 6); works[k] = n; var mi := _mi(q[0], n)
+		if q[0] == "e_post": n.position.y = -.28
+		if q[0] == "e_pole": n.rotation.y = 0; var c := _mi("e_cloth", n); c.name = "cloth"; c.position = Vector3(0, .58, 0); n.set_meta("wind", q[3])
+		mi.name = "it"; _pop(n)
+func _flags() -> void:
+	for k in works: if works[k].has_meta("wind"): var w: float = works[k].get_meta("wind"); var c: Node3D = works[k].get_node("cloth"); c.rotation = Vector3(.12 * w * sin(t * 9.0 * w + 1), .5 + (.10 + .30 * w) * sin(t * (1.5 + 9.0 * w)), -.9 * (1 - w) + .12 * w * sin(t * 12.0 * w)); c.scale.x = .8 + .3 * w
+func _worked(k: String, q: Vector2i, last: bool) -> void:
+	var e: Dictionary = Efforts.ALL[k]; var p := spot(q.x + .5, q.y + .5)
+	if e.get("at", "") in ["tree", "rock"]: _hit_wild(q, last, e.at == "tree")
+	elif last and e.get("at", "") == "flowers": _nature(q.x, q.y)
+	_puff(p, 3 if last else 2); if last: _bump = Vector4(p.x, p.z, 0.0, .5)
+	show_works(); var id := "%s %d %d" % [{"shore": "e_boat", "river": "e_post"}.get(e.get("at", ""), ""), q.x, q.y]; if works.has(id): _pop(works[id])
+func _hit_wild(q: Vector2i, last: bool, tree: bool) -> void: # it shakes, and in the end the tree falls over
+	for w in wild.get(q, []):
+		var kind: String = w[2].left(4); if not (kind in ["pine", "oak_", "birc", "blos"] if tree else kind in ["rock", "ston"]): continue
+		if w.size() < 7: w.append(w[0].get_instance_transform(w[1]))
+		var base: Transform3D = w[6]; var axis := Vector3(cos(w[1] * 2.4), 0, sin(w[1] * 2.4)); var mm: MultiMesh = w[0]; var i: int = w[1]; var tw := create_tween()
+		var falls := last and tree; tw.tween_method(_tilt.bind(mm, i, base, axis, falls), 0.0, 1.0, .75 if falls else .5).set_ease(Tween.EASE_IN if falls else Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD if falls else Tween.TRANS_LINEAR)
+	if last: get_tree().create_timer(.85 if tree else .12).timeout.connect(func(): if v and v.bare[q.y * 48 + q.x]: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 5))
+func _tilt(x: float, mm: MultiMesh, i: int, base: Transform3D, axis: Vector3, falls: bool) -> void: mm.set_instance_transform(i, Transform3D(Basis(axis, x * 1.5 if falls else .13 * sin(x * 22) * (1 - x)) * base.basis, base.origin))
+func show_tool(k: String, p: Vector3, power: float, dt: float, to := Vector2.INF) -> void: # the pinwheel: the faster it turns, the windier it is
+	if tool_type != k:
+		drop_tool(); tool_type = k; tool = Node3D.new(); stage.add_child(tool); tool.position = p + Vector3(0, .3, 0); _mi("e_pin", tool); var b := _mi("e_blades", tool); b.name = "blades"; b.position = Vector3(0, .6, .05); tool.scale = Vector3.ONE * 1.5
+		leaves = CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(.09, .05); var m := StandardMaterial3D.new(); m.albedo_color = Color(.62, .84, .36); m.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material = m; leaves.mesh = q; leaves.amount = 34; leaves.lifetime = 1.5; leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; leaves.emission_box_extents = Vector3(1.1, .45, 1.1); leaves.gravity = Vector3(0, -.25, 0); leaves.spread = 12; leaves.angular_velocity_min = -300; leaves.angular_velocity_max = 300; leaves.scale_amount_min = .6; leaves.scale_amount_max = 1.2; leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; leaves.local_coords = false; tool.add_child(leaves); leaves.position.y = .4
+	tool.position = tool.position.lerp(p + Vector3(0, .12 + .02 * sin(t * 3), 0), 1 - exp(-dt * 20)); tool.rotation.y = lerp_angle(tool.rotation.y, yaw + PI / 4, 1 - exp(-dt * 8)); tool.rotation.z = .05 * power * sin(t * 7)
+	_spin_ = lerpf(_spin_, power * power * 17.0 + .15, 1 - exp(-dt * 3)); tool.get_node("blades").rotate_object_local(Vector3.BACK, -_spin_ * dt)
+	var way := Vector3(1, .06, .35) if not to.is_finite() else (spot(to.x, to.y) - p).normalized() + Vector3(0, .06, 0); leaves.direction = way; leaves.initial_velocity_min = .5 + 2.0 * power if not to.is_finite() else 2.2; leaves.initial_velocity_max = .8 + 3.6 * power if not to.is_finite() else 3.0; leaves.emitting = power > .3 or to.is_finite()
+func drop_tool() -> void:
+	if tool: tool.queue_free()
+	tool = null; tool_type = ""; leaves = null
 # ---- every frame
 func tile(screen: Vector2) -> Vector2i: var p := ground_at(screen); return Vector2i(floori(p.x + 24), floori(p.z + 24))
 func ground_at(screen: Vector2) -> Vector3: var o := cam.project_ray_origin(screen); var n := cam.project_ray_normal(screen); return o - n * (o.y / n.y)
@@ -404,10 +448,11 @@ func frame(dt: float, speed: float) -> void:
 	if not light: mirror.size = Vector2i(get_viewport().get_visible_rect().size * .5); cam2.size = size; cam2.near = cam.near; cam2.far = cam.far; var b := cam.global_basis; cam2.global_transform = Transform3D(Basis(b.x, -Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z)), Vector3(cam.position.x, 2 * LEVEL - cam.position.y, cam.position.z))
 	_sky(light_clock if light_clock >= 0 else v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
-	for o in v.b.values(): if SAILS.has(o.type) and nodes.has(o.id): nodes[o.id].get_node("sails").rotation.z = -t * (.75 if v.active(o) else .1) + o.id
+	for o in v.b.values(): if SAILS.has(o.type) and nodes.has(o.id): nodes[o.id].get_node("sails").rotation.z = -t * ((.6 + 4.0 * Efforts.bonus(v, o)) if v.active(o) else .1) + o.id
 	for id in trinkets: if v.deco.has(id): var kind_: String = v.deco[id].type; if kind_ == "carousel": trinkets[id].rotation.y = t * .45
 	for id in trinkets: if v.deco.has(id) and v.deco[id].type == "balloon": var d: Dictionary = v.deco[id]; trinkets[id].position = Vector3(d.x + .22 * sin(t * .23 + id), 1.75 + .14 * sin(t * .5 + id), d.z + .22 * cos(t * .19 + id)); trinkets[id].rotation = Vector3(.03 * sin(t * .6), d.rot + .2 * sin(t * .11), .03 * cos(t * .5))
-	_walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
+	if ghost and ghost.has_node("sails") and held_wind >= 0: ghost.get_node("sails").rotation.z -= dt * (.3 + 5.0 * held_wind * held_wind)
+	_flags(); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
 func _stay() -> void: # the corners of the screen always lie in the forest or in the village
 	var s := get_viewport().get_visible_rect().size; var up := tilt / sqrt(2 + tilt * tilt); var hw := size * .5 * s.x / maxf(s.y, 1); var hh := size * .5 / up; var c := absf(cos(PI / 4 + yaw)); var n := absf(sin(PI / 4 + yaw))
 	var x := clampf(EDGE - 2 - (hw * c + hh * n), 3, 22); var z := clampf(EDGE - 2 - (hw * n + hh * c), 3, 22); goto.x = clampf(goto.x, -x, x); goto.z = clampf(goto.z, -z, z)

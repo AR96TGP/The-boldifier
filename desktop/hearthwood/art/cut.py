@@ -7,6 +7,8 @@ SMALL = {'S1': [['people', 'joy', 'gold', 'food', 'wood', 'stone', 'planks'], ['
     'S3': [['w_millbakery', 'w_inn', 'w_farmstead', 'w_beergarden'], ['w_townsquare', 'w_bakershouse', 'w_piekitchen', 'w_timberyard'], ['w_teagarden', 'w_harbour', 'w_guest', 'w_fisher']],
     'S6': [['camera', 'skylight', 'star', 'star0'], ['harvest', 'drum', 'box', 'purse'], ['w_merchant', 'frame', 'pennants', 'brush']],
     'S7': [['map_river', 'map_forest', 'map_mountain', 'pigeon'], ['letter', 'compass', 'plan', 'shooting']],
+    'S11': [['w_gardener', 'w_woodcutter', 'w_digger'], ['w_mason', 'w_barnkeeper', 'w_sawyer'], ['w_miller', 'w_trader', 'w_innkeeper']],
+    'S12': [['e_seeds', 'e_axe', 'e_pick'], ['e_shovel', 'e_hammer', 'e_pin'], ['e_drop', 'e_wind', 'e_post']],
     'S9': [['acorn', 'f_fox', 'dice', 'paint'], ['pearl', 'amber', 'crystal', 'shelf']],
     'S8': [['w_goldenmill', 'w_farmersmarket', 'w_stonecutter', 'w_forester'], ['w_rosefountain', 'w_nightmarket', 'w_orchidhouse', 'w_gingerbread'], ['w_sculptor', 'w_hotspringinn', 'w_forest', 'w_mountain']]}
 BIG = [['house_1', 'veg_1', 'fishing_1', 'farm_1'], ['windmill_1', 'bakery_1', 'lumber_1', 'quarry_1'], ['sawmill_1', 'well_1', 'market_1', 'tavern_1'], ['garden_1', 'bench_1', 'home_corner_1', 'home_zig_2'], ['home_ell_3', 'home_manor_4', 'millbakery_1', 'inn_1'], ['farmstead_1', 'beergarden_1', 'townsquare_1', 'bakershouse_1'], ['piekitchen_1', 'timberyard_1', 'hall_1', 'hall_2'], ['hall_3', 'port_1', 'embassy_1', 'teahouse_1'], ['boatbuilder_1', 'teagarden_1', 'harbour_1', None],

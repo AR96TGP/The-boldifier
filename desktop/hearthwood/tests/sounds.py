@@ -8,6 +8,7 @@ for m in re.finditer(r'(?:sound\.|\b)(play|soon|rise|rarely)(?=\(([^\n]*))', cod
 for m in re.finditer(r'sound\.(?:play|rise)\("(\w+)"', code): want.add(m.group(1))
 for m in re.finditer(r'sound\.soon\([^,]+, "(\w+)"', code): want.add(m.group(1))
 for m in re.finditer(r'"(b_\w+)"', snd): want.add(m.group(1))
+want |= {w for f in ['scripts/efforts.gd'] for w in re.findall(r'"(?:sound|last)": "(\w+)"', open(f).read())}
 want |= set(re.findall(r'loud := "(\w+)"', code))
 want |= set(re.findall(r'"(\w+)": ', snd[snd.index('const LOOPS'):snd.index('const QUIET')])) | {'music_' + k for k in re.findall(r'"(\w+)": ', re.search(r'const PAUSE.*', snd).group(0))} | set(re.findall(r'"(music_\w+[a-z])"', snd))
 bad = [f'no file: {k}' for k in want - have] + [f'no loudness: {k}' for k in want - loud if not k.startswith('music_')] + [f'never played: {k}' for k in have - want]
