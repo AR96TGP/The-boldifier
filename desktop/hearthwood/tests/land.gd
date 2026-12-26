@@ -25,6 +25,7 @@ func go() -> void:
 	await wait(5); ok(range(16).all(func(q): return v.mine[q] > 0), "all clouds are gone from the middle"); var n := 0
 	for kind in v.land.finds:
 		var f: String = "find_" + kind; var ef: Dictionary = Efforts.ALL[f]; var q: Dictionary = v.tasks[f]; var o := v.the(f); m.view.jump(View.middle(o), 13); await wait(4); await press("%s needs your help" % ef.who); ok(m.ui.talk.visible, kind + ": somebody asks"); await shot("l-ask-" + kind); for g in ["food", "stone", "planks"]: v.res[g] = 900.0
+		var n0: Node3D = m.view.nodes[o.id]; var before: Mesh = n0.get_child(0).mesh; ok(m.view.places.who[kind].visible and m.view.places.who[kind].position.distance_to(View.middle(o)) < 1.7, kind + ": whoever asks stands there")
 		match ef.kind:
 			"spots":
 				await press("Show me where"); if ef.get("night", false): v.clock = .3; await wait(3); ok(not m.ui.badges.has("work_%s_0" % f) or not m.ui.badges["work_%s_0" % f].visible, "nothing glows by day"); v.clock = .82
@@ -46,7 +47,7 @@ func go() -> void:
 					await _song(); ok(m.song.size() == 3 + r, "song %d has %d notes" % [r + 1, m.song.size()]); for w in m.song.duplicate(): await _sing(w)
 					for j in 90: if q.n == r: await wait(1)
 				ok(q.n == 3 and m.mode == "look", "three songs: %d %s" % [q.n, m.mode])
-		v.tick(); await wait(3); ok(v.mine[Land.piece(o.x, o.y)] == 2, "%s: you have helped" % kind); if m.mode != "look": m.stop_building()
+		v.tick(); await wait(3); ok(v.mine[Land.piece(o.x, o.y)] == 2, "%s: you have helped" % kind); ok((n0.get_child(0).mesh != before) == (kind in Village.CHANGES), kind + " looks different at once"); if m.mode != "look": m.stop_building()
 		for j in 260: if not m.ui.talk.visible: await wait(1)
 		ok(m.ui.talk.visible and words(m.ui.talk).contains("Do you want to live here?"), kind + ": do you want to live here? %s %s %s %s" % [m.ui.talk.visible, words(m.ui.talk).left(120), m.mode, m.ui.reveal.busy()]); if n == 0: await shot("l-movein")
 		v.res.merge({"gold": 90000.0, "wood": 900.0, "stone": 900.0}, true); m.ui.close_talk(); m.ui.talk_land(Land.piece(o.x, o.y)); await wait(2); await press("Move in"); n += 1; ok(v.pieces() == n, "%s is yours, piece %d" % [kind, n]); await wait(4); m.ui.show_side(o); ok(m.ui.side.visible and not words(m.ui.side).contains("Move |") and not words(m.ui.side).contains("Demolish"), kind + " stays where it is"); if n < 4: await shot("l-side-" + kind)

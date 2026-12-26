@@ -80,7 +80,7 @@ func show_village(nv: Village) -> void:
 	_roads(all, true); _hide_all()
 	for d in v.deco.values(): _deco(d, true, false)
 	var sl := many(model("d_skylight"), 48, false, 1); var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.32, .78, .34); sl.material_override = lm; sky_lights = sl.multimesh; sky_lights.visible_instance_count = 0; tables = many(model("d_picnic"), 12).multimesh; tables.visible_instance_count = 0; v.decorated.connect(func(d, there): _deco(d, there, true))
-	v.trees = wild_at; petals = null; falling = null
+	places = Places.new(self); stage.add_child(places); v.trees = wild_at; petals = null; falling = null
 	for i in 15: crowd.append(many(model("villager_%d" % i if i < 8 else "folk_%d" % (i - 8)), 40).multimesh); crowd[i].visible_instance_count = 0 # from 8 on: three of the river people, two of the forest, two of the mountains
 	boats = {}; lane = PackedVector2Array(); _lane_for = ""; guest_walk = {}
 	var ball := SphereMesh.new(); ball.radius = .085; ball.height = .17; ball.radial_segments = 10; ball.rings = 5; var pm := StandardMaterial3D.new(); pm.albedo_color = Color(.97, .95, .92, .42); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pm.roughness = 1; ball.material = pm; puffs = many(ball, 240, false, 1).multimesh; dust = many(ball, 60, false, 1).multimesh; puffs.visible_instance_count = 0; dust.visible_instance_count = 0
@@ -321,6 +321,10 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 		var fact: Dictionary = _facts.get(o.type, _facts.get("%s_%d" % [o.type, o.lv], {}))
 		if not fact.is_empty():
 			for p in fact.smoke: smoke.append(c + turn * Vector3(p[0], p[2], -p[1]))
+		if o.type == "find_oak": var s := _mi("oak_swing", n); s.position = Vector3(.95, 1.75, .38); s.name = "swing"
+		if o.type == "find_balloon": var s := _mi("balloon_air", n); s.name = "air"
+		if o.type == "find_ponies" and o.lv > 1: for i in 4: var s := _mi("pony_%d" % (i % 3), n); s.name = "pony%d" % i; s.position = Places.HERD[i]; s.rotation.y = i * 1.9; s.scale = Vector3.ONE * (.8 if i == 2 else 1.0)
+		if o.type == "find_spring": for q in [Vector3(-.3, .16, .1), Vector3(.2, .16, -.2), Vector3(.98, .12, -.72)]: smoke.append(c + turn * q)
 		var f: Dictionary = Defs.B[o.type]; n.set_meta("lamp", c + turn * (Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (f.w - 1), .42, f.d * .5 + .12)))
 	n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
 func _add(o: Dictionary, fresh: bool, from := HOVER) -> void:
@@ -339,6 +343,10 @@ func _part(o: Dictionary) -> void: # something was added to it, or taken off
 	if o.type == "hall" or Defs.B[o.type].cat == "wonder": # the old hall goes up in dust, and the new one falls into its place
 		for m in n.get_children(): n.remove_child(m); m.queue_free()
 		fill(n, o); _puff(middle(o), 16); _drop(n, o, HOVER * 1.6); return
+	if Defs.B[o.type].cat == "land": # you have helped: the ivy is off, the water is warm, the ponies are home, the giant is awake
+		for m in n.get_children(): n.remove_child(m); m.queue_free()
+		fill(n, o); for i in 5: _puff(middle(o) + Vector3(cos(i * 1.26), 0, sin(i * 1.26)) * .95, 4)
+		var w := n.create_tween(); n.scale = Vector3(1.04, .90, 1.04); w.tween_property(n, "scale", Vector3.ONE, .7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC); return
 	if o.type == "house": # only homes grow
 		for m in n.get_children(): n.remove_child(m); m.queue_free()
 		fill(n, o)
@@ -409,7 +417,7 @@ func show_works() -> void: # everything that stands on the map for an effort
 		if q[0] == "e_post": n.position.y = -.28
 		if q[0] == "e_pole": n.rotation.y = 0; var c := _mi("e_cloth", n); c.name = "cloth"; c.position = Vector3(0, .58, 0); n.set_meta("wind", q[3])
 		mi.name = "it"; _pop(n)
-var scout_fig: Node3D
+var scout_fig: Node3D; var places: Places
 func edge_of(i: int) -> Array: # from which place on your land a scout walks in there: [on your side, under the clouds]
 	for j in Village.beside(i): if v.mine[j] == 3: var a := Vector2((j % 4) * 24 - 36, (j / 4) * 24 - 36); var b := Vector2((i % 4) * 24 - 36, (i / 4) * 24 - 36); return [a.lerp(b, .30), a.lerp(b, .72)]
 	return [Vector2.ZERO, Vector2.ZERO]
@@ -424,6 +432,7 @@ func stone_at(i: int) -> Vector3: var o := v.the("find_stones"); var a := TAU * 
 func ring_stone(i: int) -> void: # it glows for a moment
 	var l := OmniLight3D.new(); l.light_color = Color(1, .82, .45); l.omni_range = 1.6; l.position = stone_at(i) + Vector3(0, .7, 0) + (cam.position - at).normalized() * .5; l.light_energy = 0; stage.add_child(l); var w := l.create_tween(); w.tween_property(l, "light_energy", 3.2, .08); w.tween_property(l, "light_energy", 0.0, .6); w.tween_callback(l.queue_free); _puff(stone_at(i) + Vector3(0, .2, 0), 2)
 func _flags() -> void:
+	for k in works: if k.begins_with("pony"): var a: float = t * .9 + k.hash() % 7; works[k].get_node("it").rotation = Vector3(maxf(0, sin(a)) * .10, sin(a * .31) * 1.2, 0); works[k].get_node("it").position.y = absf(sin(a * 4)) * .03 * float(sin(a * .5) > .6) # they graze, and hop
 	for k in works: if works[k].has_meta("wind"): var w: float = works[k].get_meta("wind"); var c: Node3D = works[k].get_node("cloth"); c.rotation = Vector3(.12 * w * sin(t * 9.0 * w + 1), .5 + (.10 + .30 * w) * sin(t * (1.5 + 9.0 * w)), -.9 * (1 - w) + .12 * w * sin(t * 12.0 * w)); c.scale.x = .8 + .3 * w
 func _worked(k: String, q: Vector2i, last: bool) -> void:
 	var e: Dictionary = Efforts.ALL[k]; var p := spot(q.x + .5, q.y + .5)
@@ -483,7 +492,7 @@ func frame(dt: float, speed: float) -> void:
 	for id in trinkets: if v.deco.has(id): var kind_: String = v.deco[id].type; if kind_ == "carousel": trinkets[id].rotation.y = t * .45
 	for id in trinkets: if v.deco.has(id) and v.deco[id].type == "balloon": var d: Dictionary = v.deco[id]; trinkets[id].position = Vector3(d.x + .22 * sin(t * .23 + id), 1.75 + .14 * sin(t * .5 + id), d.z + .22 * cos(t * .19 + id)); trinkets[id].rotation = Vector3(.03 * sin(t * .6), d.rot + .2 * sin(t * .11), .03 * cos(t * .5))
 	if ghost and ghost.has_node("sails") and held_wind >= 0: ghost.get_node("sails").rotation.z -= dt * (.3 + 5.0 * held_wind * held_wind)
-	_flags(); _scout_walk(); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
+	_flags(); _scout_walk(); places.frame(dt, dt * speed); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
 func _stay() -> void: # the corners of the screen always lie in the forest or in the village
 	var s := get_viewport().get_visible_rect().size; var up := tilt / sqrt(2 + tilt * tilt); var hw := size * .5 * s.x / maxf(s.y, 1); var hh := size * .5 / up; var c := absf(cos(PI / 4 + yaw)); var n := absf(sin(PI / 4 + yaw))
 	goto.x = clampf(goto.x, seen_box.position.x + 2, seen_box.end.x - 2); goto.z = clampf(goto.z, seen_box.position.y + 2, seen_box.end.y - 2)
@@ -518,6 +527,7 @@ func _walk(dt: float) -> void:
 			for i in some:
 				var k: int = (i + o.id) % 8; if n[k] >= 40: continue
 				var beat := t * 5.2 + i * 1.7; var yaw: float = o.turn * PI / 2 + i * 2.1 + (t * .9 if i % 3 == 0 else sin(t * .8 + i) * .7); crowd[k].set_instance_transform(n[k], Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, sin(beat) * .13)).scaled(Vector3.ONE * (smoothstep(.66, .69, v.clock) * (1 - smoothstep(.9, .92, v.clock)) if v.clock > .5 else smoothstep(.05, .08, v.clock) * (1 - smoothstep(.22, .25, v.clock))) + Vector3.ONE * .001), c + turn * DANCE[o.type][i] + Vector3(0, .02 + absf(sin(beat)) * .045, 0))); n[k] += 1
+	places.people(n)
 	_feast(n)
 	for k in 15: crowd[k].visible_instance_count = n[k]
 # ---- boats
@@ -606,9 +616,11 @@ func _spawn() -> void:
 func _smoke() -> void:
 	var n := 0
 	for o in v.b.values():
-		if n > 234 or not nodes.has(o.id) or not nodes[o.id].visible or not v.active(o): continue
+		if n > 234 or not nodes.has(o.id) or not nodes[o.id].visible or not v.active(o) and Defs.B[o.type].cat != "land": continue
 		var spots: Array = nodes[o.id].get_meta("smoke"); if spots.is_empty(): continue
 		var c: Vector3 = spots[0]; if absf(c.x - at.x) + absf(c.z - at.z) > size * 2.4: continue
+		if spots.size() == 3 and n < 220: for i in 9: var f := fmod(t * .16 + i / 9.0, 1.0); puffs.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * smoothstep(0.0, .2, f) * (1 - f) * 1.5), spots[i % 3] + Vector3(sin(t * .7 + i) * .12, f * .75, cos(t * .6 + i * 2) * .1))); n += 1
+		if spots.size() == 3: continue
 		for i in 3: var f := fmod(t * .22 + i / 3.0 + o.id * .37, 1.0); puffs.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * smoothstep(0.0, .15, f) * (1 - f) * (.7 + f * 1.1)), c + Vector3(f * .14 + sin(t + i * 2 + o.id) * .02, f * .48, f * -.05))); n += 1
 	puffs.visible_instance_count = n; n = 0
 	for q in _dust.duplicate():

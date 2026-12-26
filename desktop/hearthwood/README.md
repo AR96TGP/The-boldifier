@@ -50,3 +50,9 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - What a place gives is exactly what its card says: `smile` always, `eve` in the evening, `morn` in the morning, straight to happiness (`v.smiles()`, never shared out over the people), and `makes` grows with the village (`v.more_people()`). `v.gift_of(kind)` puts it into words. `tests/rules.gd` compares the card with the real change.
 - Every cloud answers from the first minute: `first` is the early rumour, `rumour` the one when the scout is ready to go.
 - `tests/land.gd` plays all of it with a real mouse, `PART=100 tests/rules.gd` wins all twelve pieces on three maps. The bigger land costs about as many triangles and draw calls as 0.7.6 did.
+
+## Living places (0.8.2)
+- `scripts/places.gd` (a child of the view): the twelve people (`models/who_*`, made after their portraits), what moves (swing, balloon, ponies, bees, birds, the breath of the giant, coloured sparks), and the visitors. It only works for places you can see.
+- `AT`: where somebody stands while they wait for help, and afterwards. `STAYS`: the seats in the theatre and in the warm water. Guests come from the nearest road or meadow (`_way`), go round the place and to their spot (`_along`). Where they are follows from the clock alone, so nothing has to be saved.
+- Parts that move are models of their own (`oak_swing`, `balloon_air`, `pony_*`); with `ICON=1` `art/finds.py` puts them back into the picture for the card.
+- `tests/places.gd` watches every place for a whole day on three maps: who is there, when, and that nobody walks through a house, over water or under the clouds.

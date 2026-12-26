@@ -453,6 +453,7 @@ func show_side(o: Dictionary) -> void:
 	if o.has("deco"): _small_side(o.deco); return
 	if o.has("type") and Defs.B[o.type].cat == "land" and g.v.b.has(o.id) and g.v.mine[Land.piece(o.x, o.y)] < 3: talk_find(o); return
 	if o.is_empty() or not g.v.b.has(o.id): close_side(); return
+	if Defs.B[o.type].cat == "land" and side_of.get("id", 0) != o.id: var says: String = {"bees": "buzz", "ponies": "pony", "giant": "giant", "crystals": "chime", "stones": "note", "balloon": "gust", "spring": "spring"}.get(o.type.substr(5), ""); if says != "": g.sound.play(says, .7)
 	close_side(); side_of = o; side.visible = true; var c := col(8); side.add_child(c); var h := row(8); c.add_child(h); h.add_child(gap(34)); h.add_child(wide(mid(lab(g.v.name_of(o), 30, INK, bold)))); h.add_child(low(key("", "no", "Close", close_side, 34))); c.add_child(rule())
 	var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", box(Color(.62, .74, .50, .30), 10, 0, LINE, 1)); c.add_child(frame); var p := Preview.new(); p.g = g; p.custom_minimum_size = Vector2(350, 216); frame.add_child(p); p.show_it(o)
 	if o.type == "house": _home(o, c, p)
