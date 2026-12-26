@@ -41,6 +41,7 @@ func _steps() -> void: # what opens next, and what your settlement has become
 func _ranked(r: int) -> void: # the hall has grown
 	if r == 4: return # a palace has a moment of its own
 	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
+func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal that leads to the palace."
 func _crown() -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
 	ui.reveal.clear(); ui.close(); ui.close_side(); ui.close_talk(); stop_building(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
 	if not h.is_empty(): view.goto = View.middle(h)
@@ -90,6 +91,7 @@ func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
 	if not small.is_empty(): l.append(["Decorations" if p == 3 else "More decorations", "d_" + {3: "hedge", 4: "lamp", 5: "picnic"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if p == 8: l.append(["One kingdom", "map", "Every quarter needs a way to the palace now: by road, by canal, or both. You have two days to connect everything."])
 	if p == 8: l.append(["Canals", "canal", "Water with stone edges, drawn like a road. You find them under Roads & Tools."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l
@@ -104,7 +106,7 @@ func _point(over_map: bool) -> void: # what the mouse would do here
 	_cursors(); var k := "open"; var o := {}
 	if not over_map: k = "arrow"
 	elif _drag != Vector2.INF and _moved: k = "turn" if _turning else "fist"
-	elif mode == "road": k = "hammer"
+	elif mode in ["road", "canal"]: k = "hammer"
 	elif mode == "clear": k = "axe"
 	elif mode == "deco": k = ("fist" if _good else "no") if not trinket.is_empty() else ("point" if view.pick_deco(get_viewport().get_mouse_position()) else "open")
 	elif photo: k = "open"
@@ -242,7 +244,7 @@ func _let_go() -> void: seeking = ""; sound.breeze = 0.0; view.drop_tool(); view
 func pick(t: String) -> void: # from the shelf
 	_let_go(); if t == picked: t = ""
 	picked = t; mode = "choose"
-	if t in ["road", "clear"]: mode = t
+	if t in LINES: mode = t
 	elif t == "move": mode = "move"
 	elif t == "" and ui.cat == "deco": mode = "deco"
 	elif t != "":
@@ -285,7 +287,7 @@ func confirm_join() -> void:
 	view.let_go(); if c.key != "": ui.say("%s! %s." % [v.name_of(h), Defs.B[h.type].gives], true)
 	if c.key != "" and o.id == 0: join = {}; view.focusing = false; _mark = ""; held = {}; picked = ""; mode = "choose"; ui.show_shelf()
 	else: _after_put(o.type, again)
-	if not v.on_road(h): ui.say("Now give it a road.")
+	if not Canals.linked(v, h): ui.say(_needs_way())
 func stay_apart() -> void: _put()
 func leave_join() -> void: join = {}; view.focusing = false; _mark = ""; ui.show_shelf()
 func _put() -> void: # it lands where you hold it
@@ -295,13 +297,15 @@ func _put() -> void: # it lands where you hold it
 		for q in v.pairs(v.b[o.id]): v.glow(q[0])
 		_after_put(o.type, false); return
 	var n := v.put(o); if n.is_empty(): ui.say(v.why_not(o.type) + "."); sound.play("nope"); return
-	view.let_go(); _after_put(o.type, true); if Defs.B[o.type].road and not v.on_road(n): ui.say("Now give it a road.")
+	view.let_go(); _after_put(o.type, true); if Defs.B[o.type].road and not Canals.linked(v, n): ui.say(_needs_way())
 func _after_put(t: String, again: bool) -> void:
 	join = {}; view.focusing = false; _mark = ""; held = {}
 	if again and v.why_not(t) == "": var was := auto; held = v.fresh(t); auto = was # the next one is already in your hand
 	elif again: picked = ""; mode = "choose"
 	ui.show_shelf()
+const LINES := ["road", "canal", "clear"] # what you draw with straight lines
 func plan_cost() -> Dictionary:
+	if mode == "canal": return {"gold": plan.size() * Canals.COST.gold, "stone": plan.size() * Canals.COST.stone}
 	var c := {"gold": 0, "wood": 0}
 	for q in plan: var k := v.road_cost(q.x, q.y); c.gold += k.gold; c.wood += k.get("wood", 0)
 	if c.wood == 0: c.erase("wood")
@@ -310,20 +314,25 @@ func drop_plan() -> void: plan = {}; _legs = []; _from = NOWHERE; _mark = ""; ui
 # ---- a road is drawn in straight lines: click where it begins, move the mouse without holding anything, click at every corner, and Build confirms all of it
 const NOWHERE := Vector2i(-99, -99)
 var _from := NOWHERE; var _legs := []; var _across := false # where the line begins that follows the mouse, everything you have clicked so far [new tiles, where it began], and whether the line runs along x
-func _free_way(q: Vector2i) -> bool: return Village.inside(q.x, q.y) and (v.owns(q.x, q.y) if mode == "clear" else v.is_road(q.x, q.y) or v.can_road(q.x, q.y))
-func _counts(q: Vector2i) -> bool: return v.can_clear(q.x, q.y, view.wild_at) if mode == "clear" else v.can_road(q.x, q.y) # something happens on this tile
+func _free_way(q: Vector2i, way := 0) -> bool: # may the line go through here? way: 1 left and right, 2 up and down
+	if not Village.inside(q.x, q.y): return false
+	match mode:
+		"clear": return v.owns(q.x, q.y)
+		"canal": return v.is_canal(q.x, q.y) or Canals.can(v, q.x, q.y, way)
+	return v.is_road(q.x, q.y) or v.can_road(q.x, q.y, way)
+func _counts(q: Vector2i, way := 3) -> bool: return v.can_clear(q.x, q.y, view.wild_at) if mode == "clear" else (Canals.can(v, q.x, q.y, way) if mode == "canal" else v.can_road(q.x, q.y, way)) # something happens on this tile
 func line_to(q: Vector2i) -> Array: # left, right, up or down, never a zigzag, and only as far as the way is free
 	var l := []; if _from == NOWHERE or q == NOWHERE: return l
 	var d := q - _from; var along := absi(d.x); var other := absi(d.y); if not _across: var h := along; along = other; other = h
 	if other > along + 1 or along == 0: _across = not _across # near the diagonal it keeps its direction, so it does not flicker
 	var way := Vector2i(signi(d.x), 0) if _across else Vector2i(0, signi(d.y)); var p := _from
 	for i in absi(d.x if _across else d.y):
-		p += way; if not _free_way(p): break
+		p += way; if not _free_way(p, 1 if _across else 2): break
 		l.append(p)
 	return l
 func _tap(q: Vector2i) -> void: # one click while you plan a road
 	if _from == NOWHERE:
-		if not _free_way(q): sound.play("nope"); ui.say("This is not your land." if mode == "clear" else "A road can't begin here.", false); return
+		if not _free_way(q): sound.play("nope"); ui.say("This is not your land." if mode == "clear" else ("A canal can't begin here." if mode == "canal" else "A road can't begin here."), false); return
 		_leg([q], NOWHERE); _from = q
 	elif q == _from: end_line(); return # the last tile once more: this line is finished
 	else:
@@ -331,7 +340,7 @@ func _tap(q: Vector2i) -> void: # one click while you plan a road
 		_leg(l, _from); _from = l[-1]
 	sound.play("pick"); _mark = ""; ui.show_shelf()
 func _leg(l: Array, from: Vector2i) -> void:
-	var fresh_ := l.filter(func(p): return not plan.has(p) and _counts(p)); for p in fresh_: plan[p] = true
+	var fresh_ := l.filter(func(p): return not plan.has(p) and _counts(p)); for p in fresh_: plan[p] = 0 if from == NOWHERE else (1 if _across else 2)
 	_legs.append([fresh_, from])
 func end_line() -> void: _from = NOWHERE; _mark = ""; ui.show_shelf()
 func undo_leg() -> void: # one click back
@@ -341,10 +350,13 @@ func undo_leg() -> void: # one click back
 	_mark = ""; ui.show_shelf()
 func do_plan() -> void:
 	var n := plan.size(); if n == 0: return
-	if mode == "road":
-		var k := v.build_roads(plan.keys())
+	if mode == "canal":
+		var k := Canals.build(v, plan.keys(), plan); if k: sound.play("dig"); sound.soon(.5, "spring", 1.0)
+		if k < n: ui.say("Built %d of %d. The rest needs more gold or stone." % [k, n])
+	elif mode == "road":
+		var k := v.build_roads(plan.keys(), plan)
 		if k < n: ui.say("Built %d of %d. The rest needs more gold%s." % [k, n, " or wood" if plan_cost().has("wood") else ""])
-	else: v.clear(plan.keys(), view.wild_at)
+	else: v.clear(plan.keys(), view.wild_at, plan)
 	drop_plan()
 func _click(q: Vector2i, seen := Vector2.INF) -> void:
 	if mode == "seek":
@@ -418,10 +430,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif not ui.on_page() and not photo: start_building(); ui.cat = "tools"; picked = ""; pick("road")
 			KEY_ENTER, KEY_KP_ENTER:
 				if not join.is_empty(): confirm_join()
-				elif mode in ["road", "clear"]: do_plan()
+				elif mode in LINES: do_plan()
 	if ui.on_page(): return
 	if e is InputEventMouseButton:
-		var paint := mode in ["road", "clear"]
+		var paint := mode in LINES
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _zoom(.88, e.position)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _zoom(1.136, e.position)
 		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
@@ -439,7 +451,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif left and not _moved: _aim(e.position, true); _click(view.tile(e.position), e.position)
 				elif not _moved and turned and e.button_index == MOUSE_BUTTON_RIGHT and (mode != "look" or ui.side.visible or ui.talk.visible): cancel()
 	elif e is InputEventMouseMotion:
-		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in ["road", "clear"]: pass # the line follows by itself
+		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and mode in LINES: pass # the line follows by itself
 		elif _drag != Vector2.INF and e.button_mask != 0:
 			if not _moved and e.position.distance_to(_drag) > 7: _moved = true
 			if _moved and _turning: var h := get_viewport().get_visible_rect().size.y; view.turn_view(e.relative.x / h * 4.2, e.relative.y / h * 2.6)
@@ -475,7 +487,7 @@ func _process(dt: float) -> void:
 		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4).rotated(Vector3.UP, view.yaw) * view.size * dt * .75
 		var over := get_viewport().gui_get_hovered_control(); var m := get_viewport().get_mouse_position()
 		if not held.is_empty() and (over == null or over == ui.hud) and not _turning and not _r: _aim(m)
-		var q := view.tile(m) if mode in ["road", "clear"] and (over == null or over == ui.hud) else Vector2i(-99, -99); if q != _over: _over = q; _mark = ""
+		var q := view.tile(m) if mode in LINES and (over == null or over == ui.hud) else Vector2i(-99, -99); if q != _over: _over = q; _mark = ""
 		if not trinket.is_empty() and (over == null or over == ui.hud) and not _turning: _aim_deco(m, dt)
 		if mode == "seek" and (over == null or over == ui.hud): _seek(m, dt)
 		_point(over == null or over == ui.hud)
@@ -504,16 +516,17 @@ func _show_held(dt: float) -> void:
 	var ids: Array = l[join.get("i", 0) % l.size()].ids; view.focus_at = View.middle(h); view.focus_wide = maxf(h.w, h.d) * .75; view.show_ghost(h, true, dt, true, hide + ids)
 var _began := Vector2i(-99, -99); var _over := Vector2i(-99, -99) # the square under the mouse, while you plan a road
 func _marks() -> void:
-	var key := "%s%s%s%d%d%d%d%s" % [_from, _over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %s %s" % [v.road_count(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
-	_mark = key; var l := {}; var hot: bool = mode == "road" or mode == "clear"
-	for i in Defs.MAP * Defs.MAP: if v.road[i]: l[Vector2i(i % Defs.MAP, i / Defs.MAP)] = Color(1, .84, .5, .55 if hot else .3)
+	var key := "%s%s%s%d%d%d%d%s" % [_from, _over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %d %s %s" % [v.road_count(), v.dug.size(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
+	_mark = key; var l := {}; var hot: bool = mode in LINES; var makes := mode != "clear"
+	var king: bool = v.phase >= 8 # streets and canals that lead nowhere are red
+	for i in Defs.MAP * Defs.MAP: if v.road[i] or v.canal[i]: var q := Vector2i(i % Defs.MAP, i / Defs.MAP); l[q] = Color(1, .42, .30, .75) if king and not Canals.home(v, q.x, q.y) else (Color(.45, .78, 1, .5) if v.canal[i] else Color(1, .84, .5, .55 if hot else .3))
 	for o in v.b.values(): if o.id != held.get("id", 0): for q in v.ground(o): l[q] = Color(1, .95, .82, .5)
-	if hot and _from == NOWHERE and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if mode == "road" else Color(1, .62, .4, .5)) if (v.can_road(_over.x, _over.y) if mode == "road" else v.can_clear(_over.x, _over.y, view.wild_at)) else Color(1, .4, .28, .45)
-	for q in plan: l[q] = Color(.52, .90, .36, .95) if mode == "road" else Color(.96, .40, .26, .92)
+	if hot and _from == NOWHERE and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if makes else Color(1, .62, .4, .5)) if _counts(_over, 0) else Color(1, .4, .28, .45)
+	for q in plan: l[q] = Color(.52, .90, .36, .95) if makes else Color(.96, .40, .26, .92)
 	if _from != NOWHERE: # the line that follows the mouse is lighter, until you click
-		var loose := line_to(_over); for q in loose: if not plan.has(q): l[q] = Color(.78, 1, .60, .80) if mode == "road" else (Color(1, .60, .42, .80) if _counts(q) else Color(1, .86, .72, .34))
-		l[_from] = Color(1, .92, .42, .95); var end: Vector2i = loose[-1] if not loose.is_empty() else _from; var d := _over - end; var next_ := end + (Vector2i(signi(d.x), 0) if _across else Vector2i(0, signi(d.y))); if _over != NOWHERE and next_ != end and Village.inside(next_.x, next_.y) and not _free_way(next_): l[next_] = Color(1, .4, .28, .75)
-		ui.road_tip(loose.filter(func(q): return not plan.has(q) and _counts(q)))
+		var loose := line_to(_over); for q in loose: if not plan.has(q): l[q] = Color(.78, 1, .60, .80) if makes else (Color(1, .60, .42, .80) if _counts(q, 1 if _across else 2) else Color(1, .86, .72, .34))
+		l[_from] = Color(1, .92, .42, .95); var end: Vector2i = loose[-1] if not loose.is_empty() else _from; var d := _over - end; var next_ := end + (Vector2i(signi(d.x), 0) if _across else Vector2i(0, signi(d.y))); if _over != NOWHERE and next_ != end and Village.inside(next_.x, next_.y) and not _free_way(next_, 1 if _across else 2): l[next_] = Color(1, .4, .28, .75)
+		ui.road_tip(loose.filter(func(q): return not plan.has(q) and _counts(q, 1 if _across else 2)))
 	if not held.is_empty() and held.x > -50:
 		var r: float = v.stat(held, "reach"); if r > 0: for y in range(held.y - r, held.y + held.d + r): for x in range(held.x - r, held.x + held.w + r): var q := Vector2i(x, y); var o := _on(q); l[q] = Color(.72, 1, .62, .8) if not o.is_empty() and o.type == "house" else (l.get(q, Color(.62, .85, 1, .24)) as Color)
 		var good := v.fits(held) == ""; var m: Array = choices(held) if good else []

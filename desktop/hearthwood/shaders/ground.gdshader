@@ -6,12 +6,20 @@ uniform sampler2D lanes : filter_nearest, repeat_disable, hint_default_black; //
 uniform sampler2D owned : filter_nearest, repeat_disable, hint_default_black; // which of the 16 pieces of land are yours
 uniform float building = 0.0;
 uniform vec2 royal_at = vec2(0.0); uniform float royal_far = 0.0; // the streets of a kingdom, as far as the change has come
-varying vec3 w;
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+uniform sampler2D canal : filter_nearest, repeat_disable, hint_default_black; // r: 1 a canal, 0.5 where it opens into a river
+varying vec3 w; varying float dug;
+float cut(ivec2 q) { return texelFetch(canal, clamp(q, ivec2(0), ivec2(95)), 0).r; }
+float mouth(vec2 p) { // the river bank gives way where a canal comes in
+	vec2 q = p + 48.0, f = fract(q); ivec2 i = ivec2(floor(q)); float me = cut(i), k = 0.0; if (me < .2) return 0.0;
+	for (int j = 0; j < 4; j++) { ivec2 s = j == 0 ? ivec2(1, 0) : (j == 1 ? ivec2(-1, 0) : (j == 2 ? ivec2(0, 1) : ivec2(0, -1))); float o = cut(i + s); if (o < .2 || (o > .9) == (me > .9)) continue;
+		float along = s.x != 0 ? (s.x > 0 ? 1.0 - f.x : f.x) : (s.y > 0 ? 1.0 - f.y : f.y), side = abs((s.x != 0 ? f.y : f.x) - .5); k = max(k, (me > .9 ? step(along, .2) : 1.0 - smoothstep(.45, .95, along)) * (1.0 - smoothstep(.34, .47, side))); }
+	return k; }
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; dug = mouth(w.xz); VERTEX.y = mix(VERTEX.y, min(VERTEX.y, -.35), dug); w.y = VERTEX.y; }
 vec2 cells(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); float d = length(o + .15 + .7 * h2(i + o) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return vec2(a, b); }
 float caustic(vec2 p) { vec2 q = p + .16 * vec2(sin(p.y * 2.3 + t * .9), cos(p.x * 2.1 - t * .8)); vec2 i = floor(q), f = fract(q); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), r = h2(i + o); float d = length(o + .5 + .38 * sin(t * .9 + 6.283 * r) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return pow(1.0 - smoothstep(0.0, .3, b - a), 2.5); }
 void fragment() {
-	vec2 p = w.xz; float d = land(p).r + (vn(p * 5.0) - .5) * .05;
+	if (cut(ivec2(floor(w.xz + 48.0))) > .9) discard; // a canal is cut into the land here
+	vec2 p = w.xz; float d = land(p).r + (vn(p * 5.0) - .5) * .05 - dug * .5;
 	vec3 g = grass_tone(p);
 	// the bank: grass thins out into damp earth only where it bends down to the water
 	vec3 soil = mix(vec3(.27, .26, .125), vec3(.37, .355, .185), vn(p * 6.0)); float bank = 1.0 - smoothstep(-.03, .022, d + (vn(p * 2.4 + 8.0) - .5) * .06);

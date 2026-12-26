@@ -366,7 +366,7 @@ func show_shelf() -> void:
 	var all := col(-2); shelf.add_child(all); var tabs := row(5); all.add_child(tabs); tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	for c in Defs.CATS: if _tab_open(c[0]): tabs.add_child(_tab(c[0], c[1]))
 	var p := panel(14, 14, 11); all.add_child(p); var in_ := col(9); p.add_child(in_); var line := row(9); line.alignment = BoxContainer.ALIGNMENT_CENTER; in_.add_child(line)
-	var l: Array = Defs.TOOLS.keys() if cat == "tools" else Defs.B.keys().filter(shown)
+	var l: Array = Defs.TOOLS.keys().filter(func(k): return k != "canal" or g.v.phase >= 8) if cat == "tools" else Defs.B.keys().filter(shown)
 	if "hall" in l: l.erase("hall"); l.push_front("hall")
 	if cat == "deco": line.queue_free(); in_.remove_child(line); in_.add_child(_deco_grid())
 	elif l.size() > 9: # so many friends: two rows
@@ -374,9 +374,9 @@ func show_shelf() -> void:
 		for t in l: two.add_child(_card(t))
 	else: for t in l: line.add_child(_card(t))
 	var foot := row(10); foot.custom_minimum_size.y = 50; in_.add_child(foot); tip = wide(lab("", 19, INK, book)); tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.custom_minimum_size.x = 560; foot.add_child(tip)
-	if g.mode in ["road", "clear"]:
-		var n: int = g.plan.size(); if n and g.mode == "road": foot.add_child(low(costs(g.plan_cost())))
-		var c := but("Undo", func(): g.undo_leg(), "brown", 19); c.disabled = n == 0 and g._legs.is_empty(); foot.add_child(low(c)); var ok := but("Build %d" % n if g.mode == "road" else "Clear %d" % n, func(): g.do_plan(), "green", 21); ok.disabled = n == 0; ok.custom_minimum_size.x = 130; foot.add_child(low(ok))
+	if g.mode in g.LINES:
+		var n: int = g.plan.size(); if n and g.mode != "clear": foot.add_child(low(costs(g.plan_cost())))
+		var c := but("Undo", func(): g.undo_leg(), "brown", 19); c.disabled = n == 0 and g._legs.is_empty(); foot.add_child(low(c)); var ok := but("Build %d" % n if g.mode != "clear" else "Clear %d" % n, func(): g.do_plan(), "green", 21); ok.disabled = n == 0; ok.custom_minimum_size.x = 130; foot.add_child(low(ok))
 	if not g.join.is_empty(): _join_row(foot); return
 	if not g.trinket.is_empty() and g.trinket.has("id"): foot.add_child(low(but("Take away", func(): g.take_deco(), "red", 19)))
 	if not g.held.is_empty() or not g.trinket.is_empty(): var back_ := key("", "turn", "Turn the other way (Shift and R). Or hold R and move the mouse.", func(): g.turn(-1), 42); (back_.get_child(0) as TextureRect).flip_h = true; foot.add_child(low(back_)); foot.add_child(low(but("Turn (R)", func(): g.turn(), "brown", 19, "turn")))
@@ -418,10 +418,11 @@ func _card(t: String) -> Button:
 	b.mouse_entered.connect(func(): _tip(t)); b.mouse_exited.connect(func(): _tip(g.picked)); return b
 func road_tip(loose: Array) -> void: # what the next click does, and how long the line is right now
 	if not is_instance_valid(tip): return
-	if g.mode == "clear": tip.text = ("Click where to begin. It takes away roads, trees and rocks." if g.plan.is_empty() else "Press Clear when you like it, or click where another line begins.") if g._from == g.NOWHERE else ("Now move the mouse. Click where the line turns, or where it ends." if loose.is_empty() else "%d more. Click where it turns or ends, then press Clear." % loose.size()); return
-	if g._from == g.NOWHERE: tip.text = "Click where the road begins." if g.plan.is_empty() else "Press Build when you like it, or click where another line begins."; return
-	var gold := 0; for q in loose: gold += g.v.road_cost(q.x, q.y).gold
-	tip.text = "Now move the mouse. Click where the road turns, or where it ends." if loose.is_empty() else "%d %s, %d gold. Click where it turns or ends, then press Build." % [loose.size(), "tile" if loose.size() == 1 else "tiles", gold]
+	if g.mode == "clear": tip.text = ("Click where to begin. It takes away roads, canals, trees and rocks." if g.plan.is_empty() else "Press Clear when you like it, or click where another line begins.") if g._from == g.NOWHERE else ("Now move the mouse. Click where the line turns, or where it ends." if loose.is_empty() else "%d more. Click where it turns or ends, then press Clear." % loose.size()); return
+	var what: String = "canal" if g.mode == "canal" else "road"
+	if g._from == g.NOWHERE: tip.text = "Click where the %s begins." % what if g.plan.is_empty() else "Press Build when you like it, or click where another line begins."; return
+	var gold := 0; for q in loose: gold += Canals.COST.gold if what == "canal" else g.v.road_cost(q.x, q.y).gold
+	tip.text = "Now move the mouse. Click where the %s turns, or where it ends." % what if loose.is_empty() else "%d %s, %d gold. Click where it turns or ends, then press Build." % [loose.size(), "tile" if loose.size() == 1 else "tiles", gold]
 func _tip(t: String) -> void:
 	if not is_instance_valid(tip): return
 	if cat == "deco":
@@ -429,7 +430,7 @@ func _tip(t: String) -> void:
 		else: tip.text = "%s. %s%s" % [Defs.DECO[t].name, Defs.DECO[t].text, " The more different things, the happier everybody is." if not Defs.DECO[t].has("rare") else ""]
 		return
 	if t == "": tip.text = "Choose what to build. Right click or Esc puts it back."; return
-	if t in ["road", "clear"]: road_tip([]); return
+	if t in g.LINES: road_tip([]); return
 	var f: Dictionary = Defs.TOOLS.get(t, {}) if Defs.TOOLS.has(t) else Defs.B[t]; var why := "" if Defs.TOOLS.has(t) else g.v.why_not(t) as String; tip.text = f.gives + ". " + (f.text if why == "" else why + ".")
 func wish(k: String) -> void: # while two buildings glow that can't join yet: say clearly what is missing
 	if not is_instance_valid(tip): return
@@ -504,7 +505,7 @@ func _work(o: Dictionary, c: VBoxContainer) -> void:
 	if o.type == "embassy_mountain": c.add_child(fact("gold", "You save %d gold a minute" % roundi(v.running() * (1 / Defs.CHEAPER - 1)) if v.here("mountain") else "They can help once they have a road", GOOD))
 	if v.stat(o, "tax") > 0: c.add_child(fact("gold", "Taxes +%d%%" % roundi(v.stat(o, "tax") * 100)))
 	if v.stat(o, "trade") > 0: c.add_child(fact("boat", "The river people buy twice as much"))
-	if f.road and not v.on_road(o): c.add_child(fact("road", "It has no road beside it, so nothing happens here yet.", BAD))
+	if f.road and not Canals.linked(v, o): c.add_child(fact("road", Canals.trouble(v, o) + ("." if v.active(o) else ", so nothing happens here yet."), BAD))
 	elif w.get("why", "") == "people": c.add_child(fact("people", "Nobody has time to work here. More homes bring more people.", BAD))
 	elif w.get("why", "") != "": c.add_child(fact(w.why, "It waits for more %s." % w.why, BAD))
 	if o.type == "barn": c.add_child(fact("barn_1", "Your stores now hold %d of every kind: food, wood, stone, planks and the rest. Only gold needs no room." % v.room_for("wood")))
@@ -518,12 +519,12 @@ func _work(o: Dictionary, c: VBoxContainer) -> void:
 func _home(o: Dictionary, c: VBoxContainer, p: Preview) -> void: # what it is, and how it can grow
 	_roofs(o, c); var v: Village = g.v; var n := Homes.squares(o.shape); c.add_child(mid(lab("%s, %s" % ["One house" if n == 1 else "%d houses joined" % n, "one story" if o.lv == 1 else "%d stories" % o.lv], 18, SOFT))); c.add_child(fact("people", "Room for %d people" % v.room(o))); c.add_child(fact("gold", "Each pays %.1f a minute" % v.pays(o) + (", when somebody in the family has work" if v.busy() < 1 else "")))
 
-	if not v.on_road(o): c.add_child(fact("road", "It has no road beside it, so nobody lives here yet.", BAD))
+	if not Canals.linked(v, o): c.add_child(fact("road", Canals.trouble(v, o) + ("." if v.active(o) else ", so nobody lives here."), BAD))
 	elif n < Homes.MOST and o.lv == 1 and v.may_join(): c.add_child(para("Hold another house beside it to join them, up to four together.", 18, SOFT))
 	c.add_child(rule())
 	if o.lv < 4:
 		var need: Dictionary = Defs.STORY[o.lv + 1]; var up := o.duplicate(); up.lv = o.lv + 1; var h := row(8); h.add_child(wide(lab("The %s story" % ["", "", "second", "third", "fourth"][o.lv + 1], 23, INK, bold))); h.add_child(low(costs(v.story_cost(o), 19))); c.add_child(h); var got := col(2)
-		for q in [["A road beside it", v.on_road(o)], ["Your " + Defs.RANKS[o.lv].hall, v.rank >= o.lv], ["A %s nearby" % Defs.B[need.near].name, v.near(o, need.near)]] + ([["Bread for the people", v.res.bread >= 5 and v.bread_ok]] if o.lv == 2 else []): var r := row(8); r.add_child(pic("yes" if q[1] else "no", 20)); r.add_child(lab(q[0], 18, INK if q[1] else BAD)); got.add_child(r)
+		for q in [["A road beside it" if v.phase < 8 else "A way to the palace", v.active(o)], ["Your " + Defs.RANKS[o.lv].hall, v.rank >= o.lv], ["A %s nearby" % Defs.B[need.near].name, v.near(o, need.near)]] + ([["Bread for the people", v.res.bread >= 5 and v.bread_ok]] if o.lv == 2 else []): var r := row(8); r.add_child(pic("yes" if q[1] else "no", 20)); r.add_child(lab(q[0], 18, INK if q[1] else BAD)); got.add_child(r)
 		c.add_child(got); var a := but("Add a story (+%d people)" % (v.room(up) - v.room(o)), func(): g.add_story(o), "gold", 20); a.disabled = v.why_no_story(o) != ""; c.add_child(a); a.mouse_entered.connect(func(): p.show_it(up)); a.mouse_exited.connect(func(): p.show_it(o))
 	else: c.add_child(mid(lab("Four stories is as high as it can be.", 19, SOFT, book)))
 	if not o.garden and not Homes.garden(o.shape, o.turn).is_empty():
@@ -532,7 +533,7 @@ func _home(o: Dictionary, c: VBoxContainer, p: Preview) -> void: # what it is, a
 		e.mouse_entered.connect(func(): p.show_it(green)); e.mouse_exited.connect(func(): p.show_it(o))
 	c.add_child(rule())
 func _tavern(o: Dictionary, c: VBoxContainer) -> void: # a table is always free
-	var v: Village = g.v; if not v.on_road(o): return
+	var v: Village = g.v; if not v.active(o): return
 	c.add_child(rule()); var b := but("Sit down and play", func(): g.sit(o), "gold", 22, "dice"); b.disabled = v.res.gold < Roofs.BETS[0]; c.add_child(b)
 	if b.disabled: c.add_child(mid(para("You need %d gold for the smallest bet." % Roofs.BETS[0], 17, SOFT)))
 	var h := row(9); c.add_child(h); h.add_child(low(pic("acorn", 38))); h.add_child(low(wide(lab("%d lucky acorn%s" % [v.acorns, "" if v.acorns == 1 else "s"], 20)))); h.add_child(low(but("The acorn shelf", func(): acorn_shelf(o), "brown", 18)))
@@ -557,7 +558,7 @@ func _roofs(o: Dictionary, c: VBoxContainer) -> void: # a new colour whenever yo
 func _embassy(o: Dictionary, c: VBoxContainer) -> void: # what they buy, and how much you keep
 	var v: Village = g.v; var sum := 0.0
 	for k in v.sold: sum += v.sold[k] * Defs.PRICES[k]
-	if not v.on_road(o): c.add_child(fact("road", "It needs a road, so they can carry things to their boats.", BAD))
+	if not v.active(o): c.add_child(fact("road", "It needs a road, so they can carry things to their boats.", BAD))
 	c.add_child(para("They buy what you have too much of. You choose how much stays with you.", 19, SOFT))
 	for k in Defs.PRICES:
 		var r := row(8); r.add_child(pic(k, 30)); r.add_child(low(wide(lab(Defs.RES_NAMES[k], 19)))); r.add_child(low(lab("+%.1f" % (v.sold[k] * Defs.PRICES[k]) if v.sold.has(k) else "", 18, GOOD, textb))); var n: int = v.keep[k]

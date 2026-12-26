@@ -26,6 +26,8 @@ const ALL := {
 		"ask": "I only open a tavern where people sing. Keep happiness at 68 or more for one whole evening, from sunset to midnight. Gardens help, and so does a clean street.", "end": "They sang under my window until midnight! I'm staying."},
 	"port": {"kind": "spots", "at": "river", "n": 3, "hits": 3, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 20}, "who": "The harbour master", "face": "w_harbour", "short": "Build a small jetty",
 		"ask": "Boats pass by, but nobody can stop here. Take 20 planks and drive three posts into the river. Then we will see who comes.", "end": "Did you hear the horn? Somebody has seen us!"},
+	"dock": {"kind": "spots", "at": "canal", "n": 4, "hits": 2, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 60}, "who": "The ferry master", "face": "w_ferry", "short": "Set mooring posts along your canal",
+		"ask": "Such lovely water, and nowhere to tie up a boat! Take 60 planks and set four good posts along your canal. Then I will show you what a boat can do for a town.", "end": "Now we can stop where we like! With a dock, a road and a canal lead to the same places."},
 	# ---- behind the clouds
 	"find_oak": {"first": "Birds fly in there with twigs. A lot of birds. That must be some tree.", "rumour": "I saw a green crown as big as a hill, right above the clouds.", "kind": "spots", "at": "around", "n": 5, "hits": 2, "tool": "clear", "sound": "chop", "who": "The old forester", "face": "w_forester", "short": "Cut the ivy off the old oak",
 		"ask": "This oak was here before the river found its way. But the ivy chokes it. Cut it off on all sides, and it will breathe again.", "end": "Listen! It creaks with joy. It is yours, if you want to live here."},
@@ -67,7 +69,7 @@ static func done(v: Village, t: String) -> bool: return v.tasks.has(t) and v.tas
 static func short(v: Village, t: String) -> String: return "First: %s" % (ALL[t].short.left(1).to_lower() + ALL[t].short.substr(1))
 # ---- where the work is
 static func home(v: Village, t: String) -> int: return v.land.finds[t.substr(5)][0] if t.begins_with("find_") else -1 # the piece of land where this has to happen, or -1: anywhere on yours
-static func _free(v: Village, x: int, y: int, at := -1) -> bool: return (v.owns(x, y) if at < 0 else Village.inside(x, y) and Land.piece(x, y) == at) and not v.is_water(x, y) and v.bld[y * Defs.MAP + x] == 0 and v.road[y * Defs.MAP + x] == 0
+static func _free(v: Village, x: int, y: int, at := -1) -> bool: return (v.owns(x, y) if at < 0 else Village.inside(x, y) and Land.piece(x, y) == at) and not v.soaked(x, y) and v.bld[y * Defs.MAP + x] == 0 and v.road[y * Defs.MAP + x] == 0
 static func grows(v: Village) -> Dictionary: # tile -> [trees, rocks, flowers], from the land as it was at the beginning
 	if v._grows.is_empty():
 		for q in v.land.things:
@@ -83,6 +85,7 @@ static func fits(v: Village, at: String, x: int, y: int, where := -1) -> bool:
 		"flowers": return _free(v, x, y, where) and wild and g[0] == 0 and g[1] == 0
 		"shore": return _free(v, x, y, where) and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(s): return v.is_water(x + s.x, y + s.y))
 		"around": return _free(v, x, y, where) and wild
+		"canal": return v.is_canal(x, y) and not v.is_road(x, y) and Canals.spring_of(v, Vector2i(x, y)) != Vector2i(x, y)
 		"river": return v.owns(x, y) and v.is_river(Vector2i(x, y)) and not v.is_road(x, y) and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(s): return Village.inside(x + s.x, y + s.y) and not v.is_water(x + s.x, y + s.y))
 	return false
 static func _places(v: Village, t: String) -> void: # the nearest good ones, but not all in one heap
@@ -94,7 +97,7 @@ static func _places(v: Village, t: String) -> void: # the nearest good ones, but
 		l.append([far - (2.5 * mini(3, grows(v).get(Vector2i(x, y), [0, 0, 0])[2]) if e.at == "flowers" else 0.0), x, y])
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	if t == "find_giant": spots.append([v.land.finds.giant[1] + 1, v.land.finds.giant[2] + 3, 0]); return # right at his feet
-	for apart in [{"flowers": 4.0, "rock": 2.5, "river": 1.9, "around": 2.1}.get(e.at, 1.4), .5]:
+	for apart in [{"flowers": 4.0, "rock": 2.5, "river": 1.9, "canal": 2.0, "around": 2.1}.get(e.at, 1.4), .5]:
 		for q in l:
 			if spots.size() >= e.n: return
 			if spots.all(func(s): return Vector2(s[0], s[1]).distance_to(Vector2(q[1], q[2])) >= apart): spots.append([q[1], q[2], 0])

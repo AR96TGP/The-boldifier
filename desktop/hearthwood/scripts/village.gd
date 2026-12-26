@@ -1,6 +1,6 @@
 class_name Village
 # The rules, without any drawing, so they can be tested alone.
-signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text); signal phased(p); signal opens(l); signal tasked(t); signal worked(t, at, last); signal scouting(i); signal scout_back(i); signal dared; signal seen_land(i, kind); signal helped_land(i, kind); signal won_land(i, kind)
+signal canals(tiles); signal ringed; signal built(b); signal joined(b, gone); signal glowed(key); signal learned(key); signal asked(key); signal helping(key); signal grew(b); signal removed(b); signal moved(b, before); signal roads(tiles); signal cleared(tiles); signal said(text, good); signal ranked(rank); signal changed; signal sailed; signal landed_boat(tale); signal visit(on); signal praised(line, liked); signal friends(who, step); signal letter; signal wondered(k); signal starfall(k, n); signal decorated(d, there); signal widened(kind); signal feasting(on); signal feasted(kind, stars, prize, gold); signal merchant(on); signal bought(what, text); signal phased(p); signal opens(l); signal tasked(t); signal worked(t, at, last); signal scouting(i); signal scout_back(i); signal dared; signal seen_land(i, kind); signal helped_land(i, kind); signal won_land(i, kind)
 const M := Defs.MAP
 var seed: int; var land: Land
 var road := PackedByteArray(); var bld := PackedInt32Array(); var bare := PackedByteArray()
@@ -36,7 +36,7 @@ func _init(s: int, old := false) -> void:
 	for k in ["gold"] + Defs.TITHE: safe[k] = 0.0
 	for k in Defs.PRICES: keep[k] = 200
 	mine.resize(16); for i in 16: mine[i] = 3 if Land.is_core(i) else 0
-	_find_river()
+	canal.resize(M * M); _find_river()
 # ---- twelve pieces of land lie under the clouds. Look: a scout goes there. Help: somebody has a wish. Move in: you pay, and it is yours
 var mine := PackedByteArray(); var scout := {} # mine: 0 under clouds, 1 you can see it, 2 you have helped, 3 yours
 func owns(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < M and y < M and mine[Land.piece(x, y)] == 3
@@ -133,6 +133,7 @@ func have(k: String) -> int:
 		"bread": return int(res.bread >= 1)
 		"hall": return rank
 		"pieces": return pieces()
+		"canals": return dug.size()
 	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
 func opened(t: String) -> bool: return not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t))
 func near_open(t: String) -> bool: return tasks.has(t) or have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
@@ -157,6 +158,7 @@ func needs(p: int) -> Array: # [picture, name, have, need] of everything that le
 func _look_around(quiet := false) -> void: # does something new open?
 	while phase < Defs.PHASES.size() - 1 and Defs.PHASES[phase + 1].need.all(func(q): return have(q[0]) >= q[1]) and (Defs.PHASES[phase + 1].need[0][0] == "hall" or why_no_step(phase + 1) == "") or phase < Defs.PHASES.size() - 1 and rank > Defs.PHASES[phase].rank and rank >= Defs.PHASES[phase + 1].rank:
 		phase += 1; if step and Defs.PHASES[phase].need[0][0] != "hall": var c := cost_of(phase); for k in c: safe[k] = maxf(0, safe[k] - c[k])
+		if phase == 8: Canals.crown(self)
 		if not quiet: cheer("Your %s is growing" % Defs.PHASES[phase].name, 8); phased.emit(phase)
 	if not step: return
 	var l := []
@@ -173,6 +175,10 @@ func cheer(t: String, n: int, minutes := 10.0) -> void: # good news makes everyb
 	glad = glad.filter(func(q): return q[0] != t and q[2] > played); glad.append([t, n, played + minutes * 60, minutes * 60])
 static func inside(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < M and y < M
 func is_road(x: int, y: int) -> bool: return inside(x, y) and road[y * M + x] == 1
+# canals: which tiles, in the order they were dug, and what follows from it (scripts/canals.gd)
+var canal := PackedByteArray(); var dug := []; var late := {}; var _from_where := {}; var _stream := {}; var _net := PackedInt32Array(); var _net_old := true; var _home := {}; var _tied := {}
+func is_canal(x: int, y: int) -> bool: return inside(x, y) and canal[y * M + x] == 1
+func soaked(x: int, y: int) -> bool: return inside(x, y) and (land.water[y * M + x] == 1 or canal[y * M + x] == 1)
 var river := PackedByteArray() # the water that leads out of the valley, not the ponds
 func _find_river() -> void:
 	river.resize(M * M); var line := []
@@ -288,10 +294,12 @@ func fits(o: Dictionary) -> String: # why it can't stand here
 	for q in l:
 		if not owns(q.x, q.y): return "This is outside your land" if not inside(q.x, q.y) or mine[Land.piece(q.x, q.y)] else "Nobody knows what lies under these clouds"
 		if is_water(q.x, q.y): return "You can't build on water"
+		if is_canal(q.x, q.y): return "There is a canal here"
 		if road[q.y * M + q.x]: return "There is a road here"
 		if bld[q.y * M + q.x] != 0 and bld[q.y * M + q.x] != o.id: return "Something already stands here"
 	if Defs.B[o.type].get("dock", false) and not docked(o): return "Its jetty must reach into the river. Turn it with R"
 	if Defs.B[o.type].get("water", false) and not around(l).any(func(q): return is_water(q.x, q.y)): return "It must stand next to water"
+	if Defs.B[o.type].get("quay", false) and not front(o).any(func(q): return is_canal(q.x, q.y)): return "Its crane must reach a canal. Turn it with R"
 	return ""
 static func around(l: Array) -> Array: # the tiles that touch these
 	var o := {}
@@ -318,10 +326,10 @@ var wharf := {} # the water in front of a jetty stays free for boats
 func _stand(o: Dictionary) -> void:
 	_good.clear(); _enough.clear()
 	if Defs.B[o.type].get("dock", false): for q in front(o): wharf[q] = o.id
-	_roadside.erase(o.id)
+	_roadside.erase(o.id); _net_old = true
 	for q in ground(o): bld[q.y * M + q.x] = o.id; bare[q.y * M + q.x] = 1
 func _leave(o: Dictionary) -> void:
-	_good.clear(); _enough.clear()
+	_good.clear(); _enough.clear(); _net_old = true
 	if Defs.B[o.type].get("dock", false): for q in front(o): wharf.erase(q)
 	for q in ground(o): bld[q.y * M + q.x] = 0
 func move(o: Dictionary, to: Dictionary) -> bool: # to: where and how it should stand
@@ -411,7 +419,7 @@ func ways(o: Dictionary, k: String, id: int) -> Array: # where the new building 
 				var on := 0; var ok := true; var mine := 0
 				for q in tiles(x, y, w, d):
 					if old.has(q): on += 1; mine += int(one.has(q))
-					elif not inside(q.x, q.y) or is_water(q.x, q.y) or road[q.y * M + q.x] or (bld[q.y * M + q.x] != 0 and bld[q.y * M + q.x] != o.id): ok = false; break
+					elif not inside(q.x, q.y) or soaked(q.x, q.y) or road[q.y * M + q.x] or (bld[q.y * M + q.x] != 0 and bld[q.y * M + q.x] != o.id): ok = false; break
 				if not ok or (on < (0 if far else 1) if wet else (mine == 0 or mine == on or on * 2 < mini(old.size(), w * d))): continue # it stands on a piece of both; at the river it only has to touch the old place
 				var n := {"id": 0, "type": k, "x": x, "y": y, "w": w, "d": d, "turn": t, "lv": 1, "var": 0, "born": played}; var near_road := around(tiles(x, y, w, d)); var s: Vector2i = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)][t]
 				if f.get("dock", false) and not docked(n): continue
@@ -494,7 +502,7 @@ func open_to(to: String) -> bool: return to == "river" or folk[{"forest": "river
 func trip_time(who: String, to := "river") -> float: return Defs.FOLKS[to].time * (.75 if has_find("tower") else 1.0) * (.6 if who == "fisher" else 1.0) * (.5 if wonder("startower") else 1.0)
 func why_no_trip(who: String, with: Array, to := "river") -> String:
 	if the("port").is_empty(): return "You need a port"
-	if not on_road(the("port")): return "The port needs a road beside it"
+	if not active(the("port")): return "The port needs a road beside it"
 	if not trip.is_empty(): return "The boat is still away"
 	if not open_to(to): return "Nobody knows the way yet"
 	if who == "": return "Choose who goes"
@@ -571,7 +579,7 @@ func _visitor() -> String: # one guest every evening, and they take turns
 	return l[(l.find(heard.get("who", "")) + 1) % l.size()]
 func _guest() -> void: # comes in the evening, says what they liked and what they missed, and leaves before midnight
 	if guest.is_empty():
-		if clock <= .66 or clock >= .70 or the("port").is_empty() or not on_road(the("port")) or heard.get("day", -1) == int(played / Defs.DAY_SECONDS + .3): return
+		if clock <= .66 or clock >= .70 or the("port").is_empty() or not active(the("port")) or heard.get("day", -1) == int(played / Defs.DAY_SECONDS + .3): return
 		var next_ := _visitor(); if next_ != "": guest = {"who": next_, "said": 0, "came": played}; heard.day = int(played / Defs.DAY_SECONDS + .3); heard.who = next_; visit.emit(true)
 		return
 	if clock > .95 or clock < .6: guest = {}; visit.emit(false); return
@@ -580,7 +588,7 @@ func _guest() -> void: # comes in the evening, says what they liked and what the
 	if guest.said < 3 and not good.is_empty(): _like(guest.who, good[0]); guest.line = L[good[0]][0]; praised.emit(guest.line, true)
 	elif not not_yet.is_empty(): guest.line = L[not_yet[(int(played / 60) + guest.said) % not_yet.size()]][1]; praised.emit(guest.line, false)
 	_friends()
-func here(who: String) -> bool: return folk[who].step == 3 and not the(Defs.FOLKS[who].embassy).is_empty() and on_road(the(Defs.FOLKS[who].embassy)) # they live here, and people can walk to them
+func here(who: String) -> bool: return folk[who].step == 3 and not the(Defs.FOLKS[who].embassy).is_empty() and active(the(Defs.FOLKS[who].embassy)) # they live here, and people can walk to them
 func garden_food() -> float: # what the gardens grow since the forest people showed them how
 	if not here("forest"): return 0.0
 	var n := 0.0
@@ -674,34 +682,36 @@ func why_no_garden(o: Dictionary) -> String:
 func plant_garden(o: Dictionary) -> bool:
 	if o.garden or Homes.garden(o.shape, o.turn).is_empty() or why_no_garden(o) != "": return false
 	pay(garden_cost(o)); o.garden = true; _stand(o); grew.emit(o); _after(); return true
-func road_cost(x: int, y: int) -> Dictionary: return {"gold": 10, "wood": 4} if is_water(x, y) else {"gold": 2}
-func can_road(x: int, y: int) -> bool: return owns(x, y) and road[y * M + x] == 0 and bld[y * M + x] == 0 and not wharf.has(Vector2i(x, y))
-func build_roads(l: Array) -> int:
+func road_cost(x: int, y: int) -> Dictionary: return {"gold": 10, "wood": 4} if soaked(x, y) else {"gold": 2}
+func can_road(x: int, y: int, way := 3) -> bool: return owns(x, y) and road[y * M + x] == 0 and bld[y * M + x] == 0 and not wharf.has(Vector2i(x, y)) and (canal[y * M + x] == 0 or Canals.can_bridge(self, x, y, way))
+func build_roads(l: Array, ways := {}) -> int:
 	var done := []
-	for q in l: if can_road(q.x, q.y) and has_all(road_cost(q.x, q.y)): pay(road_cost(q.x, q.y)); road[q.y * M + q.x] = 1; bare[q.y * M + q.x] = 1; done.append(q)
-	_roadside.clear(); _lanes_old = true
+	for q in l: if can_road(q.x, q.y, ways.get(q, 3)) and has_all(road_cost(q.x, q.y)): pay(road_cost(q.x, q.y)); road[q.y * M + q.x] = 1; bare[q.y * M + q.x] = 1; done.append(q)
+	Canals.changed(self)
 	if done.size(): roads.emit(done); _look_at_roads(); _after()
 	return done.size()
-func can_clear(x: int, y: int, wild: Callable) -> bool: return owns(x, y) and bld[y * M + x] == 0 and (road[y * M + x] == 1 or (bare[y * M + x] == 0 and wild.call(x, y) != ""))
-func clear(l: Array, wild: Callable) -> int:
-	var done := []; var r := []
+func can_clear(x: int, y: int, wild: Callable) -> bool: return owns(x, y) and bld[y * M + x] == 0 and (road[y * M + x] == 1 or canal[y * M + x] == 1 or (bare[y * M + x] == 0 and wild.call(x, y) != ""))
+func clear(l: Array, wild: Callable, ways := {}) -> int:
+	var done := []; var r := []; var wet := []
 	for q in l:
 		if not can_clear(q.x, q.y, wild): continue
-		if road[q.y * M + q.x]: road[q.y * M + q.x] = 0; r.append(q)
+		if canal[q.y * M + q.x] and (road[q.y * M + q.x] == 0 or ways.get(q, 0) == (2 if Canals.over(self, q.x, q.y) else 1)): Canals.fill_in(self, q.x, q.y); wet.append(q) # along the canal the water goes, across it only the bridge
+		elif road[q.y * M + q.x]: road[q.y * M + q.x] = 0; r.append(q)
 		else:
 			var w: String = wild.call(q.x, q.y); bare[q.y * M + q.x] = 1
 			if w == "tree": res.wood += 2
 			elif w == "rock": res.stone += 2
 		done.append(q)
-	_roadside.clear(); _lanes_old = true
+	Canals.changed(self)
 	if r.size(): roads.emit(r)
+	if wet.size(): canals.emit(wet)
 	if done.size(): cleared.emit(done); _after()
 	return done.size()
 # ---- roads that join: two wide make a main street, three wide make a paved square
 var _lanes := PackedByteArray(); var _lanes_old := true
 func lane(x: int, y: int) -> int: # 0 a path, 1 a main street, 2 a square
 	if _lanes_old:
-		_lanes_old = false; _lanes.resize(M * M); _lanes.fill(0); var on := func(i: int, j: int) -> bool: return is_road(i, j) and not is_water(i, j)
+		_lanes_old = false; _lanes.resize(M * M); _lanes.fill(0); var on := func(i: int, j: int) -> bool: return is_road(i, j) and not soaked(i, j)
 		for y0 in M: for x0 in M:
 			if not on.call(x0, y0): continue
 			for z in [[2, 3, 1], [3, 2, 1], [3, 3, 2]]:
@@ -734,7 +744,7 @@ func why_no_deco(k: String) -> String:
 	if not deco_open(k): return "Opens with your " + Defs.PHASES[Defs.DECO[k].phase].name
 	return missing(deco_price(k))
 func deco_fits(d: Dictionary) -> bool: # whether a building is in the way, only the picture knows
-	if absf(d.x) > Defs.MID - .2 or absf(d.z) > Defs.MID - .2 or not owns(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) or land.at(land.d, d.x, d.z) < .06 or is_water(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) and is_road(floori(d.x + Defs.MID), floori(d.z + Defs.MID)): return false
+	if absf(d.x) > Defs.MID - .2 or absf(d.z) > Defs.MID - .2 or not owns(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) or land.at(land.d, d.x, d.z) < .06 or soaked(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) and is_road(floori(d.x + Defs.MID), floori(d.z + Defs.MID)): return false
 	for o in deco.values(): if o.id != d.get("id", 0) and Vector2(o.x - d.x, o.z - d.z).length_squared() < .0081: return false
 	return true
 func put_deco(d: Dictionary) -> Dictionary:
@@ -787,7 +797,7 @@ func _feasts() -> void:
 	feasting.emit(false); feasted.emit(k, n, prize, gold)
 # ---- the merchant
 func _merchant() -> void:
-	var p := the("port"); var ok := not p.is_empty() and on_road(p)
+	var p := the("port"); var ok := not p.is_empty() and active(p)
 	if shop.is_empty():
 		if ok and clock > .20 and clock < .27 and played - last_shop > Defs.DAY_SECONDS * 1.5: _open_shop()
 	elif not ok or clock > .60 or clock < .2: shop = {}; last_shop = played; merchant.emit(false)
@@ -814,7 +824,7 @@ func on_road(o: Dictionary) -> bool:
 	if not b.has(o.get("id", 0)) or not is_same(b[o.id], o): return around(ground(o)).any(func(q): return is_road(q.x, q.y))
 	if not _roadside.has(o.id): _roadside[o.id] = around(ground(o)).any(func(q): return is_road(q.x, q.y))
 	return _roadside[o.id]
-func active(o: Dictionary) -> bool: return mine[Land.piece(o.x, o.y)] == 3 if Defs.B[o.type].cat == "land" else not Defs.B[o.type].road or on_road(o)
+func active(o: Dictionary) -> bool: return mine[Land.piece(o.x, o.y)] == 3 if Defs.B[o.type].cat == "land" else not Defs.B[o.type].road or (Canals.works(self, o) if phase >= 8 else on_road(o))
 func near(o: Dictionary, t: String) -> bool:
 	for a in b.values(): if counts_as(a, t) and active(a) and maxi(maxi(a.x - (o.x + o.w - 1), o.x - (a.x + a.w - 1)), maxi(a.y - (o.y + o.d - 1), o.y - (a.y + a.d - 1))) <= stat(a, "reach"): return true
 	return false
@@ -885,7 +895,7 @@ func taxes() -> float: # every villager pays by the home they live in, when some
 func joy_parts() -> Array:
 	var joy := 0.0
 	for o in b.values(): if active(o): joy += stat(o, "joy") * care(o)
-	lane(0, 0); joy += _pretty * _tidy() + minf(6, _lanes.count(1) * .25) + minf(9, _lanes.count(2) * .4)
+	lane(0, 0); joy += _pretty * _tidy() + minf(6, _lanes.count(1) * .25) + minf(9, _lanes.count(2) * .4) + minf(12, dug.size() * .25)
 	var l := [["Just living here", Defs.LIVING[phase] if step else 30], ["Nice places", roundi(44 * minf(1, joy / (6 + pop * .36)))]]
 	if pop > 3: var w := busy(); l.append(["Every family has work", 5] if w >= 1 else ["Some families have no work", -ceili(14 * (1 - w))])
 	if played - last_feast < Defs.DAY_SECONDS and last_stars: l.append(["Everybody talks about the festival", maxi(1, roundi((5 + last_stars * 4) * (1 - (played - last_feast) / Defs.DAY_SECONDS)))])
@@ -916,7 +926,7 @@ func tick() -> void:
 	for t in Defs.B: if Defs.B[t].has("makes"): for o in b.values(): if o.type == t: order.append(o)
 	for o in order:
 		var t: Dictionary = Defs.B[o.type]
-		var w: float = (1.2 if (t.job in [2, 3] and law("crafts")) or (t.job in [0, 1] and law("fields")) else 1.0) * (st.get(o.id, 0) / float(t.workers) if t.has("workers") else (1.0 if active(o) else 0.0)) * (slow if t.job > 1 else 1.0); var why := "" if on_road(o) else "road"; var more := 1.0 + Efforts.bonus(self, o)
+		var w: float = (1.2 if (t.job in [2, 3] and law("crafts")) or (t.job in [0, 1] and law("fields")) else 1.0) * (st.get(o.id, 0) / float(t.workers) if t.has("workers") else (1.0 if active(o) else 0.0)) * (slow if t.job > 1 else 1.0); var why := "" if active(o) else "road"; var more := 1.0 + Efforts.bonus(self, o)
 		if why == "" and w <= 0: why = "people"
 		for k in t.get("uses", {}): var need: float = t.uses[k] * w * f; var left: float = maxf(0, res[k] - (40.0 if k in ["wood", "planks"] else 0.0)); if need > left: w *= left / need; if left < .5: why = k
 		for k in t.get("uses", {}): res[k] -= t.uses[k] * w * f; used[k] += t.uses[k] * w
@@ -1019,7 +1029,7 @@ func goal_steps() -> Array: # how far the next goal is: [picture, name, have, ne
 		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
 	elif way.has(id): out = needs(way[id])
 	return out
-func pack() -> Dictionary: return {"v": 11, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
+func pack() -> Dictionary: return {"v": 11, "dug": dug, "late": late.keys().map(func(i): return [i, late[i]]), "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
 static func _bigger(s: Dictionary, v: Village) -> void: # before 0.8 the map was only the middle: everything moves over by 24 tiles
 	for k in ["road", "bare"]:
 		var a: PackedByteArray = v.get(k); var out := PackedByteArray(); out.resize(M * M)
@@ -1034,6 +1044,8 @@ static func unpack(s: Dictionary) -> Village:
 	else:
 		for i in 16: v.mine[i] = int(s.mine[i])
 		v.scout = s.scout; if not v.scout.is_empty(): v.scout.to = int(v.scout.to); v.scout.erase("home")
+	for i in s.get("dug", []): v.dug.append(int(i)); v.canal[int(i)] = 1
+	for q in s.get("late", []): v.late[int(q[0])] = float(q[1])
 	var old := int(s.v) < 2; v.merges = int(s.get("merges", 1))
 	for o in s.b:
 		if old: o.turn = 0; o.born = -9999.0 # version 0.1: a cottage was two squares wide, so it becomes a double house

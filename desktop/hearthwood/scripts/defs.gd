@@ -79,6 +79,8 @@ const B := {
 	"camp": {"name": "Your Camp", "cat": "start", "w": 2, "d": 2, "rank": 0, "cost": {}, "one": true, "road": false, "keep": 0, "gives": "The chest for your next big step", "text": "Everything begins here. A tenth of all you earn goes into the chest, and it pays for every step on your way."},
 	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 2, "job": 4, "gives": "The heart of the village, and the only building that grows",
 		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
+	"dock": {"name": "Dock", "cat": "village", "w": 1, "d": 1, "rank": 4, "cost": {"wood": 120, "stone": 90, "planks": 80, "gold": 900}, "road": true, "quay": true, "joy": 2, "keep": 4, "job": 4, "gives": "Joins a road and a canal",
+		"text": "Here everything changes from the cart to the boat. Put its crane at a canal and a road beside it, and both lead to the same places."},
 	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 2, "job": 4, "gives": "Send a boat on a journey",
 		"text": "Its jetty reaches over the river. Who knows who lives up there?"},
 	# ---- what the river people bring
@@ -153,7 +155,7 @@ const OPENS := {
 	"veg": ["house", 1, "First build a House"], "lumber": ["veg", 1, "First build a Vegetable Farm"], "well": ["phase", 1, "Opens with your Settlement"], "fishing": ["pop", 26, "Opens with 26 people"],
 	"quarry": ["well", 1, "First build a Village Well"], "bench": ["pop", 36, "Opens with 36 people"], "garden": ["phase", 2, "Opens with your Hamlet"], "barn": ["pop", 30, "Opens with 30 people"], "hall": ["phase", 2, "First become a Hamlet"],
 	"sawmill": ["phase", 3, "Opens with your Village"], "farm": ["phase", 3, "Opens with your Village"], "windmill": ["farm", 1, "First build a Wheat Farm"], "bakery": ["windmill", 1, "First build a Windmill"],
-	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"]}
+	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"], "dock": ["canals", 10, "First build a canal of 10 tiles"]}
 # the way of a settlement. need: [what, how many]; a hall is the big step in between. Kingdom and empire come later
 const PHASES := [
 	{"name": "Camp", "icon": "camp_1", "rank": 0, "need": [], "text": "A tent, a fire, and a chest that is nearly empty.", "gives": ["Houses and roads", "Your first farm", "A Lumber Camp"]},
@@ -309,7 +311,8 @@ const KEEP := [100, 200, 400, 800, -1]
 const TRADE := 12.0 # of each kind, every minute at most
 const TOOLS := {
 	"road": {"name": "Road", "gives": "2 gold each, bridges 10 gold and 4 wood", "text": "Click where it begins, at every corner and at the end, then press Build. Over water it becomes a bridge."},
-	"clear": {"name": "Clear", "gives": "Takes away roads, trees and rocks", "text": "Click where to begin, at every corner and at the end, then press Clear. Trees give 2 wood, rocks give 2 stone."},
+	"canal": {"name": "Canal", "gives": "40 gold and 6 stone each", "text": "Click where it begins, at every corner and at the end, then press Build. It needs no river. It goes straight under a road, and a bridge comes by itself."},
+	"clear": {"name": "Clear", "gives": "Takes away roads, canals, trees and rocks", "text": "Click where to begin, at every corner and at the end, then press Clear. Trees give 2 wood, rocks give 2 stone, canals give their stone back."},
 	"move": {"name": "Move", "gives": "Free, as often as you like", "text": "Click a building to pick it up, then click where it should stand."},
 }
 # homes: what the next story costs for each square that rises, and what must be nearby

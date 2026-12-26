@@ -59,9 +59,9 @@ func model(k: String) -> Mesh:
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); if ix.size() > 300: im.generate_lods(25, 60, [])
 	var out := im.get_mesh(); out.surface_set_material(0, clay); _mesh[k] = out; return out
 # ---- the kingdom: the same buildings, another kit
-var royal := false; var front := 999.0; var heart := Vector3.ZERO; var _dress := false; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
+var ways: Waterways; var royal := false; var front := 999.0; var heart := Vector3.ZERO; var _dress := false; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
 func look(k: String) -> String: # the stone version, if this is a building of a kingdom and there is one
-	if k == "hall_4": return "royal/hall_4"
+	if k in ["hall_4", "dock_1"]: return "royal/" + k # only a kingdom has these
 	if not _dress: return k
 	if not _fine.has(k): _fine[k] = ResourceLoader.exists("res://models/royal/%s.glb" % k)
 	return "royal/" + k if _fine[k] else k
@@ -111,7 +111,7 @@ func show_village(nv: Village) -> void:
 	_roads(all, true); _hide_all()
 	for d in v.deco.values(): _deco(d, true, false)
 	var sl := many(model("d_skylight"), 48, false, 1); var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.32, .78, .34); sl.material_override = lm; sky_lights = sl.multimesh; sky_lights.visible_instance_count = 0; tables = many(model("d_picnic"), 12).multimesh; tables.visible_instance_count = 0; v.decorated.connect(func(d, there): _deco(d, there, true))
-	places = Places.new(self); stage.add_child(places); v.trees = wild_at; petals = null; falling = null
+	ways = Waterways.new(self); stage.add_child(ways); places = Places.new(self); stage.add_child(places); v.trees = wild_at; petals = null; falling = null
 	for i in 15: crowd.append(many(model("villager_%d" % i if i < 8 else "folk_%d" % (i - 8)), 40).multimesh); crowd[i].visible_instance_count = 0 # from 8 on: three of the river people, two of the forest, two of the mountains
 	boats = {}; lane = PackedVector2Array(); _lane_for = ""; guest_walk = {}
 	var ball := SphereMesh.new(); ball.radius = .085; ball.height = .17; ball.radial_segments = 10; ball.rings = 5; var pm := StandardMaterial3D.new(); pm.albedo_color = Color(.97, .95, .92, .42); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pm.roughness = 1; ball.material = pm; puffs = many(ball, 240, false, 1).multimesh; dust = many(ball, 60, false, 1).multimesh; puffs.visible_instance_count = 0; dust.visible_instance_count = 0
@@ -200,7 +200,7 @@ func _nature(x: int, y: int) -> void: # take away what grows here
 			wild[key] = stay
 	_grass(x, y)
 func _grass(x: int, y: int) -> void: # grass comes back when a house or a road goes
-	var i := y * Defs.MAP + x; var gone := v.bld[i] != 0 or v.road[i] != 0
+	var i := y * Defs.MAP + x; var gone := v.bld[i] != 0 or v.road[i] != 0 or v.canal[i] != 0
 	for q in tuft.get(Vector2i(x, y), []): q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * .0001), Vector3(0, -3, 0)) if gone else q[2])
 func _hide_all() -> void: for y in Defs.MAP: for x in Defs.MAP: if v.bare[y * Defs.MAP + x]: _nature(x, y)
 # ---- roads
@@ -213,9 +213,12 @@ func _roads(l: Array, _all := false) -> void:
 	for q in todo: _road(q)
 	for q in l: _nature(q.x, q.y); if not _all: _puff(spot(q.x + .5, q.y + .5), 2)
 	paint_tex.update(paint)
+func _broad_bridge(q: Vector2i) -> bool: # a main street goes on over the canal
+	if not v.is_road(q.x, q.y): return false
+	return v.lane(q.x - 1, q.y) + v.lane(q.x + 1, q.y) > 0 if Canals.over(v, q.x, q.y) else v.lane(q.x, q.y - 1) + v.lane(q.x, q.y + 1) > 0
 func _road(q: Vector2i) -> void:
 	var segs := []; var wides := []; var thin := []
-	for j in range(-1, 2): for i in range(-1, 2): (wides if v.lane(q.x + i, q.y + j) > 0 else thin).append([Vector2(q.x + i, q.y + j)])
+	for j in range(-1, 2): for i in range(-1, 2): (wides if v.lane(q.x + i, q.y + j) > 0 or v.is_canal(q.x + i, q.y + j) and _broad_bridge(q + Vector2i(i, j)) else thin).append([Vector2(q.x + i, q.y + j)])
 	for j in range(-1, 2):
 		for i in range(-1, 2):
 			var c := q + Vector2i(i, j); if not v.is_road(c.x, c.y) or v.is_water(c.x, c.y): continue
@@ -240,7 +243,7 @@ func _avenue() -> void: # trees and lamps along a main street, always between tw
 		if v.lane(x, y) != 1: continue
 		for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var along := Vector2i(absi(s.y), absi(s.x)); var n := Vector2i(x, y) + along
-			if v.is_road(x + s.x, y + s.y) or v.is_road(n.x + s.x, n.y + s.y) or v.lane(n.x, n.y) != 1 or v.is_water(x + s.x, y + s.y): continue
+			if v.is_road(x + s.x, y + s.y) or v.is_road(n.x + s.x, n.y + s.y) or v.lane(n.x, n.y) != 1 or v.soaked(x + s.x, y + s.y): continue
 			var p := spot(x + .5, y + .5) + Vector3(s.x * .33 + along.x * .5, 0, s.y * .33 + along.y * .5); var a: int = x if along.x else y
 			if a % 4 == 0: trees.append(p)
 			elif a % 4 == 2: posts.append(p); shine.append(p + Vector3(0, .62, 0))
@@ -525,7 +528,7 @@ func frame(dt: float, speed: float) -> void:
 	for id in trinkets: if v.deco.has(id): var kind_: String = v.deco[id].type; if kind_ == "carousel": trinkets[id].rotation.y = t * .45
 	for id in trinkets: if v.deco.has(id) and v.deco[id].type == "balloon": var d: Dictionary = v.deco[id]; trinkets[id].position = Vector3(d.x + .22 * sin(t * .23 + id), 1.75 + .14 * sin(t * .5 + id), d.z + .22 * cos(t * .19 + id)); trinkets[id].rotation = Vector3(.03 * sin(t * .6), d.rot + .2 * sin(t * .11), .03 * cos(t * .5))
 	if ghost and ghost.has_node("sails") and held_wind >= 0: ghost.get_node("sails").rotation.z -= dt * (.3 + 5.0 * held_wind * held_wind)
-	_flags(); _scout_walk(); _crowning(dt); places.frame(dt, dt * speed); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
+	_flags(); _scout_walk(); _crowning(dt); places.frame(dt, dt * speed); ways.frame(dt, dt * speed); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
 func _stay() -> void: # the corners of the screen always lie in the forest or in the village
 	var s := get_viewport().get_visible_rect().size; var up := tilt / sqrt(2 + tilt * tilt); var hw := size * .5 * s.x / maxf(s.y, 1); var hh := size * .5 / up; var c := absf(cos(PI / 4 + yaw)); var n := absf(sin(PI / 4 + yaw))
 	goto.x = clampf(goto.x, seen_box.position.x + 2, seen_box.end.x - 2); goto.z = clampf(goto.z, seen_box.position.y + 2, seen_box.end.y - 2)
@@ -551,7 +554,7 @@ func _walk(dt: float) -> void:
 		if i >= l.size() - 1 or not v.is_road(l[i].x, l[i].y) or not v.is_road(l[i + 1].x, l[i + 1].y): walkers.erase(w); if w.has("guest"): w.path = []
 		if i >= l.size() - 1 or w.path.is_empty(): continue
 		var a := Vector2(l[i]); var b := Vector2(l[i + 1]); var f: float = w.p - i; var d := (b - a); var p := a.lerp(b, f); w.dir = lerp_angle(w.dir, atan2(d.x, d.y), minf(1, dt * 8)); var side: Vector2 = Vector2(cos(w.dir), -sin(w.dir)) * float(w.side); var hop := absf(sin(w.p * 11))
-		var y := .075 if v.is_water(int(floorf(p.x + .5)), int(floorf(p.y + .5))) else 0.0
+		var y := ways.lift(p.x + .5, p.y + .5)
 		var edge := minf(minf(w.p, l.size() - 1 - w.p) * 4, 1.0); if n[w.kind] < 40: crowd[w.kind].set_instance_transform(n[w.kind], Transform3D((Basis(Vector3.UP, w.dir) * Basis(Vector3.BACK, sin(w.p * 11) * .09)).scaled(Vector3.ONE * maxf(edge * w.tall, .01)), spot(p.x + .5 + side.x, p.y + .5 + side.y) + Vector3(0, y + hop * .025, 0))); n[w.kind] += 1
 	if (v.clock > .66 and v.clock < .92) or (v.clock > .05 and v.clock < .25): # the evening belongs to the lanterns: people sit, sway and dance
 		for o in v.b.values():

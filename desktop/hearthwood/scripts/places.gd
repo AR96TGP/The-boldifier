@@ -74,7 +74,7 @@ func _way(k: String, o: Dictionary) -> Array: # from which side they come, and f
 		var a := TAU * i / 16; var d := Vector2(cos(a), sin(a)); var far := 1.6; var score := home.dot(d) * 1.6
 		while far < 6.2:
 			var x := floori(c.x + d.x * far + Defs.MID); var y := floori(c.z + d.y * far + Defs.MID)
-			if not Village.inside(x, y) or v.is_water(x, y) or v.mine[Land.piece(x, y)] != 3 or v.bld[y * Defs.MAP + x] and v.bld[y * Defs.MAP + x] != o.id or view.wild_at(x, y) in ["tree", "rock"]: break
+			if not Village.inside(x, y) or v.soaked(x, y) or v.mine[Land.piece(x, y)] != 3 or v.bld[y * Defs.MAP + x] and v.bld[y * Defs.MAP + x] != o.id or view.wild_at(x, y) in ["tree", "rock"]: break
 			if v.road[y * Defs.MAP + x]: score += 1.2; far += .4; break # up to the next road
 			far += .4
 		score += far * .8; if top < score: top = score; best = [a, far, _t]
