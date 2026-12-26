@@ -90,8 +90,8 @@ func _next_note(p: int) -> Array: # where the way goes from here
 func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
-	if not small.is_empty(): l.append(["Decorations" if p == 3 else "More decorations", "d_" + {3: "hedge", 4: "lamp", 5: "picnic"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
-	if p == 8: l.append(["One kingdom", "map", "Every quarter needs a way to the palace now: by road, by canal, or both. You have two days to connect everything."])
+	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if p == 8: l.append(["One kingdom", "road", "Every street needs a way to the palace, by road or by canal. You have two days."])
 	if p == 8: l.append(["Canals", "canal", "Water with stone edges, drawn like a road. You find them under Roads & Tools."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l
@@ -118,6 +118,7 @@ func _point(over_map: bool) -> void: # what the mouse would do here
 	view.under = o.get("id", 0)
 	if k != cursor: cursor = k; Input.set_default_cursor_shape(CURSORS[k][0])
 func _fair() -> void: # what is new on the streets, on the square and at the port
+	v.ringed.connect(func(): sound.play("unlock"); ui.reveal.title("Your canal runs in a", "Ring", "The fountain is gone, and the water stays", "", "", ["canal", "Open the ring again, and the fountain comes back."]))
 	v.widened.connect(func(k): sound.play("unlock"); ui.reveal.title("Your roads joined into", "A main street" if k == 1 else "A paved square", "Two tiles wide" if k == 1 else "Three tiles wide", "", "", ["road", "Trees and lamps come by themselves, between the doors." if k == 1 else "Click it, and you can celebrate festivals here."]))
 	v.feasting.connect(func(on): if on: _feast_begins())
 	v.feasted.connect(func(k, n, prize, gold): sound.play("rank"); ui.feast_over(k, n, prize, gold))

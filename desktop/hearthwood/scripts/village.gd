@@ -744,7 +744,7 @@ func why_no_deco(k: String) -> String:
 	if not deco_open(k): return "Opens with your " + Defs.PHASES[Defs.DECO[k].phase].name
 	return missing(deco_price(k))
 func deco_fits(d: Dictionary) -> bool: # whether a building is in the way, only the picture knows
-	if absf(d.x) > Defs.MID - .2 or absf(d.z) > Defs.MID - .2 or not owns(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) or land.at(land.d, d.x, d.z) < .06 or soaked(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) and is_road(floori(d.x + Defs.MID), floori(d.z + Defs.MID)): return false
+	if absf(d.x) > Defs.MID - .2 or absf(d.z) > Defs.MID - .2 or not owns(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) or land.at(land.d, d.x, d.z) < .06 or is_canal(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) or is_water(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) and is_road(floori(d.x + Defs.MID), floori(d.z + Defs.MID)): return false
 	for o in deco.values(): if o.id != d.get("id", 0) and Vector2(o.x - d.x, o.z - d.z).length_squared() < .0081: return false
 	return true
 func put_deco(d: Dictionary) -> Dictionary:

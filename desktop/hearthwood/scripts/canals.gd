@@ -7,6 +7,7 @@ const TIME_CUT := 300.0 # and half a day, when you take away a road or a canal
 static func can(v: Village, x: int, y: int, way := 0) -> bool: # way: 0 here it begins, 1 the line runs left and right, 2 up and down, 3 whatever fits
 	var i := y * Defs.MAP + x
 	if not v.owns(x, y) or v.canal[i] or v.is_water(x, y) or v.bld[i] != 0 or v.wharf.has(Vector2i(x, y)): return false
+	for d in v.deco.values(): if floori(d.x + Defs.MID) == x and floori(d.z + Defs.MID) == y: return false # nobody digs away your flower pots
 	if v.road[i] == 0: return true
 	return way & 1 and v.is_road(x, y - 1) and v.is_road(x, y + 1) or way & 2 and v.is_road(x - 1, y) and v.is_road(x + 1, y) # straight under a street, never along it
 static func can_bridge(v: Village, x: int, y: int, way := 3) -> bool: # a road goes straight over a canal

@@ -326,10 +326,16 @@ func _row(f := Callable()) -> Array: # one line at the side: [the glass, what is
 	var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var h := row(8); b.add_child(h)
 	if f.is_valid(): b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(x): if x is InputEventMouseButton and x.pressed and x.button_index == 1: g.sound.play("click"); f.call())
 	return [b, h]
+var _lost_at := 0
+func _to_lost() -> void: # one after the other
+	var l := Canals.lost(g.v); if l.is_empty(): return
+	_lost_at = (_lost_at + 1) % l.size(); g.view.goto = View.middle(l[_lost_at]); building(l[_lost_at])
 func _track() -> void: # what you said yes to stays in sight: the most important one, and the others behind a small button
 	var v: Village = g.v; var l := [] # [how important, the line]: 0 you can finish it now, 1 the scout, 2 new, 3 everything else
 	for c in tracker.get_children(): tracker.remove_child(c); c.queue_free()
 	if not v.scout.is_empty(): var r := _row(); r[1].add_child(pic("w_scout", 46)); r[1].add_child(pic("cloud", 34)); var left_ := maxi(0, int(v.scout.back - v.played)); r[1].add_child(low(lab("back in %d:%02d" % [left_ / 60, left_ % 60] if left_ else "is back!", 19, INK, textb))); l.append([1, r[0]])
+	var lost := Canals.lost(v)
+	if not lost.is_empty(): var r := _row(func(): _to_lost()); r[1].add_child(pic("road", 38)); var soon: float = v.late.values().min() - v.played if not v.late.is_empty() else 0.0; r[1].add_child(low(lab("%d cut off" % lost.size() + (", %d minutes left" % ceili(soon / 60) if soon > 0 else ""), 19, BAD, textb))); r[0].tooltip_text = "No road and no canal leads from these buildings to the palace. Click to go there."; l.append([0, r[0]])
 	if not v.feast.is_empty() and not v.feast.on: var r := _row(); r[1].add_child(pic(Defs.FEASTS[v.feast.kind].icon, 38)); r[1].add_child(low(lab(Defs.FEASTS[v.feast.kind].name + ", this evening", 19, GOLD, textb))); l.append([2, r[0]])
 	for t in v.tasks:
 		if not Efforts.open(v, t) or v.goal < Defs.GOALS.size() and Defs.GOALS[v.goal].id == t: continue # the goal above says it already
