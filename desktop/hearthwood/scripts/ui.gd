@@ -96,10 +96,17 @@ func _go_goal() -> void: # a click on the goal shows you what it means
 	match Defs.GOALS[v.goal].id:
 		"hall", "town", "city", "wonder": hall()
 		"six", "hamlet", "marketvillage", "greattown": way()
+		"look", "land", "lands": go_land()
 		"find", "wish": recipes()
 		"port", "friends", "forest", "mountain": if not v.the("port").is_empty(): port()
 		"road": g.start_building(); cat = "tools"; g.pick("road")
 		_: g.start_building(); show_shelf()
+func go_land() -> void: # to the place where the next piece of land is waiting
+	var v: Village = g.v; var best := -1; var top := 1e9
+	for i in 16: var far: float = Vector2((i % 4) * 24 - 36 - g.view.goto.x, (i / 4) * 24 - 36 - g.view.goto.z).length() - (200 if v.mine[i] == 2 else (100 if v.mine[i] == 1 else 0)); if (v.mine[i] in [1, 2] or v.can_see(i)) and far < top: top = far; best = i
+	if best < 0: return
+	if v.mine[best] == 0: var e: Array = g.view.edge_of(best); g.view.goto = Vector3(e[1].x, 0, e[1].y); talk_scout(best)
+	else: g.view.goto = View.middle(v.the("find_" + v.kind_of(best))); talk_find(v.the("find_" + v.kind_of(best)))
 func refresh() -> void: # numbers in the bar
 	var v: Village = g.v; if v == null: return
 	if _bar_rank != v.phase:
@@ -167,15 +174,19 @@ func _badges() -> void: # small pictures over a building that has something to t
 		var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]
 		if q.new or e.kind == "give":
 			var o: Dictionary = v.b.get(q.by, {}); if o.is_empty(): o = h if not h.is_empty() else v.the("camp")
-			if not o.is_empty(): at["ask_" + t] = [e.face, e.who + " needs your help", View.middle(o) + up + Vector3(.5 * (n_ % 3), .25 * n_, 0), talk_effort.bind(t)]; n_ += 1
-		if not q.new and e.kind == "spots": for i in q.spots.size(): if q.spots[i][2] < e.hits: at["work_%s_%d" % [t, i]] = [e.tool, e.short, View.spot(q.spots[i][0] + .5, q.spots[i][1] + .5) + Vector3(0, {"tree": 1.15, "rock": .45}.get(e.at, .55), 0), work.bind(t, i)]
+			if not o.is_empty(): at["ask_" + t] = [e.face, e.who + " needs your help", View.middle(o) + up + (Vector3(0, 1.3, 0) if t.begins_with("find_") else Vector3(.5 * (n_ % 3), .25 * n_, 0)), talk_effort.bind(t)]; n_ += 1
+		if not q.new and e.kind == "spots" and not (e.get("night", false) and (v.clock < .72 or v.clock > .98)): for i in q.spots.size(): if q.spots[i][2] < e.hits: at["work_%s_%d" % [t, i]] = [e.tool, e.short, View.spot(q.spots[i][0] + .5, q.spots[i][1] + .5) + Vector3(0, {"tree": 1.15, "rock": .45}.get(e.at, .55), 0), work.bind(t, i)]
+	for i in 16:
+		if v.mine[i] == 2 and not v.the("find_" + v.kind_of(i)).is_empty(): at["land_%d" % i] = ["newland", "Move in here", View.middle(v.the("find_" + v.kind_of(i))) + Vector3(0, 3.0, 0), talk_land.bind(i)]
+		elif v.can_see(i) and v.scout.is_empty() and v.why_no_look(i).begins_with("You need") or v.can_see(i) and v.why_no_look(i) == "": var e: Array = g.view.edge_of(i); var p2: Vector2 = e[0].lerp(e[1], .74); at["cloud_%d" % i] = ["spyglass", "What lies under these clouds?", Vector3(p2.x, 2.0, p2.y), talk_scout.bind(i)]
+	if g.mode == "song": at = {}; for i in 7: at["song_%d" % i] = ["note", "", g.view.stone_at(i) + Vector3(0, 1.35, 0), g.sing.bind(i)]
 	for k in badges: if not at.has(k): badges[k].visible = false
 	var over_ := [goal.get_parent().get_parent(), news.get_parent().get_parent()].filter(func(c): return c.is_visible_in_tree()).map(func(c): return c.get_global_rect()) + tracker.get_children().map(func(c): return c.get_global_rect()) # what covers the map at the top left
 	for k in at:
 		if not badges.has(k):
 			var n := key("", at[k][0], at[k][1], func(): _badge(k), 60); hud.add_child(n); hud.move_child(n, 0); badges[k] = n
 			for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = n.get_theme_stylebox(q); x.set_corner_radius_all(30); x.bg_color = Color(.13, .08, .05, .86) if q == "normal" else Color(.36, .23, .12, .95); x.border_color = GOLD; x.set_border_width_all(2)
-		var b: Button = badges[k]; b.set_meta("go", at[k][3]); b.tooltip_text = at[k][1]; (b.get_child(0) as TextureRect).texture = pic(at[k][0], 10).texture; b.visible = g.mode == "look" and at[k][2].is_finite()
+		var b: Button = badges[k]; b.set_meta("go", at[k][3]); b.tooltip_text = at[k][1]; (b.get_child(0) as TextureRect).texture = pic(at[k][0], 10).texture; b.visible = g.mode in ["look", "song"] and at[k][2].is_finite()
 		if not b.visible: continue
 		b.position = g.view.cam.unproject_position(at[k][2]) - Vector2(30, 64 + 3 * sin(Time.get_ticks_msec() * .004)); if k.begins_with("ask_"): b.position = b.position.clamp(Vector2(400, 84), hud.size - Vector2(80, 170)) # who asks for you waits at the edge of the screen
 		b.visible = hud.get_rect().grow(-4).encloses(b.get_rect()) and b.position.y > 76 and not over_.any(func(r): return r.intersects(b.get_rect())) and not (side.visible and side.get_rect().intersects(b.get_rect())) and not (talk.visible and talk.get_rect().intersects(b.get_rect()))
@@ -198,15 +209,16 @@ func _bubbles() -> void:
 # ---- somebody asks you for something, and at the end there is a new building
 func talk_effort(t: String) -> void:
 	var v: Village = g.v; if not Efforts.open(v, t): return
-	var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; q.new = false; var c := _talk(e.face, e.who, e.ask); var h := row(10); c.add_child(h); h.add_child(pic(e.tool, 42)); h.add_child(low(lab(e.short, 21, INK, bold))); h.add_child(low(lab(progress(t), 21, GOLD, textb))); h.add_child(gap(8)); h.add_child(low(lab("for a", 18, SOFT))); h.add_child(pic(t + "_1", 46)); h.add_child(low(lab(Defs.B[t].name, 19, SOFT)))
+	var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; q.new = false; var c := _talk(e.face, e.who, e.ask); var h := row(10); c.add_child(h); h.add_child(pic(e.tool, 42)); h.add_child(low(lab(e.short, 21, INK, bold))); h.add_child(low(lab(progress(t), 21, GOLD, textb))); h.add_child(gap(8)); h.add_child(low(lab("at" if t.begins_with("find_") else "for a", 18, SOFT))); h.add_child(pic(t + "_1", 46)); h.add_child(low(lab(Defs.B[t].name, 19, SOFT)))
 	if e.kind == "goods": var r := row(8); c.add_child(r); for k in Defs.RES: if k != "gold" and (v.res[k] >= 1 or v.made[k] > 0): r.add_child(pic(k, 30)); r.add_child(low(lab("%d" % v.res[k], 19, GOOD if v.res[k] >= e.each else INK, textb))); r.add_child(gap(6))
 	var why := Efforts.why_not(v, t); var f := row(10); c.add_child(f)
 	match e.kind:
 		"spots": f.add_child(but("Show me where", func(): show_work(t), "green", 22))
-		"seek": f.add_child(but("Take the " + ("pinwheel" if e.field == "wind" else "shovel"), func(): g.start_seek(t), "green", 22, e.tool))
+		"seek": f.add_child(but("Take the " + {"wind": "pinwheel", "damp": "shovel", "bloom": "hive"}[e.field], func(): g.start_seek(t), "green", 22, e.tool))
+		"song": f.add_child(but("Listen", func(): g.start_song(), "green", 22, "note"))
 		"give": var b := but("Here you are", func(): if Efforts.give(v, t): g.sound.play("coins"); close_talk(), "green", 22); b.disabled = why != ""; f.add_child(b)
 		_: f.add_child(but("All right", close_talk, "green", 22))
-	if e.kind in ["spots", "seek", "give"]: f.add_child(but("Later", close_talk, "brown", 20))
+	if e.kind in ["spots", "seek", "give", "song"]: f.add_child(but("Later", close_talk, "brown", 20))
 	if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
 	refresh()
 func progress(t: String) -> String:
@@ -224,6 +236,26 @@ func show_work(t: String) -> void: # the map moves to the nearest place where yo
 func work(t: String, i: int) -> void: # one hit
 	var v: Village = g.v; var why := Efforts.why_not(v, t); if why != "": g.sound.play("nope"); say(why + ".", false, Efforts.ALL[t].face); return
 	Efforts.hit(v, t, i); refresh()
+# ---- the land under the clouds
+func talk_scout(i: int) -> void:
+	var v: Village = g.v; var t := "find_" + v.kind_of(i); var why := v.why_no_look(i); var c := _talk("w_scout", "The scout", Efforts.ALL[t].rumour + (" Shall I go and look?" if why == "" or why.begins_with("You need") else "")); var h := row(10); c.add_child(h); h.add_child(low(lab("For the way", 19, SOFT))); h.add_child(low(costs(Defs.LOOK, 19))); var f := row(10); c.add_child(f)
+	var b := but("Go and look", func(): v.look_at(i); close_talk(), "green", 22, "spyglass"); b.disabled = why != ""; f.add_child(b); f.add_child(but("Later", close_talk, "brown", 20)); if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
+func talk_land(i: int) -> void: # you have helped: do you want to live here?
+	var v: Village = g.v; if v.mine[i] != 2: return
+	var t := "find_" + v.kind_of(i); var c := _talk(Efforts.ALL[t].face, Defs.B[t].name, "Do you want to live here? Then all this land is yours: 24 by 24 tiles, and everything on it."); c.add_child(fact("star", Defs.B[t].gives + ".", GOOD)); var why := v.why_no_move_in(i); var h := row(10); c.add_child(h); h.add_child(low(costs(v.land_cost(), 20))); var f := row(10); c.add_child(f)
+	var b := but("Move in", func(): v.move_in(i); close_talk(), "gold", 23, "newland"); b.disabled = why != ""; f.add_child(b); f.add_child(but("Later", close_talk, "brown", 20)); if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
+func talk_find(o: Dictionary) -> void: # a click on a place you have found
+	var i := Land.piece(o.x, o.y); if g.v.mine[i] == 1: talk_effort(o.type)
+	elif g.v.mine[i] == 2: talk_land(i)
+	else: show_side(o)
+func show_song(line: String) -> void:
+	close_side(); close_talk(); build.visible = false; shelf.visible = true; _cards = []; for c in shelf.get_children(): shelf.remove_child(c); c.queue_free()
+	var p := panel(14, 18, 12); shelf.add_child(p); var h := row(16); p.add_child(h); h.add_child(low(pic("w_stargazer", 92))); var c := low(col(6)); c.custom_minimum_size.x = 470; h.add_child(c); var r := row(10); c.add_child(r); r.add_child(lab(line, 25, GOLD if line == "Now you" else INK, bold)); r.add_child(low(lab("Song %d of 3" % (g.v.tasks.find_stones.n + 1), 20, SOFT, textb)))
+	c.add_child(para("Touch the stones in the same order." if line == "Now you" else "Watch which stones sing, and in which order.", 20, SOFT)); if line == "Now you": h.add_child(low(but("Once more", func(): g._hear("Listen"), "brown", 20)))
+	h.add_child(low(but("Later", func(): g.stop_building(), "brown", 20)))
+func pulse(k: String) -> void:
+	if not badges.has(k): return
+	var b: Button = badges[k]; b.pivot_offset = b.size * .5; var x: StyleBoxFlat = b.get_theme_stylebox("normal"); x.bg_color = Color(.95, .68, .22, .98); var w := b.create_tween(); w.tween_property(b, "scale", Vector2(1.45, 1.45), .09).set_ease(Tween.EASE_OUT); w.tween_property(b, "scale", Vector2.ONE, .45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK); w.tween_callback(func(): x.bg_color = Color(.13, .08, .05, .86))
 var _seek_line: Label; var _seeker: Seeker
 class Seeker extends Control: # what you hold while you look for damp ground: a shovel, and three drops that fill
 	var power := 0.0; var pic_: Texture2D; var drop: Texture2D; var left := false; var hint := false
@@ -235,8 +267,8 @@ func show_seek(t: String, line := "", good := false) -> void: # a small panel in
 	var e: Dictionary = Efforts.ALL[t]; close_side(); close_talk(); build.visible = false; shelf.visible = true; _cards = []
 	for c in shelf.get_children(): shelf.remove_child(c); c.queue_free()
 	var p := panel(14, 18, 12); shelf.add_child(p); var h := row(16); p.add_child(h); h.add_child(low(pic(e.face, 92))); var c := low(col(3)); c.custom_minimum_size.x = 520; h.add_child(c); var r := row(10); c.add_child(r); r.add_child(lab(e.short, 23, INK, bold)); r.add_child(low(lab(progress(t), 21, GOLD, textb)))
-	c.add_child(para(line + ("." if line != "" and not line.right(1) in [".", "!"] else "") if line != "" else ("The faster your pinwheel turns, the windier it is. Click to put up a flag." if e.field == "wind" else "The more drops you see, the damper the ground. Click to dig."), 20, GOOD if good else SOFT)); h.add_child(low(but("Later", func(): g.stop_building(), "brown", 20)))
-	if e.field == "damp" and _seeker == null: _seeker = Seeker.new(); _seeker.mouse_filter = Control.MOUSE_FILTER_IGNORE; _seeker.pic_ = pic("e_shovel", 10).texture; _seeker.drop = pic("e_drop", 10).texture; hud.add_child(_seeker)
+	c.add_child(para(line + ("." if line != "" and not line.right(1) in [".", "!"] else "") if line != "" else ("The faster your pinwheel turns, the windier it is. Click to put up a flag." if e.field == "wind" else {"damp": "The more drops you see, the damper the ground. Click to dig.", "bloom": "The more flowers you see, the happier the bees. Click to put up a hive."}[e.field]), 20, GOOD if good else SOFT)); h.add_child(low(but("Later", func(): g.stop_building(), "brown", 20)))
+	if e.field != "wind" and _seeker == null: _seeker = Seeker.new(); _seeker.mouse_filter = Control.MOUSE_FILTER_IGNORE; _seeker.pic_ = pic("e_shovel" if e.field == "damp" else "e_hive", 10).texture; _seeker.drop = pic("e_drop" if e.field == "damp" else "p_flowers", 10).texture; hud.add_child(_seeker)
 func aim_seek(p: Vector2, power: float, left: bool) -> void: if _seeker: _seeker.position = p; _seeker.power = clampf(power, 0, 1); _seeker.hint = g._hint.is_finite(); _seeker.left = left; _seeker.queue_redraw()
 func good_place(o: Dictionary) -> void: # while you carry a mill, a hut, a camp or a quarry
 	if not is_instance_valid(tip) or not shelf.visible: return
@@ -287,6 +319,7 @@ func _wants(k: String, size := 20) -> VBoxContainer: # every part of a wish with
 func _track() -> void: # the wishes you said yes to stay in sight
 	for c in tracker.get_children(): tracker.remove_child(c); c.queue_free()
 	if not g.v.feast.is_empty() and not g.v.feast.on: var fp := panel(10, 9, 5); fp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var fh := row(8); fp.add_child(fh); fh.add_child(pic(Defs.FEASTS[g.v.feast.kind].icon, 38)); fh.add_child(low(lab(Defs.FEASTS[g.v.feast.kind].name + ", this evening", 19, GOLD, textb))); tracker.add_child(fp)
+	if not g.v.scout.is_empty(): var sp := panel(10, 9, 5); sp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var sh := row(8); sp.add_child(sh); sh.add_child(pic("w_scout", 46)); sh.add_child(pic("cloud", 34)); var left_ := maxi(0, int(g.v.scout.back - g.v.played)); sh.add_child(low(lab("back in %d:%02d" % [left_ / 60, left_ % 60] if left_ else "is back!", 19, INK, textb))); tracker.add_child(sp)
 	for t in g.v.tasks:
 		if not Efforts.open(g.v, t) or g.v.goal < Defs.GOALS.size() and Defs.GOALS[g.v.goal].id == t: continue # the goal above says it already
 		var e: Dictionary = Efforts.ALL[t]; var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(x): if x is InputEventMouseButton and x.pressed and x.button_index == 1: g.sound.play("click"); talk_effort(t)); var h := row(8); b.add_child(h); h.add_child(pic(e.face, 46)); h.add_child(pic(e.tool, 34)); h.add_child(low(lab(progress(t), 19, INK, textb))); b.tooltip_text = "%s, for a %s" % [e.short, Defs.B[t].name]; tracker.add_child(b)
@@ -413,6 +446,7 @@ func _small_side(id: int) -> void:
 	else: var r := row(6); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(low(lab("You get back", 16, SOFT))); r.add_child(costs(back_, 16)); c.add_child(r)
 func show_side(o: Dictionary) -> void:
 	if o.has("deco"): _small_side(o.deco); return
+	if o.has("type") and Defs.B[o.type].cat == "land" and g.v.b.has(o.id) and g.v.mine[Land.piece(o.x, o.y)] < 3: talk_find(o); return
 	if o.is_empty() or not g.v.b.has(o.id): close_side(); return
 	close_side(); side_of = o; side.visible = true; var c := col(8); side.add_child(c); var h := row(8); c.add_child(h); h.add_child(gap(34)); h.add_child(wide(mid(lab(g.v.name_of(o), 30, INK, bold)))); h.add_child(low(key("", "no", "Close", close_side, 34))); c.add_child(rule())
 	var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", box(Color(.62, .74, .50, .30), 10, 0, LINE, 1)); c.add_child(frame); var p := Preview.new(); p.g = g; p.custom_minimum_size = Vector2(350, 216); frame.add_child(p); p.show_it(o)
@@ -420,7 +454,7 @@ func show_side(o: Dictionary) -> void:
 	elif o.type == "embassy": _embassy(o, c)
 	elif Defs.B[o.type].cat == "wonder": _wonder(o, c)
 	else: _work(o, c)
-	var f := row(8); f.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(f); f.add_child(but("Move", func(): g.carry(o), "green", 20, "move"))
+	var f := row(8); f.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(f); if Defs.B[o.type].cat != "land": f.add_child(but("Move", func(): g.carry(o), "green", 20, "move"))
 	if o.type == "house" and o.lv > 1: f.add_child(but("Story off", func(): g.take_story(o), "brown", 20))
 	if Defs.B[o.type].get("one", false): return
 	var sure := [false]; var rm := but("Demolish", func(): pass, "red", 20); f.add_child(rm); rm.pressed.connect(func(): _sure(sure, rm, func(): g.take_away(o))); c.add_child(mid(lab(_back_text(o), 16, SOFT)))
@@ -450,6 +484,7 @@ func _work(o: Dictionary, c: VBoxContainer) -> void:
 	elif w.get("why", "") != "": c.add_child(fact(w.why, "It waits for more %s." % w.why, BAD))
 	if o.type == "barn": c.add_child(fact("barn_1", "Your stores now hold %d of every kind: food, wood, stone, planks and the rest. Only gold needs no room." % v.room_for("wood")))
 	if Village.counts_as(o, "tavern"): _tavern(o, c)
+	if f.cat == "land": c.add_child(fact("star", f.gives + ".", GOOD)); return
 	if f.cat == "recipe": c.add_child(mid(lab("Born from a %s and a %s" % Defs.RECIPES[o.type].of.map(func(t): return Defs.B[t].name), 18, SOFT, book))); return
 	var some := Defs.RECIPES.keys().filter(func(k): return o.type in Defs.RECIPES[k].of); var known := some.filter(func(k): return v.book.get(k, 0) == 2); if some.is_empty(): return
 	c.add_child(rule()) # what it could become: the recipes you know, and a hint when there is more
@@ -774,7 +809,7 @@ func settings() -> void:
 	line.call("gear", "Show the speed", "Pictures per second, in the corner. 60 is perfect, 30 is fine.", "Shown" if g.opt.perf else "Hidden", func(): g.set_opt("perf", not g.opt.perf); settings())
 func help() -> void:
 	var b := open("How to play", 1300, g.to_start); var h := row(26); b.add_child(h); var first := true
-	for part in [["The village", [["road", "Homes, farms and workshops need a road beside them."], ["people", "People move in when there is a free home, enough food, and happiness of 40 or more."], ["worker", "One worker feeds a family of four. Families without work pay no taxes."], ["broom", "People get used to nice places. Look after them under the heart above."], ["c_homes", "With a Village Hall, houses can join: hold one beside another, up to four."], ["book", "Some buildings belong together. The recipe book has a riddle for each pair."], ["w_gardener", "A face over a building needs your help. Every new building begins with one."], ["barn_1", "When your stores are full, nobody makes more. Barns give you room."]]], ["The hall, the river and more", [["way", "Every step needs people, happiness and a full chest. The chest saves by itself, and you can add to it."], ["boat", "Build a port, and send a boat up the river. Friends show you the way to the next people."], ["w_guest", "Please your guests, and they move in. Every people helps in its own way."], ["pigeon", "On far journeys they send you a letter. You decide what they do."], ["plan", "A City Hall saves for wonders. Look inside it."], ["dice", "Click a tavern and play Five Roofs. Winners get lucky acorns, for things you can't buy."], ["road", "Roads two tiles wide become a main street, three wide a square for festivals."], ["d_pot", "Decorations stand on a small grid. Click one to move it or take it away. Different ones make people happier."]]], ["Mouse and keys", [["move", "Hold the left button to move the map. The wheel comes closer."], ["turn", "Hold the right button, or Shift and the left one, to turn the view. Home turns it back."], ["no", "A short right click or Esc puts down what you hold."], ["c_crafts", "B builds, K is the recipe book, H the chest or the hall, P takes a photo."], ["turn", "R turns what you hold, Shift and R turns it back. Or hold R and move the mouse."], ["gear", "Space pauses the village, F11 changes the screen."]]]]:
+	for part in [["The village", [["road", "Homes, farms and workshops need a road beside them."], ["people", "People move in when there is a free home, enough food, and happiness of 40 or more."], ["worker", "One worker feeds a family of four. Families without work pay no taxes."], ["broom", "People get used to nice places. Look after them under the heart above."], ["c_homes", "With a Village Hall, houses can join: hold one beside another, up to four."], ["book", "Some buildings belong together. The recipe book has a riddle for each pair."], ["w_gardener", "A face over a building needs your help. Every new building begins with one."], ["barn_1", "When your stores are full, nobody makes more. Barns give you room."]]], ["The hall, the river and more", [["way", "Every step needs people, happiness and a full chest. The chest saves by itself, and you can add to it."], ["cloud", "Under the clouds there is new land. Send the scout, help whoever lives there, and move in."], ["boat", "Build a port, and send a boat up the river. Friends show you the way to the next people."], ["w_guest", "Please your guests, and they move in. Every people helps in its own way."], ["pigeon", "On far journeys they send you a letter. You decide what they do."], ["plan", "A City Hall saves for wonders. Look inside it."], ["dice", "Click a tavern and play Five Roofs. Winners get lucky acorns, for things you can't buy."], ["road", "Roads two tiles wide become a main street, three wide a square for festivals."], ["d_pot", "Decorations stand on a small grid. Click one to move it or take it away. Different ones make people happier."]]], ["Mouse and keys", [["move", "Hold the left button to move the map. The wheel comes closer."], ["turn", "Hold the right button, or Shift and the left one, to turn the view. Home turns it back."], ["no", "A short right click or Esc puts down what you hold."], ["c_crafts", "B builds, K is the recipe book, H the chest or the hall, P takes a photo."], ["turn", "R turns what you hold, Shift and R turns it back. Or hold R and move the mouse."], ["gear", "Space pauses the village, F11 changes the screen."]]]]:
 		if not first: h.add_child(rule(true))
 		first = false; var c := wide(col(12)); h.add_child(c); c.add_child(head(part[0]))
 		for s in part[1]: c.add_child(fact(s[0], s[1]))

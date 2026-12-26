@@ -6,11 +6,11 @@ func _initialize() -> void:
 	run(int(e.call("SEED", 42.0)), e.call("A", 10.0), e.call("HOURS", 4.0), e.call("LAZY", 0.0) > 0, e.call("BLIND", 0.0) > 0, e.call("NEGLECT", 0.0)); quit()
 var H := []
 func run(s: int, A: float, hours: float, lazy: bool, blind: bool, neglect: float) -> void:
-	var v := Village.new(s); seed(s); v.begin(); var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24); var out := []; var q := {"idle": 0, "acts": 0, "last": 0.0, "gap": 0.0, "t0": 0.0, "from": 0}; var opened := []; var given := []
+	var v := Village.new(s); seed(s); v.begin(); var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID); var out := []; var q := {"idle": 0, "acts": 0, "last": 0.0, "gap": 0.0, "t0": 0.0, "from": 0}; var opened := []; var given := []
 	var new_ := func() -> void: q.gap = maxf(q.gap, v.played - q.last); q.last = v.played
-	v.opens.connect(func(l): new_.call(); for t in l: opened.append("%s %d" % [t, v.played / 60])); v.friends.connect(func(_w, _s): new_.call()); v.learned.connect(func(_k): new_.call())
+	v.opens.connect(func(l): new_.call(); for t in l: opened.append("%s %d" % [t, v.played / 60])); v.friends.connect(func(_w, _s): new_.call()); v.seen_land.connect(func(_i, k): new_.call(); opened.append("LAND %s %d" % [k, v.played / 60])); v.won_land.connect(func(_i, _k): new_.call()); v.learned.connect(func(_k): new_.call())
 	v.phased.connect(func(p):
-		new_.call(); var h: Array = H.slice(q.from); out.append("%-14s %6.1f min (+%5.1f) %4d people %3d buildings, happy %d (lowest %d, average %d), land %d%%, house %s, waiting %d%%, longest quiet %.1f | %s" % [Defs.PHASES[p].name, v.played / 60, (v.played - q.t0) / 60, v.pop, v.b.size(), v.happy, h.min(), h.reduce(func(a, b): return a + b, 0) / h.size(), 100 - (v.bld.count(0) - v.road_count()) * 100 / 2304, v.price("house"), q.idle * 100 / maxi(1, q.acts), q.gap / 60, ", ".join(opened)]); q.idle = 0; q.acts = 0; q.gap = 0.0; q.t0 = v.played; q.from = H.size(); opened.clear())
+		new_.call(); var h: Array = H.slice(q.from); out.append("%-14s %6.1f min (+%5.1f) %4d people %3d buildings, happy %d (lowest %d, average %d), land %d%% + %d pieces, house %s, waiting %d%%, longest quiet %.1f | %s" % [Defs.PHASES[p].name, v.played / 60, (v.played - q.t0) / 60, v.pop, v.b.size(), v.happy, h.min(), h.reduce(func(a, b): return a + b, 0) / h.size(), 100 - (v.bld.count(0) - v.road_count() - 6912) * 100 / 2304, v.pieces(), v.price("house"), q.idle * 100 / maxi(1, q.acts), q.gap / 60, ", ".join(opened)]); q.idle = 0; q.acts = 0; q.gap = 0.0; q.t0 = v.played; q.from = H.size(); opened.clear())
 	v.build_roads(range(-6, 7).map(func(i): return Vector2i(cx + i, cy))); var clock := 0.0; var wide := 6; var seen_ := 0; H.append(v.happy); var low := 100; var back := -1.0
 	while v.played < hours * 3600 and v.phase < 7:
 		v.update(5); clock += 5; H.append(v.happy); var off := neglect > 0 and v.played > 1800 and v.played < 1800 + neglect * 60
@@ -47,6 +47,14 @@ func _act(v: Village, cx: int, cy: int, i: int, lazy: bool, blind: bool) -> bool
 	if n >= 6: need.merge({"tavern": 1, "port": 1})
 	if n == 3 and v.why_not("hall") == "": return _try(v, "hall", cx, cy, blind)
 	if n in [5, 7] and v.why_no_hall() == "": return v.grow_hall()
+	if not OS.has_environment("NOLAND") and v.reach() > 0: # new land: look, help, move in
+		for k in v.land.finds:
+			var j: int = v.land.finds[k][0]
+			if v.mine[j] == 2 and v.res.gold > v.land_cost().gold * 1.3 and v.move_in(j): return true
+			if v.mine[j] == 1 and i % 3 == 0 and Efforts.open(v, "find_" + k):
+				if k == "stones": Efforts.sung(v, "find_stones"); return true
+				if effort(v, "find_" + k): return true
+		if v.scout.is_empty() and i % 7 == 0: for j in 16: if v.why_no_look(j) == "": return v.look_at(j)
 	if i % 2: for t in v.tasks: if Efforts.open(v, t) and effort(v, t): return true
 	for t in need: if v.count(t, false) == 0 and _try(v, t, cx, cy, blind): return true
 	var est := 0.0; var c := v.next_cost(); for k in c: est = maxf(est, (c[k] - v.safe[k] - v.res[k]) / maxf(.5, v.made[k] - (v.used[k] if k == "gold" else 0.0)))

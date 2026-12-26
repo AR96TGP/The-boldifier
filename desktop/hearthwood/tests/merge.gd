@@ -7,13 +7,13 @@ func _init() -> void:
 		var of: Array = Defs.RECIPES[k].of; var all := 0; var good := 0; var off := 0.0
 		for s in [42, 7, 501, 3]:
 			var v := Village.new(s); v.rank = 3; for w in v.folk: v.folk[w].step = 3
-			var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24)
+			var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID)
 			for g in v.res: v.res[g] = 9e9
 			for y in [-8, -3, 2, 7]: v.build_roads(range(-14, 15).map(func(i): return Vector2i(cx + i, cy + y)))
 			for x in [-12, -4, 4, 12]: v.build_roads(range(-10, 11).map(func(i): return Vector2i(cx + x, cy + i)))
 			var here := 0; var tries := 0
 			while here < 60 and tries < 6000:
-				tries += 1; var a := v.fresh(of[tries % 2], r.randi() % 46, r.randi() % 46, r.randi() % 4); if v.fits(a) != "" or (tries % 3 and Defs.B[a.type].road and not v.on_road(a)): continue
+				tries += 1; var a := v.fresh(of[tries % 2], r.randi() % 46 + 24, r.randi() % 46 + 24, r.randi() % 4); if v.fits(a) != "" or (tries % 3 and Defs.B[a.type].road and not v.on_road(a)): continue
 				a = v.put(a); var spots := []
 				for q in Village.around(v.ground(a)):
 					for t in 4: for d in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:

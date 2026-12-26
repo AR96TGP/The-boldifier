@@ -3,6 +3,7 @@ shader_type spatial;
 uniform sampler2D paint : filter_linear, repeat_disable, hint_default_white; // distance to the nearest road
 uniform sampler2D marks : filter_nearest, repeat_disable, hint_default_transparent; // colours on tiles while building
 uniform sampler2D lanes : filter_nearest, repeat_disable, hint_default_black; // 0 path, 1 main street, 2 paved square
+uniform sampler2D owned : filter_nearest, repeat_disable, hint_default_black; // which of the 16 pieces of land are yours
 uniform float building = 0.0;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -15,11 +16,11 @@ void fragment() {
 	vec3 soil = mix(vec3(.27, .26, .125), vec3(.37, .355, .185), vn(p * 6.0)); float bank = 1.0 - smoothstep(-.03, .022, d + (vn(p * 2.4 + 8.0) - .5) * .06);
 	vec3 c = mix(g * mix(.93, 1.0, smoothstep(.02, .22, d)), soil, bank);
 	// roads: flat stones set in the grass, the edge never quite straight
-	float rd = (texture(paint, p / 48.0 + .5).r - .5) * 2.0 + (vn(p * 3.1) - .5) * .09 + (vn(p * 9.0) - .5) * .05; float path = 0.0;
+	float rd = (texture(paint, p / 96.0 + .5).r - .5) * 2.0 + (vn(p * 3.1) - .5) * .09 + (vn(p * 9.0) - .5) * .05; float path = 0.0;
 	if (rd < .12 && d > -.02) {
 		vec2 s = cells(p * 4.6 + vn(p * 2.0) * .4); float stone = smoothstep(.05, .17, s.y - s.x), tone = h1(floor(p * 4.6 + s.x)); float big = vn(p * 2.3 + 11.0);
 		vec3 slab = mix(vec3(.50, .435, .355), vec3(.63, .565, .47), big) * (.95 + .1 * vn(p * 16.0)); vec3 seam = mix(vec3(.345, .30, .20), g * .82, smoothstep(-.24, .0, rd) * .8);
-		int kind = int(texelFetch(lanes, ivec2(clamp(p + 24.0, 0.0, 47.9)), 0).r * 255.0 + .5);
+		int kind = int(texelFetch(lanes, ivec2(clamp(p + 48.0, 0.0, 95.9)), 0).r * 255.0 + .5);
 		if (kind == 1) { // a main street: rows of cut stones
 			vec2 q = p * 4.0; float line = floor(q.y); vec2 f2 = vec2(q.x * .62 + .5 * mod(line, 2.0), q.y); vec2 f = fract(f2); float e = min(min(f.x, 1.0 - f.x) / .62, min(f.y, 1.0 - f.y)); stone = smoothstep(.03, .12, e); tone = h1(floor(f2));
 			slab = mix(vec3(.545, .475, .40), vec3(.66, .59, .50), tone) * (.95 + .1 * vn(p * 16.0)); seam = vec3(.37, .315, .235);
@@ -36,7 +37,7 @@ void fragment() {
 	float lit = caustic(p * 2.6) * smoothstep(-.05, -.16, d) * (1.0 - smoothstep(.15, .85, -d) * .8);
 	vec3 glow = vec3(0.0);
 	if (building > .01) { // a quiet grid and the marked tiles
-		vec2 q = p + 24.0; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 48.0) {
+		vec2 q = p + 48.0; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 96.0 && texelFetch(owned, ivec2(q / 24.0), 0).r > .5) {
 			vec2 e = min(fract(q), 1.0 - fract(q)); float line = 1.0 - smoothstep(.0, .028, min(e.x, e.y)); vec4 m = texelFetch(marks, ivec2(q), 0);
 			c = mix(c, c * .72, line * .38 * building); float inner = smoothstep(.02, .06, min(e.x, e.y)); c = mix(c, m.rgb * m.rgb, m.a * building * mix(.45, 1.0, inner)); glow = m.rgb * m.rgb * m.a * .10 * building;
 		} else c *= mix(1.0, .72, building);

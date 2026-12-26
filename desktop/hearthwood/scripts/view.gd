@@ -22,7 +22,7 @@ const DANCE := {"beergarden": [Vector3(-.95, 0, .2), Vector3(-.3, 0, .72), Vecto
 	"nightmarket": [Vector3(-1.2, 0, .82), Vector3(-.45, 0, .55), Vector3(-.1, 0, .85), Vector3(.45, 0, .5), Vector3(.75, 0, .25), Vector3(1.05, 0, .82), Vector3(1.3, 0, -.05), Vector3(.7, 0, -.4)], "hotspringinn": [Vector3(-.35, 0, .72), Vector3(-.1, 0, .2), Vector3(1.1, 0, .72), Vector3(1.2, 0, .05), Vector3(-.4, 0, .3)]}
 const LAMPS := ["house", "tavern", "bakery", "bench", "market", "hall", "port", "embassy", "teahouse", "boatbuilder", "embassy_forest", "greenhouse", "beekeeper", "embassy_mountain", "smithy", "bathhouse", "elder", "moonfountain", "startower"]
 const HOVER := .42
-const EDGE := 52.0 # how far the forest goes on beyond the land
+const EDGE := 90.0 # how far the ground goes on under the clouds
 var yaw := 0.0; var yaw_to := 0.0; var tilt := .98; var tilt_to := .98; var under := 0 # the building under the mouse
 var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bump := Vector4.ZERO; var _shake := 0.0; var focus_at := Vector3.ZERO; var focus_wide := 2.0; var focusing := false; var _focus := 0.0
 var trinkets := {}; var hand: Node3D; var hand_type := ""; var hidden_deco := 0; var lanes_img: Image; var lanes_tex: ImageTexture; var avenue: Node3D; var shine := []; var sky_lights: MultiMesh; var tables: MultiMesh; var light_clock := -1.0; var lowest := .60; var _under := 0; var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
@@ -37,6 +37,7 @@ func _ready() -> void:
 func set_light(on: bool) -> void: # lighter graphics for computers without a big graphics card
 	light = on; env.ssao_enabled = not on; RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if on else RenderingServer.SHADOW_QUALITY_SOFT_HIGH); get_viewport().scaling_3d_scale = .75 if on else 1.0; mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS; water.set_shader_parameter("reflect_on", 0.0 if on else 1.0); RenderingServer.directional_shadow_atlas_set_size(2048 if on else 4096, true)
 	for g in grass_nodes: g.multimesh.visible_instance_count = g.multimesh.instance_count / 2 if on else -1
+	if clouds and is_instance_valid(clouds) and clouds.light != on: clouds.queue_free(); clouds = Clouds.new(v, on); stage.add_child(clouds)
 # ---- models: all their colours in one mesh, with simpler versions for when they are small on the screen
 func model(k: String) -> Mesh:
 	if _mesh.has(k): return _mesh[k]
@@ -59,23 +60,23 @@ func model(k: String) -> Mesh:
 	var out := im.get_mesh(); out.surface_set_material(0, clay); _mesh[k] = out; return out
 func many(k: Mesh, n: int, shadow := true, layers := 3) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = k; mm.instance_count = n; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.layers = layers; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(mi); return mi
-static func spot(x: float, y: float) -> Vector3: return Vector3(x - 24, 0, y - 24)
-static func middle(o: Dictionary) -> Vector3: return Vector3(o.x + o.w * .5 - 24, 0, o.y + o.d * .5 - 24)
+static func spot(x: float, y: float) -> Vector3: return Vector3(x - Defs.MID, 0, y - Defs.MID)
+static func middle(o: Dictionary) -> Vector3: return Vector3(o.x + o.w * .5 - Defs.MID, 0, o.y + o.d * .5 - Defs.MID)
 # ---- a whole village
 func show_village(nv: Village) -> void:
 	if stage: stage.queue_free()
-	spot_mark = null
+	spot_mark = null; squares = []; border = null; own_img = Image.create(4, 4, false, Image.FORMAT_R8); own_tex = ImageTexture.create_from_image(own_img); ground.set_shader_parameter("owned", own_tex)
 	v = nv; stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
 	var L := v.land; var raw := PackedFloat32Array(); var n := Land.N; raw.resize(n * n * 4)
 	for i in n * n: raw[i * 4] = L.d[i]; raw[i * 4 + 1] = L.fx[i]; raw[i * 4 + 2] = L.fz[i]; raw[i * 4 + 3] = L.h[i]
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, raw.to_byte_array()); img.convert(Image.FORMAT_RGBAH); var field := ImageTexture.create_from_image(img)
-	paint = Image.create(288, 288, false, Image.FORMAT_R8); paint.fill(Color.WHITE); paint_tex = ImageTexture.create_from_image(paint); marks = Image.create(48, 48, false, Image.FORMAT_RGBA8); marks_tex = ImageTexture.create_from_image(marks)
+	paint = Image.create(Defs.MAP * 6, Defs.MAP * 6, false, Image.FORMAT_R8); paint.fill(Color.WHITE); paint_tex = ImageTexture.create_from_image(paint); marks = Image.create(Defs.MAP, Defs.MAP, false, Image.FORMAT_RGBA8); marks_tex = ImageTexture.create_from_image(marks)
 	for m in [clay, ground, water]: m.set_shader_parameter("field", field); m.set_shader_parameter("half_size", Land.HALF)
-	lanes_img = Image.create(48, 48, false, Image.FORMAT_R8); lanes_tex = ImageTexture.create_from_image(lanes_img); ground.set_shader_parameter("lanes", lanes_tex); trinkets = {}; hand = null; hand_type = ""; hidden_deco = 0; avenue = null; shine = []
+	lanes_img = Image.create(Defs.MAP, Defs.MAP, false, Image.FORMAT_R8); lanes_tex = ImageTexture.create_from_image(lanes_img); ground.set_shader_parameter("lanes", lanes_tex); trinkets = {}; hand = null; hand_type = ""; hidden_deco = 0; avenue = null; shine = []
 	ground.set_shader_parameter("paint", paint_tex); ground.set_shader_parameter("marks", marks_tex); _ground(); _plants()
 	for i in v.b.values(): _add(i, false)
 	var all := []
-	for y in 48: for x in 48: if v.road[y * 48 + x]: all.append(Vector2i(x, y))
+	for y in Defs.MAP: for x in Defs.MAP: if v.road[y * Defs.MAP + x]: all.append(Vector2i(x, y))
 	_roads(all, true); _hide_all()
 	for d in v.deco.values(): _deco(d, true, false)
 	var sl := many(model("d_skylight"), 48, false, 1); var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.32, .78, .34); sl.material_override = lm; sky_lights = sl.multimesh; sky_lights.visible_instance_count = 0; tables = many(model("d_picnic"), 12).multimesh; tables.visible_instance_count = 0; v.decorated.connect(func(d, there): _deco(d, there, true))
@@ -84,15 +85,16 @@ func show_village(nv: Village) -> void:
 	boats = {}; lane = PackedVector2Array(); _lane_for = ""; guest_walk = {}
 	var ball := SphereMesh.new(); ball.radius = .085; ball.height = .17; ball.radial_segments = 10; ball.rings = 5; var pm := StandardMaterial3D.new(); pm.albedo_color = Color(.97, .95, .92, .42); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pm.roughness = 1; ball.material = pm; puffs = many(ball, 240, false, 1).multimesh; dust = many(ball, 60, false, 1).multimesh; puffs.visible_instance_count = 0; dust.visible_instance_count = 0
 	var fb := SphereMesh.new(); fb.radius = .02; fb.height = .04; fb.radial_segments = 6; fb.rings = 3; fly_mat = StandardMaterial3D.new(); fly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fb.material = fly_mat; flies = many(fb, 220, false, 1).multimesh; var sb := SphereMesh.new(); sb.radius = .026; sb.height = .052; sb.radial_segments = 6; sb.rings = 3; var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.albedo_color = Color(2.2, 1.6, .55); sb.material = sm; sparks = many(sb, 60, false, 1).multimesh; sparks.visible_instance_count = 0; glowing = []; _lit = []; fly_at = []; var r := RandomNumberGenerator.new(); r.seed = v.seed
-	while fly_at.size() < 220: var x := r.randf_range(-24, 24); var z := r.randf_range(-24, 24); if L.at(L.d, x, z) > 0.0 and L.at(L.d, x, z) < 1.6 or r.randf() < .02: fly_at.append(Vector4(x, r.randf_range(.12, .5), z, r.randf() * 6))
+	while fly_at.size() < 220: var x := r.randf_range(-48, 48); var z := r.randf_range(-48, 48); if L.at(L.d, x, z) > 0.0 and L.at(L.d, x, z) < 1.6 or r.randf() < .02: fly_at.append(Vector4(x, r.randf_range(.12, .5), z, r.randf() * 6))
 	for i in 28: var o := OmniLight3D.new(); o.light_color = Color(1, .72, .36); o.omni_range = 1.9; o.omni_attenuation = 1.3; o.visible = false; stage.add_child(o); lamps.append(o)
 	v.built.connect(func(o): _add(o, true)); v.grew.connect(_part); v.removed.connect(_gone); v.moved.connect(_moved); v.joined.connect(_joined); v.roads.connect(_roads); v.cleared.connect(func(l): for q in l: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 3))
-	works = {}; tool = null; tool_type = ""; v.worked.connect(_worked); v.tasked.connect(func(_t): show_works()); v.opens.connect(func(_l): show_works()); v.built.connect(func(_o): show_works()); v.moved.connect(func(_o, _b): show_works()); show_works()
+	scout_fig = null; works = {}; tool = null; tool_type = ""; v.worked.connect(_worked); v.tasked.connect(func(_t): show_works()); v.opens.connect(func(_l): show_works()); v.built.connect(func(_o): show_works()); v.moved.connect(func(_o, _b): show_works()); show_works(); clouds = Clouds.new(v, light); stage.add_child(clouds); _pieces(); v.won_land.connect(func(_i, _k): _pieces())
 	set_light(light)
-func _ground() -> void: # fine where the shore bends, plain squares everywhere else
-	var L := v.land; var n := Land.N; var q := 25; var ps := PackedVector3Array(); var pn := PackedVector3Array(); var pi := PackedInt32Array(); var c := n / q
-	for cz in c:
-		for cx in c:
+func _ground() -> void: # fine where the shore bends, plain squares everywhere else; in pieces of 12 by 12, so what is off the screen costs nothing
+	var L := v.land; var n := Land.N; var q := 20
+	for gz in 9: for gx in 9:
+		var ps := PackedVector3Array(); var pn := PackedVector3Array(); var pi := PackedInt32Array()
+		for cz in range(gz * 4, gz * 4 + 4): for cx in range(gx * 4, gx * 4 + 4):
 			var x0 := cx * q; var z0 := cz * q; var wet := false
 			for z in range(z0, mini(z0 + q + 1, n)): for x in range(x0, mini(x0 + q + 1, n)): if L.h[z * n + x] != 0.0: wet = true
 			var step := 1 if wet else q; var k := q / step + 1; var o := ps.size()
@@ -101,8 +103,27 @@ func _ground() -> void: # fine where the shore bends, plain squares everywhere e
 					var x := mini(x0 + i * step, n - 1); var z := mini(z0 + j * step, n - 1); ps.append(Vector3((x + .5) * Land.CELL - Land.HALF, L.h[z * n + x], (z + .5) * Land.CELL - Land.HALF))
 					pn.append(Vector3(L.h[z * n + maxi(x - 1, 0)] - L.h[z * n + mini(x + 1, n - 1)], 2 * Land.CELL, L.h[maxi(z - 1, 0) * n + x] - L.h[mini(z + 1, n - 1) * n + x]).normalized())
 			for j in k - 1: for i in k - 1: var a := o + j * k + i; pi.append_array([a, a + 1, a + k, a + 1, a + k + 1, a + k])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi; var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; g.material_override = ground; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g)
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi; var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; g.material_override = ground; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g); squares.append([g, Rect2(gx * 12 - Land.HALF, gz * 12 - Land.HALF, 12, 12)])
 	_beyond(); var pl := PlaneMesh.new(); pl.size = Vector2.ONE * EDGE * 2; var w := MeshInstance3D.new(); w.mesh = pl; w.position.y = LEVEL; w.material_override = water; w.layers = 4; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(w)
+# ---- which land you can see
+var squares := []; var clouds: Clouds; var own_img: Image; var own_tex: ImageTexture; var border: MultiMeshInstance3D; var most := 19.0; var seen_box := Rect2(-24, -24, 48, 48)
+func _pieces() -> void: # what lies deep under the clouds is not drawn, and the camera stays where there is something to see
+	var l := []; for i in 16: if v.mine[i] > 0: l.append(Rect2((i % 4) * 24 - 48, (i / 4) * 24 - 48, 24, 24))
+	seen_box = l[0]; for q in l: seen_box = seen_box.merge(q)
+	for q in squares: (q[0] as Node3D).visible = l.any(func(a): return a.grow(7).intersects(q[1]))
+	for i in 16: own_img.set_pixel(i % 4, i / 4, Color.WHITE if v.mine[i] == 3 else Color.BLACK)
+	own_tex.update(own_img); most = 19.0 + minf(7.0, v.pieces() * 1.4); _lane_for = ""; _border()
+func _border() -> void: # a golden line round land that you have seen, but that is not yours yet
+	if border: border.queue_free(); border = null
+	var at_ := []
+	for i in 16:
+		if v.mine[i] == 0 or v.mine[i] == 3: continue
+		var a := Vector2((i % 4) * 24 - 48, (i / 4) * 24 - 48)
+		for j in 16: var k := .75 + j * 1.5; at_.append_array([[a + Vector2(k, 0), 0], [a + Vector2(k, 24), 0], [a + Vector2(0, k), 1], [a + Vector2(24, k), 1]])
+	at_ = at_.filter(func(q): return v.land.at(v.land.d, q[0].x, q[0].y) > .1); if at_.is_empty(): return
+	var bm := CapsuleMesh.new(); bm.radius = .085; bm.height = .95; bm.radial_segments = 8; bm.rings = 2; var g := StandardMaterial3D.new(); g.albedo_color = Color("e8b13c"); g.emission_enabled = true; g.emission = Color("ffb52e"); g.emission_energy_multiplier = .55; bm.material = g; border = many(bm, at_.size(), false, 1)
+	for i in at_.size(): border.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, PI / 2) if at_[i][1] else Basis(Vector3.BACK, PI / 2), Vector3(at_[i][0].x, .06, at_[i][0].y)))
+func open_land(i: int) -> void: clouds.open(i); _pieces(); goto = Vector3((i % 4) * 24 - 36, 0, (i / 4) * 24 - 36); zoom = minf(most, 17.0)
 func _beyond() -> void: # the river flows on and the forest goes on, so you never see the end of the world
 	var L := v.land; var n := Land.N; var H := Land.HALF - Land.CELL * .5; var ps := PackedVector3Array(); var pi := PackedInt32Array()
 	for side in 4: # a strip along each side, with the same shore as the edge of the land
@@ -115,26 +136,19 @@ func _beyond() -> void: # the river flows on and the forest goes on, so you neve
 		pi.append_array([o, o + 1, o + 2, o, o + 2, o + 3] if c.x * c.y > 0 else [o, o + 2, o + 1, o, o + 3, o + 2])
 	var pn := PackedVector3Array(); pn.resize(ps.size()); pn.fill(Vector3.UP); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ps; arr[Mesh.ARRAY_NORMAL] = pn; arr[Mesh.ARRAY_INDEX] = pi
 	var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var g := MeshInstance3D.new(); g.mesh = gm; var m: ShaderMaterial = ground; g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stage.add_child(g)
-	var r := RandomNumberGenerator.new(); r.seed = v.seed + 5; var by := {}; var kinds := ["pine_a", "pine_b", "pine_a", "oak_a", "oak_b", "birch_a", "oak_c", "blossom_a"]
-	for i in 3600:
-		var p := Vector2(r.randf_range(-EDGE, EDGE), r.randf_range(-EDGE, EDGE)); if maxf(absf(p.x), absf(p.y)) < Land.HALF - .2 or L.at(L.d, p.x, p.y) < .5: continue
-		by.get_or_add([kinds[r.randi() % 8], floori(p.x / 13), floori(p.y / 13)], []).append(p)
-	for k in by:
-		var mm := many(model(k[0]), by[k].size(), true, 1).multimesh
-		for i in by[k].size(): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.9, 1.4)), Vector3(by[k][i].x, 0, by[k][i].y)))
-func _plants() -> void: # in squares of 10 by 10, so what is off the screen costs nothing
+func _plants() -> void: # in squares of 12 by 12, so what is off the screen costs nothing
 	var by := {}
-	for q in v.land.things: by.get_or_add([q[0], floori(q[1] / 10), floori(q[2] / 10)], []).append(q)
+	for q in v.land.things: by.get_or_add([q[0], floori(q[1] / 12), floori(q[2] / 12)], []).append(q)
 	for k in by:
-		var l: Array = by[k]; var mm := many(model(k[0]), l.size()).multimesh; var big: bool = k[0].left(4) in TALL
+		var l: Array = by[k]; var node := many(model(k[0]), l.size()); var mm := node.multimesh; squares.append([node, Rect2(k[1] * 12, k[2] * 12, 12, 12)]); var big: bool = k[0].left(4) in TALL
 		for i in l.size():
 			var q: Array = l[i]; var y := -.082 if k[0] == "lily" else v.land.at(v.land.h, q[1], q[2]); mm.set_instance_transform(i, Transform3D((Basis(Vector3.UP, q[3]) * Basis(Vector3.RIGHT, q[5])).scaled(Vector3.ONE * q[4]), Vector3(q[1], y, q[2])))
-			wild.get_or_add(Vector2i(floori(q[1] + 24), floori(q[2] + 24)), []).append([mm, i, q[0], q[1] + 24, q[2] + 24, .2 if big else .02])
+			wild.get_or_add(Vector2i(floori(q[1] + Defs.MID), floori(q[2] + Defs.MID)), []).append([mm, i, q[0], q[1] + Defs.MID, q[2] + Defs.MID, .2 if big else .02])
 	var gb := {}; var T := v.land.tufts
-	for i in T.size() / 4: gb.get_or_add(Vector2i(floori(T[i * 4] / 10), floori(T[i * 4 + 1] / 10)), []).append(i)
+	for i in T.size() / 4: gb.get_or_add(Vector2i(floori(T[i * 4] / 12), floori(T[i * 4 + 1] / 12)), []).append(i)
 	for k in gb:
-		var l: Array = gb[k]; var mi := many(model("grass"), l.size(), false, 1); grass_nodes.append(mi)
-		for j in l.size(): var i: int = l[j] * 4; mi.multimesh.set_instance_transform(j, Transform3D(Basis(Vector3.UP, T[i + 2]).scaled(Vector3.ONE * T[i + 3]), Vector3(T[i], v.land.at(v.land.h, T[i], T[i + 1]), T[i + 1]))); tuft.get_or_add(Vector2i(floori(T[i] + 24), floori(T[i + 1] + 24)), []).append([mi.multimesh, j, mi.multimesh.get_instance_transform(j)])
+		var l: Array = gb[k]; var mi := many(model("grass"), l.size(), false, 1); grass_nodes.append(mi); squares.append([mi, Rect2(k.x * 12, k.y * 12, 12, 12)])
+		for j in l.size(): var i: int = l[j] * 4; mi.multimesh.set_instance_transform(j, Transform3D(Basis(Vector3.UP, T[i + 2]).scaled(Vector3.ONE * T[i + 3]), Vector3(T[i], v.land.at(v.land.h, T[i], T[i + 1]), T[i + 1]))); tuft.get_or_add(Vector2i(floori(T[i] + Defs.MID), floori(T[i + 1] + Defs.MID)), []).append([mi.multimesh, j, mi.multimesh.get_instance_transform(j)])
 func wild_at(x: int, y: int) -> String: # what grows on this tile
 	var out := ""
 	for q in wild.get(Vector2i(x, y), []):
@@ -150,14 +164,14 @@ func _nature(x: int, y: int) -> void: # take away what grows here
 			var stay := []
 			for q in wild[key]:
 				var here: bool = q[3] > x - q[5] and q[3] < x + 1 + q[5] and q[4] > y - q[5] and q[4] < y + 1 + q[5]
-				if here: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * .0001), Vector3(q[3] - 24, -3, q[4] - 24)))
+				if here: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * .0001), Vector3(q[3] - Defs.MID, -3, q[4] - Defs.MID)))
 				else: stay.append(q)
 			wild[key] = stay
 	_grass(x, y)
 func _grass(x: int, y: int) -> void: # grass comes back when a house or a road goes
-	var i := y * 48 + x; var gone := v.bld[i] != 0 or v.road[i] != 0
+	var i := y * Defs.MAP + x; var gone := v.bld[i] != 0 or v.road[i] != 0
 	for q in tuft.get(Vector2i(x, y), []): q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * .0001), Vector3(0, -3, 0)) if gone else q[2])
-func _hide_all() -> void: for y in 48: for x in 48: if v.bare[y * 48 + x]: _nature(x, y)
+func _hide_all() -> void: for y in Defs.MAP: for x in Defs.MAP: if v.bare[y * Defs.MAP + x]: _nature(x, y)
 # ---- roads
 func _roads(l: Array, _all := false) -> void:
 	var todo := {}
@@ -191,7 +205,7 @@ func _road(q: Vector2i) -> void:
 func _avenue() -> void: # trees and lamps along a main street, always between two doors
 	if avenue: avenue.queue_free()
 	avenue = Node3D.new(); stage.add_child(avenue); var trees := []; var posts := []; shine = []
-	for y in 48: for x in 48:
+	for y in Defs.MAP: for x in Defs.MAP:
 		if v.lane(x, y) != 1: continue
 		for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var along := Vector2i(absi(s.y), absi(s.x)); var n := Vector2i(x, y) + along
@@ -205,8 +219,8 @@ func _avenue() -> void: # trees and lamps along a main street, always between tw
 		for i in q[1].size(): mi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.4), q[1][i]))
 # ---- decorations
 func height_at(x: float, z: float) -> float: # how high a building is here: 0 on the grass, a little on a terrace, a lot in a wall
-	var tx := floori(x + 24); var tz := floori(z + 24); if not Village.inside(tx, tz): return 0.0
-	var o: Dictionary = v.b.get(v.bld[tz * 48 + tx], {}); if o.is_empty() or not nodes.has(o.id): return 0.0
+	var tx := floori(x + Defs.MID); var tz := floori(z + Defs.MID); if not Village.inside(tx, tz): return 0.0
+	var o: Dictionary = v.b.get(v.bld[tz * Defs.MAP + tx], {}); if o.is_empty() or not nodes.has(o.id): return 0.0
 	var stand := Transform3D(Basis(Vector3.UP, o.turn * PI / 2), middle(o)); var high := 0.0
 	for m in nodes[o.id].get_children():
 		if not m is MeshInstance3D: continue
@@ -225,7 +239,7 @@ func _deco(d: Dictionary, there: bool, fresh: bool) -> void:
 func sweep(l: Array) -> int: # after something was built or moved here: what is inside a wall now goes back to the player
 	var n := 0
 	for d in v.deco.values():
-		if not Vector2i(floori(d.x + 24), floori(d.z + 24)) in l: continue
+		if not Vector2i(floori(d.x + Defs.MID), floori(d.z + Defs.MID)) in l: continue
 		var h := height_at(d.x, d.z)
 		if h >= .2: v.take_deco(d.id); n += 1
 		elif trinkets.has(d.id): trinkets[d.id].position.y = h
@@ -281,7 +295,7 @@ func folk_kinds() -> Array: # who of the neighbours lives here
 	return l
 var _near_deco := []; var _near_when := -9.0
 func _blocked(p: Vector3) -> bool: # nobody stands inside a statue
-	if t - _near_when > .5 or t < _near_when: _near_when = t; var l := _feast_tiles(); _near_deco = v.deco.values().filter(func(d): return l.any(func(q): return absf(q.x - 23.5 - d.x) < 1.2 and absf(q.y - 23.5 - d.z) < 1.2))
+	if t - _near_when > .5 or t < _near_when: _near_when = t; var l := _feast_tiles(); _near_deco = v.deco.values().filter(func(d): return l.any(func(q): return absf(q.x - Defs.MID + .5 - d.x) < 1.2 and absf(q.y - Defs.MID + .5 - d.z) < 1.2))
 	for d in _near_deco: if absf(d.x - p.x) + absf(d.z - p.z) < (.62 if Defs.DECO[d.type].get("big", false) else .2): return true
 	return false
 # ---- buildings
@@ -384,8 +398,10 @@ func show_works() -> void: # everything that stands on the map for an effort
 		if not Efforts.open(v, t): continue
 		var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]
 		for s in q.spots:
-			var full: bool = s[2] >= e.hits; var k: String = {"flowers": "e_seeds" if not full else "", "shore": "e_boat" if not full else "", "river": "e_post" if full else ""}.get(e.at, ""); if k != "": want["%s %d %d" % [k, s[0], s[1]]] = [k, s[0], s[1], 0.0]
-		for f in q.finds: var k := "e_pole" if e.field == "wind" else ("e_spring" if f[2] >= Efforts.enough(v, t) else "e_hole"); want["%s %d %d" % [k, f[0], f[1]]] = [k, f[0], f[1], f[2]]
+			var full: bool = s[2] >= e.hits; var k: String = {"flowers": "e_seeds" if not full else "", "shore": "e_boat" if not full else "", "river": "e_post" if full else ""}.get(e.at, ""); if t.begins_with("find_"): k = {"find_glow": "e_glow", "find_ponies": "pony_%d" % (s[0] % 3)}.get(t, "") if not full else ""; if k != "": want["%s %d %d" % [k, s[0], s[1]]] = [k, s[0], s[1], 0.0]
+		for f in q.finds:
+			if e.field == "bloom" and f[2] < Efforts.enough(v, t): continue
+			var k := "e_hive" if e.field == "bloom" else "e_pole" if e.field == "wind" else ("e_spring" if f[2] >= Efforts.enough(v, t) else "e_hole"); want["%s %d %d" % [k, f[0], f[1]]] = [k, f[0], f[1], f[2]]
 	for k in works.keys(): if not want.has(k): var n: Node3D = works[k]; works.erase(k); var w := n.create_tween(); w.tween_interval(2.5 if k.begins_with("e_p") or k.begins_with("e_s") else .05); w.tween_property(n, "scale", Vector3.ONE * .01, .35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK); w.tween_callback(n.queue_free)
 	for k in want:
 		if works.has(k): continue
@@ -393,6 +409,20 @@ func show_works() -> void: # everything that stands on the map for an effort
 		if q[0] == "e_post": n.position.y = -.28
 		if q[0] == "e_pole": n.rotation.y = 0; var c := _mi("e_cloth", n); c.name = "cloth"; c.position = Vector3(0, .58, 0); n.set_meta("wind", q[3])
 		mi.name = "it"; _pop(n)
+var scout_fig: Node3D
+func edge_of(i: int) -> Array: # from which place on your land a scout walks in there: [on your side, under the clouds]
+	for j in Village.beside(i): if v.mine[j] == 3: var a := Vector2((j % 4) * 24 - 36, (j / 4) * 24 - 36); var b := Vector2((i % 4) * 24 - 36, (i / 4) * 24 - 36); return [a.lerp(b, .30), a.lerp(b, .72)]
+	return [Vector2.ZERO, Vector2.ZERO]
+func _scout_walk() -> void: # you see the scout go in, and come out again
+	if v.scout.is_empty():
+		if scout_fig: scout_fig.queue_free(); scout_fig = null
+		return
+	if scout_fig == null: scout_fig = Node3D.new(); stage.add_child(scout_fig); _mi("folk_3", scout_fig); scout_fig.scale = Vector3.ONE * 1.25
+	var e := edge_of(v.scout.to); var f := clampf((v.played - v.scout.from) / (v.scout.back - v.scout.from), 0, 1); var there := f < .5; var k := smoothstep(0.0, .30, f) if there else 1 - smoothstep(.70, 1.0, f); var p: Vector2 = e[0].lerp(e[1], k); var way: Vector2 = (e[1] - e[0]) * (1.0 if there else -1.0)
+	scout_fig.position = Vector3(p.x, .02 + absf(sin(v.played * 9)) * .05, p.y); scout_fig.rotation.y = atan2(way.x, way.y)
+func stone_at(i: int) -> Vector3: var o := v.the("find_stones"); var a := TAU * i / 7.0 + .25; return middle(o) + Vector3(cos(a), 0, -sin(a)) if not o.is_empty() else Vector3.ZERO
+func ring_stone(i: int) -> void: # it glows for a moment
+	var l := OmniLight3D.new(); l.light_color = Color(1, .82, .45); l.omni_range = 1.6; l.position = stone_at(i) + Vector3(0, .7, 0) + (cam.position - at).normalized() * .5; l.light_energy = 0; stage.add_child(l); var w := l.create_tween(); w.tween_property(l, "light_energy", 3.2, .08); w.tween_property(l, "light_energy", 0.0, .6); w.tween_callback(l.queue_free); _puff(stone_at(i) + Vector3(0, .2, 0), 2)
 func _flags() -> void:
 	for k in works: if works[k].has_meta("wind"): var w: float = works[k].get_meta("wind"); var c: Node3D = works[k].get_node("cloth"); c.rotation = Vector3(.12 * w * sin(t * 9.0 * w + 1), .5 + (.10 + .30 * w) * sin(t * (1.5 + 9.0 * w)), -.9 * (1 - w) + .12 * w * sin(t * 12.0 * w)); c.scale.x = .8 + .3 * w
 func _worked(k: String, q: Vector2i, last: bool) -> void:
@@ -407,7 +437,7 @@ func _hit_wild(q: Vector2i, last: bool, tree: bool) -> void: # it shakes, and in
 		if w.size() < 7: w.append(w[0].get_instance_transform(w[1]))
 		var base: Transform3D = w[6]; var axis := Vector3(cos(w[1] * 2.4), 0, sin(w[1] * 2.4)); var mm: MultiMesh = w[0]; var i: int = w[1]; var tw := create_tween()
 		var falls := last and tree; tw.tween_method(_tilt.bind(mm, i, base, axis, falls), 0.0, 1.0, .75 if falls else .5).set_ease(Tween.EASE_IN if falls else Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD if falls else Tween.TRANS_LINEAR)
-	if last: get_tree().create_timer(.85 if tree else .12).timeout.connect(func(): if v and v.bare[q.y * 48 + q.x]: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 5))
+	if last: get_tree().create_timer(.85 if tree else .12).timeout.connect(func(): if v and v.bare[q.y * Defs.MAP + q.x]: _nature(q.x, q.y); _puff(spot(q.x + .5, q.y + .5), 5))
 func _tilt(x: float, mm: MultiMesh, i: int, base: Transform3D, axis: Vector3, falls: bool) -> void: mm.set_instance_transform(i, Transform3D(Basis(axis, x * 1.5 if falls else .13 * sin(x * 22) * (1 - x)) * base.basis, base.origin))
 func show_tool(k: String, p: Vector3, power: float, dt: float, to := Vector2.INF) -> void: # the pinwheel: the faster it turns, the windier it is
 	if tool_type != k:
@@ -420,7 +450,7 @@ func drop_tool() -> void:
 	if tool: tool.queue_free()
 	tool = null; tool_type = ""; leaves = null
 # ---- every frame
-func tile(screen: Vector2) -> Vector2i: var p := ground_at(screen); return Vector2i(floori(p.x + 24), floori(p.z + 24))
+func tile(screen: Vector2) -> Vector2i: var p := ground_at(screen); return Vector2i(floori(p.x + Defs.MID), floori(p.z + Defs.MID))
 func ground_at(screen: Vector2) -> Vector3: var o := cam.project_ray_origin(screen); var n := cam.project_ray_normal(screen); return o - n * (o.y / n.y)
 func turn_view(dx: float, dy: float) -> void: yaw_to -= dx; tilt_to = clampf(tilt_to + dy, lowest, 2.8)
 func turn_back() -> void: yaw_to = roundf(yaw_to / TAU) * TAU; tilt_to = .98
@@ -434,13 +464,13 @@ func pick(screen: Vector2) -> Dictionary: # the building you really see there, a
 			if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
 			var hit: Dictionary = _solid[m.mesh].intersect_ray(a, b)
 			if not hit.is_empty(): var d: float = (m.global_transform * hit.position).distance_to(from); if d < near: near = d; best = v.b[id]
-	pick_far = near; if best.is_empty(): var q := tile(screen); if Village.inside(q.x, q.y): best = v.b.get(v.bld[q.y * 48 + q.x], {})
+	pick_far = near; if best.is_empty(): var q := tile(screen); if Village.inside(q.x, q.y): best = v.b.get(v.bld[q.y * Defs.MAP + q.x], {})
 	return best
 static var _solid := {}
 func jump(p: Vector3, z := 0.0) -> void: goto = p; at = p; if z > 0: zoom = z; size = z
 func frame(dt: float, speed: float) -> void:
 	if v == null: return
-	t += dt; zoom = clampf(zoom, 4.0, 19.0); yaw = lerpf(yaw, yaw_to, 1 - exp(-dt * 16)); tilt = lerpf(tilt, tilt_to, 1 - exp(-dt * 16)); _stay(); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
+	t += dt; zoom = clampf(zoom, 4.0, most); yaw = lerpf(yaw, yaw_to, 1 - exp(-dt * 16)); tilt = lerpf(tilt, tilt_to, 1 - exp(-dt * 16)); _stay(); at = at.lerp(goto, 1 - exp(-dt * 14)); size = lerpf(size, zoom, 1 - exp(-dt * 12)); _build = lerpf(_build, 1.0 if building else 0.0, 1 - exp(-dt * 9))
 	var dir := Vector3(sin(PI / 4 + yaw) * sqrt(2), tilt, cos(PI / 4 + yaw) * sqrt(2)).normalized(); cam.size = size; _shake *= exp(-dt * 11); cam.position = at + dir * 60; cam.look_at(at); if _shake > .001: cam.position += cam.basis.y * sin(t * 71) * _shake + cam.basis.x * sin(t * 53) * _shake * .5
 	_bump.z += dt; if _bump.z > 1.6: _bump.w = 0.0
 	_focus = lerpf(_focus, 1.0 if focusing else 0.0, 1 - exp(-dt * 7)); for m in [clay, ground, water]: m.set_shader_parameter("bump", _bump); m.set_shader_parameter("focus", Vector4(focus_at.x, focus_at.z, focus_wide, _focus))
@@ -452,16 +482,17 @@ func frame(dt: float, speed: float) -> void:
 	for id in trinkets: if v.deco.has(id): var kind_: String = v.deco[id].type; if kind_ == "carousel": trinkets[id].rotation.y = t * .45
 	for id in trinkets: if v.deco.has(id) and v.deco[id].type == "balloon": var d: Dictionary = v.deco[id]; trinkets[id].position = Vector3(d.x + .22 * sin(t * .23 + id), 1.75 + .14 * sin(t * .5 + id), d.z + .22 * cos(t * .19 + id)); trinkets[id].rotation = Vector3(.03 * sin(t * .6), d.rot + .2 * sin(t * .11), .03 * cos(t * .5))
 	if ghost and ghost.has_node("sails") and held_wind >= 0: ghost.get_node("sails").rotation.z -= dt * (.3 + 5.0 * held_wind * held_wind)
-	_flags(); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
+	_flags(); _scout_walk(); _walk(dt * speed); _boats(); _smoke(); _night(dt); _glow()
 func _stay() -> void: # the corners of the screen always lie in the forest or in the village
 	var s := get_viewport().get_visible_rect().size; var up := tilt / sqrt(2 + tilt * tilt); var hw := size * .5 * s.x / maxf(s.y, 1); var hh := size * .5 / up; var c := absf(cos(PI / 4 + yaw)); var n := absf(sin(PI / 4 + yaw))
-	var x := clampf(EDGE - 2 - (hw * c + hh * n), 3, 22); var z := clampf(EDGE - 2 - (hw * n + hh * c), 3, 22); goto.x = clampf(goto.x, -x, x); goto.z = clampf(goto.z, -z, z)
+	goto.x = clampf(goto.x, seen_box.position.x + 2, seen_box.end.x - 2); goto.z = clampf(goto.z, seen_box.position.y + 2, seen_box.end.y - 2)
 static func mix3(k: float, a: Variant, b: Variant, c: Variant) -> Variant: return lerp(a, b, k * 2) if k < .5 else lerp(b, c, k * 2 - 1)
 func _sky(c: float) -> void: # 0 dawn, .06 to .66 day, evening, then night until 1
 	var k := 0.0 # 0 day, .5 golden light, 1 night
 	if c < .07: k = .5 * (1 - smoothstep(.0, .07, c))
 	elif c > .64 and c < .84: k = .5 * smoothstep(.64, .73, c) + .5 * smoothstep(.75, .84, c)
 	elif c >= .84: k = 1 - .5 * smoothstep(.95, 1.0, c)
+	if clouds: clouds.frame(get_process_delta_time(), smoothstep(.45, .95, k), 1 - absf(k - .5) * 2 if k < .5 else 1.0, sun.global_basis.z)
 	night = smoothstep(.36, .9, k); var turn := (c - .35) * .9 if c < .75 else (c - .9) * .8
 	sun.light_color = mix3(k, Color(1, .92, .79), Color(1, .62, .38), Color(.56, .72, 1)); sun.light_energy = mix3(k, 1.25, 1.0, .8); var d: Vector3 = mix3(k, Vector3(-.55, .95, .75), Vector3(-1, .62, .62), Vector3(-.75, .95, .1)); sun.look_at_from_position(d.rotated(Vector3.UP, turn) * 12, Vector3.ZERO)
 	env.ambient_light_color = mix3(k, Color(.86, .88, .97), Color(.80, .66, .82), Color(.29, .39, .86)); env.ambient_light_energy = mix3(k, .56, .52, .52); menv.ambient_light_color = env.ambient_light_color; menv.ambient_light_energy = env.ambient_light_energy; env.glow_intensity = lerpf(.25, 1.0, night)
@@ -490,13 +521,13 @@ func _walk(dt: float) -> void:
 	for k in 15: crowd[k].visible_instance_count = n[k]
 # ---- boats
 func _find_lane(o: Dictionary) -> void: # from the jetty up the river, as far as you can see
-	var key := "%d %d %d" % [o.x, o.y, o.turn]; if key == _lane_for: return
-	_lane_for = key; lane = PackedVector2Array(); var g := AStarGrid2D.new(); g.region = Rect2i(-58, -58, 117, 117); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update(); var L := v.land; var ends := []
-	for z in range(-58, 59): for x in range(-58, 59):
+	var R := int(maxf(maxf(-seen_box.position.x, seen_box.end.x), maxf(-seen_box.position.y, seen_box.end.y))) * 2 + 10; var key := "%d %d %d %d" % [o.x, o.y, o.turn, R]; if key == _lane_for: return
+	_lane_for = key; lane = PackedVector2Array(); var g := AStarGrid2D.new(); g.region = Rect2i(-R, -R, R * 2 + 1, R * 2 + 1); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update(); var L := v.land; var ends := []
+	for z in range(-R, R + 1): for x in range(-R, R + 1):
 		var d := L.at(L.d, x * .5, z * .5); var q := Vector2i(x, z)
 		if d > -.04: g.set_point_solid(q)
 		else: g.set_point_weight_scale(q, 1 + 5 * smoothstep(-.6, -.04, d))
-		if d < -.15 and maxi(absi(x), absi(z)) == 57: ends.append([L.at(L.fx, x * .5, z * .5) * -x + L.at(L.fz, x * .5, z * .5) * -z, q])
+		if d < -.15 and maxi(absi(x), absi(z)) == R - 1: ends.append([L.at(L.fx, x * .5, z * .5) * -x + L.at(L.fz, x * .5, z * .5) * -z, q])
 	ends.sort_custom(func(a, b): return a[0] > b[0]); var turn := Basis(Vector3.UP, o.turn * PI / 2); var tip := middle(o) + turn * Vector3(0, 0, 1.75); var from := Vector2i(roundi(tip.x * 2), roundi(tip.z * 2)); var near := 99.0; var best := from
 	for z in range(-4, 5): for x in range(-4, 5):
 		var q := from + Vector2i(x, z); if g.region.has_point(q) and not g.is_point_solid(q) and Vector2(x, z).length() < near: near = Vector2(x, z).length(); best = q
@@ -518,7 +549,7 @@ func _sail(k: String, model_: String, home: Vector3, yaw: float, far: float, out
 	if far > 0:
 		var i := mini(int(far * 2), lane.size() - 2); var a := lane[i].lerp(lane[i + 1], far * 2 - i); var d := lane[mini(i + 3, lane.size() - 1)] - lane[maxi(i - 2, 0)]; if not out: d = -d
 		var s := smoothstep(0, 1.6, far); p = home.lerp(Vector3(a.x, 0, a.y), s); way = lerp_angle(yaw, atan2(d.x, d.y), s)
-	var under := 9.0; for q in bridges: under = minf(under, Vector2(p.x, p.z).distance_to(Vector2(q.x - 23.5, q.y - 23.5)))
+	var under := 9.0; for q in bridges: under = minf(under, Vector2(p.x, p.z).distance_to(Vector2(q.x - Defs.MID + .5, q.y - Defs.MID + .5)))
 	b.scale = Vector3.ONE * maxf(.01, smoothstep(.25, .85, under)); b.position = Vector3(p.x, LEVEL + .012 * sin(t * 1.7 + p.x), p.z); b.rotation = Vector3(.02 * sin(t * 1.3), way, .035 * sin(t * 1.9 + 1))
 func _boats() -> void: # where they are follows from the clock, so it is always right, also after loading
 	var o := v.the("port")

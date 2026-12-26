@@ -23,7 +23,7 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): sound.rise("rank", func(): pass); _title_of(2 * r + 1, ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); _lands(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(func(r): sound.rise("rank", func(): pass); _title_of(2 * r + 1, ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()); _seen = 0; _slow = 0
 func _steps() -> void: # what opens next, and what your settlement has become
 	fresh_way = false; v.opens.connect(func(l):
 		if "port" in l and v.tasks.has("port"): sound.soon(.35, "horn", 1.6) # somebody out there has seen your jetty
@@ -37,6 +37,41 @@ func _steps() -> void: # what opens next, and what your settlement has become
 		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
 		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
+func _lands() -> void: # the land under the clouds
+	v.auto = false; v.scouting.connect(func(_i): sound.play("whistle"); ui.say("The scout sets off, and will be back in about a minute.", true, "w_scout"); ui.refresh())
+	v.scout_back.connect(func(i): ui.say("The scout is back, and waves with both arms!", true, "w_scout"); _when_free(func(): v.uncover(i)))
+	v.seen_land.connect(func(i, k):
+		var t: String = "find_" + k; ui.close_side(); ui.close_talk(); view.open_land(i); sound.play("clouds"); ui.refresh(); ui.reveal.title("Behind the clouds you find", Defs.B[t].name, Defs.B[t].text, t + "_1", "herald", [Efforts.ALL[t].face, "%s waits there, and needs your help." % Efforts.ALL[t].who]); ui.reveal.wait(3.0))
+	v.helped_land.connect(func(i, k):
+		var t: String = "find_" + k; ui.refresh(); ui.reveal.cards([[Defs.B[t].name, t + "_1", Defs.B[t].gives + "."]], "You have helped", [Efforts.ALL[t].face, "“%s”" % Efforts.ALL[t].end]); sound.later(1.0, func(): _when_free(func(): ui.talk_land(i))))
+	v.won_land.connect(func(i, k):
+		var t: String = "find_" + k; sound.play("newland"); view.goto = Vector3((i % 4) * 24 - 36, 0, (i / 4) * 24 - 36); view.zoom = minf(view.most, 17.0); ui.refresh(); ui.reveal.title("This land is yours now", Defs.B[t].name, Defs.B[t].gives, t + "_1", "", ["newland", "There is room for 24 by 24 tiles more. Build here whatever you like."]))
+# ---- the stones sing, and you sing back
+const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682, 2.0, 2.245]
+var song := []; var sung := 0; var hearing := false; var _song_for := 0
+func start_song() -> void: ui.close_side(); ui.close_talk(); stop_building(); mode = "song"; view.goto = View.middle(v.the("find_stones")); view.zoom = 7.0; _new_song()
+func _new_song() -> void: # three notes, then four, then five
+	song = []
+	for i in 3 + v.tasks.find_stones.n:
+		var n := randi() % 7; while not song.is_empty() and n == song[-1]: n = randi() % 7
+		song.append(n)
+	_hear("Listen")
+func _hear(line: String) -> void:
+	hearing = true; sung = 0; _song_for += 1; var me := _song_for; ui.show_song(line)
+	for i in song.size(): sound.later(.9 + i * .68, func(): if mode == "song" and me == _song_for: _note(song[i]))
+	sound.later(.9 + song.size() * .68, func(): if mode == "song" and me == _song_for: hearing = false; ui.show_song("Now you"))
+func _note(i: int) -> void: sound.play("note", 1.0, NOTES[i]); ui.pulse("song_%d" % i); view.ring_stone(i)
+func sing(i: int) -> void:
+	if hearing or mode != "song": return
+	_note(i)
+	if song[sung] != i: hearing = true; sound.later(.7, func(): if mode == "song": _hear("Nearly! Listen once more")); return
+	sung += 1; if sung < song.size(): return
+	hearing = true; sound.soon(.5, "chime"); sound.later(1.1, _sung)
+func _sung() -> void:
+	if mode != "song": return
+	Efforts.sung(v, "find_stones")
+	if Efforts.open(v, "find_stones"): _new_song()
+	else: stop_building()
 func _title_of(p: int, loud := "herald") -> void: ui.reveal.title("Your %s is now a" % Defs.PHASES[p - 1].name, Defs.PHASES[p].name, Defs.PHASES[p].text, Defs.PHASES[p].icon, loud, _next_note(p))
 func _next_note(p: int) -> Array: # where the way goes from here
 	if p >= Defs.PHASES.size() - 1: return ["star", "You have come a long way from that little tent."]
@@ -61,7 +96,7 @@ func _point(over_map: bool) -> void: # what the mouse would do here
 	elif mode == "clear": k = "axe"
 	elif mode == "deco": k = ("fist" if _good else "no") if not trinket.is_empty() else ("point" if view.pick_deco(get_viewport().get_mouse_position()) else "open")
 	elif photo: k = "open"
-	elif mode == "seek": k = "point"
+	elif mode in ["seek", "song"]: k = "point"
 	elif not held.is_empty(): k = "join" if not join.is_empty() or not view.glowing.is_empty() else ("hammer" if held.x > -50 and v.fits(held) == "" else "no")
 	else:
 		_look += 1; if _look % 3: return # looking for the building under the mouse three times slower is still fast
@@ -147,7 +182,7 @@ func _friends() -> void: # what comes by boat
 	v.wondered.connect(func(k): sound.rise("wonder", func(): _when_free(func(): ui.wonder_done(k))); ui.reveal.title("A wonder of the world", Defs.B[k].name, Defs.B[k].gives, k + "_3", "", ["star", "There is only one of these in the whole world."]); ui.reveal.wait(Sound.TOP + .05))
 	v.starfall.connect(func(k, n): sound.play("star"); ui.say("A star fell last night! In the grass you find %d %s." % [n, k], true, "shooting"))
 func _when_free(f: Callable) -> void: # not while you sit in the tavern, take a photograph, read or build
-	if tavern or photo or ui.on_page() or mode != "look" or ui.reveal.busy(): sound.later(1.0, func(): _when_free(f))
+	if tavern or photo or ui.on_page() or ui.talk.visible or mode != "look" or ui.reveal.busy(): sound.later(1.0, func(): _when_free(f))
 	else: f.call()
 func grow_wonder(k: String) -> void: if v.grow_wonder(k): ui.close(); view.goto = View.middle(v.the(k)); view.zoom = minf(view.zoom, 8.0)
 func grow_hall() -> void: if v.grow_hall(): ui.close(); view.goto = View.middle(v.the("hall")); view.zoom = minf(view.zoom, 8.0)
@@ -172,21 +207,23 @@ func set_speed(i: int) -> void: speed = mini(i, 1); ui.refresh() # only pause an
 func paint(o: Dictionary, i: int) -> void: if v.paint(o, i): sound.play("brush"); ui.show_side(o)
 # ---- looking for a good place, with something in your hand
 var seeking := ""; var _lost := 0.0; var _hint := Vector2.INF
-func start_seek(t: String) -> void: ui.close_side(); ui.close_talk(); stop_building(); if Efforts.open(v, t): mode = "seek"; seeking = t; _lost = 0.0; _hint = Vector2.INF; sound.play("pick"); ui.show_seek(t)
+func start_seek(t: String) -> void:
+	if t.begins_with("find_"): view.goto = View.middle(v.the(t)); view.zoom = minf(view.most, 14.0)
+	ui.close_side(); ui.close_talk(); stop_building(); if Efforts.open(v, t): mode = "seek"; seeking = t; _lost = 0.0; _hint = Vector2.INF; sound.play("pick"); ui.show_seek(t)
 func _seek(p: Vector2, dt: float) -> void:
 	if not Efforts.open(v, seeking): stop_building(); return
-	var g := view.ground_at(p); var x := floori(g.x + 24); var y := floori(g.z + 24); var k := Efforts.field(v, seeking, x, y); _lost += dt
-	if _lost > 45 and fmod(_lost, 1.0) < dt: _hint = Efforts.hint(v, seeking, g.x + 24, g.z + 24) # leaves drift towards a good place
+	var g := view.ground_at(p); var x := floori(g.x + Defs.MID); var y := floori(g.z + Defs.MID); var k := Efforts.field(v, seeking, x, y); _lost += dt
+	if _lost > 45 and fmod(_lost, 1.0) < dt: _hint = Efforts.hint(v, seeking, g.x + Defs.MID, g.z + Defs.MID) # leaves drift towards a good place
 	if Efforts.ALL[seeking].field == "wind": view.show_tool(seeking, g, k, dt, _hint); sound.breeze = k * k
 	ui.aim_seek(p, k / maxf(.01, Efforts.enough(v, seeking)), _hint.is_finite() and view.cam.unproject_position(View.spot(_hint.x, _hint.y)).x < p.x)
 func _dig(p: Vector2) -> void:
-	var g := view.ground_at(p); var t := seeking; var why := Efforts.seek(v, t, floori(g.x + 24), floori(g.z + 24))
+	var g := view.ground_at(p); var t := seeking; var why := Efforts.seek(v, t, floori(g.x + Defs.MID), floori(g.z + Defs.MID))
 	if not Efforts.open(v, t): stop_building(); return
 	if why == "": _lost = 0.0; _hint = Vector2.INF
 	ui.show_seek(t, why if why != "" else "Here! That is a good place.", why == ""); if why.begins_with("Something") or why.begins_with("Too"): sound.play("nope")
 # ---- building
 func start_building() -> void:
-	if mode == "seek": stop_building()
+	if mode in ["seek", "song"]: stop_building()
 	if mode == "look": mode = "choose"; view.building = true; ui.show_shelf(); _mark = ""
 func stop_building() -> void: _let_go(); mode = "look"; picked = ""; view.building = false; ui.hide_shelf()
 func _let_go() -> void: seeking = ""; sound.breeze = 0.0; view.drop_tool(); view.held_wind = -1.0; _r = false; trinket = {}; view.drop_hand(); view.glowing = []; plan = {}; held = {}; join = {}; view.focusing = false; view.hide_ghost(); _mark = ""
@@ -203,7 +240,9 @@ func pick(t: String) -> void: # from the shelf
 		else: mode = "place"; v.see([t, "join"] if t == "house" else [t]); auto = true; held = v.fresh(t); sound.play("pick")
 	ui.show_shelf()
 func carry(o: Dictionary) -> void: ui.close(); ui.close_side(); ui.close_talk(); _let_go(); start_building(); ui.cat = "tools"; picked = "move"; mode = "move"; _lift(o); ui.show_shelf()
-func _lift(o: Dictionary) -> void: held = o.duplicate(); auto = false; _mark = ""; sound.play("pick")
+func _lift(o: Dictionary) -> void:
+	if Defs.B[o.type].cat == "land": ui.say("%s was here before you, and it stays." % Defs.B[o.type].name); sound.play("nope"); return
+	held = o.duplicate(); auto = false; _mark = ""; sound.play("pick")
 var _r := false; var _spin := 0.0; var _spun := false; var _spin_at := Vector2.ZERO # R is held down: the mouse turns what you hold
 func turn(way := 1) -> void: # a quarter turn of what you hold; while joining, the next way round
 	if not trinket.is_empty(): trinket.rot = snappedf(trinket.rot + way * PI / 2, PI / 2); sound.play("turn"); return
@@ -277,6 +316,7 @@ func _click(q: Vector2i, seen := Vector2.INF) -> void:
 	if mode == "seek":
 		if seen != Vector2.INF: _dig(seen)
 		return
+	if mode == "song": return
 	if not held.is_empty():
 		if held.x < -50: return
 		var why := v.fits(held); if why != "": ui.say(why + "."); sound.play("nope"); return
@@ -290,11 +330,13 @@ func _click(q: Vector2i, seen := Vector2.INF) -> void:
 		return
 	var o := _on(q) if seen == Vector2.INF else view.pick(seen)
 	if o.is_empty():
-		ui.close_side(); ui.close_talk(); if mode == "look" and v.lane(q.x, q.y) == 2: ui.square(q)
+		ui.close_side(); ui.close_talk()
+		if mode == "look" and Village.inside(q.x, q.y) and v.can_see(Land.piece(q.x, q.y)) and v.reach() > 0: ui.talk_scout(Land.piece(q.x, q.y))
+		elif mode == "look" and v.lane(q.x, q.y) == 2: ui.square(q)
 		return
 	if mode == "move": _lift(o)
 	elif mode in ["look", "choose"]: stop_building(); ui.building(o)
-func _on(q: Vector2i) -> Dictionary: return v.b[v.bld[q.y * 48 + q.x]] if Village.inside(q.x, q.y) and v.bld[q.y * 48 + q.x] else {}
+func _on(q: Vector2i) -> Dictionary: return v.b[v.bld[q.y * Defs.MAP + q.x]] if Village.inside(q.x, q.y) and v.bld[q.y * Defs.MAP + q.x] else {}
 func cancel() -> void:
 	if photo: stop_photo()
 	elif ui.on_page(): ui.back.call()
@@ -373,15 +415,15 @@ func _in_tavern(e: InputEvent) -> void:
 		KEY_SPACE: tavern.roll()
 		KEY_ENTER, KEY_KP_ENTER: tavern.stop()
 func _zoom(k: float, p: Vector2) -> void: # towards the mouse
-	var was := view.zoom; view.zoom = clampf(view.zoom * k, 4.0, 19.0); var c := view.ground_at(get_viewport().get_visible_rect().size / 2); view.goto += (view.ground_at(p) - c) * (was - view.zoom) / view.size
+	var was := view.zoom; view.zoom = clampf(view.zoom * k, 4.0, view.most); var c := view.ground_at(get_viewport().get_visible_rect().size / 2); view.goto += (view.ground_at(p) - c) * (was - view.zoom) / view.size
 func _aim(p: Vector2, clicked := false) -> void: # the thing in your hand follows the mouse; while joining it only goes where you click
 	if held.is_empty() or (not join.is_empty() and not clicked): return
-	var g := view.ground_at(p); var x := roundi(g.x + 24 - held.w * .5); var y := roundi(g.z + 24 - held.d * .5)
+	var g := view.ground_at(p); var x := roundi(g.x + Defs.MID - held.w * .5); var y := roundi(g.z + Defs.MID - held.d * .5)
 	if not join.is_empty() and Vector2i(x, y) != Vector2i(held.x, held.y): leave_join()
 	held.x = x; held.y = y
 	if auto and Defs.B[held.type].get("dock", false): # it turns by itself until its jetty reaches the river
 		for i in 4:
-			var o := v.fresh(held.type, 0, 0, i); o.lv = held.lv; o.x = roundi(g.x + 24 - o.w * .5); o.y = roundi(g.z + 24 - o.d * .5)
+			var o := v.fresh(held.type, 0, 0, i); o.lv = held.lv; o.x = roundi(g.x + Defs.MID - o.w * .5); o.y = roundi(g.z + Defs.MID - o.d * .5)
 			if v.fits(o) == "": held = o; break
 	elif auto and held.w == held.d: held.turn = v.facing(held)
 func _process(dt: float) -> void:
@@ -425,7 +467,7 @@ var _over := Vector2i(-99, -99) # the square under the mouse, while you plan a r
 func _marks() -> void:
 	var key := "%s%s%d%d%d%d%s" % [_over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %s %s" % [v.road_count(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
 	_mark = key; var l := {}; var hot: bool = mode == "road" or mode == "clear"
-	for i in 48 * 48: if v.road[i]: l[Vector2i(i % 48, i / 48)] = Color(1, .84, .5, .55 if hot else .3)
+	for i in Defs.MAP * Defs.MAP: if v.road[i]: l[Vector2i(i % Defs.MAP, i / Defs.MAP)] = Color(1, .84, .5, .55 if hot else .3)
 	for o in v.b.values(): if o.id != held.get("id", 0): for q in v.ground(o): l[q] = Color(1, .95, .82, .5)
 	if hot and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if mode == "road" else Color(1, .62, .4, .5)) if (v.can_road(_over.x, _over.y) if mode == "road" else v.can_clear(_over.x, _over.y, view.wild_at)) else Color(1, .4, .28, .45)
 	for q in plan: l[q] = Color(.66, .95, .5, .9) if mode == "road" else Color(1, .62, .4, .85)

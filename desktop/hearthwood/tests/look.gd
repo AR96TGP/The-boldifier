@@ -8,7 +8,7 @@ func _initialize() -> void: go()
 func go() -> void:
 	seed(4); var part := int(OS.get_environment("PART")); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.opt.chosen = true; m.view.v.clock = .3
 	if part == 0: await shot("start"); m.ui.help(); await shot("help"); m.ui.settings(); await shot("settings"); quit(); return
-	var v := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); var cx := int(v.land.start.x + 24); var cy := int(v.land.start.y + 24); v.rank = 2; v.goal = 13; v.res = {"gold": 9e4, "food": 640.0, "wood": 9e4, "stone": 9e4, "planks": 9e4, "bread": 320.0, "wheat": 210.0, "flour": 140.0}
+	var v := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID); v.rank = 2; v.goal = 13; v.res = {"gold": 9e4, "food": 640.0, "wood": 9e4, "stone": 9e4, "planks": 9e4, "bread": 320.0, "wheat": 210.0, "flour": 140.0}
 	for y in [-7, 0, 5, 10]: v.build_roads(range(-11, 12).map(func(i): return Vector2i(cx + i, cy + y)))
 	for x in [-11, -3, 5, 11]: v.build_roads(range(-7, 11).map(func(i): return Vector2i(cx + x, cy + i)))
 	var plan := ["house", "house", "house", "market", "house", "house", "tavern", "house", "house", "house", "house", "well", "bakery", "house", "house", "garden", "house", "house", "house", "house", "windmill", "house", "house", "house", "veg", "house", "house", "bench", "house", "house", "farm", "house", "house", "house", "house", "sawmill", "house", "house", "garden", "house", "house", "house", "lumber", "house", "house", "bench", "house", "house", "house", "fishing", "house", "house", "quarry", "house", "house", "house", "house", "well", "house", "house"]
@@ -50,7 +50,7 @@ func go() -> void:
 	if part == 10: # streets, a square with decorations, a festival, the merchant and a photograph
 		var w := Village.new(7); w.rank = 3; w.pop = 190; w.goal = 30; w.happy = 90
 		for k in w.res: w.res[k] = 9e4
-		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID)
 		for y in [0, 1]: w.build_roads(range(-11, 12).map(func(i): return Vector2i(X + i, Y + y)))
 		for y in range(-4, 2): w.build_roads(range(-2, 3).map(func(i): return Vector2i(X + i, Y + y)))
 		for x in [-9, 8]: w.build_roads(range(-6, 9).map(func(i): return Vector2i(X + x, Y + i)))
@@ -82,7 +82,7 @@ func go() -> void:
 		var w := Village.new(7); w.rank = 3; w.pop = 160; w.goal = 30; w.happy = 95
 		for k in w.res: w.res[k] = 9e4
 		for k in w.folk: w.folk[k].step = 3
-		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID)
 		for y in [-6, 0, 6]: w.build_roads(range(-12, 13).map(func(i): return Vector2i(X + i, Y + y)))
 		for x in [-6, 1, 8]: w.build_roads(range(-10, 11).map(func(i): return Vector2i(X + x, Y + i)))
 		for k in ["elder", "startower", "moonfountain", "embassy_forest", "embassy_mountain", "greenhouse", "nightmarket", "orchidhouse", "gingerbread", "hotspringinn", "smithy", "bathhouse", "beekeeper", "goldenmill", "sculptor", "farmersmarket", "stonecutter", "forester", "rosefountain", "house", "house", "house", "house", "house", "house"]:
@@ -104,7 +104,7 @@ func go() -> void:
 	if part == 12: # everybody who talks to you, the port, and the shelf
 		var w := Village.new(7); w.rank = 3; w.pop = 90; w.happy = 95; w.done = Defs.GOALS.map(func(q): return q.id); w.goal = 30
 		for k in w.res: w.res[k] = 9e4
-		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24); w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y))); var put_ := func(k: String) -> void:
+		var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID); w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y))); var put_ := func(k: String) -> void:
 			var top := 1e9; var best := {}
 			for y in range(1, 46): for x in range(1, 46): for t in 4: var o := w.fresh(k, x, y, t); var d := Vector2(x - X, y - Y).length() + (0.0 if w.on_road(o) else 5.0); if d < top and w.fits(o) == "": top = d; best = o
 			best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best); w.build_roads(Village.around(w.ground(best)).filter(func(q): return not w.is_water(q.x, q.y)))
@@ -119,7 +119,7 @@ func go() -> void:
 		var w := Village.new(7); w.rank = 3; w.pop = 90; w.happy = 95; w.done = Defs.GOALS.map(func(q): return q.id); w.goal = 40; w.acorns = 23; w.skins = ["night", "rose"]; w.dice = ""
 		for k in w.res: w.res[k] = 600.0
 		w.res.gold = 2450.0; for k in w.folk: w.folk[k].step = 3
-		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24); w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y)))
+		var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID); w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y)))
 		for k in ["tavern", "house", "house", "barn", "market", "bakery", "quarry", "lumber", "fishing", "house", "veg"]:
 			var top := 1e9; var best := {}
 			for y in range(1, 46): for x in range(1, 46): var o := w.fresh(k, x, y, 0); var d := Vector2(x - X, y - Y).length() + (0.0 if w.on_road(o) else 9.0); if d < top and w.fits(o) == "": top = d; best = o
@@ -154,8 +154,8 @@ func go() -> void:
 	if part == 7: # the hall, the port and the river people
 		var w := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7); w.rank = 3; w.pop = 170; w.goal = 17; w.friend = 3; w.happy = 88
 		for k in w.res: w.res[k] = 9e4
-		var port := {}; var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24); var top := 99.0
-		for y in 47: for x in 47: for t in 4: var o := w.fresh("port", x, y, t); var d := Vector2(x - X, y - Y).length() + (0 if t < 2 else 5); if d < top and w.fits(o) == "": top = d; port = o
+		var port := {}; var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID); var top := 99.0
+		for y in range(24, 71): for x in range(24, 71): for t in 4: var o := w.fresh("port", x, y, t); var d := Vector2(x - X, y - Y).length() + (0 if t < 2 else 5); if d < top and w.fits(o) == "": top = d; port = o
 		port = w.put(port); X = port.x - (4 if port.turn == 1 else 0); Y = port.y - (3 if port.turn == 0 else 0)
 		for y in [-5, 0, 5]: w.build_roads(range(-8, 9).map(func(i): return Vector2i(X + i, Y + y)))
 		for x in [-8, 0, 8]: w.build_roads(range(-5, 6).map(func(i): return Vector2i(X + x, Y + i)))
@@ -180,7 +180,7 @@ func go() -> void:
 	if part == 5: # the eight new buildings together, by day and in the evening
 		var w := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); w.rank = 3; w.pop = 170; w.goal = 14
 		for k in w.res: w.res[k] = 9e4
-		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24)
+		var X := int(w.land.start.x + Defs.MID); var Y := int(w.land.start.y + Defs.MID)
 		for y in [-4, 1, 6]: w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y + y)))
 		for x in [-9, 0, 9]: w.build_roads(range(-4, 7).map(func(i): return Vector2i(X + x, Y + i)))
 		for k in ["townsquare", "inn", "beergarden", "bakershouse", "millbakery", "farmstead", "timberyard", "piekitchen", "house", "house", "bench", "house", "garden", "house", "bench", "house"]:
