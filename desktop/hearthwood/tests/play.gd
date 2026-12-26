@@ -69,7 +69,7 @@ func _magic(bakery: Dictionary) -> void: # hold a mill beside a bakery, find the
 	m.ui.building(w); await wait(2); await press("Move"); m.view.jump(View.middle(w)); await wait(2); there = at(w.x + w.w * .5, w.y + w.d * .5); await click(there); ok(not m.join.is_empty(), "now it can become something"); await shot("transform"); had = v.b.size(); await press("Turn (R)"); await press("Make a Mill Bakery"); ok(v.b.size() == had - 1 and v.count("millbakery", false) == 1, "a Mill Bakery stands there"); await wait(6); await press("Done")
 	for q in v.b.values(): if q.type == "millbakery": m.ui.building(q); await shot("page-new"); await press("Close")
 func _river(_cx: int, _cy: int) -> void: # the hall, the port, the first journey, and new friends
-	var v: Village = m.v; v.rank = 0; v.safe.gold = 80.0; v.safe.wood = 60.0; await press("Your hall"); await shot("chest"); await press("Choose a place"); ok(m.held.get("type", "") == "hall", "the hall is in your hand"); var h := _free("hall"); m.view.jump(View.middle(h)); await wait(2); await click(at(h.x + h.w * .5, h.y + h.d * .5)); ok(v.rank == 1 and v.count("hall", false) == 1, "the Village Hall stands: %s" % m.ui.news.text)
+	var v: Village = m.v; v.rank = 0; v.safe.gold = 400.0; v.safe.wood = 300.0; await press("Your hall"); await shot("chest"); await press("Choose a place"); ok(m.held.get("type", "") == "hall", "the hall is in your hand"); var h := _free("hall"); m.view.jump(View.middle(h)); await wait(2); await click(at(h.x + h.w * .5, h.y + h.d * .5)); ok(v.rank == 1 and v.count("hall", false) == 1, "the Village Hall stands: %s" % m.ui.news.text)
 	await wait(2); if m.mode != "look": await press("Done")
 	v.build_roads(Village.around(v.ground(v.the("hall")))); v.rank = 2; v.the("hall").lv = 2; await press("Your hall"); await press("Use"); ok(v.laws.size() == 1, "a law is in use"); await shot("hall"); await press("Close"); await press("Build"); await press("Village"); await press("Port"); var p := _free("port"); m.view.jump(View.middle(p)); await wait(2); await click(at(p.x + p.w * .5, p.y + p.d * .5)); ok(v.count("port", false) == 1 and v.docked(v.the("port")), "the port turned to the river by itself: %s" % m.ui.news.text); await press("Done")
 	v.build_roads(Village.around(v.ground(v.the("port"))).filter(func(q): return not v.is_water(q.x, q.y))); m.ui.building(v.the("port")); await wait(2); await shot("port"); await press("The fiddler"); await press("Fresh bread"); await press("A lantern"); await press("Set sail"); ok(not v.trip.is_empty() and not m.ui.on_page(), "the boat sets off"); await wait(3); ok(m.view.lane.size() > 8, "the boat knows the way"); m.ui.port(); await shot("port-away"); await press("Close")
@@ -77,7 +77,7 @@ func _river(_cx: int, _cy: int) -> void: # the hall, the port, the first journey
 	if m.mode != "look": await press("Done")
 	v.build_roads(Village.around(v.ground(v.the("embassy"))).filter(func(q): return not v.is_water(q.x, q.y))); m.ui.building(v.the("embassy")); await shot("embassy"); var was: int = v.keep.food; await press("Keep %d" % was); ok(v.keep.food != was, "you choose how much you keep"); await press("Close"); await press("Build"); await press("Village"); await shot("shelf-friends"); await press("Done")
 func _far() -> void: # into the forest, a letter on the way, new friends, and a wonder
-	var v: Village = m.v; v.res.merge({"gold": 9000.0, "wood": 9000.0, "food": 900.0, "bread": 500.0, "stone": 9000.0, "planks": 9000.0}, true); v.guest = {}; v.clock = .3; m.view.jump(View.middle(v.the("port"))); m.fresh_tale = false; m.ui.port(); await press("Into the great forest"); ok(m.ui.aim == "forest", "you choose the forest"); await press("The children"); await press("Flowers"); await press("A lantern") if not "lantern" in m.ui.packs else null; await shot("port-far"); await press("Set sail"); ok(v.trip.get("to", "") == "forest", "they sail to the forest"); v.played = v.trip.back; v.tick(); ok(v.folk.forest.step == 1 and v.tales[0].to == "forest", "they meet the forest people"); m.fresh_tale = false
+	var v: Village = m.v; v.res.merge({"gold": 300000.0, "wood": 30000.0, "food": 900.0, "bread": 500.0, "stone": 30000.0, "planks": 30000.0}, true); v.treasure.forest = 20; v.guest = {}; v.clock = .3; m.view.jump(View.middle(v.the("port"))); m.fresh_tale = false; m.ui.port(); await press("Into the great forest"); ok(m.ui.aim == "forest", "you choose the forest"); await press("The children"); await press("Flowers"); await press("A lantern") if not "lantern" in m.ui.packs else null; await shot("port-far"); await press("Set sail"); ok(v.trip.get("to", "") == "forest", "they sail to the forest"); v.played = v.trip.back; v.tick(); ok(v.folk.forest.step == 1 and v.tales[0].to == "forest", "they meet the forest people"); m.fresh_tale = false
 	v.send("fisher", ["bread", "basket"], "forest"); v.played = lerpf(v.trip.from, v.trip.back, .5); v.tick(); ok(not v.fork().is_empty(), "a letter comes"); m.view.jump(View.middle(v.the("port"))); await wait(3); await press("A letter from your boat"); await shot("letter"); var way: String = v.fork().ways[1][0]; await press(way); ok(v.trip.way == 1 and not m.ui.talk.visible, "your answer flies back"); v.played = v.trip.back; v.tick(); m.ui.port(); await shot("port-souvenir"); await press("Close"); m.fresh_tale = false
 	for q in ["forest", "mountain"]:
 		v.folk[q].step = 1; v.folk[q].likes = ["a", "b", "c"]; v.clock = .75; v.guest = {"who": q, "said": 1, "came": v.played - 200, "line": Defs.LIKES[q].values()[0][0]}; await wait(4); m.ui.talk_guest(); await shot("guest-" + q); await press("Good evening!"); v.guest = {}; v.clock = .3; v.folk[q].likes.append("d"); v._friends(); m.view.jump(View.middle(v.the("port"))); await wait(3); await press(Defs.FOLKS[q].name + " have a question"); await shot("ask-" + q); await press("Choose a place"); var t: String = Defs.FOLKS[q].embassy; ok(m.held.get("type", "") == t, "their house is in your hand"); var e := _free(t); m.view.jump(View.middle(e)); await wait(2); await click(at(e.x + e.w * .5, e.y + e.d * .5)); ok(v.folk[q].step == 3, "%s live here: %s" % [q, m.ui.news.text]); await wait(1)
@@ -87,6 +87,34 @@ func _far() -> void: # into the forest, a letter on the way, new friends, and a 
 	if m.mode != "look": await press("Done")
 	for i in 2: v.played += 600; v.give("elder"); await wait(2); m.ui.show_side(v.the("elder")); await shot("side-wonder"); await press("Build the next step"); ok(v.the("elder").lv == i + 2, "step %d" % (i + 2)); await wait(2)
 	ok(m.ui.talk.visible, "somebody thanks you"); await shot("wonder-done"); await press("How beautiful!"); m.ui.recipes(); await press("Page 2"); await shot("book-2"); await press("Page 1"); await press("Close"); await press("Build"); await press("Village"); await shot("shelf-village"); await press("Food"); await shot("shelf-food"); await press("Done"); v.res.merge({"gold": 3000.0}, true)
+func _dice() -> void: # into the tavern, a whole game of Five Roofs, and the acorn shelf
+	var v: Village = m.v; v.res.gold = 5000.0; v.clock = .4; var o := {}
+	for q in v.b.values(): if Village.counts_as(q, "tavern"): o = q
+	if o.is_empty(): v.rank = 3; v.res.merge({"planks": 900.0, "stone": 900.0, "wood": 900.0}, true); o = v.put(_free("tavern"))
+	v.build_roads(Village.around(v.ground(o)).filter(func(q): return not v.is_water(q.x, q.y))); m.ui.show_side(o); await wait(2); await shot("side-tavern"); await press("Sit down and play"); for i in 60: if m.tavern == null or not m.tavern.is_inside_tree(): await wait(1)
+	var t: Tavern = m.tavern; ok(t != null and not m.ui.hud.visible, "you sit at the table"); if t == null: return
+	t.fast = true; await wait(3); await shot("tavern-seat"); await press_in(t, "Grandmother Ilse"); ok(t.who == "ilse", "you choose who you play with"); await press_in(t, "?"); await shot("tavern-rules"); await press_in(t, "I see"); await press_in(t, "The fiddler"); await press_in(t, "25"); var gold: float = v.res.gold; await press_in(t, "Play for 25 gold"); ok(t.state == "play" and v.res.gold <= gold - 24 and v.games.fiddler[0] == 1, "the gold is in the bowl"); var kept := false; var many := 0
+	for i in 4000:
+		if t.state != "play": break
+		if t.game.turn == 0 and t._wait <= 0 and t._todo.is_empty() and not t.game.lost():
+			many += 1
+			if not t.game.rolled(): await press_in(t, "Roll the dice")
+			else:
+				var l := range(t.game.dice.size()).filter(func(k): return t.game.dice[k].face != 5 and not t.game.dice[k].keep)
+				if not kept and t.game.rolls > 0 and not l.is_empty(): await click(t.on_screen(t.dice[l[0]].n.position)); ok(t.game.dice[l[0]].keep, "a click keeps a die"); await shot("tavern-play"); kept = true
+				if t.game.now().houses == 0 and t.game.rolls > 0 and range(t.game.dice.size()).any(func(k): return t.game.dice[k].face != 5 and not t.game.dice[k].keep): await press_in(t, "Roll again (%d left)" % t.game.rolls)
+				else: await key(KEY_ENTER)
+		await wait(1)
+	ok(kept and t.state == "over" and t.game.over, "the game ends: %s after %d moves, %s" % [t.state, many, t.game.houses]); await wait(2); await shot("tavern-over"); var won: bool = t.game.winner == 0; ok((v.acorns > 0) == won, "acorns only for winning"); await press_in(t, "Get up"); for i in 90: if m.tavern: await wait(1)
+	ok(m.tavern == null and m.ui.hud.visible and not root.disable_3d, "you are back in the village"); v.acorns = 60; m.ui.acorn_shelf(o); await shot("acorn-shelf"); await press("Take Garden Gnome"); ok(v.own.gnome == 1 and v.acorns == 56, "a gnome for four acorns"); await press("Take Rose roofs"); ok("rose" in v.skins and v.may_paint(5) and not v.may_paint(7), "rose roofs are yours"); await press("Close")
+	for q in v.b.values(): if q.type == "house": m.ui.show_side(q); await wait(1); await shot("side-roofs"); await press("Rose roof"); ok(q["var"] == 5, "a roof in rose"); break
+	m.ui.close_side(); m.sit(o); await wait(2); for i in 60: if m.tavern == null or not m.tavern.is_inside_tree(): await wait(1)
+	m.tavern.fast = true; await key(KEY_ESCAPE); for i in 90: if m.tavern: await wait(1)
+	ok(m.tavern == null, "Esc gets you up")
+func press_in(where: Node, t: String) -> void:
+	await wait(2)
+	for b in buttons(where): if b.text == t or b.tooltip_text == t: ok(not b.disabled, "button %s can be pressed" % t); await click(b.get_global_rect().get_center()); return
+	ok(false, "there is a button " + t)
 func _free(t: String) -> Dictionary: # where this fits, in any turn, closest to where you look
 	var v: Village = m.v; var top := 1e9; var best := {}
 	for y in 47: for x in 47: for i in 4:
@@ -137,7 +165,7 @@ func go() -> void:
 	for w in m.view.walkers: w.p = randf() * (w.path.size() - 1.2)
 	await wait(4); await shot("village"); var o: Dictionary = {}
 	for b in v.b.values(): m.ui.building(b); await wait(2); fits("page of " + b.type)
-	m.ui.close(); m.ui.close_side(); await _turn_view(); m.view.jump(View.spot(cx, cy)); await _fair(cx, cy); await _river(cx, cy); await _far(); await _shop()
+	m.ui.close(); m.ui.close_side(); await _turn_view(); m.view.jump(View.spot(cx, cy)); await _fair(cx, cy); await _river(cx, cy); await _far(); await _shop(); await _dice()
 	for b in v.b.values(): if b.type == "bakery": o = b
 	if not o.is_empty(): m.view.jump(View.middle(o)); await wait(2); await click(at(o.x + o.w * .5, o.y + o.d * .5)); ok(m.ui.side.visible and not m.ui.on_page(), "a click opens the building at the side"); await shot("page-bakery"); await press("Close"); await _magic(o)
 	m.ui.close()

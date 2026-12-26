@@ -14,5 +14,8 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 ## Tests (run after every change)
 - `python3 tests/dangling.py`: an `else` that Godot would give to the wrong `if`.
 - `tests/quick.sh <godot> res://tests/rules.gd`: an hour in three villages (`PART=0`, `42`, `7`, `501` runs one part). `play.gd`: every button with a real mouse, and nothing sticks out of its box. `SEED=1 ... monkey.gd`: a random player. `speed.gd`: script speed. `merge.gd`: can players really join each pair, wherever they put them?
-- `SHOTS=folder PART=0..12 tests/run.sh <godot> res://tests/look.gd`: pictures. Delete the old ones first.
+- `SHOTS=folder PART=0..13 tests/run.sh <godot> res://tests/look.gd`: pictures. Delete the old ones first.
 - Windows: `<godot> --headless --path . --export-release Windows Hearthwood.exe`
+
+## The tavern and the hard economy (0.7)
+`scripts/roofs.gd` holds the rules of the dice game Five Roofs, without pictures; `tests/dice.gd` plays it hundreds of times (PART=0..4, one for each opponent) and checks that the dice are honest and nobody always wins. `scripts/tavern.gd` is the room, the people and the buttons; the models come from `art/tavern.py` (`t_*.glb`, people in pieces that can move). Prices rise in `Village.price`, stores fill in `_stores`, and `HOURS=9.5 PART=42` lets a robot play `rules.gd` for a long time and prints when it reached everything.

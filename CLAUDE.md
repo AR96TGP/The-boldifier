@@ -9,7 +9,7 @@
 
 - Computer: a **Lenovo Yoga laptop with Windows**, bought in 2019, with an **NVIDIA GTX 1050** graphics card. Version 0.1 of the desktop game plays smoothly on it. Keep the light graphics for players with weaker computers.
 
-## Hearthwood for desktop (version 0.6 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, the painted interface, free decorations, main streets and squares, festivals, the merchant, a photo mode, the forest and mountain people, journeys with letters, and wonders)
+## Hearthwood for desktop (version 0.7 is playable, in `desktop/hearthwood/`: joining homes, stories, gardens, ten recipes with little quests, City Hall with its safe and laws, the port, the river people, the painted interface, free decorations, main streets and squares, festivals, the merchant, a photo mode, the forest and mountain people, journeys with letters, wonders, barns and rising prices, and the dice game in the tavern with lucky acorns)
 - The owner has Godot installed and a `Godot Games` folder on the PC. Hand over two zips: the Godot project, and a ready Windows version. Raise `config/version` in `project.godot` each time and tell the owner the number.
 - How to test and build it: `desktop/hearthwood/README.md`. Alegreya everywhere, no pixel font here.
 - Godot, for Steam. Real 3D models seen from above. Since 0.4.1 the camera **turns freely** (right button, or Shift and the left one; no quarter turns, Home turns it back), so every side of a building must look good. The phone version stays as it is, seasons included.
@@ -25,17 +25,14 @@
 - **The interface** (agreed with a moodboard): dark walnut glass at 45% transparency with a thin brass edge and few ornaments (made in code, `shaders/glass.gdshader`), and bright 2D icons and enamel buttons with a 3D effect, made with Magnific (Nano Banana 3, 65 credits a sheet, cut with `art/cut.py`). Every building icon is painted from a photo of its real model. **No empty pages:** one building gets a small side panel while the game goes on, bigger things get a window that is just as big as its content, only the start page fills the screen. Whoever talks to the player gets a small speech panel with a face, one thought, and why it matters: never everything at once. Own cursors (`ui/c_*.png`). The owner is happy to buy credits: tell the price first, don't suggest cheaper ways around it.
 - **Since 0.5:** decorations stand anywhere, not on squares, and are always paid back; roads two wide become a main street, three wide a paved square, by themselves; festivals on the square get stars for *different* decorations around it; the merchant sells rare ones. **No dead ends and nothing forced:** goals count in any order, and a village without gold always recovers (`rescue()` in `tests/rules.gd`).
 - **Since 0.6:** every people shows the way to the next (river, forest, mountains). On far journeys a letter asks one question with two answers; without an answer they decide, and they never come home with nothing. Wonders are paid from the safe of the City Hall, one step a day. Things that shine all night use a `shine...` material, windows use `glow`. The book has two pages of ten recipes.
-- **Next, agreed for 0.7** (the owner wants to approve the picture of the tavern in `desktop/look-test/tavern/` before anything is built):
-  - Harder to earn: storage with barns, prices that rise with every building of a kind, wonders that cost a fortune. Playing time: Village 30 minutes, Town 2 hours, City 5, Kingdom 15, Empire 30. The first 30 minutes stay quick, something new about every 10 minutes, never a dead end.
-  - No 2x and 3x buttons any more, only pause.
-  - A dice game in the tavern, first person at the table with a fixed camera, the real room behind it, while the village goes on. More luck than thinking, honest dice, never hidden odds. You bet gold. Winning also gives **lucky acorns**: only won, never lost and never sold for money, for unique things.
-  - Later: earning new land piece by piece, a kingdom and an empire with their own building styles (the player decides which homes change), fishing as a second minigame.
-  - One price and a free demo; perhaps paid packs later that are pretty but never make you stronger.
+- **Since 0.7:** things are earned. Prices rise with every building of a kind, stores are limited (barns), wonders cost a fortune and treasures from journeys. Playing time for a person: Village 30 minutes, Town 2 hours, City 5, all wonders 8 to 10 (the robots in `tests/rules.gd` need about 17, 70 and 215 minutes and 6 to 7 hours). No fast buttons, only pause. The first 30 minutes stay quick, something new about every 10 minutes, never a dead end.
+  - **Five Roofs** in the tavern: first person, fixed camera, the village goes on meanwhile. More luck than thinking, **honest dice, never hidden odds**, no tricks to make people chase their losses. You bet gold; winners also get **lucky acorns**: only won, never lost and **never sold for money**, for unique things on the acorn shelf.
+- **Next, agreed:** earning new land piece by piece, then a kingdom (15 hours) and an empire (30 hours) with their own building styles, where the player decides which homes change. Fishing as a second minigame.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).
 - One day is about 10 minutes: 7 of day, 3 of evening and night.
 - The game gets its own folder on the owner's PC, because it is made in Godot.
-- One price, no microtransactions, no ads.
+- One price and a free demo, no ads. Perhaps paid packs later: pretty, but never making you stronger. Nothing you bet or win can be bought.
 
 ## How games are hosted
 - GitHub Pages serves branch `claude/brave-feynman-didhm2` at https://ar96tgp.github.io/The-boldifier/

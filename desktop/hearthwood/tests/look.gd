@@ -115,6 +115,26 @@ func go() -> void:
 		await shot("letter-badge"); m.ui.talk_letter(); await shot("letter"); w.answer(0 if w.trip.fork != 0 else 1); w.trip.fork = 1; w.trip.way = 1; w.played = w.trip.back; w.tick(); m.ui.close_talk(); m.ui.port(); await shot("port-souvenir"); m.ui.close()
 		w.clock = .78; w.guest = {"who": "forest", "said": 1, "came": w.played - 200, "line": Defs.LIKES.forest.birds[1]}; for i in 4: await process_frame
 		m.ui.talk_guest(); await shot("guest-forest"); w.guest = {}; w.clock = .4; w.folk.forest.step = 2; m.ui.talk_home("forest"); await shot("ask-forest"); w.folk.forest.step = 3; w.folk.mountain.step = 3; m.ui.close_talk(); put_.call("elder"); w.the("elder").lv = 3; w.the("elder").day = 0; m.view._add(w.the("elder"), false); m.view.jump(View.middle(w.the("elder")) + Vector3(0, 0, 1), 7); m.ui.wonder_done("elder"); await shot("wonder-done"); m.ui.close_talk(); m.start_building(); m.ui.cat = "village"; m.pick(""); await shot("shelf-village"); m.ui.cat = "food"; m.pick(""); await shot("shelf-food"); m.stop_building(); m.ui.village_page(); await shot("village-page")
+	if part == 13: # the tavern
+		var w := Village.new(7); w.rank = 3; w.pop = 90; w.happy = 95; w.done = Defs.GOALS.map(func(q): return q.id); w.goal = 40; w.acorns = 23; w.skins = ["night", "rose"]; w.dice = ""
+		for k in w.res: w.res[k] = 600.0
+		w.res.gold = 2450.0; for k in w.folk: w.folk[k].step = 3
+		var X := int(w.land.start.x + 24); var Y := int(w.land.start.y + 24); w.build_roads(range(-9, 10).map(func(i): return Vector2i(X + i, Y)))
+		for k in ["tavern", "house", "house", "barn", "market", "bakery", "quarry", "lumber", "fishing", "house", "veg"]:
+			var top := 1e9; var best := {}
+			for y in range(1, 46): for x in range(1, 46): var o := w.fresh(k, x, y, 0); var d := Vector2(x - X, y - Y).length() + (0.0 if w.on_road(o) else 9.0); if d < top and w.fits(o) == "": top = d; best = o
+			best.id = w.next; w.next += 1; w.b[best.id] = best; w._stand(best)
+		for q in [["gnome", -2.0, 1.6], ["cat", -1.2, 1.7], ["bigdice", -.2, 1.8], ["swing", 1.0, 1.9], ["goldacorn", 2.2, 1.7], ["balloon", 3.0, 2.6]]: w.own[q[0]] = 1; w.put_deco({"type": q[0], "x": X - 24 + q[1], "z": Y - 24 + q[2], "rot": .3})
+		w.tick(); w.clock = .74; m._show(w); m.slot = 0; m.resume(); var tav := {}; for o in w.b.values(): if o.type == "tavern": tav = o
+		m.view.jump(View.spot(X + .5, Y + 1.5), 5.5); m.ui.show_side(tav); await shot("side-tavern"); m.ui.acorn_shelf(tav); await shot("acorn-shelf"); m.ui.close(); for o in w.b.values(): if o.type == "house": w.paint(o, 5); m.ui.show_side(o); await shot("side-roofs"); break
+		m.ui.close_side(); m.tavern = Tavern.new(m); m.ui.hud.visible = false; m.add_child(m.tavern); root.disable_3d = true; var t: Tavern = m.tavern; for i in 8: await process_frame
+		await shot("t-seat"); for k in ["ilse", "captain", "woodchild", "oldmountain"]: t.seat(k); await shot("t-" + k)
+		t.seat("fiddler"); t.bet = 50; t.start(); t.game.turn = 0; t.game.first = 0; t.game.houses = [3, 4]; t._build(0, 3); t._build(1, 4); t.game.begin(); t._new_dice(); t._wait = 0; t.roll(); for i in 6: t.game.dice[i].face = [0, 1, 3, 2, 4, 5][i]; t.dice[i].f = t.game.dice[i].face
+		await process_frame; for i in 3: t._move_dice(.16)
+		t._wait = 0; for i in 30: t._move_dice(.1)
+		t.game.keep(0); t.game.keep(1); t.game.keep(2); t._settle(); t._draw(); for i in 20: t._move_dice(.1)
+		await shot("t-play"); t._rules(); await shot("t-rules"); w.dice = "night"; t.game.houses = [5, 4]; t.game.over = true; t.game.winner = 0; t._build(0, 5); t._finish(); for i in 12: t._process(.03)
+		await shot("t-win"); w.clock = .45; t._time(); t.state = "seat"; t._drop_dice(); t.seat("captain"); await shot("t-day")
 	if part == 9: # the free camera: from behind, from low, from above, and at the end of the land
 		var turn := func(y: float, t: float) -> void: m.view.yaw_to = y; m.view.tilt_to = t; for i in 90: m.view.frame(.05, 0)
 		m.view.jump(c, 9); turn.call(PI, .98); await shot("behind"); turn.call(1.9, .62); await shot("low"); turn.call(-.8, 2.6); await shot("above"); m.view.jump(Vector3(22, 0, 22), 19); turn.call(.5, .62); await shot("edge"); m.view.jump(Vector3(-22, 0, 20), 14); turn.call(2.4, .62); await shot("edge-2"); v.clock = .8; m.view.jump(c, 9); m.view._lamp_wait = 0; turn.call(-2.2, .8); await shot("evening-behind")

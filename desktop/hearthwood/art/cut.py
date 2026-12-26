@@ -7,9 +7,10 @@ SMALL = {'S1': [['people', 'joy', 'gold', 'food', 'wood', 'stone', 'planks'], ['
     'S3': [['w_millbakery', 'w_inn', 'w_farmstead', 'w_beergarden'], ['w_townsquare', 'w_bakershouse', 'w_piekitchen', 'w_timberyard'], ['w_teagarden', 'w_harbour', 'w_guest', 'w_fisher']],
     'S6': [['camera', 'skylight', 'star', 'star0'], ['harvest', 'drum', 'box', 'purse'], ['w_merchant', 'frame', 'pennants', 'brush']],
     'S7': [['map_river', 'map_forest', 'map_mountain', 'pigeon'], ['letter', 'compass', 'plan', 'shooting']],
+    'S9': [['acorn', 'f_fox', 'dice', 'paint'], ['pearl', 'amber', 'crystal', 'shelf']],
     'S8': [['w_goldenmill', 'w_farmersmarket', 'w_stonecutter', 'w_forester'], ['w_rosefountain', 'w_nightmarket', 'w_orchidhouse', 'w_gingerbread'], ['w_sculptor', 'w_hotspringinn', 'w_forest', 'w_mountain']]}
 BIG = [['house_1', 'veg_1', 'fishing_1', 'farm_1'], ['windmill_1', 'bakery_1', 'lumber_1', 'quarry_1'], ['sawmill_1', 'well_1', 'market_1', 'tavern_1'], ['garden_1', 'bench_1', 'home_corner_1', 'home_zig_2'], ['home_ell_3', 'home_manor_4', 'millbakery_1', 'inn_1'], ['farmstead_1', 'beergarden_1', 'townsquare_1', 'bakershouse_1'], ['piekitchen_1', 'timberyard_1', 'hall_1', 'hall_2'], ['hall_3', 'port_1', 'embassy_1', 'teahouse_1'], ['boatbuilder_1', 'teagarden_1', 'harbour_1', None],
-    ['embassy_forest_1', 'greenhouse_1', 'beekeeper_1', 'embassy_mountain_1'], ['smithy_1', 'bathhouse_1', 'goldenmill_1', 'farmersmarket_1'], ['stonecutter_1', 'forester_1', 'rosefountain_1', 'nightmarket_1'], ['orchidhouse_1', 'gingerbread_1', 'sculptor_1', 'hotspringinn_1'], ['elder_3', 'moonfountain_3', 'startower_3', 'elder_1']]
+    ['embassy_forest_1', 'greenhouse_1', 'beekeeper_1', 'embassy_mountain_1'], ['smithy_1', 'bathhouse_1', 'goldenmill_1', 'farmersmarket_1'], ['stonecutter_1', 'forester_1', 'rosefountain_1', 'nightmarket_1'], ['orchidhouse_1', 'gingerbread_1', 'sculptor_1', 'hotspringinn_1'], ['elder_3', 'moonfountain_3', 'startower_3', 'elder_1'], ['barn_1', 'd_balloon', 'd_swing', 'd_goldacorn']]
 def clean(a): # no specks: everything that is not part of a real thing goes
     m = a[..., 3] > 70; lab, n = nd.label(nd.binary_dilation(m, iterations=3)); size = nd.sum(m, lab, range(1, n + 1)); keep = np.isin(lab, [i + 1 for i, s in enumerate(size) if s > a.shape[0] * a.shape[1] * .00035]); solid = nd.binary_dilation(m & keep & (nd.uniform_filter(m.astype(float), 7) > .35), iterations=2)
     a = a.copy(); a[..., 3] = np.where(solid, a[..., 3], 0); return a, lab * keep
@@ -39,3 +40,5 @@ for n, names in enumerate(BIG):
 for (r, c), im in things(load('S4'), 4, 2) if want('S4') else (): im.resize((round(im.width * .36), round(im.height * .36)), Image.LANCZOS).save(f'{home}/ui/' + ('green', 'gold', 'red', 'brown')[r] + ('', '_on')[c] + '.png')
 if want('D3'):
     for (r, c), im in things(load('D3'), 2, 2): square(im, 320).save(f"{home}/icons/d_{(('mushroomlamp', 'owl'), ('crystals', 'bigbell'))[r][c]}.png")
+if want('D4'):
+    for (r, c), im in things(load('D4'), 2, 2): square(im, 320).save(f"{home}/icons/d_{(('gnome', 'cat'), ('bigdice', 'x'))[r][c]}.png")

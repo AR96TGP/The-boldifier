@@ -93,6 +93,17 @@ func shoot() -> void: # the picture lands in the folder with your other pictures
 	dir = dir.path_join("Hearthwood"); DirAccess.make_dir_recursive_absolute(dir); var n := 1; while FileAccess.file_exists(dir.path_join("Hearthwood %d.png" % n)): n += 1
 	var file := dir.path_join("Hearthwood %d.png" % n); var bad := img.save_png(file); last_photo = file if bad == OK else ""; ui.flash(file if bad == OK else "")
 var last_photo := ""
+# ---- into the tavern, and out again
+var tavern: Tavern
+func sit(o: Dictionary) -> void:
+	if tavern: return
+	if photo: stop_photo()
+	stop_building(); ui.close(); ui.close_side(); view.goto = View.middle(o); view.zoom = 3.2; sound.play("page"); tavern = Tavern.new(self); await get_tree().create_timer(.05 if DisplayServer.get_name() == "headless" else .55).timeout
+	if tavern == null: return
+	if not running or photo: tavern.free(); tavern = null; return # you changed your mind on the way
+	stop_building(); ui.close(); ui.close_side(); ui.close_talk(); ui.hud.visible = false; add_child(tavern); get_viewport().disable_3d = true
+func stand_up() -> void: # the village has gone on without you
+	get_viewport().disable_3d = false; ui.hud.visible = true; view.zoom = 8.0; tavern.queue_free(); tavern = null; save(); ui.refresh()
 func _wishes() -> void: # somebody in the village needs you
 	v.asked.connect(func(k): sound.play("bell", .8); ui.say("%s waits beside your %s, and has a wish." % [Defs.RECIPES[k].who, v.name_of(v.asker(k)) if not v.asker(k).is_empty() else "homes"], true, "w_" + k))
 	v.helping.connect(func(_k): sound.play("goal"); ui.refresh())
@@ -125,7 +136,8 @@ func set_opt(k: String, x: Variant) -> void:
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE); f.store_string(JSON.stringify(opt))
 func is_full() -> bool: return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 func flip_screen() -> void: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN)
-func set_speed(i: int) -> void: speed = i; ui.refresh()
+func set_speed(i: int) -> void: speed = mini(i, 1); ui.refresh() # only pause and play: the fast buttons are gone since 0.7
+func paint(o: Dictionary, i: int) -> void: if v.paint(o, i): sound.play("garden"); ui.show_side(o)
 # ---- building
 func start_building() -> void: if mode == "look": mode = "choose"; view.building = true; ui.show_shelf(); _mark = ""
 func stop_building() -> void: _let_go(); mode = "look"; picked = ""; view.building = false; ui.hide_shelf()
@@ -240,14 +252,13 @@ func cancel() -> void:
 	else: to_start()
 # ---- mouse and keys
 func _unhandled_input(e: InputEvent) -> void:
+	if tavern: _in_tavern(e); return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE: cancel()
 			KEY_F11: flip_screen()
 			KEY_SPACE: if not ui.on_page(): set_speed(0 if speed else 1)
 			KEY_1: set_speed(1)
-			KEY_2: set_speed(2)
-			KEY_3: set_speed(3)
 			KEY_B:
 				if photo: return
 				if ui.on_page(): return
@@ -289,6 +300,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif _moved: view.goto += view.ground_at(e.position - e.relative) - view.ground_at(e.position); view.at = view.goto
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor, e.position)
 	elif e is InputEventPanGesture: _zoom(1.0 + e.delta.y * .04, e.position)
+func _in_tavern(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo) or tavern.state == "gone": return
+	match e.keycode:
+		KEY_ESCAPE: tavern.esc()
+		KEY_F11: flip_screen()
+		KEY_SPACE: tavern.roll()
+		KEY_ENTER, KEY_KP_ENTER: tavern.stop()
 func _zoom(k: float, p: Vector2) -> void: # towards the mouse
 	var was := view.zoom; view.zoom = clampf(view.zoom * k, 4.0, 19.0); var c := view.ground_at(get_viewport().get_visible_rect().size / 2); view.goto += (view.ground_at(p) - c) * (was - view.zoom) / view.size
 func _aim(p: Vector2, clicked := false) -> void: # the thing in your hand follows the mouse; while joining it only goes where you click
@@ -303,6 +321,9 @@ func _aim(p: Vector2, clicked := false) -> void: # the thing in your hand follow
 	elif auto and held.w == held.d: held.turn = v.facing(held)
 func _process(dt: float) -> void:
 	if v == null: return
+	if tavern and tavern.is_inside_tree(): # the village works on while you play
+		v.update(minf(dt, .1)); sound.frame(dt, v, view, true); _save += dt; if _save > 20: save()
+		return
 	var go := running and not ui.on_page(); var s := speed if go else 0; if s: v.update(minf(dt, .1) * s)
 	if go:
 		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4).rotated(Vector3.UP, view.yaw) * view.size * dt * .75

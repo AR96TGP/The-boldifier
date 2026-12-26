@@ -10,7 +10,7 @@ func _init() -> void:
 		for y in range(-4, 5): for x in range(-4, 5): if not v.is_water(tx + x, ty + y): dry += 1
 		print("land ", s, ": ", Time.get_ticks_msec() - t0, " ms, water ", roundi(wet * 100), "%, start ", tx, ",", ty, " dry ", dry, "/81, things ", v.land.things.size(), ", tufts ", v.land.tufts.size() / 4); ok(wet > .03 and wet < .25, "water on map %d" % s); ok(dry >= 70, "room to start on map %d" % s)
 	shapes(); print("homes: ", "fine" if bad == 0 else "WRONG")
-	fair(); rescue(); town(); peoples(); wonders(); print("hall, boat and friends: ", "fine" if bad == 0 else "WRONG")
+	fair(); rescue(); town(); peoples(); wonders(); hard(); print("hall, boat and friends: ", "fine" if bad == 0 else "WRONG")
 	if part < 0: for s in [42, 7, 501]: play(s)
 	print("ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
 func sound(v: Village, at: String) -> void: # things that must always be true
@@ -34,7 +34,7 @@ func shapes() -> void: # every shape in every turn: the squares fit together and
 	h = v.join(v.fresh("house", x, y + 1), [h.id]); ok(h.shape == "corner", "three in a corner"); ok(v.plant_garden(h) and h.garden and v.ground(h).size() == 4, "the garden fills the corner"); ok(v.fits(v.fresh("house", x + 1, y + 1)) != "", "nobody builds in the garden")
 	h = v.join(v.fresh("house", x + 2, y), [h.id]); ok(Homes.squares(h.shape) == 4 and not h.garden, "four is a home, the old garden is paid back"); ok(v.mates(v.fresh("house", x + 3, y)).is_empty(), "five is too many"); v.remove(h); ok(absf(purse.call() - rich) < .01, "on the first day everything comes back"); ok(v.bld.count(0) == 48 * 48, "the land is empty again")
 	a = v.place("house", x, y); var e := v.place("house", x + 2, y); ok(v.mates(v.fresh("house", x + 1, y)).size() == 3, "between two houses there are three choices"); h = v.join(v.fresh("house", x + 1, y), [a.id, e.id]); ok(h.shape == "line", "three in a row"); ok(not v.add_story(h), "no second story without a well"); v.place("well", x, y + 2); ok(v.add_story(h) and h.lv == 2 and v.room(h) == 12, "a second story"); ok(v.mates(v.fresh("house", x + 3, y)).is_empty(), "with stories nothing can be added"); ok(v.take_story(h) and v.mates(v.fresh("house", x + 3, y)).size() == 1, "without them it can")
-	var t := v.turned(h); t.x = x; t.y = y - 4; ok(v.move(h, t) and h.w == 1 and h.d == 3, "a home turns as one piece"); v.played += 700; var w: float = v.res.wood; var sw: float = v.safe.wood; v.remove(h); ok(v.res.wood == w and v.safe.wood - sw == 15, "after a day half goes to the hall, got %s" % (v.safe.wood - sw))
+	var t := v.turned(h); t.x = x; t.y = y - 4; ok(v.move(h, t) and h.w == 1 and h.d == 3, "a home turns as one piece"); v.played += 700; var w: float = v.res.wood; var sw: float = v.safe.wood; v.remove(h); ok(v.res.wood == w and v.safe.wood - sw == 16, "after a day half goes to the hall, got %s" % (v.safe.wood - sw))
 	magic()
 	var s := {"v": 1, "seed": 42, "road": Marshalls.raw_to_base64(v.road), "bare": Marshalls.raw_to_base64(v.bare), "b": [{"id": 1, "type": "cottage", "x": x, "y": y, "w": 2, "d": 1, "lv": 3, "var": 1}, {"id": 2, "type": "windmill", "x": x, "y": y + 2, "w": 2, "d": 1, "lv": 3, "var": 0}], "next": 3, "res": v.res, "pop": 9, "happy": 50, "rank": 1, "goal": 7, "upgrades": 0, "clock": .2, "played": 100, "rates": [{}, {}], "bread": true}
 	var o := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(o.b[1].shape == "two" and o.b[1].lv == 3 and o.rank == 1 and o.hall_due == 1 and Defs.GOALS[o.goal].id in ["hall", "story"] and o.bld.count(1) == 2, "a village from version 0.1 opens"); ok(o.b[2].lv == 1 and o.res.gold == v.res.gold + 230, "old upgrades are paid back")
@@ -122,11 +122,25 @@ func peoples() -> void: # the river people show the way to the forest, and the f
 		if q == "mountain": v.pop = 60
 		var was := v.running(); var name_: String = Defs.FOLKS[q].embassy; var e := v.put(find(v, name_)); ok(not e.is_empty() and v.folk[q].step == 3 and got.has(q + "3"), q + ": they move in"); lead(v, e, Vector2i(int(c.x + 24), int(c.y + 24))); ok(v.here(q), q + ": they are here"); ok(v.garden_food() >= 18 if q == "forest" else v.running() < was * .8, q + ": and they help, %s %s" % [v.garden_food(), v.running()]); ok(v.why_not("greenhouse" if q == "forest" else "smithy") == "", q + ": they bring their buildings")
 	ok(v.open_to("mountain"), "the forest people know the path"); v.guest = {}; v.folk.river.step = 1; v.folk.forest.step = 1; v.heard = {"who": "river"}; ok(v._visitor() == "forest", "guests take turns"); v.heard.who = "forest"; ok(v._visitor() == "river", "and back")
+func hard() -> void: # prices rise, stores fill up, and you always get back exactly what you paid
+	var v := Village.new(42); v.done = Defs.GOALS.map(func(g): return g.id); v.rank = 2
+	for g in v.res: v.res[g] = 5000.0
+	var gold: float = v.res.gold; var first := v.price("quarry"); var a := v.put(find(v, "quarry")); var second := v.price("quarry"); ok(second.gold > first.gold and v.price("lumber") == Defs.B.lumber.cost, "the second quarry costs more, other things don't"); var c := v.put(find(v, "quarry")); v.remove(a); ok(v.price("quarry").gold == second.gold, "one less, and it is cheaper again"); v.remove(c); ok(absf(v.res.gold - gold) < .01, "everything comes back: %s" % (v.res.gold - gold))
+	var x := int(v.land.start.x + 24); var y := int(v.land.start.y + 24); var h := v.place("house", x, y); for i in 3: h = v.join(v.fresh("house", x + 1 + i, y), [h.id])
+	ok(v.price("house").wood > Defs.B.house.cost.wood, "every house makes the next one dearer"); var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), "prices are saved"); v.remove(h); ok(absf(v.res.gold - gold) < .01 and v.price("house") == Defs.B.house.cost, "a home of four pays back all four prices")
+	v.res.stone = 900.0; var top := v.room_for("stone"); v.build_roads(range(-9, 10).map(func(i): return Vector2i(x + i, y + 3))); var q := v.put(find(v, "quarry")); v.pop = 6; v.place("house", x, y + 4); v.place("house", x + 1, y + 4); v.place("house", x + 2, y + 4); v.pop = 6; var s0: float = v.res.stone
+	for i in 6: v.pop = 6; v.tick()
+	ok(v.on_road(q) and v.res.stone == s0 and v.full.has("stone") and s0 > top, "too much stone from before stays, and does not grow"); v.res.stone = top - 1.0
+	for i in 12: v.pop = 6; v.res.food = 500; v.tick()
+	ok(absf(v.res.stone - top) < .01, "the store is full at %d: %s" % [top, v.res.stone]); var b := v.put(find(v, "barn")); lead(v, b, Vector2i(x, y + 3)); ok(v.room_for("stone") == top + Defs.BARN, "a barn gives room")
+	v.res.gold = 100.0; ok(not v.stake("fiddler", 80) and not v.stake("captain", 10) and v.stake("fiddler", 50) and v.res.gold == 50, "you can't bet more than allowed"); var g := v.played_roofs("fiddler", 50, true); ok(g.first and v.acorns == 4 and v.res.gold == 150, "the first win brings three acorns more"); v.stake("fiddler", 50); g = v.played_roofs("fiddler", 50, false); ok(v.acorns == 4 and v.res.gold == 100 and v.games.fiddler == [2, 1], "you lose gold, never acorns")
+	ok(v.take_shelf(0) and v.acorns == 0 and v.own.gnome == 1 and not v.take_shelf(0), "the shelf takes acorns"); v.acorns = 9; ok(v.take_shelf(9) and not v.take_shelf(9) and v.may_paint(5) and not v.may_paint(6), "a roof colour is yours for ever"); ok(v.my_helpers() == ["stonecutter"], "helpers come from your buildings: %s" % [v.my_helpers()]); u = Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()) and u.acorns == 1 and "rose" in u.skins, "acorns are saved")
 func wonders() -> void: # three steps, one every day, out of the safe
 	var v := Village.new(7); var got := []; v.done = Defs.GOALS.map(func(g): return g.id).filter(func(k): return k != "wonder"); v.wondered.connect(func(k): got.append(k)); v.starfall.connect(func(k, _n): got.append(k)); v.rank = 2; v.pop = 100
-	for g in v.res: v.res[g] = 9000.0
+	for g in v.res: v.res[g] = 300000.0
 	for w in v.folk: v.folk[w].step = 3
-	ok(v.dreams().is_empty() and v.why_not("elder") != "", "a Town can't build wonders"); v.rank = 3; ok(v.dreams().size() == 3, "a City can dream of three")
+	ok(v.dreams().is_empty() and v.why_not("elder") != "", "a Town can't build wonders"); v.rank = 3; ok(v.why_not("elder").contains("amber"), "first the journeys: " + v.why_not("elder")); for w in v.treasure: v.treasure[w] = 16
+	ok(v.dreams().size() == 3, "a City can dream of three")
 	for k in Defs.WONDERS:
 		ok(v.why_not(k).begins_with("The savings"), k + ": the safe pays"); var gold: float = v.res.gold; var need: Dictionary = v.to_give(k); ok(need.gold > 0, "you can help"); v.give(k); ok(v.res.gold < gold and v.to_give(k).is_empty() and v.why_not(k) == "", k + ": your own gold goes in"); var o := v.put(find(v, k)); ok(not o.is_empty() and o.lv == 1 and v.why_not(k) != "", k + " begins"); if o.is_empty(): continue
 		ok(v.pairs(o).is_empty() and v.stat(o, "joy") == 0, k + " does nothing yet"); v.give(k); ok(not v.grow_wonder(k), "the builders sleep first")
@@ -164,9 +178,9 @@ func rescue() -> void: # far too many workshops and hardly any homes: there must
 func town() -> void: # the hall grows, the boat comes home, and strangers become friends
 	var v := Village.new(42); var got := []; v.ranked.connect(func(r): got.append(r)); v.friends.connect(func(_w, s): got.append("friend%d" % s)); v.praised.connect(func(_l, good): got.append(good))
 	for g in v.res: v.res[g] = 9999.0
-	ok(v.why_not("hall") != "" and v.why_not("port") != "", "no hall before the chest is full"); v.safe.gold = 70.0; v.safe.wood = 45.0; var c := v.land.start; v.build_roads(range(-9, 10).map(func(i): return Vector2i(int(c.x + 24) + i, int(c.y + 24))))
-	var h := v.put(find(v, "hall")); ok(not h.is_empty() and v.rank == 1 and v.safe.gold < 60 and v.safe.wood < 40 and got == [1], "the chest pays for the Village Hall, and the village has a rank"); ok(v.why_not("hall") != "", "only one hall"); ok(v.pairs(h).is_empty(), "a hall never joins")
-	ok(not v.grow_hall(), "it does not grow for nothing"); v.safe.gold = 5000.0; v.safe.wood = 5000.0; v.safe.stone = 5000.0; ok(not v.grow_hall(), "gold alone is not enough"); v.book = {"inn": 2, "farmstead": 2}; ok(v.grow_hall() and v.rank == 2 and h.lv == 2 and v.name_of(h) == "Town Hall", "with two recipes it becomes a Town Hall")
+	ok(v.why_not("hall") != "" and v.why_not("port") != "", "no hall before the chest is full"); v.safe.gold = 260.0; v.safe.wood = 190.0; var c := v.land.start; v.build_roads(range(-9, 10).map(func(i): return Vector2i(int(c.x + 24) + i, int(c.y + 24))))
+	var h := v.put(find(v, "hall")); ok(not h.is_empty() and v.rank == 1 and v.safe.gold < 90 and v.safe.wood < 60 and got == [1], "the chest pays for the Village Hall, and the village has a rank"); ok(v.why_not("hall") != "", "only one hall"); ok(v.pairs(h).is_empty(), "a hall never joins")
+	ok(not v.grow_hall(), "it does not grow for nothing"); v.safe.gold = 50000.0; v.safe.wood = 5000.0; v.safe.stone = 5000.0; ok(not v.grow_hall(), "gold alone is not enough"); v.book = {"inn": 2, "farmstead": 2}; ok(v.grow_hall() and v.rank == 2 and h.lv == 2 and v.name_of(h) == "Town Hall", "with two recipes it becomes a Town Hall")
 	ok(v.set_law("fair", true) and v.set_law("crafts", true) and not v.set_law("fields", true) and v.set_law("fair", false) and v.laws == ["crafts"], "a Town has two laws")
 	var p := find(v, "port"); ok(not p.is_empty() and v.docked(p), "there is a place for a port"); v.put(p); var road_to := Village.around(v.ground(v.the("port"))); v.build_roads(road_to.filter(func(q): return not v.is_water(q.x, q.y))); ok(v.why_no_trip("fiddler", ["bread"]) != "" and v.send("fiddler", ["bread", "lantern"]) and not v.send("fisher", ["bread", "lantern"]), "one boat, two things to pack")
 	v.pop = 6; v.place("house", h.x, h.y + 4)
@@ -213,6 +227,13 @@ func find(v: Village, t: String, near_house := false) -> Dictionary: # a free pl
 			if f.road and not v.on_road(o) and not near_house: q += 60
 			if q < top: top = q; best = o
 	return best
+func _least(v: Village) -> String: # where the treasures for the wonders are missing most
+	var least := 999; var to := "river"
+	for w in Defs.WONDERS:
+		var q: String = Defs.B[w].folk; var n: int = v.treasure[q]
+		for i in v.the(w).get("lv", 0): n += Defs.TREASURE[i]
+		if n < least: least = n; to = q
+	return to
 func lead(v: Village, o: Dictionary, to: Vector2i) -> void: # a way to it, as a player would draw it
 	if v.on_road(o): return
 	var way := AStarGrid2D.new(); way.region = Rect2i(0, 0, 48, 48); way.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER; way.update(); var best := []
@@ -231,7 +252,7 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 		if hours <= 1 or i % 12 == 0: sound(v, "%d s" % (i * 5))
 		if hours > 1 and i > 720 and i % 4: continue
 		var H := v.homes(); var want := ""; var n := func(t): return v.count(t, false)
-		var row := [["house", 2], ["veg", 1], ["lumber", 1], ["house", 5], ["well", 1], ["quarry", 1], ["house", 8], ["fishing", 1], ["veg", 2], ["garden", 2], ["house", 12], ["sawmill", 1], ["farm", 1], ["windmill", 1], ["bakery", 1], ["market", 1], ["garden", 4], ["well", 2], ["tavern", 1], ["bench", 6], ["garden", 8]]
+		var row := [["house", 2], ["veg", 1], ["lumber", 1], ["house", 5], ["well", 1], ["quarry", 1], ["house", 8], ["fishing", 1], ["veg", 2], ["garden", 2], ["house", 12], ["sawmill", 1], ["farm", 1], ["windmill", 1], ["bakery", 1], ["market", 1], ["garden", 4], ["well", 2], ["tavern", 1], ["barn", 1], ["bench", 6], ["garden", 8]]
 		for q in row: if n.call(q[0]) < q[1] and Defs.B[q[0]].rank <= v.rank: want = q[0]; break
 		for q in ["hall", "port", "embassy", "teahouse", "boatbuilder", "embassy_forest", "greenhouse", "beekeeper", "embassy_mountain", "smithy", "bathhouse", "elder", "moonfountain", "startower"]:
 			if v.count(q, false) > 0 or v.why_not(q) != "" or (q != "hall" and i % 8): continue
@@ -239,15 +260,20 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 			if p.is_empty(): continue
 			var there := v.put(p); ok(not there.is_empty(), "placing a " + q); lead(v, there, Vector2i(cx, cy))
 		if v.why_no_hall() == "" and not v.the("hall").is_empty(): v.grow_hall()
-		if v.trip.is_empty() and i % 24 == 0: var to: String = "river" if v.folk.river.step < 2 else ("mountain" if v.open_to("mountain") and v.trips % 2 else "forest"); v.send(["fiddler", "children", "fisher"][v.trips % 3], ["bread", "lantern" if to == "river" else "flowers"] if v.res.bread > 10 else ["flowers", "lantern"], to)
+		if v.trip.is_empty() and i % 24 == 0:
+			var to: String = _least(v) if v.rank >= 2 and v.folk.mountain.step >= 2 else ("river" if v.folk.river.step < 2 else ("mountain" if v.open_to("mountain") and v.trips % 2 else "forest"))
+			v.send(["fiddler", "children", "fisher"][v.trips % 3], ["bread", "lantern" if to == "river" else "flowers"] if v.res.bread > 10 else ["flowers", "lantern"], to)
 		if i % 9 == 0: v.answer(i % 2)
 		for w in Defs.WONDERS: if not v.the(w).is_empty(): v.grow_wonder(w)
 		if i % 60 == 0 and v.rank >= 3: for w in v.dreams(): if v.res.gold > 1500: v.give(w); break
 		if i > 150 and v.rank >= 1 and v.the("port").is_empty() and v.res.gold < 90: continue # saving for the port
 		if v.made.food < v.pop * 1.2 + 4 and n.call("house") > 3: want = "veg"
 		elif want == "" and v.jobs() > v.pop: want = "house"
+		elif want == "" and Defs.RES.any(func(k): return k in ["wood", "stone", "planks"] and v.full.has(k)) and i % 6 == 0: want = "barn"
 		elif want == "": want = ["house", "house", "garden", "lumber", "quarry", "bakery", "house", "sawmill", "farm", "windmill", "well", "market"][i % 12]
 		if i % 40 == 0: var r := 3 + i / 40; for k in range(-r - 3, r + 4): v.build_roads([Vector2i(cx - 5 + (i / 40 % 3) * 5, cy + k), Vector2i(cx + k, cy + (4 if i / 40 % 2 else -4))])
+		var short := v.why_not(want) # what is missing to build it? A player would get more of that first
+		for q in [["planks", "sawmill"], ["stone", "quarry"], ["wood", "lumber"]]: if short.begins_with("You need") and short.contains(q[0]) and v.res.gold > 60 and v.jobs() < v.pop + 6 and Defs.B[q[1]].rank <= v.rank and not v.full.has(q[0]) and v.made[q[0]] < 260: want = q[1]
 		if v.why_not(want) == "":
 			var p := find(v, want, want == "house" and i % 3 != 0)
 			if p.is_empty(): p = find(v, want)

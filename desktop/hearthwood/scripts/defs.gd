@@ -12,9 +12,14 @@ const BREAD_EACH := 0.24     # bread for everyone in homes with 2 stories or mor
 # the hall gives the village its rank. safe: what must lie in the chest or the safe; recipes: how many pages must be filled
 const RANKS := [
 	{"name": "Hamlet", "hall": "", "safe": {}, "recipes": 0, "text": "A handful of cottages in a clearing."},
-	{"name": "Village", "hall": "Village Hall", "safe": {"gold": 60, "wood": 40}, "recipes": 0, "text": "Millers, bakers and sawyers are moving in.", "gives": ["Homes with 2 stories", "Bread, planks and a market", "A port for your first boat", "One village law"]},
-	{"name": "Town", "hall": "Town Hall", "safe": {"gold": 330, "wood": 150, "stone": 60}, "recipes": 2, "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "The Tavern", "Two laws at the same time"]},
-	{"name": "City", "hall": "City Hall", "safe": {"gold": 1400, "wood": 450, "stone": 350, "planks": 150}, "recipes": 5, "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "Three laws at the same time"]}]
+	{"name": "Village", "hall": "Village Hall", "safe": {"gold": 240, "wood": 170}, "recipes": 0, "text": "Millers, bakers and sawyers are moving in.", "gives": ["Homes with 2 stories", "Bread, planks and a market", "A Tavern with a table for dice", "A port for your first boat"]},
+	{"name": "Town", "hall": "Town Hall", "safe": {"gold": 2600, "wood": 1100, "stone": 500}, "recipes": 2, "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "Two laws at the same time", "Much more room in your stores"]},
+	{"name": "City", "hall": "City Hall", "safe": {"gold": 13000, "wood": 4200, "stone": 2800, "planks": 1300}, "recipes": 5, "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "Three laws at the same time", "The plans for the wonders"]}]
+# ---- what makes things worth something: prices rise with every building of the same kind, and there is only so much room for goods
+const RISE := {"house": .03, "garden": .06, "bench": .06, "well": .10} # so much more for each one that stands already
+const RISES := .2 # and for every other building
+const STORE := [160, 320, 560, 900] # room for each kind of goods, by the rank of the village; gold always finds a pocket
+const BARN := 260 # and so much more with every barn
 const TENTH := 0.1 # the part of the taxes, and of the wood, stone and planks you make, that goes into the safe by itself
 const TITHE := ["wood", "stone", "planks"]
 # every law gives something and asks for something
@@ -29,99 +34,101 @@ const CATS := [["homes", "Homes"], ["food", "Food"], ["crafts", "Crafts"], ["vil
 const B := {
 	"house": {"name": "House", "cat": "homes", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 10, "gold": 5}, "road": true, "gives": "A home for 2", "variants": 5,
 		"text": "Hold one beside another house and they grow into one home, up to four together. Later you can add stories."},
-	"veg": {"name": "Vegetable Farm", "cat": "food", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 15, "gold": 15}, "road": true, "workers": 2, "makes": {"food": 24}, "keep": 6.0, "job": 0, "gives": "Makes food for 24",
+	"veg": {"name": "Vegetable Farm", "cat": "food", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 15, "gold": 15}, "road": true, "workers": 2, "makes": {"food": 24}, "keep": 3, "job": 0, "gives": "Makes food for 24",
 		"text": "Rows of cabbages, pumpkins and carrots. The main food of the village."},
-	"fishing": {"name": "Fishing Hut", "cat": "food", "w": 2, "d": 1, "rank": 0, "cost": {"wood": 25, "gold": 15}, "road": true, "water": true, "workers": 1, "makes": {"food": 16}, "keep": 6.0, "job": 0, "gives": "Makes food for 16",
+	"fishing": {"name": "Fishing Hut", "cat": "food", "w": 2, "d": 1, "rank": 0, "cost": {"wood": 25, "gold": 15}, "road": true, "water": true, "workers": 1, "makes": {"food": 16}, "keep": 3, "job": 0, "gives": "Makes food for 16",
 		"text": "Needs only one worker. It must stand next to water."},
-	"farm": {"name": "Wheat Farm", "cat": "food", "w": 2, "d": 2, "rank": 1, "cost": {"wood": 15, "gold": 20}, "road": true, "workers": 2, "makes": {"wheat": 32}, "keep": 6.0, "job": 1, "gives": "Makes wheat for the Windmill",
+	"farm": {"name": "Wheat Farm", "cat": "food", "w": 2, "d": 2, "rank": 1, "cost": {"wood": 15, "gold": 20}, "road": true, "workers": 2, "makes": {"wheat": 32}, "keep": 3, "job": 1, "gives": "Makes wheat for the Windmill",
 		"text": "Golden fields. Wheat becomes flour, and flour becomes bread."},
-	"windmill": {"name": "Windmill", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 30}, "road": true, "workers": 1, "uses": {"wheat": 24}, "makes": {"flour": 24}, "keep": 8.0, "job": 1, "gives": "Turns wheat into flour",
+	"windmill": {"name": "Windmill", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 30}, "road": true, "workers": 1, "uses": {"wheat": 24}, "makes": {"flour": 24}, "keep": 4, "job": 1, "gives": "Turns wheat into flour",
 		"text": "Its sails never stop turning."},
-	"bakery": {"name": "Bakery", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 20, "stone": 15, "gold": 40}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 24}, "keep": 12.0, "job": 1, "gives": "Turns flour into bread",
+	"bakery": {"name": "Bakery", "cat": "food", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 20, "stone": 15, "gold": 40}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 24}, "keep": 6, "job": 1, "gives": "Turns flour into bread",
 		"text": "Homes need bread for their third story. When food runs out, people eat spare bread."},
-	"lumber": {"name": "Lumber Camp", "cat": "crafts", "w": 2, "d": 1, "rank": 0, "cost": {"gold": 25}, "road": true, "workers": 2, "makes": {"wood": 28}, "keep": 8.0, "job": 2, "gives": "Makes wood",
+	"barn": {"name": "Barn", "cat": "crafts", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 60, "stone": 30, "gold": 45}, "road": true, "keep": 1.0, "gives": "Room for 260 more of everything",
+		"text": "Dry, tidy, and guarded by two cats. When your stores are full, nobody makes more."},
+	"lumber": {"name": "Lumber Camp", "cat": "crafts", "w": 2, "d": 1, "rank": 0, "cost": {"gold": 25}, "road": true, "workers": 2, "makes": {"wood": 28}, "keep": 4, "job": 2, "gives": "Makes wood",
 		"text": "Works just as well anywhere. The trees on your map are only for looks."},
-	"quarry": {"name": "Stone Quarry", "cat": "crafts", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 20, "gold": 30}, "road": true, "workers": 3, "makes": {"stone": 20}, "keep": 12.0, "job": 2, "gives": "Makes stone",
+	"quarry": {"name": "Stone Quarry", "cat": "crafts", "w": 2, "d": 2, "rank": 0, "cost": {"wood": 20, "gold": 30}, "road": true, "workers": 3, "makes": {"stone": 20}, "keep": 6, "job": 2, "gives": "Makes stone",
 		"text": "Works just as well anywhere. The rocks on your map are only for looks."},
-	"sawmill": {"name": "Sawmill", "cat": "crafts", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 30, "stone": 10, "gold": 40}, "road": true, "workers": 2, "uses": {"wood": 16}, "makes": {"planks": 12}, "keep": 12.0, "job": 3, "gives": "Turns wood into planks",
+	"sawmill": {"name": "Sawmill", "cat": "crafts", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 30, "stone": 10, "gold": 40}, "road": true, "workers": 2, "uses": {"wood": 16}, "makes": {"planks": 12}, "keep": 6, "job": 3, "gives": "Turns wood into planks",
 		"text": "Planks are for finer buildings and for the third story of homes. It always leaves you 40 wood."},
-	"well": {"name": "Village Well", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"stone": 15, "gold": 5}, "road": false, "joy": 4, "reach": 5, "keep": 2.0, "gives": "Lets homes grow to 2 stories",
+	"well": {"name": "Village Well", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"stone": 15, "gold": 5}, "road": false, "joy": 4, "reach": 5, "keep": 1, "gives": "Lets homes grow to 2 stories",
 		"text": "Fresh water and a place to share gossip. Homes need a well nearby for their second story."},
-	"market": {"name": "Market", "cat": "village", "w": 2, "d": 2, "rank": 1, "cost": {"planks": 15, "wood": 20, "gold": 50}, "road": true, "workers": 2, "joy": 3, "reach": 7, "tax": 0.15, "keep": 20.0, "job": 4, "gives": "Taxes +15%, homes grow to 3 stories",
+	"market": {"name": "Market", "cat": "village", "w": 2, "d": 2, "rank": 1, "cost": {"planks": 15, "wood": 20, "gold": 50}, "road": true, "workers": 2, "joy": 3, "reach": 7, "tax": 0.15, "keep": 10, "job": 4, "gives": "Taxes +15%, homes grow to 3 stories",
 		"text": "Colourful stalls. Homes need a market nearby for their third story. The best three count for taxes."},
-	"tavern": {"name": "Tavern", "cat": "village", "w": 2, "d": 2, "rank": 2, "cost": {"planks": 30, "stone": 20, "gold": 80}, "road": true, "workers": 2, "joy": 8, "reach": 7, "keep": 24.0, "job": 4, "gives": "Lets homes grow to 4 stories",
-		"text": "Warm hearth, cheerful songs and honey mead. The best place to be after dark."},
-	"garden": {"name": "Flower Garden", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"gold": 10}, "road": false, "joy": 2, "keep": 0.8, "gives": "Makes people happy", "text": "A riot of colour. Bees approve."},
-	"bench": {"name": "Bench & Lantern", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 5, "gold": 5}, "road": false, "joy": 1, "keep": 0.4, "gives": "Light in the evening", "text": "A cosy spot to sit and watch the village go by."},
-	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 4.0, "job": 4, "gives": "The heart of the village, and the only building that grows",
+	"tavern": {"name": "Tavern", "cat": "village", "w": 2, "d": 2, "rank": 1, "cost": {"planks": 30, "stone": 20, "gold": 80}, "road": true, "workers": 2, "joy": 8, "reach": 7, "keep": 12, "job": 4, "gives": "A table for dice, and homes grow to 4 stories",
+		"text": "Warm hearth, cheerful songs and honey mead. Click it, sit down and play Five Roofs."},
+	"garden": {"name": "Flower Garden", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"gold": 10}, "road": false, "joy": 2, "keep": 0.4, "gives": "Makes people happy", "text": "A riot of colour. Bees approve."},
+	"bench": {"name": "Bench & Lantern", "cat": "village", "w": 1, "d": 1, "rank": 0, "cost": {"wood": 5, "gold": 5}, "road": false, "joy": 1, "keep": 0.2, "gives": "Light in the evening", "text": "A cosy spot to sit and watch the village go by."},
+	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 2, "job": 4, "gives": "The heart of the village, and the only building that grows",
 		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
-	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 4.0, "job": 4, "gives": "Send a boat on a journey",
+	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 2, "job": 4, "gives": "Send a boat on a journey",
 		"text": "Its jetty reaches over the river. Who knows who lives up there?"},
 	# ---- what the river people bring
-	"embassy": {"name": "River Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "river", "cost": {}, "one": true, "road": true, "water": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The river people live here, and buy what you have too much of",
+	"embassy": {"name": "River Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "river", "cost": {}, "one": true, "road": true, "water": true, "people": 4, "joy": 6, "keep": 0, "job": 4, "gives": "The river people live here, and buy what you have too much of",
 		"text": "A home by the water for your friends. They build it themselves, and bring their lanterns."},
-	"teahouse": {"name": "Tea House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"planks": 20, "stone": 15, "gold": 60}, "road": true, "workers": 1, "joy": 9, "keep": 10.0, "job": 4, "gives": "Tea under a round roof makes people happy",
+	"teahouse": {"name": "Tea House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"planks": 20, "stone": 15, "gold": 60}, "road": true, "workers": 1, "joy": 9, "keep": 5, "job": 4, "gives": "Tea under a round roof makes people happy",
 		"text": "The river people say: whoever hurries has not tasted the tea."},
-	"boatbuilder": {"name": "Boat Builder", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"wood": 40, "planks": 20, "gold": 50}, "road": true, "water": true, "workers": 2, "uses": {"planks": 8}, "makes": {"gold": 40}, "keep": 12.0, "job": 3, "gives": "Turns planks into boats, and boats into gold",
+	"boatbuilder": {"name": "Boat Builder", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "river", "cost": {"wood": 40, "planks": 20, "gold": 50}, "road": true, "water": true, "workers": 2, "uses": {"planks": 8}, "makes": {"gold": 20}, "keep": 6, "job": 3, "gives": "Turns planks into boats, and boats into gold",
 		"text": "Every hull gets a name before it touches the water."},
 	# ---- what the forest people bring
-	"embassy_forest": {"name": "Forest Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "forest", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The forest people live here, and teach every garden to grow food",
+	"embassy_forest": {"name": "Forest Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "forest", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0, "job": 4, "gives": "The forest people live here, and teach every garden to grow food",
 		"text": "They did not build around the tree. They asked it first."},
-	"greenhouse": {"name": "Greenhouse", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"planks": 20, "stone": 20, "gold": 60}, "road": true, "workers": 1, "makes": {"food": 34}, "joy": 2, "keep": 8.0, "job": 0, "gives": "Makes food for 34 with one worker",
+	"greenhouse": {"name": "Greenhouse", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"planks": 20, "stone": 20, "gold": 60}, "road": true, "workers": 1, "makes": {"food": 34}, "joy": 2, "keep": 4, "job": 0, "gives": "Makes food for 34 with one worker",
 		"text": "At night it glows like a lantern full of cabbages."},
-	"beekeeper": {"name": "Beekeeper", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"wood": 25, "planks": 10, "gold": 40}, "road": true, "workers": 1, "makes": {"gold": 26}, "joy": 4, "keep": 5.0, "job": 0, "gives": "Sells honey, and people love it",
+	"beekeeper": {"name": "Beekeeper", "cat": "food", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "forest", "cost": {"wood": 25, "planks": 10, "gold": 40}, "road": true, "workers": 1, "makes": {"gold": 13}, "joy": 4, "keep": 2.5, "job": 0, "gives": "Sells honey, and people love it",
 		"text": "Four hives, and about forty thousand villagers who never complain."},
 	# ---- what the mountain people bring
-	"embassy_mountain": {"name": "Mountain Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "mountain", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0.0, "job": 4, "gives": "The mountain people live here, and all your buildings cost less gold to run",
+	"embassy_mountain": {"name": "Mountain Embassy", "cat": "village", "w": 3, "d": 2, "rank": 1, "friend": 1, "folk": "mountain", "cost": {}, "one": true, "road": true, "people": 4, "joy": 6, "keep": 0, "job": 4, "gives": "The mountain people live here, and all your buildings cost less gold to run",
 		"text": "When the horn sounds, it is time for soup."},
-	"smithy": {"name": "Smithy", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 40, "planks": 20, "gold": 70}, "road": true, "workers": 2, "uses": {"stone": 10}, "makes": {"gold": 58}, "keep": 14.0, "job": 3, "gives": "Turns stone into tools, and tools into gold",
+	"smithy": {"name": "Smithy", "cat": "crafts", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 40, "planks": 20, "gold": 70}, "road": true, "workers": 2, "uses": {"stone": 10}, "makes": {"gold": 29}, "keep": 7, "job": 3, "gives": "Turns stone into tools, and tools into gold",
 		"text": "You hear it before you see it."},
-	"bathhouse": {"name": "Bath House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 35, "planks": 15, "gold": 70}, "road": true, "workers": 1, "joy": 11, "keep": 12.0, "job": 4, "gives": "A warm pool makes people happy",
+	"bathhouse": {"name": "Bath House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 35, "planks": 15, "gold": 70}, "road": true, "workers": 1, "joy": 11, "keep": 6, "job": 4, "gives": "A warm pool makes people happy",
 		"text": "The water comes hot out of the ground. Nobody knows why, and nobody asks."},
 	# ---- wonders: one of each, in three steps, paid from the safe of the City Hall (see WONDERS)
-	"moonfountain": {"name": "Moon Fountain", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "river", "cost": {}, "one": true, "road": false, "also": ["well"], "joy": 10, "reach": 99, "keep": 0.0, "gives": "A well for every home, and festivals bring twice as much gold", "text": "The river people say the moon comes here to drink."},
-	"elder": {"name": "Elder Tree", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "forest", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0.0, "gives": "It blooms day and night, and everybody is happier", "text": "It remembers every village that ever stood here."},
-	"startower": {"name": "Star Tower", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "mountain", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0.0, "gives": "Journeys take half the time, and every morning you find a fallen star", "text": "Up there the stars are close enough to count. Somebody is at four thousand and twelve."},
+	"moonfountain": {"name": "Moon Fountain", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "river", "cost": {}, "one": true, "road": false, "also": ["well"], "joy": 10, "reach": 99, "keep": 0, "gives": "A well for every home, and festivals bring twice as much gold", "text": "The river people say the moon comes here to drink."},
+	"elder": {"name": "Elder Tree", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "forest", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0, "gives": "It blooms day and night, and everybody is happier", "text": "It remembers every village that ever stood here."},
+	"startower": {"name": "Star Tower", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "mountain", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0, "gives": "Journeys take half the time, and every morning you find a fallen star", "text": "Up there the stars are close enough to count. Somebody is at four thousand and twelve."},
 	# ---- what two buildings can become (see RECIPES)
-	"millbakery": {"name": "Mill Bakery", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "uses": {"wheat": 32}, "makes": {"bread": 60}, "keep": 16.0, "job": 1, "gives": "Turns wheat straight into bread",
+	"millbakery": {"name": "Mill Bakery", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "uses": {"wheat": 32}, "makes": {"bread": 60}, "keep": 8, "job": 1, "gives": "Turns wheat straight into bread",
 		"text": "The mill grinds and the oven bakes under one roof. It needs no flour from anyone."},
-	"inn": {"name": "Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 55}, "joy": 12, "reach": 10, "also": ["tavern"], "keep": 24.0, "job": 4, "gives": "Travellers stay the night and pay",
+	"inn": {"name": "Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 28}, "joy": 12, "reach": 10, "also": ["tavern"], "keep": 12, "job": 4, "gives": "Travellers stay the night and pay",
 		"text": "A warm bed, a full plate, and stories from far away. It is still a tavern for everyone nearby."},
-	"farmstead": {"name": "Farmstead", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"food": 44}, "keep": 6.0, "job": 0, "gives": "Makes food, and needs no workers",
+	"farmstead": {"name": "Farmstead", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"food": 44}, "keep": 3, "job": 0, "gives": "Makes food, and needs no workers",
 		"text": "Grandmother's fields. The family lives here, works here, and always has something left for the neighbours."},
-	"beergarden": {"name": "Beer Garden", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "joy": 14, "reach": 10, "party": 12, "also": ["tavern", "garden"], "keep": 24.0, "job": 4, "gives": "Every evening makes the whole village happier",
+	"beergarden": {"name": "Beer Garden", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "joy": 14, "reach": 10, "party": 12, "also": ["tavern", "garden"], "keep": 12, "job": 4, "gives": "Every evening makes the whole village happier",
 		"text": "When it gets dark, the lanterns light up under the old tree and everybody comes. It is still a tavern too."},
-	"townsquare": {"name": "Town Square", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "joy": 14, "reach": 14, "tax": 0.25, "party": 6, "also": ["market", "well"], "keep": 20.0, "job": 4, "gives": "A market and a well for the whole village",
+	"townsquare": {"name": "Town Square", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "joy": 14, "reach": 14, "tax": 0.25, "party": 6, "also": ["market", "well"], "keep": 10, "job": 4, "gives": "A market and a well for the whole village",
 		"text": "The heart of the village. All homes within 14 tiles have their well and their market here, and people meet at the fountain in the evening."},
-	"bakershouse": {"name": "Baker's House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "uses": {"flour": 20}, "makes": {"bread": 36}, "keep": 12.0, "job": 1, "gives": "Bakes bread, and needs no workers",
+	"bakershouse": {"name": "Baker's House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "uses": {"flour": 20}, "makes": {"bread": 36}, "keep": 6, "job": 1, "gives": "Bakes bread, and needs no workers",
 		"text": "The shop is downstairs and the family lives above, so the bread is always on time."},
-	"piekitchen": {"name": "Pie Kitchen", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "water": true, "workers": 2, "uses": {"flour": 8}, "makes": {"food": 64}, "keep": 12.0, "job": 0, "gives": "Fish pies feed many more people",
+	"piekitchen": {"name": "Pie Kitchen", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "water": true, "workers": 2, "uses": {"flour": 8}, "makes": {"food": 64}, "keep": 6, "job": 0, "gives": "Fish pies feed many more people",
 		"text": "One fish and a handful of flour make a pie for a whole family. The smell crosses the river."},
-	"timberyard": {"name": "Timber Yard", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"planks": 26, "wood": 18}, "keep": 18.0, "job": 2, "gives": "From tree to plank in one place",
+	"timberyard": {"name": "Timber Yard", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"planks": 26, "wood": 18}, "keep": 9, "job": 2, "gives": "From tree to plank in one place",
 		"text": "Logs go in at one side and planks come out at the other. It uses none of your wood."},
-	"teagarden": {"name": "Tea Garden", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 1, "joy": 16, "dawn": 10, "also": ["garden"], "keep": 12.0, "job": 4, "gives": "Every morning makes the whole village happier",
+	"teagarden": {"name": "Tea Garden", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 1, "joy": 16, "dawn": 10, "also": ["garden"], "keep": 6, "job": 4, "gives": "Every morning makes the whole village happier",
 		"text": "The day starts here, with a cup of tea beside the lilies and nobody in a hurry."},
-	"harbour": {"name": "Harbour", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "dock": true, "workers": 3, "makes": {"food": 40, "gold": 45}, "trade": 2.0, "keep": 18.0, "job": 0, "gives": "Fish, boats, and twice as much trade with the river people",
+	"harbour": {"name": "Harbour", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "dock": true, "workers": 3, "makes": {"food": 40, "gold": 22}, "trade": 2.0, "keep": 9, "job": 0, "gives": "Fish, boats, and twice as much trade with the river people",
 		"text": "The light on the tower brings every boat home, and brings new ones too."},
-	"goldenmill": {"name": "Golden Mill", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"flour": 40}, "keep": 12.0, "job": 1, "gives": "Grows its own wheat and makes flour",
+	"goldenmill": {"name": "Golden Mill", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"flour": 40}, "keep": 6, "job": 1, "gives": "Grows its own wheat and makes flour",
 		"text": "The wind goes through the field first, and then it does the work."},
-	"farmersmarket": {"name": "Farmers' Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"food": 40}, "joy": 6, "reach": 9, "tax": 0.2, "also": ["market"], "keep": 18.0, "job": 0, "gives": "Food and a market in one place, taxes +20%",
+	"farmersmarket": {"name": "Farmers' Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"food": 40}, "joy": 6, "reach": 9, "tax": 0.2, "also": ["market"], "keep": 9, "job": 0, "gives": "Food and a market in one place, taxes +20%",
 		"text": "Nothing on the tables was in the ground longer ago than breakfast."},
-	"stonecutter": {"name": "Stonecutter", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"stone": 26}, "keep": 9.0, "job": 2, "gives": "Makes stone, and needs no workers",
+	"stonecutter": {"name": "Stonecutter", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"stone": 26}, "keep": 4.5, "job": 2, "gives": "Makes stone, and needs no workers",
 		"text": "The whole family has strong arms and very clean windows."},
-	"forester": {"name": "Forester's Lodge", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"wood": 38}, "joy": 3, "keep": 6.0, "job": 2, "gives": "Makes wood, and needs no workers",
+	"forester": {"name": "Forester's Lodge", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "people": 4, "makes": {"wood": 38}, "joy": 3, "keep": 3, "job": 2, "gives": "Makes wood, and needs no workers",
 		"text": "For every tree that falls, two small ones move in."},
-	"rosefountain": {"name": "Rose Fountain", "cat": "recipe", "w": 2, "d": 1, "rank": 0, "cost": {}, "road": false, "joy": 10, "reach": 9, "also": ["well", "garden"], "keep": 2.0, "gives": "A well with a bigger reach, and everybody loves it",
+	"rosefountain": {"name": "Rose Fountain", "cat": "recipe", "w": 2, "d": 1, "rank": 0, "cost": {}, "road": false, "joy": 10, "reach": 9, "also": ["well", "garden"], "keep": 1, "gives": "A well with a bigger reach, and everybody loves it",
 		"text": "More people have fallen in love here than anybody wants to admit."},
-	"nightmarket": {"name": "Night Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 48}, "joy": 9, "reach": 10, "tax": 0.15, "party": 8, "also": ["market", "tavern"], "keep": 26.0, "job": 4, "gives": "A market and a tavern that wake up in the evening",
+	"nightmarket": {"name": "Night Market", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 24}, "joy": 9, "reach": 10, "tax": 0.15, "party": 8, "also": ["market", "tavern"], "keep": 13, "job": 4, "gives": "A market and a tavern that wake up in the evening",
 		"text": "It opens when the first star is out, and sells things nobody needs and everybody wants."},
-	"orchidhouse": {"name": "Orchid House", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 1, "makes": {"food": 30, "gold": 30}, "joy": 13, "also": ["garden"], "keep": 10.0, "job": 4, "gives": "Food, gold from visitors, and joy",
+	"orchidhouse": {"name": "Orchid House", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 1, "makes": {"food": 30, "gold": 15}, "joy": 13, "also": ["garden"], "keep": 5, "job": 4, "gives": "Food, gold from visitors, and joy",
 		"text": "Some of these flowers bloom for one night only. People queue with blankets."},
-	"gingerbread": {"name": "Gingerbread House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 34, "gold": 24}, "joy": 9, "keep": 12.0, "job": 1, "gives": "Bread, honey cakes, and very happy children",
+	"gingerbread": {"name": "Gingerbread House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "uses": {"flour": 16}, "makes": {"bread": 34, "gold": 12}, "joy": 9, "keep": 6, "job": 1, "gives": "Bread, honey cakes, and very happy children",
 		"text": "Please do not eat the windows."},
-	"sculptor": {"name": "Sculptor's Yard", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"stone": 24, "gold": 52}, "joy": 7, "keep": 16.0, "job": 3, "gives": "Stone for you, and statues for the whole world",
+	"sculptor": {"name": "Sculptor's Yard", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 3, "makes": {"stone": 24, "gold": 26}, "joy": 7, "keep": 8, "job": 3, "gives": "Stone for you, and statues for the whole world",
 		"text": "She says the fox was always in there. She only let it out."},
-	"hotspringinn": {"name": "Hot Spring Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 45}, "joy": 16, "reach": 10, "party": 8, "also": ["tavern"], "keep": 24.0, "job": 4, "gives": "A tavern with a warm pool, guests come from far away",
+	"hotspringinn": {"name": "Hot Spring Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 22}, "joy": 16, "reach": 10, "party": 8, "also": ["tavern"], "keep": 12, "job": 4, "gives": "A tavern with a warm pool, guests come from far away",
 		"text": "You arrive with cold feet and leave with new friends."},
 }
 const PER := {"garden": 3.0, "home": 2.0} # food that a flower garden, and each square of a garden at a home, grows for the forest people
@@ -221,7 +228,7 @@ const HEARTS := 4 # so many things they love, and they are friends
 const CREW := {
 	"fisher": {"name": "The old fisherman", "icon": "w_fisher", "text": "Knows the river, so he is back sooner."},
 	"fiddler": {"name": "The fiddler", "icon": "w_beergarden", "text": "Makes friends wherever he plays."},
-	"children": {"name": "The children", "icon": "w_townsquare", "text": "Find the most, and bring more home."}}
+	"children": {"name": "The children", "icon": "w_townsquare", "text": "Bring home two treasures, not one."}}
 const PACK := {
 	"bread": {"name": "Fresh bread", "icon": "p_bread", "cost": {"bread": 10}}, "lantern": {"name": "A lantern", "icon": "p_lantern", "cost": {"gold": 15}},
 	"flowers": {"name": "Flowers", "icon": "p_flowers", "cost": {"gold": 10}}, "basket": {"name": "A full basket", "icon": "food", "cost": {"food": 30}}}
@@ -247,14 +254,16 @@ const FORKS := {
 		{"text": "The smith has dropped his hammer into the lake. Do we dive for it, or try with a fishing line?", "ways": [["Dive for it", "Brrr! But he was so happy that he emptied his whole workshop into our boat.", {"planks": 60, "stone": 110}, ""], ["Try with a line", "We caught the hammer, an anchor, and eleven very surprised trout.", {"food": 200}, ""]]}]}
 # ---- wonders: every step is paid from the safe, and between two steps the builders sleep one night
 const WONDERS := {
-	"moonfountain": {"steps": [{"gold": 500, "stone": 250, "wood": 100}, {"gold": 900, "stone": 400, "planks": 100}, {"gold": 1500, "stone": 500, "planks": 200}], "names": ["a ring of moonstone", "the first water", "the moon"], "done": "The moon was here tonight! She drank a little, and she says thank you. Now every home has water, and our festivals shine twice as bright."},
-	"elder": {"steps": [{"gold": 400, "wood": 300, "stone": 100}, {"gold": 900, "wood": 500, "planks": 100}, {"gold": 1500, "wood": 700, "planks": 200}], "names": ["a seed from the oldest tree", "a young tree", "the Elder Tree"], "done": "It is awake. It asked for your name, and I told it. From now on it blooms day and night, and nobody here will ever be sad for long."},
-	"startower": {"steps": [{"gold": 600, "stone": 350, "wood": 150}, {"gold": 1100, "stone": 500, "planks": 150}, {"gold": 1700, "stone": 600, "planks": 250}], "names": ["walls that can carry the sky", "more walls, and a view", "the dome and the telescope"], "done": "Come up, come up! You can see every river and every road. Your boats will never lose their way again. And watch the grass in the morning: stars fall more often than you think."}}
+	"moonfountain": {"steps": [{"gold": 10000, "stone": 1500, "wood": 800}, {"gold": 25000, "stone": 2500, "planks": 900}, {"gold": 50000, "stone": 4000, "planks": 1800}], "names": ["a ring of moonstone", "the first water", "the moon"], "done": "The moon was here tonight! She drank a little, and she says thank you. Now every home has water, and our festivals shine twice as bright."},
+	"elder": {"steps": [{"gold": 10000, "wood": 1800, "stone": 600}, {"gold": 25000, "wood": 3000, "planks": 900}, {"gold": 50000, "wood": 4500, "planks": 1800}], "names": ["a seed from the oldest tree", "a young tree", "the Elder Tree"], "done": "It is awake. It asked for your name, and I told it. From now on it blooms day and night, and nobody here will ever be sad for long."},
+	"startower": {"steps": [{"gold": 12000, "stone": 2000, "wood": 1000}, {"gold": 30000, "stone": 3000, "planks": 1100}, {"gold": 55000, "stone": 4500, "planks": 2200}], "names": ["walls that can carry the sky", "more walls, and a view", "the dome and the telescope"], "done": "Come up, come up! You can see every river and every road. Your boats will never lose their way again. And watch the grass in the morning: stars fall more often than you think."}}
+const TREASURE := [2, 4, 7] # and so many things that only come home from journeys
+const TREASURES := {"river": ["pearl", "River pearls", "They come home from journeys up the river."], "forest": ["amber", "Forest amber", "It comes home from journeys into the great forest."], "mountain": ["crystal", "Mountain crystals", "They come home from journeys up to the blue mountains."]}
 const STARS := [["gold", 60], ["planks", 25], ["stone", 45], ["wood", 60], ["bread", 40]] # what a fallen star turns into
 # what the river people pay for each thing they buy, and the choices for how much you keep
 const PRICES := {"food": .22, "wood": .25, "stone": .35, "planks": .8, "wheat": .12, "flour": .25, "bread": .4}
 const KEEP := [100, 200, 400, 800, -1]
-const TRADE := 24.0 # of each kind, every minute at most
+const TRADE := 12.0 # of each kind, every minute at most
 const TOOLS := {
 	"road": {"name": "Road", "gives": "2 gold each, bridges 10 gold and 4 wood", "text": "Drag to mark a road, then press Build. Over water it becomes a bridge."},
 	"clear": {"name": "Clear", "gives": "Takes away roads, trees and rocks", "text": "Drag to mark, then press Clear. Trees give 2 wood, rocks give 2 stone."},
@@ -263,14 +272,13 @@ const TOOLS := {
 # homes: what the next story costs for each square that rises, and what must be nearby
 const STORY := {2: {"cost": {"wood": 10, "gold": 10}, "near": "well"}, 3: {"cost": {"planks": 10, "gold": 20}, "near": "market"}, 4: {"cost": {"planks": 10, "stone": 10, "gold": 40}, "near": "tavern"}}
 const GARDEN := {"wood": 5, "gold": 10} # for each square
-const HOME_TAX := [0.0, 1.6, 2.0, 2.4, 2.8]  # what one villager pays, by the number of stories
-const GARDEN_TAX := 0.4                      # and more with a garden
+const HOME_TAX := [0.0, .8, 1.0, 1.25, 1.55]  # what one villager pays, by the number of stories
+const GARDEN_TAX := 0.2                      # and more with a garden
 const GOALS := [
 	{"id": "road", "text": "Build a road, 4 tiles or longer", "gift": {"gold": 20}}, {"id": "house", "text": "Build a House beside the road", "gift": {"wood": 20}}, {"id": "veg", "text": "Build a Vegetable Farm", "gift": {"gold": 20}}, {"id": "lumber", "text": "Build a Lumber Camp", "gift": {"gold": 25}},
 	{"id": "join", "text": "Join two houses: hold one beside another", "gift": {"wood": 30}}, {"id": "well", "text": "Build a Village Well near your homes", "gift": {"stone": 15}}, {"id": "quarry", "text": "Build a Stone Quarry", "gift": {"gold": 30}}, {"id": "hall", "text": "Your village is saving for a Village Hall: click the hall above", "gift": {"gold": 80}},
-	{"id": "story", "text": "Click a home and add a second story", "gift": {"gold": 30}}, {"id": "deco", "text": "Put down three different decorations, wherever you like", "gift": {"gold": 40}}, {"id": "sawmill", "text": "Build a Sawmill", "gift": {"planks": 15}}, {"id": "bread", "text": "Make bread: Wheat Farm, Windmill, Bakery", "gift": {"gold": 80}}, {"id": "market", "text": "Build a Market near your homes", "gift": {"planks": 20}},
-	{"id": "find", "text": "Pick up a Windmill or a Bakery, and carry it to what glows", "gift": {"gold": 60}}, {"id": "wide", "text": "Make a road two tiles wide, and see what happens", "gift": {"stone": 40}}, {"id": "wish", "text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"id": "town", "text": "Fill the safe and 2 recipe pages, then let your hall grow", "gift": {"planks": 40}}, {"id": "tavern", "text": "Build a Tavern", "gift": {"gold": 150}},
-	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}, {"id": "mountain", "text": "Send your boat up to the blue mountains", "gift": {"stone": 120}}, {"id": "wonder", "text": "Finish a wonder: the plans are in your City Hall", "gift": {"gold": 1000}}]
+	{"id": "story", "text": "Click a home and add a second story", "gift": {"gold": 30}}, {"id": "barn", "text": "Build a Barn, so you have room for more", "gift": {"gold": 40}}, {"id": "deco", "text": "Put down three different decorations, wherever you like", "gift": {"gold": 40}}, {"id": "sawmill", "text": "Build a Sawmill", "gift": {"planks": 15}}, {"id": "bread", "text": "Make bread: Wheat Farm, Windmill, Bakery", "gift": {"gold": 80}}, {"id": "market", "text": "Build a Market near your homes", "gift": {"planks": 20}},
+	{"id": "tavern", "text": "Build a Tavern", "gift": {"gold": 150}}, {"id": "dice", "text": "Win a game of Five Roofs: click your Tavern", "gift": {"gold": 80}}, {"id": "find", "text": "Pick up a Windmill or a Bakery, and carry it to what glows", "gift": {"gold": 60}}, {"id": "wide", "text": "Make a road two tiles wide, and see what happens", "gift": {"stone": 40}}, {"id": "wish", "text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"id": "town", "text": "Fill the safe and 2 recipe pages, then let your hall grow", "gift": {"planks": 40}}, {"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}}, {"id": "mountain", "text": "Send your boat up to the blue mountains", "gift": {"stone": 120}}, {"id": "wonder", "text": "Finish a wonder: the plans are in your City Hall", "gift": {"gold": 1000}}]
 const GOALS_BEFORE := ["road", "house", "veg", "lumber", "join", "well", "quarry", "hall", "story", "sawmill", "bread", "market", "find", "town", "tavern", "wish", "port", "friends", "city"] # their order until version 0.4.1
 const GOAL_SAFE := {"gold": 9, "wood": 6} # every finished goal also puts a little into the chest
 const STORY_SAFE := {"gold": 40, "wood": 15, "stone": 10} # and every filled page of the recipe book
@@ -292,7 +300,9 @@ const DECO := {
 	"boot": {"name": "Old Boot", "rare": 0, "text": "Was in a mysterious box. Now it has flowers."},
 	"lanterntree": {"name": "Lantern Tree", "rare": 0, "big": true, "lamp": true, "text": "A memory of a perfect Lantern Night."}, "harvestcrown": {"name": "Harvest Crown", "rare": 0, "big": true, "text": "A memory of a perfect Harvest Feast."}, "maypole": {"name": "Maypole", "rare": 0, "big": true, "text": "A memory of a perfect Big Dance."},
 	"mushroomlamp": {"name": "Mushroom Lamp", "rare": 0, "lamp": true, "text": "It came along from the great forest, on its own wish."}, "owl": {"name": "Wooden Owl", "rare": 0, "text": "He looks at everybody who comes home late."},
-	"crystals": {"name": "Humming Crystals", "rare": 0, "lamp": true, "text": "If you are very quiet, you can hear them."}, "bigbell": {"name": "Echo Bell", "rare": 0, "big": true, "text": "It answers before you ask."}}
+	"crystals": {"name": "Humming Crystals", "rare": 0, "lamp": true, "text": "If you are very quiet, you can hear them."}, "bigbell": {"name": "Echo Bell", "rare": 0, "big": true, "text": "It answers before you ask."},
+	"gnome": {"name": "Garden Gnome", "rare": 0, "acorns": 4, "text": "He moves when you look away. A little."}, "cat": {"name": "Tavern Cat", "rare": 0, "acorns": 6, "text": "She sleeps for twenty hours, and then she is tired."}, "bigdice": {"name": "Giant Dice", "rare": 0, "acorns": 8, "big": true, "text": "Nobody has ever managed to throw them."},
+	"swing": {"name": "Garden Swing", "rare": 0, "acorns": 10, "big": true, "text": "For children up to ninety."}, "goldacorn": {"name": "The Golden Acorn", "rare": 0, "acorns": 20, "big": true, "text": "It says: here lives somebody who is really lucky."}, "balloon": {"name": "Hot-air Balloon", "rare": 0, "acorns": 40, "text": "It floats over your village, and it is never in a hurry."}}
 const RARE := ["fox", "sundial", "moonlamp", "tulipcart", "organ", "carousel"] # what the merchant can have with her
 const BOX := 60 # the price of a mysterious box
 # ---- evening festivals on a square
@@ -301,3 +311,10 @@ const FEASTS := {
 	"harvest": {"name": "Harvest Feast", "icon": "harvest", "cost": {"food": 120, "bread": 30}, "prize": "harvestcrown", "text": "One long table, and nobody goes home hungry."},
 	"dance": {"name": "The Big Dance", "icon": "drum", "cost": {"gold": 110}, "prize": "maypole", "text": "The fiddler plays until the last shoe has a hole."}}
 const PRETTY := [0, 4, 8] # so many different decorations around the square for one, two and three stars
+
+# ---- lucky acorns: you only win them at the tavern table, and nobody can buy them. What they are good for:
+const SHELF := [["gnome", "deco"], ["cat", "deco"], ["bigdice", "deco"], ["swing", "deco"], ["goldacorn", "deco"], ["balloon", "deco"],
+	["night", "dice", 5, "Night dice", "Dark blue, with golden edges."], ["honey", "dice", 9, "Honey dice", "You can nearly look through them."], ["cherry", "dice", 14, "Cherry dice", "Red like the innkeeper's nose."],
+	["rose", "roof", 8, "Rose roofs", "Any home can have a rose-coloured roof."], ["midnight", "roof", 12, "Midnight roofs", "Any home can have a roof like the night sky."], ["golden", "roof", 25, "Golden roofs", "Any home can have a roof of gold. Everybody will talk."]]
+const ROOF_NAMES := ["Red", "Blue", "Green", "Yellow", "Plum", "Rose", "Midnight", "Golden"]
+const ROOF_SKINS := {5: "rose", 6: "midnight", 7: "golden"} # these are only for acorns

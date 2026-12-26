@@ -15,7 +15,8 @@ var friend: int: # the river people came first, so they have a short name
 var likes: Array:
 	get: return folk.river.likes
 	set(x): folk.river.likes = x
-var last_star := -1
+var last_star := -1; var full := {}; var treasure := {"river": 0, "forest": 0, "mountain": 0}
+var acorns := 0; var skins := []; var dice := ""; var games := {} # dice: the ones you play with; dice you own and roofs you may paint; for every opponent: [played, won]
 var done := []; var deco := {}; var next_deco := 1; var own := {}; var seen := {}; var feast := {}; var feasts := 0; var last_feast := -9999.0; var last_stars := 0; var prizes := []; var shop := {}; var last_shop := -9999.0
 var clock := .08; var played := 0.0; var bread_ok := true; var hungry := false; var broke := false
 var made := {}; var used := {}; var work := {}; var _a := 0.0; var _g := 0; var _quiet := {}
@@ -88,7 +89,13 @@ func why_not(t: String) -> String: # what stops you from building this at all
 	if f.rank > rank: return "Opens with your " + Defs.RANKS[f.rank].hall
 	if f.get("one", false) and count(t, false) > 0: return "You already have one"
 	if t == "hall" and not hall_due: return lacks(1)
-	return missing(f.cost)
+	return missing(price(t))
+func price(t: String) -> Dictionary: # what one more of these costs now
+	var c := {}; var n := 0; var rise: float = Defs.RISE.get(t, Defs.RISES)
+	for o in b.values(): n += Homes.squares(o.shape) if o.type == "house" and t == "house" else int(o.type == t or (Defs.RECIPES.has(o.type) and t in Defs.RECIPES[o.type].of))
+	for k in Defs.B[t].cost: c[k] = ceili(Defs.B[t].cost[k] * pow(1 + rise, n))
+	return c
+func room_for(k: String) -> int: return 999999999 if k == "gold" else Defs.STORE[rank] + Defs.BARN * count("barn") # how much of it fits in your stores
 func lacks(to: int) -> String: # what the safe still needs for the next hall
 	return safe_lacks(Defs.RANKS[to].safe)
 func safe_lacks(c: Dictionary) -> String:
@@ -142,12 +149,12 @@ func facing(o: Dictionary) -> int: # the turn that puts the door on a road, if t
 func place(t: String, x: int, y: int, turn := 0) -> Dictionary: return put(fresh(t, x, y, turn))
 func put(o: Dictionary) -> Dictionary: # pays for it and builds it
 	if why_not(o.type) != "" or fits(o) != "": return {}
-	pay(Defs.B[o.type].cost); o = o.duplicate(); o.id = next; o.born = played; next += 1; b[o.id] = o; _stand(o)
+	var cost := price(o.type); pay(cost); o = o.duplicate(); o.cost = cost; o.id = next; o.born = played; next += 1; b[o.id] = o; _stand(o)
 	if o.type == "hall":
 		if hall_due == 0: for k in Defs.RANKS[1].safe: safe[k] -= Defs.RANKS[1].safe[k]
 		rank = maxi(rank, o.lv); hall_due = 0; built.emit(o); ranked.emit(rank); _after(); return o
 	if Defs.B[o.type].get("friend", 0) == 1: folk[Defs.B[o.type].folk].step = 3; friends.emit(Defs.B[o.type].folk, 3)
-	if Defs.B[o.type].cat == "wonder": o.day = day(); pay_safe(Defs.WONDERS[o.type].steps[0])
+	if Defs.B[o.type].cat == "wonder": o.day = day(); pay_safe(Defs.WONDERS[o.type].steps[0]); treasure[Defs.B[o.type].folk] -= Defs.TREASURE[0]
 	built.emit(o); _after(); return o
 var wharf := {} # the water in front of a jetty stays free for boats
 func _stand(o: Dictionary) -> void:
@@ -167,11 +174,12 @@ func remove(o: Dictionary) -> void:
 func worth(o: Dictionary) -> Dictionary: # everything that was ever paid for it
 	var c := {}; var plus := func(d: Dictionary, n: int): for k in d: c[k] = c.get(k, 0) + d[k] * n
 	if o.type == "house":
-		plus.call(Defs.B.house.cost, Homes.squares(o.shape))
+		if o.has("cost"): plus.call(o.cost, 1)
+		else: plus.call(Defs.B.house.cost, Homes.squares(o.shape))
 		for i in range(2, o.lv + 1): plus.call(Defs.STORY[i].cost, Homes.rising(o.shape, i))
 		if o.garden: plus.call(Defs.GARDEN, Homes.garden(o.shape, o.turn).size())
 	elif o.has("paid"): return o.paid
-	else: plus.call(Defs.B[o.type].cost, 1)
+	else: plus.call(o.get("cost", Defs.B[o.type].cost), 1)
 	return c
 func is_new(o: Dictionary) -> bool: return played - o.born < Defs.DAY_SECONDS
 func give_back(c: Dictionary, o: Dictionary) -> void: # new things come back to you, old things go to the hall
@@ -207,7 +215,8 @@ func join(o: Dictionary, ids: Array, pick := 0) -> Dictionary: # o may be new, o
 	if o.id == 0 and why_not("house") != "": return {}
 	if fits(o) != "" or not ids in mates(o): return {}
 	var n := melted(o, ids, pick); n.erase("ways"); var gone := []
-	if o.id == 0: pay(Defs.B.house.cost)
+	n.cost = {}; for a in ids.map(func(i): return b[i]) + ([o] if o.id else []): var had: Dictionary = a.get("cost", {}); for k in Defs.B.house.cost: n.cost[k] = n.cost.get(k, 0) + had.get(k, Defs.B.house.cost[k] * Homes.squares(a.shape))
+	if o.id == 0: var cost := price("house"); pay(cost); for k in cost: n.cost[k] += cost[k]
 	for i in ids + ([o.id] if o.id else []):
 		var a: Dictionary = b[i]
 		if a.garden: for k in Defs.GARDEN: res[k] += Defs.GARDEN[k] * Homes.garden(a.shape, a.turn).size()
@@ -254,10 +263,10 @@ func glow(k: String) -> void: # it was held beside its partner for the first tim
 func transform(o: Dictionary, k: String, id: int, pick := 0) -> Dictionary:
 	if book.get(k, 0) < 2 or not [k, id] in pairs(o) or fits(o) != "" or (o.id == 0 and why_not(o.type) != ""): return {}
 	var l := ways(o, k, id); if l.is_empty(): return {}
-	var n: Dictionary = l[pick % l.size()]; var gone := []; n.paid = worth(b[id])
-	var other := worth(o)
+	var n: Dictionary = l[pick % l.size()]; var gone := []; n.paid = worth(b[id]).duplicate()
+	var now := price(o.type) if o.id == 0 else {}; var other := now if o.id == 0 else worth(o)
 	for c in other: n.paid[c] = n.paid.get(c, 0) + other[c]
-	if o.id == 0: pay(Defs.B[o.type].cost)
+	if o.id == 0: pay(now)
 	for i in [id] + ([o.id] if o.id else []): _leave(b[i]); gone.append(b[i]); b.erase(i)
 	n.id = next; next += 1; b[n.id] = n; _stand(n); joined.emit(n, gone); _after(); return n
 func by(o: Dictionary, t: String, far: int) -> int: # how many of these stand close to it
@@ -347,6 +356,7 @@ func _gifts(t: Dictionary) -> String: # what they had with them, or who went, ca
 func _come_home() -> void:
 	var t := trip; trip = {}; trips += 1; folk[t.to].trips += 1; var tale := {"who": t.who, "to": t.to, "gift": {}}
 	var more := (1.5 if t.who == "children" else 1.0) * (1.2 if "basket" in t.with else 1.0); var gift := {}
+	treasure[t.to] += 2 if t.who == "children" else 1; tale.found = 2 if t.who == "children" else 1
 	if folk[t.to].step == 0: folk[t.to].step = 1; tale.text = Defs.FOLKS[t.to].meet + _gifts(t)
 	elif t.fork >= 0:
 		var alone: bool = t.way < 0; var w: Array = Defs.FORKS[t.to][t.fork].ways[(trips + seed) % 2 if alone else t.way]; tale.text = ("Your answer never came, so we tossed a coin. " if alone else "") + w[1]; gift = w[2]
@@ -415,6 +425,30 @@ func garden_food() -> float: # what the gardens grow since the forest people sho
 	var n := 0.0
 	for o in b.values(): n += (Homes.garden(o.shape, o.turn).size() * Defs.PER.home if o.garden else 0.0) if o.type == "house" else (Defs.PER.garden if counts_as(o, "garden") else 0.0)
 	return n
+# ---- lucky acorns
+func why_not_shelf(i: int) -> String:
+	var q: Array = Defs.SHELF[i]; var cost: int = Defs.DECO[q[0]].acorns if q[1] == "deco" else q[2]
+	if q[1] != "deco" and q[0] in skins: return "It is yours"
+	return "" if acorns >= cost else "%d more acorn%s" % [cost - acorns, "" if cost - acorns == 1 else "s"]
+func take_shelf(i: int) -> bool:
+	if why_not_shelf(i) != "": return false
+	var q: Array = Defs.SHELF[i]
+	if q[1] == "deco": acorns -= Defs.DECO[q[0]].acorns; own[q[0]] = own.get(q[0], 0) + 1
+	else: acorns -= q[2]; skins.append(q[0])
+	_after(); return true
+func may_paint(i: int) -> bool: return not Defs.ROOF_SKINS.has(i) or Defs.ROOF_SKINS[i] in skins
+func paint(o: Dictionary, i: int) -> bool: # another colour for the roof, free, as often as you like
+	if o.type != "house" or not may_paint(i) or o["var"] == i: return false
+	o["var"] = i; grew.emit(o); return true
+# ---- the tavern table
+func may_play(who: String) -> bool: return not Roofs.PEOPLE[who].has("folk") or folk[Roofs.PEOPLE[who].folk].step >= 2
+func my_helpers() -> Array: return Roofs.HELPERS.keys().filter(func(k): return b.values().any(func(o): return o.type in Roofs.HELPERS[k].of and active(o)))
+func stake(who: String, bet: int) -> bool: # your gold goes into the bowl
+	if not may_play(who) or bet > Roofs.PEOPLE[who].bet or res.gold < bet: return false
+	res.gold -= bet; var q: Array = games.get(who, [0, 0]); games[who] = [q[0] + 1, q[1]]; _after(); return true
+func played_roofs(who: String, bet: int, won: bool) -> Dictionary: # the bowl is yours, or it is not. Acorns are never lost
+	if not won: return {"gold": 0, "acorns": 0, "first": false}
+	var first: bool = games[who][1] == 0; games[who][1] += 1; var n: int = Roofs.PEOPLE[who].acorns + (3 if first else 0); acorns += n; res.gold += bet * 2; _after(); return {"gold": bet * 2, "acorns": n, "first": first}
 # ---- wonders
 func day() -> int: return int(played / Defs.DAY_SECONDS + .08) # a new one begins with the sunrise
 func wonder(k: String) -> bool: return the(k).get("lv", 0) == 3
@@ -425,10 +459,12 @@ func why_no_wonder(k: String) -> String: # the next step of it, or the first
 	var o := the(k); var at: int = o.get("lv", 0)
 	if at >= 3: return "It is finished"
 	if at and o.day == day(): return "The builders sleep until tomorrow morning"
+	var gone: int = Defs.TREASURE[at] - treasure[Defs.B[k].folk]; var what: Array = Defs.TREASURES[Defs.B[k].folk]
+	if gone > 0: return "You need %d more %s. %s" % [gone, what[1].to_lower().trim_suffix("s") if gone == 1 else what[1].to_lower(), what[2].trim_suffix(".")]
 	return safe_lacks(Defs.WONDERS[k].steps[at])
 func grow_wonder(k: String) -> bool:
 	var o := the(k); if o.is_empty() or why_no_wonder(k) != "": return false
-	pay_safe(Defs.WONDERS[k].steps[o.lv]); o.lv += 1; o.day = day(); grew.emit(o)
+	pay_safe(Defs.WONDERS[k].steps[o.lv]); treasure[Defs.B[k].folk] -= Defs.TREASURE[o.lv]; o.lv += 1; o.day = day(); grew.emit(o)
 	if o.lv == 3: wondered.emit(k)
 	_after(); return true
 func pay_safe(c: Dictionary) -> void: for k in c: safe[k] -= c[k]
@@ -669,7 +705,7 @@ func update(dt: float) -> void: # dt is already times the speed
 func tick() -> void:
 	var f := 1 / 12.0; var st := staff(); var slow := .5 if broke else 1.0; var before := broke
 	for k in Defs.RES: made[k] = 0.0; used[k] = 0.0
-	work.clear(); var order := [] # wheat before flour before bread, so it can all happen on the same morning
+	var had := res.duplicate(); work.clear(); var order := [] # wheat before flour before bread, so it can all happen on the same morning
 	for t in Defs.B: if Defs.B[t].has("makes"): for o in b.values(): if o.type == t: order.append(o)
 	for o in order:
 		var t: Dictionary = Defs.B[o.type]
@@ -687,6 +723,7 @@ func tick() -> void:
 	var tax := taxes(); var run := running(); broke = (broke and res.gold < 60) or res.gold + (tax * (1 - part) + made.gold - run) * f < 0
 	if broke: part = 0.0; run = minf(run, (tax + made.gold) * .82) # some workshops rest, so there is always a way out
 	safe.gold += tax * part * f; tax *= 1 - part; res.gold += (tax - run) * f; made.gold += tax; used.gold = run; _trade(f)
+	_stores(had)
 	if not trip.is_empty() and trip.fork >= 0 and not trip.asked and played > lerpf(trip.from, trip.back, .4): trip.asked = true; letter.emit()
 	if not trip.is_empty() and played >= trip.back: _come_home()
 	_guest(); _merchant(); _feasts(); _stars()
@@ -700,6 +737,12 @@ func tick() -> void:
 	if _g % 3 == 0: _slow_tick(H, eat)
 	var sum := 0; for p in joy_parts(): sum += p[1]
 	happy = clampi(sum, 0, 100); _stories(); changed.emit()
+func _stores(had: Dictionary) -> void: # what does not fit is not made. What you had before never gets less
+	full.clear()
+	for k in res:
+		var top := room_for(k)
+		if res[k] >= top: res[k] = maxf(minf(had[k], res[k]), top); full[k] = true
+	for k in ["wood", "stone", "planks"]: if full.has(k): say("Your stores are full of %s, so nobody makes more. A Barn gives you more room." % k, false, "full", 240); break
 func _slow_tick(H: Dictionary, eat: float) -> void: # every 15 seconds
 	pop = mini(pop, H.room); var spare: float = made.food - eat * 1.15 + res.food / 4.0
 	if hungry:
@@ -737,11 +780,12 @@ func _goal_done(i: int) -> bool:
 		"port": return trips > 0 or not trip.is_empty()
 		"friends": return friend >= 2
 		"forest", "mountain": return folk[Defs.GOALS[i].id].step >= 1 or trip.get("to", "") == Defs.GOALS[i].id
+		"dice": return games.values().any(func(q): return q[1] > 0)
 		"wonder": return Defs.WONDERS.keys().any(wonder)
 		"city": return rank >= 3
 	return count(Defs.GOALS[i].id) >= 1
 # ---- saving
-func pack() -> Dictionary: return {"v": 7, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
+func pack() -> Dictionary: return {"v": 8, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
 static func unpack(s: Dictionary) -> Village:
 	var v := Village.new(int(s.seed)); v.road = Marshalls.base64_to_raw(s.road); v.bare = Marshalls.base64_to_raw(s.bare)
 	var old := int(s.v) < 2; v.merges = int(s.get("merges", 1))
@@ -791,6 +835,15 @@ static func unpack(s: Dictionary) -> Village:
 		v.next_deco = int(s.next_deco); v.seen = s.seen; v.feast = s.feast; v.feasts = int(s.feasts); v.last_feast = float(s.last_feast); v.last_stars = int(s.last_stars); v.prizes = s.prizes; v.shop = s.shop; v.last_shop = float(s.last_shop)
 		if not v.feast.is_empty(): v.feast.x = int(v.feast.x); v.feast.y = int(v.feast.y)
 		for o in v.shop.get("offers", []): o.price = int(o.price)
+	if int(s.v) < 8: # who has travelled before 0.7 has brought something home, too
+		for k in v.folk: v.treasure[k] = v.folk[k].trips
+	else:
+		for k in s.treasure: v.treasure[k] = int(s.treasure[k])
+		v.acorns = int(s.acorns); v.skins = s.skins; v.dice = s.dice
+		for k in s.games: v.games[k] = [int(s.games[k][0]), int(s.games[k][1])]
+	for o in v.b.values(): if o.has("cost"): for k in o.cost: o.cost[k] = int(o.cost[k])
+	for t in v.tales: if t.has("found"): t.found = int(t.found)
+	if int(s.v) < 8: v._next_goal() # the list of goals has grown
 	v._count_deco(); return v
 # ---- walking
 func path(from: Array, to: Array) -> Array: var l := _path(from, to, true); return l if not l.is_empty() or _in_way.is_empty() else _path(from, to, false)
