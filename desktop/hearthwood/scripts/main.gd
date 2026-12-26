@@ -34,7 +34,7 @@ func _steps() -> void: # what opens next, and what your settlement has become
 	v.worked.connect(func(t, _q, last): var e: Dictionary = Efforts.ALL[t]; sound.play(e.last if last and e.has("last") and e.last != "sail" else e.sound); if last and e.has("last") and e.last == "sail": sound.soon(.4, "sail"); ui.refresh())
 	v.phased.connect(func(p):
 		fresh_way = true
-		if p == 8: _crown(); return
+		if p == 8: _when_free(_crown); return # not while you take a photo or play dice
 		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
 		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
@@ -43,7 +43,8 @@ func _ranked(r: int) -> void: # the hall has grown
 	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
 func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal that leads to the palace."
 func _crown() -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
-	ui.reveal.clear(); ui.close(); ui.close_side(); ui.close_talk(); stop_building(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
+	if v.phase < 8 or view.royal: return
+	ui.reveal.clear(); ui.close_side(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
 	if not h.is_empty(): view.goto = View.middle(h)
 	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
 	view.crowned.connect(func(): ui.reveal.clear(); sound.play("newland"); _title_of(8); ui.reveal.cards(_extra(8)), CONNECT_ONE_SHOT)

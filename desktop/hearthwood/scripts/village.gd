@@ -984,7 +984,7 @@ func _after() -> void:
 func _next_goal() -> void: # the first open one after the last that was done, and then the ones you left behind
 	for i in Defs.GOALS.size():
 		var n := (goal + i) % Defs.GOALS.size()
-		if not Defs.GOALS[n].id in done: goal = n; return
+		if not Defs.GOALS[n].id in done and Defs.GOALS[n].get("phase", 0) <= phase: goal = n; return # a kingdom has goals of its own
 	goal = Defs.GOALS.size()
 func _goal_done(i: int) -> bool:
 	match Defs.GOALS[i].id:
@@ -1015,16 +1015,19 @@ func _goal_done(i: int) -> bool:
 		"dice": return games.values().any(func(q): return q[1] > 0)
 		"wonder": return Defs.WONDERS.keys().any(wonder)
 		"city": return rank >= 3
+		"kingdom": return rank >= 4
+		"canals": return dug.size() >= 10
+		"ring": return seen.has("ring")
 	return count(Defs.GOALS[i].id) >= 1
 # ---- saving
 func goal_steps() -> Array: # how far the next goal is: [picture, name, have, need]
 	if goal >= Defs.GOALS.size(): return []
 	var id: String = Defs.GOALS[goal].id; var out := []
 	if Efforts.open(self, id): return [[Efforts.ALL[id].tool, Efforts.ALL[id].short, Efforts.have(self, id), Efforts.need(self, id)]]
-	var way := {"six": 1, "hamlet": 2, "hall": 3, "marketvillage": 4, "town": 5, "greattown": 6, "city": 7}
+	var way := {"six": 1, "hamlet": 2, "hall": 3, "marketvillage": 4, "town": 5, "greattown": 6, "city": 7, "kingdom": 8}
 	if step and way.has(id): return needs(way[id]).filter(func(q): return not q[0].begins_with("hall_"))
-	if id in ["hall", "town", "city"]:
-		var n: Dictionary = Defs.RANKS[{"hall": 1, "town": 2, "city": 3}[id]]
+	if id in ["hall", "town", "city", "kingdom"]:
+		var n: Dictionary = Defs.RANKS[{"hall": 1, "town": 2, "city": 3, "kingdom": 4}[id]]
 		for k in n.safe: out.append([k, Defs.RES_NAMES[k], mini(int(safe[k]), n.safe[k]), n.safe[k]])
 		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
 	elif way.has(id): out = needs(way[id])
