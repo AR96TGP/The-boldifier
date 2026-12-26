@@ -155,6 +155,7 @@ func fill_chest(part := 1.0) -> bool:
 func pages() -> int: return book.values().count(2)
 func why_no_hall() -> String: # why the hall can't grow yet
 	if rank >= 3: return "A City Hall is as big as it gets"
+	if step and rank and phase < 2 * rank + 2: return "First become a " + Defs.PHASES[2 * rank + 2].name # Market Village, then Great Town
 	var w := lacks(rank + 1); var n: int = Defs.RANKS[rank + 1].recipes - pages()
 	if n > 0: w += (", and you need " if w != "" else "You need ") + "%d more recipe%s in your book" % [n, "" if n == 1 else "s"]
 	return w
