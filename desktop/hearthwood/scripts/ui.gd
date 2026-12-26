@@ -601,7 +601,7 @@ func _step_page(m: VBoxContainer, chest: bool) -> void: # everything the next st
 		var l := row(9); l.add_child(pic(q[0], 32)); l.tooltip_text = q[1]; l.mouse_filter = Control.MOUSE_FILTER_PASS; var b := meter(q[2], q[3]); if not chest: b.custom_minimum_size.x = 60; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.add_child(b); var t := low(lab("%d of %d" % [q[2], q[3]], 18, GOOD if q[2] >= q[3] else INK, textb)); t.custom_minimum_size.x = 104 if chest else 122; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.add_child(t); gr.add_child(wide(l))
 	var own_ := v.chest_gap(); if not own_.is_empty(): m.add_child(para("It fills by itself. If you don't want to wait, put in something of your own:", 17, SOFT)); var hh := row(10); m.add_child(hh); hh.add_child(wide(costs(own_))); hh.add_child(low(but("Half", func(): v.fill_chest(.5); g.sound.play("coins"); hall(), "brown", 18))); hh.add_child(low(but("Put it in", func(): v.fill_chest(); g.sound.play("coins"); hall(), "green", 19, "safe")))
-	else: m.add_child(para("A tenth of your taxes, wood, stone and planks goes in by itself. Goals and recipes add a little more.", 18, SOFT))
+	else: m.add_child(para("A tenth of your taxes, wood, stone and planks goes in by itself. Goals, recipes and helping people add a little more.", 18, SOFT))
 	m.add_child(rule()); m.add_child(lab("It brings", 20, SOFT)); for s in n.gives: m.add_child(fact("yes", s))
 	if not hall_: m.add_child(mid(para("It happens by itself, as soon as everything is there.", 18, GOLD))); return
 	var none := v.the("hall").is_empty(); m.add_child(_hall_button("Choose a place" if none else "Let it grow", v.why_not("hall") if none else v.why_no_hall(), _place_hall if none else func(): g.grow_hall()))

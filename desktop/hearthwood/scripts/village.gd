@@ -103,7 +103,7 @@ func _look_around(quiet := false) -> void: # does something new open?
 		if Efforts.ALL.has(t) and not Efforts.done(self, t):
 			if not tasks.has(t): Efforts.start(self, t); if not quiet: tasked.emit(t)
 			continue
-		open[t] = true; l.append(t)
+		open[t] = true; l.append(t); if tasks.has(t) and not quiet and phase >= 1: into_safe(Defs.EFFORT_SAFE)
 	Efforts.look(self)
 	if not l.is_empty() and not quiet: opens.emit(l)
 func cheer(t: String, n: int, minutes := 10.0) -> void: # good news makes everybody happier for a while, and then it is an old story

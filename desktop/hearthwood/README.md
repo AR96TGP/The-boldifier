@@ -32,5 +32,12 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - Decorations stand on a grid of a quarter square (`Defs.STEP`), turn in quarters, get a price that rises, and remember what was paid (`cost`). `shaders/landing.gdshader` shows where they land.
 - `tests/steps.gd` plays the first hour with a real mouse.
 
-## Big moments (0.7.4)
-`scripts/reveal.gd` shows titles (`ui.reveal.title(top, big, sub, icon, sound)`) and cards that turn around (`ui.reveal.cards([[name, picture, text]], top)`), one after the other. They wait while a page, a talk, the tavern or the camera is open, never catch the mouse, and a click sends them away sooner. `shaders/rays.gdshader` is the light behind them, `shaders/dusk.gdshader` the dark cloud that keeps words readable.
+## Big moments (0.7.4, 0.7.5)
+`scripts/reveal.gd` shows titles (`ui.reveal.title(top, big, sub, icon, sound, note)`) and cards that turn around (`ui.reveal.cards([[name, picture, text]], top, note)`). What is asked for in the same frame is shown together. They wait while a page, a talk, the tavern or the camera is open. Then the village stands still, the mouse is caught, and a panel with the note (`[picture, text]`) and Continue comes 0.8 seconds after everything has landed. Tests can set `ui.reveal.quick = true` to skip them all. `shaders/rays.gdshader` is the light behind them, `shaders/dusk.gdshader` the dark cloud that keeps words readable.
+
+## Efforts, steps and bubbles (0.7.5)
+- `scripts/efforts.gd` holds every effort (`Efforts.ALL`): `spots` (work at marked places), `seek` (find good places with something in your hand), `give`, `fill`, `goods`, `evening`. `Defs.OPENS` says when somebody comes and asks, `v.tasks` keeps how far it is, `Village._look_around` opens the building when it is done. A new effort is one entry there, a face `w_*` and a tool `e_*` in `icons/`.
+- `Village.wind(x, y)` and `Efforts.damp` are fields of the land, worked out once. `Efforts.bonus` is what a good place gives (at most `BONUS`).
+- `Defs.PHASES` has the people, the happiness and the cost of every step; halls take their cost from `RANKS[].safe`. `v.unseen` is what the red bubbles count, `ui.bubble()` draws one.
+- `art/efforts.py` makes the pinwheel, the flag, the holes, the boat, the posts and the seeds.
+- `tests/exp.gd` is a player with a purpose who prints when every step comes: `A=10` seconds for every move, `LAZY=1` never looks after anything, `BLIND=1` ignores good places, `NEGLECT=60` forgets everything for an hour and then recovers, `HOURS`, `SEED`. `tests/rules.gd` proves on seven maps that every effort can be done.

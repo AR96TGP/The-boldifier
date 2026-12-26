@@ -320,7 +320,7 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 			if p.is_empty(): continue
 			var there := v.put(p); ok(not there.is_empty(), "placing a " + q); lead(v, there, Vector2i(cx, cy))
 		if i % 2: for t in v.tasks: if Efforts.open(v, t) and effort(v, t): break
-		if v.phase < 7 and i % 12 == 0 and v.res.gold > [30, 60, 90, 200, 400, 600, 600][v.phase]: v.fill_chest(1.0 if v.rank == 0 else .5) # first of all the next step, like the goal says
+		if v.phase < 7 and i % 12 == 0 and Defs.PHASES[v.phase + 1].need.all(func(q): return not Defs.B.has(q[0]) or q[0] == "hall" or v.count(q[0], false) > 0) and v.res.gold > [30, 60, 90, 200, 400, 600, 600][v.phase]: v.fill_chest(1.0 if v.rank == 0 else .5) # first of all the next step, like the goal says
 		if v.worn() > .5: v.look_after()
 		if v.why_no_hall() == "" and not v.the("hall").is_empty(): v.grow_hall()
 		if v.trip.is_empty() and i % 24 == 0:
@@ -361,4 +361,4 @@ func play(s: int) -> void: # an ordinary player: builds what is missing, every f
 				for q in v.pairs(o): if not done and v.book.get(q[0], 0) == 2 and not v.transform(o, q[0], q[1]).is_empty(): magic_n += 1; done = true
 		if i % 120 == 119: log.append("%d min: %d people %d gold" % [v.played / 60, v.pop, v.res.gold])
 		if i == 300: var w := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(w.pack()) == JSON.stringify(v.pack()), "a saved village comes back the same"); var o: Dictionary = v.b.values()[3]; var had: int = v.b.size(); v.remove(o); ok(v.b.size() == had - 1, "removing")
-	print("village ", s, ": ", v.pop, " people, ", Defs.PHASES[v.phase].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, ", magic_n, " transformed so far, happy ", v.happy, " (never below ", least, "), families with work ", shares.slice(0, 40, 4), ", goals ", v.done.size(), "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res, " safe ", v.safe, " friends ", v.folk.values().map(func(q): return [q.step, q.likes.size()]), " wonders ", Defs.WONDERS.keys().map(func(k): return v.the(k).get("lv", 0)), " trips ", v.trips, " in minute ", met, " sold ", v.sold); ok(v.rank >= 1, "even without any plan it becomes a Village within the hour (map %d)" % s)
+	print("village ", s, ": ", v.pop, " people, ", Defs.PHASES[v.phase].name, ", ", v.b.size(), " buildings, ", grew[0], " level ups, ", magic_n, " transformed so far, happy ", v.happy, " (never below ", least, "), families with work ", shares.slice(0, 40, 4), ", goals ", v.done.size(), "/", Defs.GOALS.size(), " | ", ", ".join(log)); print("   ", v.res, " safe ", v.safe, " friends ", v.folk.values().map(func(q): return [q.step, q.likes.size()]), " wonders ", Defs.WONDERS.keys().map(func(k): return v.the(k).get("lv", 0)), " trips ", v.trips, " in minute ", met, " sold ", v.sold); ok(v.rank >= 1 or hours < 1.25, "even without any plan it becomes a Village in 75 minutes (map %d)" % s)

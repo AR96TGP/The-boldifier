@@ -18,6 +18,7 @@ func run(s: int, A: float, hours: float, lazy: bool, blind: bool, neglect: float
 		if v.has_book() and int(v.played) % 420 < 5 and v.phase < 7: for k in Defs.RECIPES: if v.book.get(k, 0) < 2: v.book[k] = 2; v.learned.emit(k); break
 		if not v.the("port").is_empty() and v.trip.is_empty(): v.send("fiddler", ["flowers", "lantern"], "river")
 		if not lazy and not off and v.worn() > .4: v.look_after()
+		if not lazy and v.rank >= 1 and v.happy < Defs.PHASES[mini(7, v.phase + 1)].get("happy", 0): for l in ["hearths", "fair", "care"]: if not v.law(l) and v.set_law(l, true): break # a law can help, too
 		if OS.has_environment("TRACE") and int(v.played) % 240 < 5: out.append("  min %d pop %d/%d gold %d wood %d stone %d food %d made %s chest %s jobs %d busy %.2f why quarry %s" % [v.played / 60, v.pop, v.homes().room, v.res.gold, v.res.wood, v.res.stone, v.res.food, [int(v.made.gold - v.used.gold), int(v.made.food), int(v.made.wood), int(v.made.stone)], v.safe.values().map(func(x): return int(x)), v.jobs(), v.busy(), v.why_not("quarry")])
 		while clock >= A:
 			clock -= A; q.acts += 1
