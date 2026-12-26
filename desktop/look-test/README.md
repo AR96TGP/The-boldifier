@@ -19,3 +19,6 @@ Flat land, one ground, smooth shores, real water. `nature.py`, `natpic.py`, `nat
 - `python sheet.py out.png shapes`, `... stories ell,zig,manor`, `... turns zig,wing 3`: pictures. `python export.py <folder>`: twenty homes as `.glb`, shown by `homes.gd` in a copy of the game.
 - A roof is a few ridges that cross; a tile is left out where another ridge is higher, and that makes the valleys. `heights()` decides which house of a home stays low and which becomes the tower.
 - Before this goes into the game: the models are too heavy (up to 49,000 triangles, a building of 0.1 has about 14,000), and a home that is turned must stay the same home (now its low end is chosen again).
+
+## tavern/
+The inside of the tavern, seen by somebody who sits at the table: a test picture for the dice game of version 0.7. `python tavern.py models` makes the models (needs `bpy`), `bash shot.sh <godot> <picture.png>` draws it with the engine of the game, and `UI=1` adds a sketch of the buttons. The little houses, the dice pictures and the village outside the window come from `../hearthwood`.
