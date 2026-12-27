@@ -34,7 +34,8 @@ func key(s: String, icon: String, name_: String, f: Callable, px := 44) -> Butto
 	if icon != "": var p := pic(icon, 10); p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4); b.add_child(p)
 	_live(b, f); return b
 func lit(b: Button, on: bool) -> void: var x: StyleBoxFlat = b.get_theme_stylebox("normal"); x.bg_color = Color(.80, .55, .20, .9) if on else CARD; x.border_color = GOLD if on else LINE
-func pic(k: String, px: int) -> TextureRect:
+func pic(k: String, px: int, as_village := false) -> TextureRect: # in a kingdom every building is shown in stone
+	if not as_village and g.v and g.v.phase >= 8 and ResourceLoader.exists("res://icons/royal/%s.png" % k): k = "royal/" + k
 	if not _pics.has(k): _pics[k] = load("res://icons/%s.png" % k)
 	var t := TextureRect.new(); t.texture = _pics[k]; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(px, px); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; return t
 func row(gap := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", gap); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; return h
@@ -810,7 +811,7 @@ func way() -> void: # from a camp to an empire
 	for i in Defs.PHASES.size() + Defs.LATER.size():
 		var later := i >= Defs.PHASES.size(); var name_: String = Defs.LATER[i - Defs.PHASES.size()][0] if later else Defs.PHASES[i].name; var icon: String = Defs.LATER[i - Defs.PHASES.size()][1] if later else Defs.PHASES[i].icon
 		var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", box(Color(.45, .29, .10, .72) if i == v.phase else Color(CARD, .46 if i < v.phase else .25), 11, 8, GOLD if i == v.phase else LINE, 3 if i == v.phase else 1)); c.custom_minimum_size = Vector2(134, 168); gr.add_child(c); var x := col(3); x.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(x)
-		var p := pic(icon, 96); p.modulate = Color.WHITE if i <= v.phase else (Color(.55, .5, .47, .85) if i == v.phase + 1 else Color(.16, .12, .10, .85)); x.add_child(p); x.add_child(mid(lab(name_, 17, INK if i <= v.phase + 1 else SOFT, bold))); x.add_child(mid(lab("You are here" if i == v.phase else ("" if i < v.phase else ("Next" if i == v.phase + 1 else ("Later" if later else ""))), 15, GOLD, textb)))
+		var p := pic(icon, 96, true); p.modulate = Color.WHITE if i <= v.phase else (Color(.55, .5, .47, .85) if i == v.phase + 1 else Color(.16, .12, .10, .85)); x.add_child(p); x.add_child(mid(lab(name_, 17, INK if i <= v.phase + 1 else SOFT, bold))); x.add_child(mid(lab("You are here" if i == v.phase else ("" if i < v.phase else ("Next" if i == v.phase + 1 else ("Later" if later else ""))), 15, GOLD, textb)))
 	h.add_child(rule(true)); var d := wide(col(8)); d.custom_minimum_size.x = 350; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
 	if v.phase >= Defs.PHASES.size() - 1: d.add_child(mid(para("From a tent to a kingdom! But the scout still hears bells, far behind the last clouds.", 21))); return
 	var n: Dictionary = Defs.PHASES[v.phase + 1]; d.add_child(head("To become a " + n.name))
@@ -835,7 +836,7 @@ func villages(full := false) -> void:
 		var s: Dictionary = g.peek(i); var h := row(18); h.custom_minimum_size.y = 82; b.add_child(h)
 		if s.is_empty(): h.add_child(low(pic("house_1", 60))); h.get_child(0).modulate = Color(.1, .06, .04, .6); h.add_child(low(lab("Place %d is free" % i, 22, SOFT, book)))
 		else:
-			h.add_child(low(pic(["house_1", "hall_1", "hall_2", "hall_3", "hall_4"][clampi(int(s.rank), 0, 4)], 82))); var c := low(wide(col(0))); h.add_child(c); c.add_child(lab("%s with %d villagers" % [Defs.RANKS[int(s.rank)].name, int(s.pop)], 25, INK, bold)); c.add_child(lab("%d buildings, played for %d minutes" % [s.b.size(), int(s.played / 60)], 18, SOFT))
+			h.add_child(low(pic(["house_1", "hall_1", "hall_2", "hall_3", "hall_4"][clampi(int(s.rank), 0, 4)], 82, true))); var c := low(wide(col(0))); h.add_child(c); c.add_child(lab("%s with %d villagers" % [Defs.RANKS[int(s.rank)].name, int(s.pop)], 25, INK, bold)); c.add_child(lab("%d buildings, played for %d minutes" % [s.b.size(), int(s.played / 60)], 18, SOFT))
 			var sure := [false]; var r := but("Remove", func(): pass, "red", 19); r.pressed.connect(func(): _sure(sure, r, func(): g.forget(i); villages())); h.add_child(low(r)); h.add_child(low(but("Play", func(): g.play(i), "green", 19)))
 		if i < 5: b.add_child(rule())
 func settings() -> void:

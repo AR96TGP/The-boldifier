@@ -239,7 +239,7 @@ func _quiet() -> void: if _bubble and is_instance_valid(_bubble): _bubble.visibl
 var _bubble: PanelContainer
 func _score(side: int) -> HBoxContainer: # houses, lantern and foxes of one player
 	var h: HBoxContainer = ui.row(4)
-	for i in Roofs.WIN: var p: TextureRect = ui.pic("house_1", 25); p.modulate = Color.WHITE if i < game.houses[side] else Color(.2, .16, .14, .8); h.add_child(p)
+	for i in Roofs.WIN: var p: TextureRect = ui.pic("house_1", 25, true); p.modulate = Color.WHITE if i < game.houses[side] else Color(.2, .16, .14, .8); h.add_child(p)
 	if game.lantern[side]: h.add_child(ui.pic("p_lantern", 28))
 	for i in game.foxes[side]: h.add_child(ui.pic("f_fox", 27))
 	return h
@@ -286,6 +286,6 @@ func _leave_box() -> void: # the bowl stays on the table
 func _rules() -> void: # everything on one card
 	_clear(_low); var p: PanelContainer = ui.panel(14, 26, 18); _low.add_child(p); var c: VBoxContainer = ui.col(11); p.add_child(c); c.add_child(ui.head("Five Roofs", 28)); c.add_child(ui.para("Whoever has five houses first wins the bowl.", 21))
 	for q in [[["wood", "stone", "c_crafts"], "make one house. You can build two in one turn."], [["wheat", "wheat"], "are as good as any one of these three."], [["f_fox"], "stays on the table. It runs to the other player and hides one of their dice."], [["f_fox", "f_fox", "f_fox"], "run off with your whole turn!"], [["p_lantern"], "keeps the next foxes away from you."]]:
-		var h: HBoxContainer = ui.row(6); c.add_child(h); var x: HBoxContainer = ui.row(4); x.custom_minimum_size.x = 128; h.add_child(x); for k in q[0]: x.add_child(ui.pic(k, 38))
+		var h: HBoxContainer = ui.row(6); c.add_child(h); var x: HBoxContainer = ui.row(4); x.custom_minimum_size.x = 128; h.add_child(x); for k in q[0]: x.add_child(ui.pic(k, 38, true))
 		h.add_child(ui.low(ui.lab(q[1], 20, UI.INK, ui.book)))
 	c.add_child(ui.para("You roll up to three times. Click the dice you want to keep, or stop when you like it.", 19, UI.SOFT)); (c.get_child(c.get_child_count() - 1) as Label).custom_minimum_size.x = 640; var z: Button = ui.but("I see", func(): _draw(), "green", 21); z.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(z); _corner(p, .5, 1)

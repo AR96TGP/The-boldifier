@@ -79,7 +79,7 @@ const B := {
 	"camp": {"name": "Your Camp", "cat": "start", "w": 2, "d": 2, "rank": 0, "cost": {}, "one": true, "road": false, "keep": 0, "gives": "The chest for your next big step", "text": "Everything begins here. A tenth of all you earn goes into the chest, and it pays for every step on your way."},
 	"hall": {"name": "Village Hall", "cat": "village", "w": 3, "d": 2, "rank": 0, "cost": {}, "one": true, "road": true, "joy": 5, "keep": 2, "job": 4, "gives": "The heart of the village, and the only building that grows",
 		"text": "Its bell calls everyone together. It is paid from the savings of the village, not from your own gold."},
-	"dock": {"name": "Dock", "cat": "village", "w": 1, "d": 1, "rank": 4, "cost": {"wood": 120, "stone": 90, "planks": 80, "gold": 900}, "road": true, "quay": true, "joy": 2, "keep": 4, "job": 4, "gives": "The boats on your canals stop here",
+	"dock": {"name": "Dock", "cat": "village", "w": 1, "d": 1, "rank": 4, "cost": {"stone": 90, "planks": 80, "gold": 900}, "road": true, "quay": true, "joy": 2, "keep": 4, "job": 4, "gives": "The boats on your canals stop here",
 		"text": "A small roof, a crane and a lantern at the water. Nobody needs it, but everybody likes to watch the boats come in. Put its crane at a canal."},
 	"port": {"name": "Port", "cat": "village", "w": 2, "d": 1, "rank": 1, "cost": {"wood": 40, "stone": 10, "gold": 60}, "one": true, "road": true, "dock": true, "joy": 2, "keep": 2, "job": 4, "gives": "Send a boat on a journey",
 		"text": "Its jetty reaches over the river. Who knows who lives up there?"},
@@ -166,7 +166,7 @@ const PHASES := [
 	{"name": "Town", "icon": "hall_2", "rank": 2, "happy": 65, "need": [["hall", 2], ["pop", 170]], "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "All decorations", "Much more room in your stores"]},
 	{"name": "Great Town", "icon": "p_greattown", "rank": 2, "cost": {"gold": 7500, "wood": 3000, "stone": 1650, "planks": 900}, "happy": 68, "need": [["pop", 290], ["pages", 4], ["trips", 2]], "text": "Nobody knows everybody any more, but everybody says hello.", "gives": ["The plan for a City Hall"]},
 	{"name": "City", "icon": "hall_3", "rank": 3, "happy": 70, "need": [["hall", 3], ["pop", 450]], "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "The plans for the wonders"]},
-	{"name": "Kingdom", "icon": "p_kingdom", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Canals", "Royal decorations"]}]
+	{"name": "Kingdom", "icon": "hall_4", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Canals", "Royal decorations"]}]
 const LIVING := [46, 43, 38, 34, 32, 30, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
 const LOOK := {"food": 40} # what a scout takes along
 const LANDS_AT := [0, 150, 200, 250, 300, 350, 400, 450, 490, 530, 570, 610] # with so many people they dare to look behind the next cloud (the first one: as a Market Village)

@@ -47,3 +47,15 @@ if want('D3'):
     for (r, c), im in things(load('D3'), 2, 2): square(im, 320).save(f"{home}/icons/d_{(('mushroomlamp', 'owl'), ('crystals', 'bigbell'))[r][c]}.png")
 if want('D4'):
     for (r, c), im in things(load('D4'), 2, 2): square(im, 320).save(f"{home}/icons/d_{(('gnome', 'cat'), ('bigdice', 'x'))[r][c]}.png")
+# the kingdom: nine on a sheet, in the same order as in art/royalphotos.gd
+KING = [['house_1', 'home_corner_1', 'home_zig_2', 'home_ell_3', 'home_manor_4', 'veg_1', 'farm_1', 'fishing_1', 'windmill_1'], ['bakery_1', 'barn_1', 'lumber_1', 'quarry_1', 'sawmill_1', 'well_1', 'garden_1', 'bench_1', 'market_1'], ['tavern_1', 'hall_4', 'dock_1', 'port_1', 'embassy_1', 'embassy_forest_1', 'embassy_mountain_1', 'teahouse_1', 'boatbuilder_1'],
+    ['millbakery_1', 'inn_1', 'farmstead_1', 'beergarden_1', 'townsquare_1', 'bakershouse_1', 'piekitchen_1', 'timberyard_1', 'teagarden_1'], ['harbour_1', 'greenhouse_1', 'beekeeper_1', 'smithy_1', 'bathhouse_1', 'goldenmill_1', 'farmersmarket_1', 'stonecutter_1', 'forester_1'], ['rosefountain_1', 'nightmarket_1', 'orchidhouse_1', 'gingerbread_1', 'sculptor_1', 'hotspringinn_1', None, None, None],
+    ['d_royalbanner', 'd_balustrade', 'd_royallamp', 'd_crownhedge', 'd_lion', 'd_knight', 'd_rosegate', 'd_royalfountain', 'canal']]
+for n, names in enumerate(KING):
+    if not want(f'K{n}'): continue
+    os.makedirs(home + '/icons/royal', exist_ok=True)
+    for (r, c), im in things(load(f'K{n}'), 3, 3):
+        k = names[r * 3 + c]
+        if k in ('windmill_1', 'bakery_1'): _, l = clean(np.asarray(im)); big = np.argmax(np.bincount(l[l > 0])); q = np.asarray(im).copy(); q[..., 3][l != big] = 0; im = Image.fromarray(q); im = im.crop(im.getbbox()) # without the piece of fence far beside it
+        if k: square(im, 320 if n == 6 else 512).save(f"{home}/icons/{'' if n == 6 or k in ('hall_4', 'dock_1') else 'royal/'}{k}.png")
+if want('W1'): [square(im, 320).save(f'{home}/icons/w_ferry.png') for _, im in things(load('W1'), 1, 1)] # the ferry master
