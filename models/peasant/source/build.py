@@ -7,12 +7,12 @@ def mats():
     M={}
     for n,c in GREY.items():
         m=bpy.data.materials.new('Grey_'+n);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=ROUGH.get(n,.62);m.diffuse_color=(*c,1);M[n]=m
-    m=bpy.data.materials.new('Cornea');m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Transmission Weight'].default_value=1;b.inputs['Roughness'].default_value=.02;b.inputs['IOR'].default_value=1.12;m.diffuse_color=(1,1,1,.1);M['cornea']=m
+    m=bpy.data.materials.new('Cornea');m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Transmission Weight'].default_value=1;b.inputs['Roughness'].default_value=.02;b.inputs['IOR'].default_value=1.18;b.inputs['Specular IOR Level'].default_value=1.;m.diffuse_color=(1,1,1,.1);M['cornea']=m
     return M
 def close(V):
     V=V.copy();x,y,z=V.T;q=np.clip(1-(x/(K.MW+.012))**2,0,None);g=.0335*np.sqrt(q);h=z-(3.482+.030*(x/K.MW)**2)
     S=lambda a,b,t:(lambda u:u*u*(3-2*u))(np.clip((t-a)/(b-a),0,1))
-    w=S(-.36,-.43,y)*(1-S(.0,.11,abs(h)-g));V[:,2]-=np.sign(h)*np.maximum(np.minimum(g,abs(h))-.0015,0)*w*(q>0);return V
+    w=S(-.36,-.43,y)*(1-S(.0,.11,abs(h)-g));V[:,2]-=np.sign(h)*(np.minimum(g,abs(h))+.0022*np.clip(g/.02,0,1)*(abs(h)>.004))*w*(q>0);return V
 def tuck(V,cover,it=8):
     """pull hidden vertices inside the garment that covers them"""
     import acc;V=np.array(V,float)
@@ -22,6 +22,10 @@ def tuck(V,cover,it=8):
             d=acc.F(sid,V[idx])+gap;b=(d>0)&(d<.25);i=idx[b]
             if len(i): V[i]-=.8*d[b][:,None]*acc.grad([sid],V[i])
     return V
+def ankles(V):
+    """keep the shins inside the socks"""
+    V=V.copy();x,y,z=V.T;m=(z>.16)&(z<.66)&(y>-.12);cx=np.sign(x)*.412;r=np.hypot((x-cx)/.172,(y-.125)/.200);f=np.where(m&(r>.80),.80/np.maximum(r,1e-6),1);w=np.clip((z-.16)/.08,0,1)*np.clip((.66-z)/.06,0,1);f=1+(f-1)*w
+    V[:,0]=cx+(x-cx)*f;V[:,1]=.125+(y-.125)*f;return V
 def shoe_clip(p): return np.minimum(.36-p[:,2],p[:,2]+1)
 COVER=[(1,K.clip_tunic,.045),(3,K.clip_trouser,.042),(4,shoe_clip,.045),(2,K.clip_cap,.040)]
 def scene():
@@ -39,7 +43,7 @@ def scene():
         OB[name]=o;return o
     global OB;OB={}
     q=lambda n:(lambda d:(d['V'],d['F']))(np.load(f'p/{n}_q.npz'))
-    V,F=q('body');V=tuck(V,COVER);b=put('Body',close(V),F,'Body','skin',2);b.shape_key_add(name='Basis');k=b.shape_key_add(name='Mouth_Open');k.value=0;k.data.foreach_set('co',V.astype('f4').ravel())
+    V,F=q('body');V=tuck(V,COVER);V=ankles(V);b=put('Body',close(V),F,'Body','skin',2);b.shape_key_add(name='Basis');k=b.shape_key_add(name='Mouth_Open');k.value=0;k.data.foreach_set('co',V.astype('f4').ravel())
     put('Tunic',*q('tunic'),'Clothing','cloth',1,.022);put('Cap',*q('cap'),'Clothing','cap',2,.020);TV,TF=q('trousers');put('Trousers',tuck(TV,[(1,K.clip_tunic,.05)]),TF,'Clothing','trouser',1,.018)
     m=np.array([-1,1,1])
     V,F=q('shoes');put('Shoe_L',V,F,'Clothing','leather',2,.022);put('Shoe_R',V*m,F[:,::-1],'Clothing','leather',2,.022)
