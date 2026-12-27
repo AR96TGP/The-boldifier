@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# Canals and connected quarters: drawn with the mouse, springs and rings, edges, bridges, docks, and what happens without a way to the palace
+# Canals: drawn with the mouse, springs and rings, edges, bridges, the dock, and the one rule: a road or a canal beside a building
 var v: Village; var X: int; var Y: int
 func over(x: int, y: int) -> void: var p := at(x + .5, y + .5); slide(p, p); m._over = Vector2i(x, y); m._mark = ""; m._marks(); await wait(1)
 func tap(x: int, y: int) -> void: await over(x, y); await click(at(x + .5, y + .5)); m._over = Vector2i(x, y)
@@ -30,17 +30,17 @@ func go() -> void:
 	ok(v.can_road(X - 1, Y - 1, 2) and not v.can_road(X - 1, Y - 1, 1), "a road may cross, but not run along"); ok(v.build_roads(upto(X - 1, Y - 2, X - 1, Y + 2)) == 5 and not Canals.over(v, X - 1, Y - 1), "a road over the canal"); ok(kinds(X - 1, Y - 1)[0] == "wall" and m.view.ways.lift(X - .5, Y - .5) > .2 and m.view.ways.lift(X - .5, Y - .99) < .05, "a round bridge: %s" % [kinds(X - 1, Y - 1)])
 	var street := upto(X - 7, Y + 3, X + 6, Y + 3) + upto(X - 7, Y + 4, X + 6, Y + 4); v.build_roads(street); ok(Canals.can(v, X + 4, Y + 3, 2) and not Canals.can(v, X + 4, Y + 3, 1), "a canal goes under a main street, not along it"); ok(Canals.build(v, upto(X + 4, Y + 1, X + 4, Y + 6)) == 6 and Canals.over(v, X + 4, Y + 3), "under the main street"); ok(v.path([Vector2i(X - 7, Y + 3)], [Vector2i(X + 6, Y + 4)]).size() > 12, "and people still walk over it")
 	v.clear(upto(X + 4, Y + 2, X + 4, Y + 3), m.view.wild_at, {Vector2i(X + 4, Y + 3): 2, Vector2i(X + 4, Y + 2): 2}); ok(v.is_road(X + 4, Y + 3) and not v.is_canal(X + 4, Y + 3), "clearing along the canal leaves the street"); Canals.build(v, upto(X + 4, Y + 2, X + 4, Y + 3)); v.clear([Vector2i(X + 4, Y + 3)], m.view.wild_at, {Vector2i(X + 4, Y + 3): 1}); ok(not v.is_road(X + 4, Y + 3) and v.is_canal(X + 4, Y + 3), "clearing along the street takes the bridge"); v.build_roads([Vector2i(X + 4, Y + 3)])
-	# quarters
-	var hall := put_("hall", X - 6, Y + 5, 2) if v.fits(v.fresh("hall", X - 6, Y + 5, 2)) == "" else put_("hall", X - 7, Y + 5, 2); ok(Canals.linked(v, hall), "the palace itself"); var a := put_("house", X, Y + 5); ok(Canals.linked(v, a) and v.active(a), "on the same street")
-	v.build_roads([Vector2i(X - 3, Y - 7), Vector2i(X - 2, Y - 7), Vector2i(X - 1, Y - 7)]); var b := put_("house", X - 2, Y - 6); ok(not Canals.linked(v, b) and not v.active(b), "a street that leads nowhere is no use in a kingdom: " + Canals.trouble(v, b)); ok(Canals.lost(v).has(b), "it is on the list")
-	m.ui.refresh(); await wait(2); ok(words(m.ui.tracker).contains("1 cut off"), "and at the side of the screen: " + words(m.ui.tracker))
-	Canals.build(v, upto(X, Y - 6, X, Y - 5)); ok(not v.active(b), "a canal alone does not join the streets"); ok(v.near_open("dock"), "the ferry master is interested"); ok(v.tasks.has("dock") and v.tasks.dock.spots.size() == 4, "and has work for you: %s" % [v.tasks.get("dock", {})])
+	# a road or a canal beside it, nothing else
+	var a := put_("house", X, Y + 5); ok(v.connected(a) and v.active(a), "on a street"); v.build_roads([Vector2i(X - 3, Y - 7), Vector2i(X - 2, Y - 7), Vector2i(X - 1, Y - 7)]); var b := put_("house", X - 2, Y - 6); ok(v.active(b), "a street that leads nowhere is enough")
+	v.clear([Vector2i(X - 2, Y - 7)], m.view.wild_at); ok(not v.active(b) and Canals.trouble(v, b) == "It has no road and no canal beside it", "without it the house stops at once: " + Canals.trouble(v, b)); m.stop_building(); m.ui.building(b); await wait(2); ok(words(m.ui.side).contains("no road and no canal beside it"), "and tells you when you click it"); m.ui.close_side(); m.ui.refresh(); await wait(1); ok(not words(m.ui).contains("cut off") and not words(m.ui).contains("minutes left"), "no countdown anywhere")
+	Canals.build(v, [Vector2i(X - 1, Y - 6)]); ok(v.active(b) and not v.on_road(b), "a canal does the same as a road, at once"); v.clear([Vector2i(X - 1, Y - 6)], m.view.wild_at); ok(not v.active(b), "the canal goes, and it stops at once")
+	var room: int = v.homes().room; var w := put_("house", X + 2, Y - 3); ok(v.active(w) and not v.on_road(w) and v.homes().room > room, "people live beside a canal without a road")
+	# the dock: somebody asks, and nobody needs it
+	Canals.build(v, upto(X, Y - 6, X, Y - 5)); ok(v.near_open("dock"), "the ferry master is interested"); ok(v.tasks.has("dock") and v.tasks.dock.spots.size() == 4, "and has work for you: %s" % [v.tasks.get("dock", {})]); ok(not Defs.GOALS.any(func(g): return g.id == "dock"), "but it is never a goal")
 	rich(); for i in 4: for n in 2: Efforts.hit(v, "dock", i)
-	ok(v.opened("dock"), "four posts, and the dock is open: " + v.why_not("dock")); var no := v.fresh("dock", X + 3, Y - 7); ok(v.fits(no).begins_with("Its crane must reach a canal"), "a dock needs a canal: " + v.fits(no))
-	var d1 := put_("dock", X - 1, Y - 6, 1); ok(not v.active(b), "one dock is not enough while the canal goes nowhere else"); v.build_roads([Vector2i(X - 1, Y - 2)]); var d2 := put_("dock", X - 2, Y, 2); ok(Canals.linked(v, d2), "the second dock, on the street to the palace"); ok(v.active(b) and Canals.lost(v).is_empty(), "street, dock, canal, dock, street: " + Canals.trouble(v, b))
-	var w := put_("house", X + 2, Y - 3); ok(v.active(w) and not v.on_road(w), "a house beside the canal needs no road"); ok(v.homes().room > 0, "and people live there")
-	# half a day to repair it
-	v.remove(d2); ok(not Canals.linked(v, b) and v.active(b) and Canals.trouble(v, b).contains("5 more minutes"), "cut off: it goes on for a while: " + Canals.trouble(v, b)); var s := v.pack(); var u := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(u.dug == v.dug and u.late.size() == v.late.size() and Canals.works(u, u.b[b.id]), "saved with everything"); v.played += 301; ok(not v.active(b), "and then it stops"); ok(not Canals.works(u, u.b[b.id]) if u.played > 301 else true, "same after loading"); d2 = put_("dock", X - 2, Y, 2); ok(v.active(b), "and starts again at once")
+	ok(v.opened("dock"), "four posts, and the dock is open: " + v.why_not("dock")); var no := v.fresh("dock", X + 3, Y - 7); ok(v.fits(no).begins_with("Its crane must reach a canal"), "a dock needs a canal: " + v.fits(no)); var d1 := put_("dock", X - 1, Y - 6, 1); ok(v.facing(v.fresh("dock", X - 1, Y - 6)) == 1 and v.facing(v.fresh("house", X - 1, Y - 5)) == 0 and v.facing(v.fresh("house", X - 1, Y - 6)) == 2, "doors and cranes turn to the canal by themselves, a door first to a road"); ok(v.active(d1) and not v.active(b), "it stands at the water, and changes nothing for the house beside it")
+	var s := v.pack(); ok(not s.has("late"), "nothing left of the old rule"); s.late = [[b.id, 99999.0]]; for q in s.b: q.tied = true
+	var u := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(u.dug == v.dug and not u.active(u.b[b.id]) and not u.b[b.id].has("tied"), "a village from 0.9 opens with the new rule")
 	# anything goes, a thousand times: what is remembered is always what is there
 	seed(11); var t0 := Time.get_ticks_msec(); for n in 700:
 		var x := X + randi_range(-7, 6); var y := Y + randi_range(-7, 6); var l := upto(x, y, clampi(x + randi_range(-5, 5), X - 7, X + 6), y) if randf() < .5 else upto(x, y, x, clampi(y + randi_range(-5, 5), Y - 7, Y + 6)); if n % 40 == 0: rich()
@@ -62,10 +62,4 @@ func check(n: int) -> void:
 		elif f[v._stream[q]] is Vector2i and v._stream.get(f[v._stream[q]]) != v._stream[q]: ok(false, "round %d: a strange spring" % n)
 	if n % 10 == 0: m.view.ways.build(); for i in v.dug: for s in 4: var q := Vector2i(i % M, i / M); var p := q + Canals.N4[s]; if (m.view.ways.edges[q][s] == "") != v.is_canal(p.x, p.y): ok(false, "round %d: a wrong edge" % n)
 	if n % 7: return
-	var home := {}; var h := v.the("hall"); var line_ := []; for q in Village.around(v.ground(h)): for k in 2: if (v.is_road(q.x, q.y) if k == 0 else v.is_canal(q.x, q.y)): line_.append([q, k]); home[[q, k]] = true
-	while not line_.is_empty():
-		var e: Array = line_.pop_back(); for s in Canals.N4:
-			var p: Vector2i = e[0] + s; var o: Dictionary = v.b.get(v.bld[p.y * M + p.x], {}) if Village.inside(p.x, p.y) else {}
-			if (v.is_road(p.x, p.y) if e[1] == 0 else v.is_canal(p.x, p.y)) and not home.has([p, e[1]]): home[[p, e[1]]] = true; line_.append([p, e[1]])
-			if o.get("type", "") == "dock" and (e[1] == 0 or v.is_canal(e[0].x, e[0].y)): for q in Village.around(v.ground(o)): for k in 2: if (v.is_road(q.x, q.y) if k == 0 else v.is_canal(q.x, q.y)) and not home.has([q, k]): home[[q, k]] = true; line_.append([q, k])
-	for o in v.b.values(): if o.type != "hall" and Defs.B[o.type].road: var by := Village.around(v.ground(o)).any(func(q): return v.is_road(q.x, q.y) and home.has([q, 0]) or v.is_canal(q.x, q.y) and home.has([q, 1])); if by != Canals.linked(v, o): ok(false, "round %d: %s at %d %d linked %s, really %s" % [n, o.type, o.x - X, o.y - Y, Canals.linked(v, o), by]); return
+	for o in v.b.values(): var by := Village.around(v.ground(o)).any(func(q): return v.is_road(q.x, q.y) or v.is_canal(q.x, q.y)); if Defs.B[o.type].road and by != v.active(o): ok(false, "round %d: %s at %d %d works %s, really %s" % [n, o.type, o.x - X, o.y - Y, v.active(o), by]); return

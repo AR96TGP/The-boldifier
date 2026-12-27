@@ -41,7 +41,7 @@ func _steps() -> void: # what opens next, and what your settlement has become
 func _ranked(r: int) -> void: # the hall has grown
 	if r == 4: return # a palace has a moment of its own
 	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
-func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal that leads to the palace."
+func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal."
 func _crown() -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
 	if v.phase < 8 or view.royal: return
 	ui.reveal.clear(); ui.close_side(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
@@ -92,8 +92,7 @@ func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
 	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
-	if p == 8: l.append(["One kingdom", "road", "Every street needs a way to the palace, by road or by canal. You have two days."])
-	if p == 8: l.append(["Canals", "canal", "Water with stone edges, drawn like a road. You find them under Roads & Tools."])
+	if p == 8: l.append(["Canals", "canal", "Drawn like a road, under Roads & Tools. A building beside a canal needs no road."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l
 func _cursors() -> void: # our own pictures for the mouse, as big as the screen needs
@@ -289,7 +288,7 @@ func confirm_join() -> void:
 	view.let_go(); if c.key != "": ui.say("%s! %s." % [v.name_of(h), Defs.B[h.type].gives], true)
 	if c.key != "" and o.id == 0: join = {}; view.focusing = false; _mark = ""; held = {}; picked = ""; mode = "choose"; ui.show_shelf()
 	else: _after_put(o.type, again)
-	if not Canals.linked(v, h): ui.say(_needs_way())
+	if not v.connected(h): ui.say(_needs_way())
 func stay_apart() -> void: _put()
 func leave_join() -> void: join = {}; view.focusing = false; _mark = ""; ui.show_shelf()
 func _put() -> void: # it lands where you hold it
@@ -299,7 +298,7 @@ func _put() -> void: # it lands where you hold it
 		for q in v.pairs(v.b[o.id]): v.glow(q[0])
 		_after_put(o.type, false); return
 	var n := v.put(o); if n.is_empty(): ui.say(v.why_not(o.type) + "."); sound.play("nope"); return
-	view.let_go(); _after_put(o.type, true); if Defs.B[o.type].road and not Canals.linked(v, n): ui.say(_needs_way())
+	view.let_go(); _after_put(o.type, true); if Defs.B[o.type].road and not v.connected(n): ui.say(_needs_way())
 func _after_put(t: String, again: bool) -> void:
 	join = {}; view.focusing = false; _mark = ""; held = {}
 	if again and v.why_not(t) == "": var was := auto; held = v.fresh(t); auto = was # the next one is already in your hand
@@ -520,8 +519,7 @@ var _began := Vector2i(-99, -99); var _over := Vector2i(-99, -99) # the square u
 func _marks() -> void:
 	var key := "%s%s%s%d%d%d%d%s" % [_from, _over, mode, held.get("x", -99), held.get("y", -99), plan.size(), v.b.size(), "%d %d %d %s %s" % [v.road_count(), v.dug.size(), held.get("turn", 0), held.get("shape", ""), join]]; if key == _mark: return
 	_mark = key; var l := {}; var hot: bool = mode in LINES; var makes := mode != "clear"
-	var king: bool = v.phase >= 8 # streets and canals that lead nowhere are red
-	for i in Defs.MAP * Defs.MAP: if v.road[i] or v.canal[i]: var q := Vector2i(i % Defs.MAP, i / Defs.MAP); l[q] = Color(1, .42, .30, .75) if king and not Canals.home(v, q.x, q.y) else (Color(.45, .78, 1, .5) if v.canal[i] else Color(1, .84, .5, .55 if hot else .3))
+	for i in Defs.MAP * Defs.MAP: if v.road[i] or v.canal[i]: var q := Vector2i(i % Defs.MAP, i / Defs.MAP); l[q] = Color(.45, .78, 1, .5) if v.canal[i] else Color(1, .84, .5, .55 if hot else .3)
 	for o in v.b.values(): if o.id != held.get("id", 0): for q in v.ground(o): l[q] = Color(1, .95, .82, .5)
 	if hot and _from == NOWHERE and Village.inside(_over.x, _over.y) and not plan.has(_over): l[_over] = (Color(.62, 1, .42, .8) if makes else Color(1, .62, .4, .5)) if _counts(_over, 0) else Color(1, .4, .28, .45)
 	for q in plan: l[q] = Color(.52, .90, .36, .95) if makes else Color(.96, .40, .26, .92)

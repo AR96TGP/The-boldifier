@@ -78,7 +78,7 @@ func _draw() -> void:
 	for pass_ in 2: # the streets: an ink line, and paint on top
 		for y in M: for x in M:
 			if not v.road[y * M + x]: continue
-			var a := tile(x + .5, y + .5); var w := (7.6 if pass_ == 0 else 5.4) * (1.25 if v.lane(x, y) else 1.0); var c := INK_ if pass_ == 0 else ((paving if v.phase < 8 or Canals.home(v, x, y) else Color("d0583c")) if not v.is_water(x, y) else Color("b9855a"))
+			var a := tile(x + .5, y + .5); var w := (7.6 if pass_ == 0 else 5.4) * (1.25 if v.lane(x, y) else 1.0); var c := INK_ if pass_ == 0 else (paving if not v.is_water(x, y) else Color("b9855a"))
 			draw_circle(a, w * .5, c); for s in [Vector2i(1, 0), Vector2i(0, 1)]: if v.is_road(x + s.x, y + s.y): draw_line(a, tile(x + .5 + s.x, y + .5 + s.y), c, w)
 	for i in 16: # a dashed line round land that is not yours yet
 		if v.mine[i] in [1, 2]: var c := Vector2((i % 4) * 24, (i / 4) * 24); for s in 4: var a: Vector2 = c + [Vector2(1, 1), Vector2(23, 1), Vector2(23, 23), Vector2(1, 23)][s]; var b: Vector2 = c + [Vector2(23, 1), Vector2(23, 23), Vector2(1, 23), Vector2(1, 1)][s]; draw_dashed_line(tile(a.x, a.y), tile(b.x, b.y), Color("a2562c"), 2.2, 9.0)

@@ -2,14 +2,14 @@ extends "res://tests/play.gd"
 # From a City to a Kingdom: a village of 700 people that a robot has built (tests/city.json) gets its palace, and everything changes its look
 func go() -> void:
 	root.size = Vector2i(1600, 900); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(4); m.opt.chosen = true; m.ui.reveal.quick = true
-	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/city.json")); var v := Village.unpack(s); v.phase = 7; v.rank = 3; var h := v.the("hall"); h.lv = 3; v.late = {}; for o in v.b.values(): o.erase("tied")
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/city.json")); var v := Village.unpack(s); v.phase = 7; v.rank = 3; var h := v.the("hall"); h.lv = 3;
 	for k in v.safe: v.safe[k] = 0.0
 	m._show(v); m.slot = 0; m.resume(); await wait(4); ok(not m.view.royal and v.pop > 640 and v.pieces() >= 6, "a big City: %d people, %d buildings, %d pieces" % [v.pop, v.b.size(), v.pieces()])
 	m.ui.hall(); await wait(2); var t := words(m.ui); ok(t.contains("Kingdom") and t.contains("40000") and t.contains("The wonders"), "the page tells what a palace needs"); await shot("k0-page"); await press("The wonders"); ok(words(m.ui).contains("only one of each"), "the wonders are still there"); await press("The palace"); ok(v.why_no_hall() != "" and not v.grow_hall(), "not without a full chest: " + v.why_no_hall())
 	for k in Defs.RANKS[4].safe: v.safe[k] = float(Defs.RANKS[4].safe[k])
 	v.happy = 80; var was: int = v.mine.find(3, 0); var six: Array = range(16).filter(func(i): return v.mine[i] == 3 and not Land.is_core(i)); v.mine[six[0]] = 0; if v.pieces() < 6: ok(v.why_no_hall().contains("more land"), "six pieces of land: " + v.why_no_hall())
 	v.mine[six[0]] = 3; ok(v.why_no_hall() == "", "now it can grow: " + v.why_no_hall()); var worked := v.b.values().filter(func(o): return v.active(o)).map(func(o): return o.id); m.ui.reveal.quick = false; m.ui.hall(); await wait(2); await press("Let it grow") if words(m.ui).contains("Let it grow") else m.grow_hall()
-	ok(v.rank == 4 and v.phase == 8 and v.the("hall").lv == 4, "a Kingdom: rank %d, phase %d" % [v.rank, v.phase]); ok(worked.all(func(i): return v.active(v.b[i])), "nothing stops working on the first day"); var lost := Canals.lost(v); ok(lost.all(func(o): return v.late[o.id] > v.played + 1100), "two days to connect %d buildings" % lost.size()); ok(v.safe.gold < 10, "the chest has paid")
+	ok(v.rank == 4 and v.phase == 8 and v.the("hall").lv == 4, "a Kingdom: rank %d, phase %d" % [v.rank, v.phase]); ok(worked.all(func(i): return v.active(v.b[i])), "nothing stops working on the first day"); m.ui.refresh(); ok(not words(m.ui.tracker).contains("cut off"), "and no warning"); ok(v.safe.gold < 10, "the chest has paid")
 	var shots := 0
 	for i in 1500:
 		await wait(1); if m.view.front > 6 and shots == 0 and m.view.royal: shots = 1; await shot("k1-begins")

@@ -27,7 +27,7 @@ const ALL := {
 	"port": {"kind": "spots", "at": "river", "n": 3, "hits": 3, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 20}, "who": "The harbour master", "face": "w_harbour", "short": "Build a small jetty",
 		"ask": "Boats pass by, but nobody can stop here. Take 20 planks and drive three posts into the river. Then we will see who comes.", "end": "Did you hear the horn? Somebody has seen us!"},
 	"dock": {"kind": "spots", "at": "canal", "n": 4, "hits": 2, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 60}, "who": "The ferry master", "face": "w_ferry", "short": "Set mooring posts along your canal",
-		"ask": "Such lovely water, and nowhere to tie up a boat! Take 60 planks and set four good posts along your canal. Then I will show you what a boat can do for a town.", "end": "Now we can stop where we like! With a dock, a road and a canal lead to the same places."},
+		"ask": "Such lovely water, and nowhere to tie up a boat! Take 60 planks and set four good posts along your canal. Then I will build you a dock, if you like.", "end": "Now we can stop where we like! You will see, people love to watch the boats come in."},
 	# ---- behind the clouds
 	"find_oak": {"first": "Birds fly in there with twigs. A lot of birds. That must be some tree.", "rumour": "I saw a green crown as big as a hill, right above the clouds.", "kind": "spots", "at": "around", "n": 5, "hits": 2, "tool": "clear", "sound": "chop", "who": "The old forester", "face": "w_forester", "short": "Cut the ivy off the old oak",
 		"ask": "This oak was here before the river found its way. But the ivy chokes it. Cut it off on all sides, and it will breathe again.", "end": "Listen! It creaks with joy. It is yours, if you want to live here."},
