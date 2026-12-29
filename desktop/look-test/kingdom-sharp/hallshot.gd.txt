@@ -1,0 +1,26 @@
+# The palace in the real game, today's and the sharp one: OUT=folder TAG=name [GLB=/file.glb] [ONLY=close] tests/run.sh <godot> res://tests/hallshot.gd
+extends SceneTree
+var m
+func wait(n): for i in n: await process_frame
+func sharp(path: String) -> ArrayMesh: # the same as View.cook, from a file outside the project
+	var d := GLTFDocument.new(); var st := GLTFState.new(); d.append_from_file(path, st); var src := d.generate_scene(st); var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]; var mesh := mi.mesh
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s); var mt := mesh.surface_get_material(s) as BaseMaterial3D; var nm := mt.resource_name; var kind := 4.0 if nm == "glow" else (8.0 if nm == "stained" else 0.0)
+		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL]); var c := PackedColorArray(); c.resize(n); c.fill(mt.albedo_color); var vc = a[Mesh.ARRAY_COLOR]
+		if vc != null and vc.size() == n: for i in n: c[i] = Color(vc[i].r, vc[i].g, vc[i].b).linear_to_srgb()
+		cs.append_array(c); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(0, kind)); uv.append_array(u); for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
+	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); im.generate_lods(25, 60, []); return im.get_mesh()
+func _initialize() -> void:
+	m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(3); m.opt.chosen = true
+	var v := Village.unpack(JSON.parse_string(FileAccess.get_file_as_string("res://tests/city.json"))); v.phase = 8; v.rank = 4; v.the("hall").lv = 4; v.happy = 80; v.clock = .3
+	var V = m.view; var g := OS.get_environment("GLB"); if g != "": var sm := sharp(g); sm.surface_set_material(0, V.clay); V._mesh["royal/hall_4"] = sm
+	var me: Mesh = V.model("royal/hall_4"); print("triangles ", me.surface_get_array_index_len(0) / 3, " size ", me.get_aabb())
+	m._show(v); m.slot = 0; m.resume(); await wait(3); m.ui.visible = false; root.size = Vector2i(1500, 1500) if OS.get_environment('BIG') == '' else Vector2i(1600, 900); m.set_process(false); V.royal = true; V.front = 999.0; var h: Vector3 = V.middle(v.the("hall")); var only := OS.get_environment("ONLY")
+	for q in [["close", 5.2, 0.0, .3], ["turned", 5.2, -PI / 2, .3], ["night", 5.2, 0.0, .86], ["town", 15.0, 0.0, .3], ["alone", 5.8, 0.0, .3], ["alone2", 5.8, -PI / 2, .3], ["alone3", 5.8, PI, .3], ["alonenight", 5.8, 0.0, .86], ["front", 2.6, 0.0, .3]]:
+		if only != "" and not q[0] in only.split(","): continue
+		var al: bool = q[0].begins_with('alone') or q[0] == 'front'; for i in V.nodes: if i != v.the('hall').id: V.nodes[i].visible = not al
+		v.clock = q[3]; V.most = 40; V.yaw = q[2]; V.yaw_to = q[2]; V.jump(h + Vector3(0, 1.95 if q[0].begins_with('alone') else (.6 if q[0] == 'front' else (1.45 if q[1] < 9 else .5)), 0), q[1]); for i in 3: V.frame(.016, 1.0); await process_frame
+		await RenderingServer.frame_post_draw; print("DRAWN ", q[0], " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); root.get_texture().get_image().save_png("%s/%s-%s.png" % [OS.get_environment("OUT"), OS.get_environment("TAG"), q[0]])
+	quit()

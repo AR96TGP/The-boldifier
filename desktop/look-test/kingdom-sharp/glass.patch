@@ -1,0 +1,10 @@
+--- desktop/hearthwood/shaders/clay.gdshader	2026-12-29 13:35:34.530868634 +0000
++++ /tmp/hw/shaders/clay.gdshader	2026-12-29 13:48:00.831930299 +0000
+@@ -32,5 +32,6 @@
+ 	vec3 e = vec3(0.0);
+ 	if (lamp) { vec3 w = floor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 2.6); float on = step(dim * .8, h1(w.xz + w.y * 3.1)); e = vec3(1.0, .50, .13) * mix(.10, 1.25 * on + .02, night); c = mix(c, vec3(.95, .74, .40), .5) * mix(1.0, .5, night); }
+ 	if (kind > 6.5 && kind < 7.5) { e = c * mix(.10, 1.15, night); c *= mix(1.0, .35, night); }
+-	c = hush(mix(c, tint.rgb, tint.a), wp); ALBEDO = c; EMISSION = e + tint.rgb * tint.a * .16; ROUGHNESS = .74; SPECULAR = .22; if (leafy) BACKLIGHT = c * .12;
++	bool stained = kind > 7.5 && kind < 8.5; if (stained) { vec3 w = floor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 2.6); float on = step(dim * .8, h1(w.xz + w.y * 3.1)); e = (vec3(1.0, .44, .09) * .95 + c * .7) * (on + .03) * night; } // coloured glass: dark by day, lit from inside at night
++	c = hush(mix(c, tint.rgb, tint.a), wp); ALBEDO = c; EMISSION = e + tint.rgb * tint.a * .16; ROUGHNESS = stained ? .25 : .74; SPECULAR = stained ? .5 : .22; if (leafy) BACKLIGHT = c * .12;
+ }
