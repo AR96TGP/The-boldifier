@@ -133,7 +133,7 @@ static func damp(v: Village, x: int, y: int) -> float: # 1 beside the water, 0 e
 		for j in range(M, 0, -1): for i in range(M, 0, -1): var k := j * W + i; d[k] = minf(minf(d[k], minf(d[k + 1], d[k + W]) + 1.0), minf(d[k + W + 1], d[k + W - 1]) + 1.41)
 		v._damp.resize(M * M)
 		for j in M: for i in M: v._damp[j * M + i] = clampf(1.15 - d[(j + 1) * W + i + 1] / 7.5, 0, 1)
-	return v._damp[y * Defs.MAP + x] if Village.inside(x, y) else 0.0
+	return v._damp[(y & 127) * Defs.MAP + x] if Village.inside(x, y) else 0.0
 static func bloom(v: Village, x: int, y: int) -> float: # how many wild flowers grow around here
 	var n := 0.0; var g := grows(v)
 	for j in range(-2, 3): for i in range(-2, 3): n += g.get(Vector2i(x + i, y + j), [0, 0, 0])[2]

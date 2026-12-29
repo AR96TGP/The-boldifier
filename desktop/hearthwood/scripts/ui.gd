@@ -814,7 +814,7 @@ func way() -> void: # from a camp to an empire
 		var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", box(Color(.45, .29, .10, .72) if i == v.phase else Color(CARD, .46 if i < v.phase else .25), 11, 8, GOLD if i == v.phase else LINE, 3 if i == v.phase else 1)); c.custom_minimum_size = Vector2(134, 168); gr.add_child(c); var x := col(3); x.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(x)
 		var p := pic(icon, 96, true); p.modulate = Color.WHITE if i <= v.phase else (Color(.55, .5, .47, .85) if i == v.phase + 1 else Color(.16, .12, .10, .85)); x.add_child(p); x.add_child(mid(lab(name_, 17, INK if i <= v.phase + 1 else SOFT, bold))); x.add_child(mid(lab("You are here" if i == v.phase else ("" if i < v.phase else ("Next" if i == v.phase + 1 else ("Later" if later else ""))), 15, GOLD, textb)))
 	h.add_child(rule(true)); var d := wide(col(8)); d.custom_minimum_size.x = 350; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
-	if v.phase >= Defs.PHASES.size() - 1: d.add_child(mid(para("From a tent to a kingdom! But the scout still hears bells, far behind the last clouds.", 21))); return
+	if v.phase >= Defs.PHASES.size() - 1: d.add_child(mid(para("From a tent to an empire! There is nothing left to become, and so much left to build.", 21))); return
 	var n: Dictionary = Defs.PHASES[v.phase + 1]; d.add_child(head("To become a " + n.name))
 	for q in v.needs(v.phase + 1):
 		var l := row(9); l.add_child(pic(q[0], 34)); l.add_child(low(wide(lab(q[1], 19)))); l.add_child(low(lab("%d of %d" % [q[2], q[3]], 19, GOOD if q[2] >= q[3] else INK, textb))); if q[2] >= q[3]: l.add_child(low(pic("yes", 20)))

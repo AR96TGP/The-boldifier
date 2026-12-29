@@ -21,6 +21,8 @@ const HALL_PHASE := [0, 3, 5, 7, 8] # which step comes with which hall
 # ---- what makes things worth something: prices rise with every building of the same kind, and there is only so much room for goods
 const RISE := {"house": .02, "garden": .06, "bench": .06, "well": .10} # so much more for each one that stands already
 const RISES := .2 # and for every other building
+const KNEE := {"house": 100, "garden": 30, "bench": 30, "well": 18}; const KNEES := 8 # from the kingdom on the price only climbs like this up to so many of a kind
+const SLOW := {"house": .004, "garden": .02, "bench": .02, "well": .03}; const SLOWS := .10 # and after that so much for each one more
 const STORE := [160, 320, 560, 900, 1600] # room for each kind of goods, by the rank of the village; gold always finds a pocket
 const BARN := 260 # and so much more with every barn
 const TENTH := 0.1 # the part of the taxes, and of the wood, stone and planks you make, that goes into the safe by itself
@@ -156,7 +158,7 @@ const OPENS := {
 	"quarry": ["well", 1, "First build a Village Well"], "bench": ["pop", 36, "Opens with 36 people"], "garden": ["phase", 2, "Opens with your Hamlet"], "barn": ["pop", 30, "Opens with 30 people"], "hall": ["phase", 2, "First become a Hamlet"],
 	"sawmill": ["phase", 3, "Opens with your Village"], "farm": ["phase", 3, "Opens with your Village"], "windmill": ["farm", 1, "First build a Wheat Farm"], "bakery": ["windmill", 1, "First build a Windmill"],
 	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"], "dock": ["canals", 10, "First build a canal of 10 tiles"]}
-# the way of a settlement. need: [what, how many]; a hall is the big step in between. Kingdom and empire come later
+# the way of a settlement. need: [what, how many]; a hall is the big step in between.
 const PHASES := [
 	{"name": "Camp", "icon": "camp_1", "rank": 0, "need": [], "text": "A tent, a fire, and a chest that is nearly empty.", "gives": ["Houses and roads", "Your first farm", "A Lumber Camp"]},
 	{"name": "Settlement", "icon": "p_settlement", "rank": 0, "cost": {"gold": 60, "wood": 24}, "need": [["pop", 8], ["veg", 1], ["lumber", 1]], "text": "A few roofs, and everybody knows everybody.", "gives": ["A Village Well", "A Stone Quarry"]},
@@ -166,14 +168,15 @@ const PHASES := [
 	{"name": "Town", "icon": "hall_2", "rank": 2, "happy": 65, "need": [["hall", 2], ["pop", 170]], "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "All decorations", "Much more room in your stores"]},
 	{"name": "Great Town", "icon": "p_greattown", "rank": 2, "cost": {"gold": 7500, "wood": 3000, "stone": 1650, "planks": 900}, "happy": 68, "need": [["pop", 290], ["pages", 4], ["trips", 2]], "text": "Nobody knows everybody any more, but everybody says hello.", "gives": ["The plan for a City Hall"]},
 	{"name": "City", "icon": "hall_3", "rank": 3, "happy": 70, "need": [["hall", 3], ["pop", 450]], "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "The plans for the wonders"]},
-	{"name": "Kingdom", "icon": "hall_4", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Canals", "Royal decorations"]}]
-const LIVING := [46, 43, 38, 34, 32, 30, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
+	{"name": "Kingdom", "icon": "hall_4", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Houses of any shape", "Canals", "Royal decorations"]},
+	{"name": "Empire", "icon": "p_empire", "rank": 4, "cost": {"gold": 120000, "wood": 48000, "stone": 30000, "planks": 15000}, "happy": 75, "need": [["pop", 1200], ["pieces", 12], ["pages", 14], ["wonder", 1], ["great", 1]], "text": "White marble, golden roofs, and streets above the streets.", "gives": ["Your whole land in white marble", "Stone floors: build on your roofs", "Stairs, bridges and floors in the air", "New buildings and recipes"]}]
+const LIVING := [46, 43, 38, 34, 32, 30, 30, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
 const LOOK := {"food": 40} # what a scout takes along
 const LANDS_AT := [0, 150, 200, 250, 300, 350, 400, 450, 490, 530, 570, 610] # with so many people they dare to look behind the next cloud (the first one: as a Market Village)
 const LAND_GROWS := 250.0 # with so many people a place behind the clouds makes twice as much as in the beginning
 const LOOK_TIME := 75.0 # so many seconds until the scout is back
-const LATER := [["Empire", "p_empire"]] # still behind the clouds
-const NEEDS := {"pop": ["people", "People"], "bread": ["bread", "Bread in the store"], "pages": ["book", "Recipes in your book"], "trips": ["boat", "Journeys"], "pieces": ["newland", "New pieces of land"], "hall": ["hall_1", ""]}
+const LATER := [] # what is still behind the clouds
+const NEEDS := {"pop": ["people", "People"], "bread": ["bread", "Bread in the store"], "pages": ["book", "Recipes in your book"], "trips": ["boat", "Journeys"], "pieces": ["newland", "New pieces of land"], "hall": ["hall_1", ""], "wonder": ["startower_3", "A finished wonder"], "great": ["house_1", "A house of 4 by 4 blocks"]}
 const FAMILY := 4.0 # one worker brings home enough for so many people
 const USED_TO := [600.0, 2400.0, .6] # after a day people begin to get used to nice places, and after four days this much of the joy is gone
 const PER := {"garden": 3.0, "home": 2.0} # food that a flower garden, and each square of a garden at a home, grows for the forest people

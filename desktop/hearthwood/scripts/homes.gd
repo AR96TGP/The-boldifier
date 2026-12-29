@@ -50,3 +50,10 @@ static func find(l: Array) -> Array: # every [shape, turn] that covers exactly t
 		if squares(s) != l.size(): continue
 		for t in 4: if cells(s, t).all(func(q): return want.has(q)): out.append([s, t])
 	return out
+# ---- the same questions for a house of any shape
+static func name_of(o: Dictionary) -> String:
+	if o.shape != "free": return NAMES[o.shape]
+	var n: int = o.cells.size() + (o.todo.cells.size() if o.has("todo") else 0); return "Great House" if n > 24 else ("Large House" if n > 9 else "House")
+static func many(o: Dictionary) -> int: return o.cells.size() if o.shape == "free" else squares(o.shape)
+static func beds(o: Dictionary) -> int: return Blocks.beds(o) if o.shape == "free" else rooms(o.shape, o.lv) * 2
+static func grows(o: Dictionary, stories: int) -> int: return o.cells.size() if o.shape == "free" else rising(o.shape, stories)
