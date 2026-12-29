@@ -97,6 +97,11 @@ func _go_goal() -> void: # a click on the goal shows you what it means
 	if Efforts.open(v, Defs.GOALS[v.goal].id): talk_effort(Defs.GOALS[v.goal].id); return
 	match Defs.GOALS[v.goal].id:
 		"hall", "town", "city": hall()
+		"bigroof": g.start_building(); cat = "homes"; show_shelf()
+		"empire": way()
+		"floor": for o in v.b.values(): if Blocks.parts(o) and not o.has("floor") and not Blocks.flat(Blocks.cells(o)).is_empty(): g.view.jump(View.middle(o)); g._show_it(o); return
+		"upstairs": g.start_building(); cat = "tools"; g.pick("road")
+		"laterecipe": turn_to = 2; recipes()
 		"wonder", "kingdom": _at_wonders = Defs.GOALS[v.goal].id == "wonder"; hall()
 		"canals", "ring": g.start_building(); cat = "tools"; g.pick("canal")
 		"six", "hamlet", "marketvillage", "greattown": way()
@@ -179,7 +184,7 @@ func _badges() -> void: # small pictures over a building that has something to t
 		if q.new or e.kind == "give":
 			var o: Dictionary = v.b.get(q.by, {}); if o.is_empty(): o = h if not h.is_empty() else v.the("camp")
 			if not o.is_empty(): at["ask_" + t] = [e.face, e.who + " needs your help", View.middle(o) + up + (Vector3(0, 1.3, 0) if t.begins_with("find_") else Vector3(.95 * (n_ % 3), .25 * n_, -.95 * (n_ % 3))), talk_effort.bind(t)]; n_ += 1
-		if not q.new and e.kind == "spots" and not (e.get("night", false) and (v.clock < .72 or v.clock > .98)): for i in q.spots.size(): if q.spots[i][2] < e.hits: at["work_%s_%d" % [t, i]] = [e.tool, e.short, View.spot(q.spots[i][0] + .5, q.spots[i][1] + .5) + Vector3(0, {"tree": 1.15, "rock": .45}.get(e.at, .55), 0), work.bind(t, i)]
+		if not q.new and e.kind == "spots" and not (e.get("night", false) and (v.clock < .72 or v.clock > .98)): for i in q.spots.size(): if q.spots[i][2] < e.hits: at["work_%s_%d" % [t, i]] = [e.tool, e.short, Efforts.stand(v, e.at, q.spots[i]) + Vector3(0, {"tree": 1.15, "rock": .45}.get(e.at, .55), 0), work.bind(t, i)]
 	for i in 16:
 		if v.mine[i] == 2 and not v.the("find_" + v.kind_of(i)).is_empty(): at["land_%d" % i] = ["newland", "Move in here", View.middle(v.the("find_" + v.kind_of(i))) + Vector3(0, 3.0, 0), talk_land.bind(i)]
 		elif v.can_see(i) and v.scout.is_empty() and v.why_no_look(i).begins_with("You need") or v.can_see(i) and v.why_no_look(i) == "": var e: Array = g.view.edge_of(i); var p2: Vector2 = e[0].lerp(e[1], .74); at["cloud_%d" % i] = ["spyglass", "What lies under these clouds?", Vector3(p2.x, 2.0, p2.y), talk_scout.bind(i)]
@@ -235,7 +240,7 @@ func progress(t: String) -> String:
 func show_work(t: String) -> void: # the map moves to the nearest place where you can work
 	close_talk(); var v: Village = g.v; if not Efforts.open(v, t): return
 	var best := Vector3.INF
-	for s in v.tasks[t].spots: var p := View.spot(s[0] + .5, s[1] + .5); if s[2] < Efforts.ALL[t].hits and (not best.is_finite() or p.distance_to(g.view.goto) < best.distance_to(g.view.goto)): best = p
+	for s in v.tasks[t].spots: var p := Efforts.stand(v, Efforts.ALL[t].at, s); if s[2] < Efforts.ALL[t].hits and (not best.is_finite() or p.distance_to(g.view.goto) < best.distance_to(g.view.goto)): best = p
 	if best.is_finite(): g.view.goto = best; g.view.zoom = minf(g.view.zoom, 7.5)
 func work(t: String, i: int) -> void: # one hit
 	var v: Village = g.v; var why := Efforts.why_not(v, t); if why != "": g.sound.play("nope"); say(why + ".", false, Efforts.ALL[t].face); return
@@ -358,7 +363,8 @@ func shown(t: String) -> bool: # there is only one hall, and friends bring their
 func _soon(t: String) -> bool: # what opens next is already there, but locked
 	var q: Array = Defs.OPENS[t]
 	if Efforts.open(g.v, t): return true
-	if q[0] == "canals": return g.v.phase >= 8 # nobody has heard of a canal before the kingdom
+	if q[0] == "great": return false
+	if q[0] == "canals": return g.v.phase >= maxi(8, Defs.B[t].get("phase", 0)) # nobody has heard of a canal before the kingdom
 	return g.v.phase >= 2 if q[0] == "pop" else (q[1] <= g.v.phase + 1 if q[0] == "phase" else g.v.opened(q[0]))
 func _tab_open(c: String) -> bool:
 	if not g.v.step or c in ["homes", "tools"]: return true

@@ -29,6 +29,8 @@ const ALL := {
 	"dock": {"kind": "spots", "at": "canal", "n": 4, "hits": 2, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 60}, "who": "The ferry master", "face": "w_ferry", "short": "Set mooring posts along your canal",
 		"ask": "Such lovely water, and nowhere to tie up a boat! Take 60 planks and set four good posts along your canal. Then I will build you a dock, if you like.", "end": "Now we can stop where we like! You will see, people love to watch the boats come in."},
 	# ---- in the empire
+	"floor": {"kind": "spots", "at": "roof", "n": 4, "hits": 3, "tool": "e_hammer", "sound": "rock", "last": "drop_heavy", "who": "The master builder", "face": "w_floor", "short": "Test a flat roof with the hammer",
+		"ask": "I have built up all my life, never only wide. That flat roof over there, do you see it? If it is strong enough, a whole street could stand on it! Climb up with me and hit it in four places. If nothing falls down, we begin.", "end": "Not one crack! From today on, every flat roof is new ground. Click the house and lay a stone floor on it. The rest is like down on the grass."},
 	"vineyard": {"kind": "spots", "at": "around", "n": 6, "hits": 2, "tool": "e_shovel", "sound": "dig", "last": "seeds", "pay": {"wood": 200}, "who": "The wine farmer", "face": "w_vineyard", "short": "Plant six young vines",
 		"ask": "I carried these six vines over two mountains, on my own back. Help me to plant them, and give me 200 wood for the posts. Then you will see what this soil can do!", "end": "They stand up straight already! In autumn we all dance in the big tub."},
 	"orchard": {"kind": "seek", "field": "damp", "n": 4, "far": 5, "tool": "e_apple", "sound": "seeds", "last": "spring", "who": "The gardener from the south", "face": "w_orangegrove", "short": "Find four good places for orange trees",
@@ -90,6 +92,12 @@ static func grows(v: Village) -> Dictionary: # tile -> [trees, rocks, flowers], 
 			var p := Vector2i(floori(q[1] + Defs.MID), floori(q[2] + Defs.MID)); if not v._grows.has(p): v._grows[p] = [0, 0, 0]
 			v._grows[p][i] += 1
 	return v._grows
+static func roofs(v: Village) -> Array: # every tile of every flat roof that has no floor yet
+	var l := []; for o in v.b.values(): if Blocks.parts(o) and not o.has("floor") and not o.has("todo"): l += Blocks.flat(Blocks.cells(o))
+	return l
+static func stand(v: Village, at: String, s: Array) -> Vector3: # where a place is in the world: on a roof it is up there
+	var q := Vector2i(s[0], s[1]); if at == "roof": var o: Dictionary = v.b.get(v.bld[Blocks.at(q)], {}); q = Blocks.up(q, o.get("lv", 0) + 1)
+	return View.spot(q.x + .5, q.y + .5)
 static func fits(v: Village, at: String, x: int, y: int, where := -1) -> bool:
 	var g: Array = grows(v).get(Vector2i(x, y), [0, 0, 0]); var wild: bool = Village.inside(x, y) and v.bare[y * Defs.MAP + x] == 0
 	match at:
@@ -98,19 +106,21 @@ static func fits(v: Village, at: String, x: int, y: int, where := -1) -> bool:
 		"flowers": return _free(v, x, y, where) and wild and g[0] == 0 and g[1] == 0
 		"shore": return _free(v, x, y, where) and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(s): return v.is_water(x + s.x, y + s.y))
 		"around": return _free(v, x, y, where) and wild
+		"roof": return roofs(v).has(Vector2i(x, y))
 		"canal": return v.is_canal(x, y) and not v.is_road(x, y) and Canals.spring_of(v, Vector2i(x, y)) != Vector2i(x, y)
 		"river": return v.owns(x, y) and v.is_river(Vector2i(x, y)) and not v.is_road(x, y) and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(s): return Village.inside(x + s.x, y + s.y) and not v.is_water(x + s.x, y + s.y))
 	return false
 static func _places(v: Village, t: String) -> void: # the nearest good ones, but not all in one heap
 	var e: Dictionary = ALL[t]; var where := home(v, t); var c := v.land.start + Vector2(Defs.MID, Defs.MID); if where >= 0: c = Vector2(v.land.finds[t.substr(5)][1] + 1.5, v.land.finds[t.substr(5)][2] + 1.5)
 	var l := []; var spots: Array = v.tasks[t].spots
-	for y in Defs.MAP: for x in Defs.MAP:
+	if e.at == "roof": for q in roofs(v): l.append([Vector2(q.x + .5, (q.y & 127) + .5).distance_to(c), q.x, q.y])
+	else: for y in Defs.MAP: for x in Defs.MAP:
 		if where >= 0 and Land.piece(x, y) != where or not fits(v, e.at, x, y, where): continue
 		var far := Vector2(x + .5, y + .5).distance_to(c); if far < (2.2 if where >= 0 else 3.0) or e.has("away") and far < e.away: far += 20
 		l.append([far - (2.5 * mini(3, grows(v).get(Vector2i(x, y), [0, 0, 0])[2]) if e.at == "flowers" else 0.0), x, y])
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	if t == "find_giant": spots.append([v.land.finds.giant[1] + 1, v.land.finds.giant[2] + 3, 0]); return # right at his feet
-	for apart in [{"flowers": 4.0, "rock": 2.5, "river": 1.9, "canal": 2.0, "around": 2.1}.get(e.at, 1.4), .5]:
+	for apart in [{"flowers": 4.0, "rock": 2.5, "river": 1.9, "canal": 2.0, "around": 2.1, "roof": 2.6}.get(e.at, 1.4), .5]:
 		for q in l:
 			if spots.size() >= e.n: return
 			if spots.all(func(s): return Vector2(s[0], s[1]).distance_to(Vector2(q[1], q[2])) >= apart): spots.append([q[1], q[2], 0])

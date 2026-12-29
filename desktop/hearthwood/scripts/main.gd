@@ -29,7 +29,9 @@ func _steps() -> void: # what opens next, and what your settlement has become
 		if "port" in l and v.tasks.has("port"): sound.soon(.35, "horn", 1.6) # somebody out there has seen your jetty
 		ui.forget_news(l); var note := ["", "You find %s under Build." % ("it" if l.size() == 1 else "them")]
 		for t in l: if Efforts.ALL.has(t): note = [Efforts.ALL[t].face, "“%s”" % Efforts.ALL[t].end]
-		ui.reveal.cards(l.map(func(t): return [Defs.B[t].name, t + "_1", Defs.B[t].gives + "."]), "New to build", note))
+		var cards: Array = l.map(func(t): return [Defs.B[t].name, t + "_1", Defs.B[t].gives + "."])
+		if "floor" in l: cards.append(["Stairs", "d_balustrade", "Draw a road towards a floor, and it climbs by itself."]); cards.append(["Floor in the Air", "deck_1", "From one roof to the other, under Roads & Tools."]); note[1] = "“%s”" % Efforts.ALL.floor.end
+		ui.reveal.cards(cards, "New to build", note))
 	v.tasked.connect(func(t): sound.play("knock"); ui.say("%s has an idea, and needs your help." % Efforts.ALL[t].who, true, Efforts.ALL[t].face); ui.refresh())
 	v.worked.connect(func(t, _q, last): var e: Dictionary = Efforts.ALL[t]; sound.play(e.last if last and e.has("last") and e.last != "sail" else e.sound); if last and e.has("last") and e.last == "sail": sound.soon(.4, "sail"); ui.refresh())
 	v.phased.connect(func(p):
@@ -94,9 +96,9 @@ func _next_note(p: int) -> Array: # where the way goes from here
 func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
-	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "Imperial decorations" if p == 9 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion", 9: "lion"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
-	if p == 8: l.append(["Big Houses", "home_manor_4", "Houses in any shape you draw, in Homes. From 4 by 4 on they get a flat roof."])
-	if p == 9: l.append(["Stone floors", "house_1", "Click a big house with a flat roof and lay a floor on it. Then build up there, like on the grass."]); l.append(["Stairs and bridges", "d_balustrade", "Draw a road towards a floor and it climbs by itself. Floors in the Air go from one roof to the other."])
+	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "Imperial decorations" if p == 9 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion", 9: "goldhorse"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if p == 8: l.append(["Big Houses", "bighouse_1", "Houses in any shape you draw, in Homes. From 4 by 4 on they get a flat roof."])
+	if p == 9: l.append(["Twenty new recipes", "book", "Your recipe book has two more pages, full of riddles."])
 	if p == 8: l.append(["Canals", "canal", "Drawn like a road, under Roads & Tools. A building beside a canal needs no road."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l

@@ -8,7 +8,7 @@ func go() -> void:
 	if OS.has_environment("ONLY"): v.phase = 9; await pictures(v); quit(); return # only look
 	v.phase = 8; for t in ["vineyard", "orchard", "aqueduct"]: yes(not v.opened(t), t + " waits for the empire")
 	yes(Defs.pages_in(8).size() == 20 and Defs.pages_in(9).size() == 40, "pages of the book"); v.phase = 9
-	for t in Defs.B: if Defs.B[t].get("phase", 0) == 9:
+	for t in Defs.B: if Defs.B[t].get("phase", 0) == 9 and t != "floor":
 		for dir in ["empire/"]: yes(ResourceLoader.exists("res://models/baked/empire/%s_1.res" % t), "model " + t)
 	for k in Defs.DECO: yes(ResourceLoader.exists("res://models/baked/d_%s.res" % k) , "model of " + k)
 	# the efforts, one after the other
@@ -23,6 +23,11 @@ func go() -> void:
 			"evening": q.n = 1
 		yes(Efforts.done(v, t), "effort " + t); v.open[t] = true; yes(v.why_not(t) == "", "%s can be built: %s" % [t, v.why_not(t)])
 	v.open.aqueduct = true
+	# the first floor: a flat roof, four hits with the hammer, and only then may you build up there
+	v.open.erase("floor"); v.tasks.erase("floor"); yes(not v.may_climb(), "no floors before the master builder"); var pf := place_for(v, 8, 7); v.build_roads(rect(pf.x, pf.y + 6, 8, 1)); var big := Blocks.plan(v, rect(pf.x, pf.y, 5, 5), 1); Blocks.work(v, 5000); yes(v.have("great") > 0, "a flat roof stands")
+	v._look_around(); yes(v.tasks.has("floor"), "the master builder asks"); Efforts._places(v, "floor") if v.tasks.floor.spots.is_empty() else null; var fs: Array = v.tasks.floor.spots; yes(fs.size() == 4, "four places on the roof: %s" % [fs])
+	for i in fs.size(): yes(Efforts.stand(v, "roof", fs[i]).y > .8, "a place is up there"); for h in 3: yes(Efforts.hit(v, "floor", i), "hit the roof")
+	yes(v.open.has("floor") and v.may_climb() and not v.has_method("nothing"), "now floors are open"); yes(Blocks.lay(v, big), "the first floor: " + Blocks.why_no_floor(v, big))
 	# every recipe: hold, wish, make
 	var p := place_for(v, 16, 6); yes(p.x >= 0, "a free place"); if p.x < 0: quit(1); return
 	v.build_roads(rect(p.x, p.y + 5, 16, 1)); var was := []
@@ -40,7 +45,15 @@ func go() -> void:
 	print("ALL GOOD" if wrong_ == 0 else "WRONG: %d" % wrong_); quit(wrong_)
 func pictures(v: Village) -> void:
 	v.phase = 9; v.step = false; v.clock = float(OS.get_environment("CLOCK")) if OS.has_environment("CLOCK") else .42; rich(v); m._show(v); m.slot = 0; m.resume(); await wait(3); m.ui.reveal.clear(); m.ui.visible = false; m.set_speed(0); m.view.yaw_to = float(OS.get_environment("YAW")) if OS.has_environment("YAW") else .78
-	var l: Array = Defs.B.keys().filter(func(t): return Defs.B[t].get("phase", 0) == 9); for i in v.bld.size(): if i < 96 * 96: pass
+	if OS.has_environment("PAGES"): # the shelf, the book, a wish, and the cards
+		m.ui.visible = true; v.step = true; for t in Defs.OPENS: v.open[t] = true
+		var pf := place_for(v, 8, 7); v.build_roads(rect(pf.x, pf.y + 6, 8, 1)); Blocks.plan(v, rect(pf.x, pf.y, 6, 5), 2); Blocks.work(v, 5000); m.view.jump(View.spot(pf.x + 3, pf.y + 1), 6.0)
+		v.tasks.erase("floor"); v.open.erase("floor"); v._look_around(); m.ui.refresh(); await wait(3); if v.tasks.has("floor"): m.ui.talk_effort("floor"); await wait(4); fits("effort"); await _shot("p1"); m.ui.close_talk(); v.open.floor = true
+		m.start_building(); for q in ["food", "crafts", "village", "deco", "tools"]: m.ui.cat = q; m.ui.show_shelf(); await wait(6); fits("shelf " + q); await _shot("p2" + q)
+		m.stop_building(); for k in ["cakehouse", "healing"]: v.book[k] = 2
+		v.book.musichall = 1; v.found.musichall = -999.0; for pg in [2, 3]: m.ui.turn_to = pg; m.ui.recipes(["cakehouse", "healing"][pg - 2]); await wait(4); fits("book"); await _shot("p%d" % (pg + 1))
+		m.ui.close(); m.ui.talk_wish("musichall"); await wait(4); fits("wish"); await _shot("p5"); m.ui.close_talk(); m.ui.reveal.clear(); m._crown(v) if false else null; print("ALL GOOD" if bad == 0 else "WRONG %d" % bad); return
+	var l: Array = Defs.B.keys().filter(func(t): return Defs.B[t].get("phase", 0) == 9 and t != "floor"); for i in v.bld.size(): if i < 96 * 96: pass
 	for i in v.b.keys(): v.remove(v.b[i])
 	v.deco.clear(); for i in v.road.size(): v.road[i] = 0
 	var c := place_for(v, 16, 13); for j in 7: # four in a row

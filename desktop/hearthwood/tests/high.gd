@@ -7,7 +7,7 @@ func place_for(v: Village, w: int, d: int) -> Vector2i:
 		if maxi(absi(x - 48), absi(y - 48)) == r and rect(x, y, w, d).all(func(q): return v.owns(q.x, q.y) and not v.soaked(q.x, q.y) and v.bld[Blocks.at(q)] == 0 and v.road[Blocks.at(q)] == 0): return Vector2i(x, y)
 	return Vector2i(-1, -1)
 func city() -> Village:
-	var v := Village.unpack(JSON.parse_string(FileAccess.get_file_as_string("res://tests/city.json"))); v.rank = 4; v.phase = 9; v.seen.crowned = true; for i in 16: if v.mine[i] < 3: v.mine[i] = 3
+	var v := Village.unpack(JSON.parse_string(FileAccess.get_file_as_string("res://tests/city.json"))); v.rank = 4; v.phase = 9; v.seen.crowned = true; v.open.floor = true; for i in 16: if v.mine[i] < 3: v.mine[i] = 3
 	return v
 func rich(v: Village) -> void: for k in v.res: v.res[k] = 1e8
 func go() -> void:

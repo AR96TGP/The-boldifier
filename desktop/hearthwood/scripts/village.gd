@@ -6,7 +6,7 @@ const ALL := M * Blocks.ROWS
 # the upper levels (scripts/blocks.gd): where a stone floor lies and on which level, floors that hang in the air, stairs, and what the builders still have to do
 var stone := PackedByteArray(); var decks := {}; var posts := []; var steps := []; var plans := []; var lofts := 0; var _on_steps := {}; var _climbs := {}; var _gated := {}; var _builders := 0.0
 func may_free() -> bool: return phase >= 8 # houses of any shape begin in the kingdom
-func may_climb() -> bool: return phase >= 9 # and floors on the roofs in the empire
+func may_climb() -> bool: return phase >= 9 and (not step or open.has("floor")) # and floors on the roofs in the empire
 var seed: int; var land: Land
 var road := PackedByteArray(); var bld := PackedInt32Array(); var bare := PackedByteArray()
 var b := {}; var next := 1; var res := {}; var pop := 0; var rank := 0; var goal := 0; var merges := 0; var book := {} # the recipes: 1 = a shadow and its story, 2 = known
@@ -1089,13 +1089,19 @@ func _goal_done(i: int) -> bool:
 		"kingdom": return rank >= 4
 		"canals": return dug.size() >= 10
 		"ring": return seen.has("ring")
+		"bigroof": return have("great") > 0
+		"empire": return phase >= 9
+		"floor": return lofts > 0
+		"upstairs": return not steps.is_empty()
+		"skyhome": return b.values().any(func(o): return o.type == "house" and o.y >= M)
+		"laterecipe": return book.keys().any(func(k): return Defs.B[k].has("phase"))
 	return count(Defs.GOALS[i].id) >= 1
 # ---- saving
 func goal_steps() -> Array: # how far the next goal is: [picture, name, have, need]
 	if goal >= Defs.GOALS.size(): return []
 	var id: String = Defs.GOALS[goal].id; var out := []
 	if Efforts.open(self, id): return [[Efforts.ALL[id].tool, Efforts.ALL[id].short, Efforts.have(self, id), Efforts.need(self, id)]]
-	var way := {"six": 1, "hamlet": 2, "hall": 3, "marketvillage": 4, "town": 5, "greattown": 6, "city": 7, "kingdom": 8}
+	var way := {"six": 1, "hamlet": 2, "hall": 3, "marketvillage": 4, "town": 5, "greattown": 6, "city": 7, "kingdom": 8, "empire": 9}
 	if step and way.has(id): return needs(way[id]).filter(func(q): return not q[0].begins_with("hall_"))
 	if id in ["hall", "town", "city", "kingdom"]:
 		var n: Dictionary = Defs.RANKS[{"hall": 1, "town": 2, "city": 3, "kingdom": 4}[id]]
