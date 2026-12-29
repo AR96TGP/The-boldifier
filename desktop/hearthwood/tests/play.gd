@@ -15,7 +15,11 @@ func fits(k: String) -> void: # nothing sticks out of the screen or out of its c
 		todo.append_array(n.get_children())
 func shot(k: String) -> void: await wait(2); fits(k); await _shot(k)
 # nothing is drawn between the pictures, that makes the tests much faster. It needs --fixed-fps (see run.sh), and has to go if the game ever gets particles on the graphics card
-func _shot(k: String) -> void: if shots != "": RenderingServer.render_loop_enabled = true; await wait(5); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [shots, k]); RenderingServer.render_loop_enabled = false
+var some := OS.get_environment("ONLY") # ONLY=b7,b9 takes just these
+func _shot(k: String) -> void:
+	if shots == "" or some != "" and not k.get_slice("-", 0) in some.split(","): return
+	if OS.get_environment("FAST") != "" and not m.view.light: m.set_opt("light", true)
+	RenderingServer.render_loop_enabled = true; await wait(3); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [shots, k]); RenderingServer.render_loop_enabled = false
 func mouse(p: Vector2, down: bool, b := 1) -> void: var e := InputEventMouseButton.new(); e.position = p; e.global_position = p; e.button_index = b; e.pressed = down; e.button_mask = 1 << (b - 1) if down else 0; root.push_input(e, true)
 func slide(a: Vector2, b: Vector2, mask := 0) -> void: var e := InputEventMouseMotion.new(); e.position = b; e.global_position = b; e.relative = b - a; e.button_mask = mask; root.push_input(e, true)
 func click(p: Vector2, b := 1) -> void: slide(p, p); await wait(1); mouse(p, true, b); mouse(p, false, b); await wait(2)

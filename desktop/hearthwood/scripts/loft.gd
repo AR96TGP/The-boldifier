@@ -14,20 +14,27 @@ func _rail(q: Vector2i, i: int) -> bool: # an open edge gets a railing; where a 
 func build() -> void:
 	old = false; if body: body.queue_free(); body = null
 	if v.lofts == 0 and v.steps.is_empty(): return
-	body = Node3D.new(); add_child(body); var top := Mason.new(); var trim := Mason.new(); var i := v.stone.find(1); var l := []
+	body = Node3D.new(); add_child(body); var tops := [Mason.new(), Mason.new(), Mason.new()]; var trims := [Mason.new(), Mason.new(), Mason.new()]; var i := v.stone.find(1); var l := []
 	for n in [1, 2]: i = v.stone.find(n); while i >= 0: l.append(Vector2i(i % Defs.MAP, i / Defs.MAP)); i = v.stone.find(n, i + 1)
 	for q in l:
-		var c := spot(q); var canal := v.is_canal(q.x, q.y)
+		var c := spot(q); var canal := v.is_canal(q.x, q.y); var top: Mason = tops[v.stone[Blocks.at(q)]]; var trim: Mason = trims[v.stone[Blocks.at(q)]]
 		if not canal: top.quad([c + Vector3(-.5, 0, -.5), c + Vector3(.5, 0, -.5), c + Vector3(.5, 0, .5), c + Vector3(-.5, 0, .5)], Color.WHITE)
 		for n in 4: top.uv[-1 - n] = Vector2(Blocks.band(q.y), 0) if not canal else top.uv[-1 - n]
-		var hangs := v.decks.has(q); if hangs: trim.box(c + Vector3(0, -.14, 0), Vector3(1, .24, 1), Color("b9b2a4"))
+		var hangs := v.decks.has(q); if hangs: trim.box(c + Vector3(0, -.14 if not canal else -.42, 0), Vector3(1, .24 if not canal else .07, 1), Color("b9b2a4"))
 		for k in 4:
 			var p: Vector2i = q + Blocks.N4[k]; if v.stone[Blocks.at(p)]: continue
 			var at := Transform3D(Basis(Vector3.UP, Mason.TURN[k]), c); trim.box(Vector3(0, -.13, .46), Vector3(1.06, .24, .14), Color("ebe1ce"), 0, at)
 			if _rail(q, k): trim.box(Vector3(0, .16, .47), Vector3(1.0, .05, .06), Color("ebe1ce"), 0, at); for s in [-.4, -.13, .13, .4]: trim.box(Vector3(s, .07, .47), Vector3(.05, .14, .05), Color("d9cdb7"), 0, at)
-	for q in v.posts: var y := Blocks.under_floor(v, q); var c := spot(q); trim.box(Vector3(c.x, (c.y + y) / 2 - .13, c.z), Vector3(.24, c.y - y - .26, .24), Color("d9cdb7"))
-	for s in v.steps: _stair(trim, s)
-	for m in [[top, stuff], [trim, g.clay]]: if m[0].vs.size(): var n := MeshInstance3D.new(); n.mesh = m[0].mesh(); n.material_override = m[1]; n.layers = 3; body.add_child(n); n.name = "top" if m[0] == top else "trim"
+	for q in v.posts: var y := Blocks.under_floor(v, q); var c := spot(q); trims[v.stone[Blocks.at(q)]].box(Vector3(c.x, (c.y + y) / 2 - .13, c.z), Vector3(.24, c.y - y - .26, .24), Color("d9cdb7"))
+	for s in v.steps: _stair(trims[Blocks.level(v, Vector2i(s.tiles[0][0], s.tiles[0][1]))], s)
+	for k in 3: for m in [[tops[k], stuff], [trims[k], g.clay]]: if m[0].vs.size(): var n := MeshInstance3D.new(); n.mesh = m[0].mesh(); n.material_override = m[1]; n.layers = 3; body.add_child(n); n.set_meta("lv", k)
+	glass()
+func glass() -> void: # what lies above the level you look at
+	if body: for m in body.get_children():
+		var on: bool = g.only >= 0 and m.get_meta("lv") > g.only; if on == m.get_meta("glass", false): continue
+		m.set_meta("glass", on); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if on: m.set_meta("was", m.material_override)
+		m.material_override = g.glassy if on else m.get_meta("was")
 func _stair(m: Mason, s: Dictionary) -> void:
 	var a := spot(Vector2i(s.tiles[0][0], s.tiles[0][1])); var w := Vector3(s.way[0], 0, s.way[1]); var yaw := atan2(w.x, w.z); var h := Blocks.high(s.n); var at := Transform3D(Basis(Vector3.UP, yaw), a)
 	if s.kind == "wide":

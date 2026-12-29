@@ -317,6 +317,8 @@ const TOOLS := {
 	"canal": {"name": "Canal", "gives": "40 gold and 6 stone each", "text": "Click where it begins, at every corner and at the end, then press Build. It needs no river. It goes straight under a road, and a bridge comes by itself."},
 	"clear": {"name": "Clear", "gives": "Takes away roads, canals, trees and rocks", "text": "Click where to begin, at every corner and at the end, then press Clear. Trees give 2 wood, rocks give 2 stone, canals give their stone back."},
 	"move": {"name": "Move", "gives": "Free, as often as you like", "text": "Click a building to pick it up, then click where it should stand."},
+	"big": {"name": "Big House", "icon": "home_manor_4", "gives": "A house of any shape", "text": "Click a corner, move the mouse, and click the opposite corner."},
+	"deck": {"name": "Floor in the Air", "icon": "d_balustrade", "gives": "60 gold and 15 stone each", "text": "From one stone floor to the other. Then build on it."},
 }
 # homes: what the next story costs for each square that rises, and what must be nearby
 const STORY := {2: {"cost": {"wood": 10, "gold": 10}, "near": "well"}, 3: {"cost": {"planks": 10, "gold": 20}, "near": "market"}, 4: {"cost": {"planks": 10, "stone": 10, "gold": 40}, "near": "tavern"}}

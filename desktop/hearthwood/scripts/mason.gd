@@ -93,6 +93,7 @@ static func house(v: Village, o: Dictionary) -> Dictionary: # {mesh, lamp, smoke
 		m.box(off + Vector3(q.x + .5, top(clear) + .02, q.y + .5), Vector3(1, .06, 1), Color("93989f"))
 		for k in 4: if not d.has(q + Blocks.N4[k]): m.gate(q, k, off, clear)
 	if not l.is_empty(): m.roof(d, top(o.lv), off, Blocks.set_of(Blocks.floor_tiles(o).map(func(q): return Blocks.up(q, Blocks.band(o.y)))) if Blocks.ready(v, o) else {})
+	if Blocks.ready(v, o): for q in l: m.box(off + Vector3(q.x + .5, top(o.lv) + .02, q.y + .5), Vector3(.94, .04, .94), Color("93989f")) # what you see when its floor turns into glass
 	for e in open: var k: int = e[1]; out.lamp = off + Vector3(e[0].x + .5, .5, e[0].y + .5) + Basis(Vector3.UP, TURN[k]) * Vector3(.2, 0, .6); break
 	if o.has("todo"): m.site(o, off, d)
 	if not l.is_empty() and not o.has("floor"): var c: Vector2i = l[(o.id * 7) % l.size()]; out.smoke.append(off + Vector3(c.x + .7, top(o.lv) + .75, c.y + .7))
