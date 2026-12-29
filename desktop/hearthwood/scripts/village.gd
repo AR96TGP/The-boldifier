@@ -159,6 +159,8 @@ func _look_around(quiet := false) -> void: # does something new open?
 	while phase < Defs.PHASES.size() - 1 and Defs.PHASES[phase + 1].need.all(func(q): return have(q[0]) >= q[1]) and (Defs.PHASES[phase + 1].need[0][0] == "hall" or why_no_step(phase + 1) == "") or phase < Defs.PHASES.size() - 1 and rank > Defs.PHASES[phase].rank and rank >= Defs.PHASES[phase + 1].rank:
 		phase += 1; if step and Defs.PHASES[phase].need[0][0] != "hall": var c := cost_of(phase); for k in c: safe[k] = maxf(0, safe[k] - c[k])
 		if not quiet: cheer("Your %s is growing" % Defs.PHASES[phase].name, 8); phased.emit(phase)
+	for k in land.finds: var i: int = land.finds[k][0]; if mine[i] == 1 and Efforts.done(self, "find_" + k): _land_done(i, k, quiet) # in every village, also in those from before 0.7.3 that know everything else already
+	Efforts.look(self)
 	if not step: return
 	var l := []
 	for t in Defs.OPENS:
@@ -167,8 +169,6 @@ func _look_around(quiet := false) -> void: # does something new open?
 			if not tasks.has(t): Efforts.start(self, t); if not quiet: tasked.emit(t)
 			continue
 		open[t] = true; l.append(t); if tasks.has(t) and not quiet and phase >= 1: into_safe(Defs.EFFORT_SAFE)
-	for k in land.finds: var i: int = land.finds[k][0]; if mine[i] == 1 and Efforts.done(self, "find_" + k): _land_done(i, k, quiet)
-	Efforts.look(self)
 	if not l.is_empty() and not quiet: opens.emit(l)
 func cheer(t: String, n: int, minutes := 10.0) -> void: # good news makes everybody happier for a while, and then it is an old story
 	glad = glad.filter(func(q): return q[0] != t and q[2] > played); glad.append([t, n, played + minutes * 60, minutes * 60])

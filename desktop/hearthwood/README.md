@@ -49,6 +49,7 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - Since 0.8.1 the clouds open one by one, with the number of people (`Defs.LANDS_AT`, `v.reach()`; `dared` when the scout wants to go further). The first piece costs 350 gold, every next one 28% more.
 - What a place gives is exactly what its card says: `smile` always, `eve` in the evening, `morn` in the morning, straight to happiness (`v.smiles()`, never shared out over the people), and `makes` grows with the village (`v.more_people()`). `v.gift_of(kind)` puts it into words. `tests/rules.gd` compares the card with the real change.
 - Every cloud answers from the first minute: `first` is the early rumour, `rumour` the one when the scout is ready to go.
+- **Two kinds of villages:** those from before 0.7.3 have `step` off. Whatever is not about opening buildings has to work there, too: until 0.9.3 the wishes behind the clouds could never end in them (`_look_around` stopped too early). `tests/finds.gd` plays all twelve wishes with what you can see and click, one cloud after the other: `OLD=1` in such an old village, `KING=1` in a kingdom, `SAVE=file` in any saved village.
 - `tests/land.gd` plays all of it with a real mouse, `PART=100 tests/rules.gd` wins all twelve pieces on three maps. The bigger land costs about as many triangles and draw calls as 0.7.6 did.
 
 ## Living places (0.8.2)
