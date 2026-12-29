@@ -23,9 +23,11 @@ func build() -> void:
 		var hangs := v.decks.has(q); if hangs: trim.box(c + Vector3(0, -.14 if not canal else -.42, 0), Vector3(1, .24 if not canal else .07, 1), Color("b9b2a4"))
 		for k in 4:
 			var p: Vector2i = q + Blocks.N4[k]; if v.stone[Blocks.at(p)]: continue
-			var at := Transform3D(Basis(Vector3.UP, Mason.TURN[k]), c); trim.box(Vector3(0, -.13, .46), Vector3(1.06, .24, .14), Color("ebe1ce"), 0, at)
-			if _rail(q, k): trim.box(Vector3(0, .16, .47), Vector3(1.0, .05, .06), Color("ebe1ce"), 0, at); for s in [-.4, -.13, .13, .4]: trim.box(Vector3(s, .07, .47), Vector3(.05, .14, .05), Color("d9cdb7"), 0, at)
-	for q in v.posts: var y := Blocks.under_floor(v, q); var c := spot(q); trims[v.stone[Blocks.at(q)]].box(Vector3(c.x, (c.y + y) / 2 - .13, c.z), Vector3(.24, c.y - y - .26, .24), Color("d9cdb7"))
+			var at := Transform3D(Basis(Vector3.UP, Mason.TURN[k]), c); trim.add("lip", at)
+			if _rail(q, k): trim.add("rail", at)
+	for q in v.posts:
+		var y := Blocks.under_floor(v, q); var c := spot(q); var t: Mason = trims[v.stone[Blocks.at(q)]]; var top_ := c.y - .26; t.add("base", Transform3D(Basis(), Vector3(c.x, y, c.z)))
+		t.add("post", Transform3D(Basis.from_scale(Vector3(1, top_ - y, 1)), Vector3(c.x, y, c.z))); t.add("capital", Transform3D(Basis(), Vector3(c.x, top_, c.z)))
 	for s in v.steps: _stair(trims[Blocks.level(v, Vector2i(s.tiles[0][0], s.tiles[0][1]))], s)
 	for k in 3: for m in [[tops[k], stuff], [trims[k], g.clay]]: if m[0].vs.size(): var n := MeshInstance3D.new(); n.mesh = m[0].mesh(); n.material_override = m[1]; n.layers = 3; body.add_child(n); n.set_meta("lv", k)
 	glass()
@@ -39,12 +41,14 @@ func _stair(m: Mason, s: Dictionary) -> void:
 	var a := spot(Vector2i(s.tiles[0][0], s.tiles[0][1])); var w := Vector3(s.way[0], 0, s.way[1]); var yaw := atan2(w.x, w.z); var h := Blocks.high(s.n); var at := Transform3D(Basis(Vector3.UP, yaw), a)
 	if s.kind == "wide":
 		var run: float = s.tiles.size(); var n := int(run * 7)
-		for i in n: var f := (i + 1.0) / n; m.box(Vector3(0, h * f / 2, .5 - run + run * (i + .5) / n), Vector3(.72, h * f, run / n), Color("d9cdb7") if i % 2 else Color("cfc3ae"), 0, at)
-		for e in [-.4, .4]: for i in n: var f := (i + 1.0) / n; m.box(Vector3(e, h * f / 2 + .06, .5 - run + run * (i + .5) / n), Vector3(.09, h * f + .12, run / n), Color("ebe1ce"), 0, at)
-	else:
-		m.box(Vector3(0, h / 2 + .3, 0), Vector3(.62, h + .6, .62), Color("a2a6ab"), 0, at); m.box(Vector3(0, .2, -.31), Vector3(.24, .4, .05), Color("8a5a3a"), 0, at); m.box(Vector3(0, h + .2, .31), Vector3(.24, .4, .05), Color("8a5a3a"), 0, at)
-		for i in s.n: m.box(Vector3(.31, .4 + i * .45, 0), Vector3(.03, .2, .12), Color("ffcf7a"), 4, at)
-		m.box(Vector3(0, h + .72, 0), Vector3(.5, .26, .5), Color("cb6450"), 5, at)
+		for i in n:
+			var f := (i + 1.0) / n; var z := .5 - run + run * (i + .5) / n; m.add("step", at * Transform3D(Basis.from_scale(Vector3(1, h * f, run / n)), Vector3(0, 0, z)))
+			for e in [-.41, .41]: m.add("cheek", at * Transform3D(Basis.from_scale(Vector3(1, h * f + .13, run / n)), Vector3(e, 0, z)))
+	else: # a small tower with a winding stair inside
+		m.box(Vector3(0, h / 2 + .3, 0), Vector3(.62, h + .6, .62), Color("a2a6ab"), 0, at); for x in [-.3, .3]: for z in [-.3, .3]: m.box(Vector3(x, h / 2 + .3, z), Vector3(.08, h + .6, .08), Color("ebe1ce"), 0, at)
+		m.add("door", at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, .1, .08))); m.add("door", at * Transform3D(Basis(), Vector3(0, h + .06, -.08)))
+		for i in s.n: for e in [-1, 1]: m.add("lancet", at * Transform3D(Basis(Vector3.UP, PI / 2 * e), Vector3(.31 * e, .32 + i * .45, 0)))
+		m.add("spire", at * Transform3D(Basis(), Vector3(0, h + .6, 0)))
 func frame() -> void:
 	if old: build()
 	for k in ["t", "night", "focus", "building"]: var x = g.ground.get_shader_parameter(k); if x != null: stuff.set_shader_parameter(k, x)
