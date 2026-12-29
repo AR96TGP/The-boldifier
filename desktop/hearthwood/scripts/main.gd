@@ -490,7 +490,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				if was == Vector2.INF: return
 				if left and paint: # whoever holds the button and lets go somewhere else gets the same straight line
 					var q := _tile(e.position)
-					if draft: if q != _began and draft.corner == _began: _tap_area(q)
+					if draft:
+						if q != _began and draft.corner == _began: _tap_area(q)
 					elif q != _began and _from == _began: _tap(q); end_line()
 				elif left and not _moved and photo: pass
 				elif left and not _moved and mode == "deco": _click_deco(e.position)

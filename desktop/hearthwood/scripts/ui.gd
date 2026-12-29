@@ -722,7 +722,7 @@ func hall() -> void:
 	for k in Defs.LAWS:
 		var l: Dictionary = Defs.LAWS[k]; var on := v.law(k); var q := row(10); q.add_child(low(pic(l.icon, 40))); var c := wide(col(1)); q.add_child(c); c.add_child(lab(l.name, 21, INK, bold)); c.add_child(lab(l.good, 17, GOOD)); c.add_child(lab(l.bad, 17, BAD)); var u := low(but("In use" if on else "Use", func(): v.set_law(k, not on); g.sound.play("page" if on else "law"); hall(), "green" if on else "brown", 18)); u.disabled = not on and v.laws.size() >= v.rank; u.custom_minimum_size.x = 96; q.add_child(u); w.add_child(q)
 func _step_page(m: VBoxContainer, chest: bool) -> void: # everything the next step needs, and what it brings
-	var v: Village = g.v; var p := v.phase + 1; var n: Dictionary = Defs.PHASES[p]; var hall_: bool = n.need[0][0] == "hall"; m.add_child(head("To become a " + n.name)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 7); m.add_child(gr); if chest: gr.columns = 1
+	var v: Village = g.v; var p := v.phase + 1; var n: Dictionary = Defs.PHASES[p]; var hall_: bool = n.need[0][0] == "hall"; m.add_child(head(("To become an " if n.name[0] in "AEIOU" else "To become a ") + n.name)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 7); m.add_child(gr); if chest: gr.columns = 1
 	for q in v.needs(p):
 		if q[0].begins_with("hall_"): continue
 		var l := row(9); l.add_child(pic(q[0], 32)); l.tooltip_text = q[1]; l.mouse_filter = Control.MOUSE_FILTER_PASS; var b := meter(q[2], q[3]); if not chest: b.custom_minimum_size.x = 60; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -868,7 +868,7 @@ func way() -> void: # from a camp to an empire
 		var p := pic(icon, 96, true); p.modulate = Color.WHITE if i <= v.phase else (Color(.55, .5, .47, .85) if i == v.phase + 1 else Color(.16, .12, .10, .85)); x.add_child(p); x.add_child(mid(lab(name_, 17, INK if i <= v.phase + 1 else SOFT, bold))); x.add_child(mid(lab("You are here" if i == v.phase else ("" if i < v.phase else ("Next" if i == v.phase + 1 else ("Later" if later else ""))), 15, GOLD, textb)))
 	h.add_child(rule(true)); var d := wide(col(8)); d.custom_minimum_size.x = 350; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
 	if v.phase >= Defs.PHASES.size() - 1: d.add_child(mid(para("From a tent to an empire! There is nothing left to become, and so much left to build.", 21))); return
-	var n: Dictionary = Defs.PHASES[v.phase + 1]; d.add_child(head("To become a " + n.name))
+	var n: Dictionary = Defs.PHASES[v.phase + 1]; d.add_child(head(("To become an " if n.name[0] in "AEIOU" else "To become a ") + n.name))
 	for q in v.needs(v.phase + 1):
 		var l := row(9); l.add_child(pic(q[0], 34)); l.add_child(low(wide(lab(q[1], 19)))); l.add_child(low(lab("%d of %d" % [q[2], q[3]], 19, GOOD if q[2] >= q[3] else INK, textb))); if q[2] >= q[3]: l.add_child(low(pic("yes", 20)))
 		d.add_child(l)
