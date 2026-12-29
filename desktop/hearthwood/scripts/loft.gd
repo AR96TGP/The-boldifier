@@ -14,13 +14,14 @@ func _rail(q: Vector2i, i: int) -> bool: # an open edge gets a railing; where a 
 func build() -> void:
 	old = false; if body: body.queue_free(); body = null
 	if v.lofts == 0 and v.steps.is_empty(): return
-	body = Node3D.new(); add_child(body); var tops := [Mason.new(), Mason.new(), Mason.new()]; var trims := [Mason.new(), Mason.new(), Mason.new()]; var i := v.stone.find(1); var l := []
+	body = Node3D.new(); add_child(body); var tops := [Mason.new(), Mason.new(), Mason.new()]; var trims := [Mason.new(), Mason.new(), Mason.new()]; for m in tops + trims: m.age = maxi(g.base_age(), 1)
+	stuff.set_shader_parameter("age", g.base_age()); var i := v.stone.find(1); var l := []
 	for n in [1, 2]: i = v.stone.find(n); while i >= 0: l.append(Vector2i(i % Defs.MAP, i / Defs.MAP)); i = v.stone.find(n, i + 1)
 	for q in l:
 		var c := spot(q); var canal := v.is_canal(q.x, q.y); var top: Mason = tops[v.stone[Blocks.at(q)]]; var trim: Mason = trims[v.stone[Blocks.at(q)]]
 		if not canal: top.quad([c + Vector3(-.5, 0, -.5), c + Vector3(.5, 0, -.5), c + Vector3(.5, 0, .5), c + Vector3(-.5, 0, .5)], Color.WHITE)
 		for n in 4: top.uv[-1 - n] = Vector2(Blocks.band(q.y), 0) if not canal else top.uv[-1 - n]
-		var hangs := v.decks.has(q); if hangs: trim.box(c + Vector3(0, -.14 if not canal else -.42, 0), Vector3(1, .24 if not canal else .07, 1), Color("b9b2a4"))
+		var hangs := v.decks.has(q); if hangs: trim.box(c + Vector3(0, -.14 if not canal else -.42, 0), Vector3(1, .24 if not canal else .07, 1), Mason.CEIL[trim.age])
 		for k in 4:
 			var p: Vector2i = q + Blocks.N4[k]; if v.stone[Blocks.at(p)]: continue
 			var at := Transform3D(Basis(Vector3.UP, Mason.TURN[k]), c); trim.add("lip", at)
@@ -45,7 +46,7 @@ func _stair(m: Mason, s: Dictionary) -> void:
 			var f := (i + 1.0) / n; var z := .5 - run + run * (i + .5) / n; m.add("step", at * Transform3D(Basis.from_scale(Vector3(1, h * f, run / n)), Vector3(0, 0, z)))
 			for e in [-.41, .41]: m.add("cheek", at * Transform3D(Basis.from_scale(Vector3(1, h * f + .13, run / n)), Vector3(e, 0, z)))
 	else: # a small tower with a winding stair inside
-		m.box(Vector3(0, h / 2 + .3, 0), Vector3(.62, h + .6, .62), Color("a2a6ab"), 0, at); for x in [-.3, .3]: for z in [-.3, .3]: m.box(Vector3(x, h / 2 + .3, z), Vector3(.08, h + .6, .08), Color("ebe1ce"), 0, at)
+		m.box(Vector3(0, h / 2 + .3, 0), Vector3(.62, h + .6, .62), Mason.STONE[m.age], 0, at); for x in [-.3, .3]: for z in [-.3, .3]: m.box(Vector3(x, h / 2 + .3, z), Vector3(.08, h + .6, .08), Mason.PALE[m.age], 0, at)
 		m.add("door", at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, .1, .08))); m.add("door", at * Transform3D(Basis(), Vector3(0, h + .06, -.08)))
 		for i in s.n: for e in [-1, 1]: m.add("lancet", at * Transform3D(Basis(Vector3.UP, PI / 2 * e), Vector3(.31 * e, .32 + i * .45, 0)))
 		m.add("spire", at * Transform3D(Basis(), Vector3(0, h + .6, 0)))

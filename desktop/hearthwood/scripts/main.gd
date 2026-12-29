@@ -34,7 +34,7 @@ func _steps() -> void: # what opens next, and what your settlement has become
 	v.worked.connect(func(t, _q, last): var e: Dictionary = Efforts.ALL[t]; sound.play(e.last if last and e.has("last") and e.last != "sail" else e.sound); if last and e.has("last") and e.last == "sail": sound.soon(.4, "sail"); ui.refresh())
 	v.phased.connect(func(p):
 		fresh_way = true
-		if p == 8: _when_free(_crown.bind(v)); return # not while you take a photo or play dice
+		if p >= 8: _when_free(_crown.bind(v)); return # not while you take a photo or play dice
 		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
 		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
@@ -44,9 +44,10 @@ func _ranked(r: int) -> void: # the hall has grown
 func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal."
 func _crowned() -> void: # the stone has reached the last house
 	ui.reveal.clear(); sound.play("newland"); _kingdom_cards()
-func _kingdom_cards() -> void: v.seen.crowned = true; _title_of(8); ui.reveal.cards(_extra(8))
-func _crown(who: Village) -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
-	if v != who or v.phase < 8 or view.royal: return # another village may be open by now
+const CROWNS := {8: "crowned", 9: "marbled"} # what you have already seen
+func _kingdom_cards() -> void: v.seen[CROWNS[v.phase]] = true; v.seen.crowned = true; _title_of(v.phase); ui.reveal.cards(_extra(v.phase))
+func _crown(who: Village) -> void: # the biggest moments: grey-blue stone, and later marble, runs from the palace through every street
+	if v != who or v.phase < 8 or view.era >= View.age_of(v): return # another village may be open by now
 	ui.reveal.clear(); ui.close_side(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
 	if not h.is_empty(): view.goto = View.middle(h)
 	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
@@ -93,7 +94,9 @@ func _next_note(p: int) -> Array: # where the way goes from here
 func _extra(p: int) -> Array: # what else a new step opens, besides buildings
 	var l := []; var small := Defs.DECO.keys().filter(func(k): return Defs.DECO[k].get("phase", -1) == p)
 	if p == 3: l.append(["Joined homes", "home_corner_1", "Hold a house beside another one, up to four."]); l.append(["Laws", "law", "Click your Village Hall and choose one."])
-	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if not small.is_empty(): l.append(["Decorations" if p == 3 else ("Royal decorations" if p == 8 else "Imperial decorations" if p == 9 else "More decorations"), "d_" + {3: "hedge", 4: "lamp", 5: "picnic", 8: "lion", 9: "lion"}[p], ", ".join(small.slice(0, 4).map(func(k): return Defs.DECO[k].name)) + (" and more." if small.size() > 4 else ".")])
+	if p == 8: l.append(["Big Houses", "home_manor_4", "Houses in any shape you draw, in Homes. From 4 by 4 on they get a flat roof."])
+	if p == 9: l.append(["Stone floors", "house_1", "Click a big house with a flat roof and lay a floor on it. Then build up there, like on the grass."]); l.append(["Stairs and bridges", "d_balustrade", "Draw a road towards a floor and it climbs by itself. Floors in the Air go from one roof to the other."])
 	if p == 8: l.append(["Canals", "canal", "Drawn like a road, under Roads & Tools. A building beside a canal needs no road."])
 	if p == 4: l.append(["A map of your land", "compass", "The scout drew it for you. Press M, or the compass at the top."]); fresh_map = true
 	return l
@@ -205,7 +208,7 @@ func grow_wonder(k: String) -> void: if v.grow_wonder(k): ui.close(); view.goto 
 func grow_hall() -> void: if v.grow_hall(): ui.close(); view.goto = View.middle(v.the("hall")); view.zoom = minf(view.zoom, 8.0)
 func sail(who: String, with: Array, to := "river") -> void: if v.send(who, with.duplicate(), to): ui.crew = ""; ui.packs = []; ui.close(); view.goto = View.middle(v.the("port"))
 func resume() -> void:
-	running = true; ui.close(); ui.refresh(); if v.phase >= 8 and view.royal and view.front > 500 and not v.seen.has("crowned"): _when_free(func(): if v.phase >= 8 and not v.seen.has("crowned"): _kingdom_cards()) # you left while the stone was still running
+	running = true; ui.close(); ui.refresh(); if v.phase >= 8 and view.royal and view.front > 500 and not v.seen.has(CROWNS[v.phase]): _when_free(func(): if v.phase >= 8 and not v.seen.has(CROWNS[v.phase]): _kingdom_cards()) # you left while the stone was still running
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
 	for i in range(1, 6): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); ui.reveal.title("A new beginning", "Your Camp", "A tent, a fire, and a chest that is nearly empty", "camp_1", "herald", ["house_1", "First build a road and a House beside it. Then somebody will come to live here."]); ui.reveal.wait(.7); return

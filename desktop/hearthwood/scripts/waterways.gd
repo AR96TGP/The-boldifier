@@ -64,11 +64,11 @@ func build() -> void:
 			elif k[s] == "" and right == "" and not v.is_canal(two.x, two.y): _add(put, "canal_inner", at)
 		if bridge: _add(put, "canal_bridge", Transform3D(Basis(Vector3.UP, 0.0 if Canals.over(v, q.x, q.y) else PI / 2), c))
 	for e in before: if not on.has(e): g._grass(e.x, e.y)
-	for k in put: var m := g.many(g.model("royal/" + k.get_slice("|", 0)), put[k].size()); m.reparent(parts); m.set_meta("lv", int(k.get_slice("|", 1))); for i in put[k].size(): m.multimesh.set_instance_transform(i, put[k][i])
+	for k in put: var m := g.many(g.model(View.dressed(k.get_slice("|", 0), maxi(g.base_age(), 1))), put[k].size()); m.reparent(parts); m.set_meta("lv", int(k.get_slice("|", 1))); for i in put[k].size(): m.multimesh.set_instance_transform(i, put[k][i])
 	for n in 3: _lv = n; _water(water.filter(func(w): return w[0] == n).map(func(w): return [w[1], w[2]]))
 	tex.update(info)
 	for s in springs: _fall(s[0]); parts.get_child(-1).set_meta("lv", s[2])
-	if boats.is_empty(): for k in 2: var m := g.many(g.model("royal/canal_boat_%d" % k), 6); m.reparent(self); m.custom_aabb = AABB(Vector3(-60, -2, -60), Vector3(120, 5, 120)); boats.append(m.multimesh)
+	if boats.is_empty(): for k in 2: var m := g.many(g.model(View.dressed("canal_boat_%d" % k, 1)), 6); m.reparent(self); m.custom_aabb = AABB(Vector3(-60, -2, -60), Vector3(120, 5, 120)); boats.append(m.multimesh)
 	fleet = fleet.filter(func(b): return v.is_canal(b.at.x, b.at.y))
 func _add(put: Dictionary, k: String, at: Transform3D) -> void:
 	k += "|%d" % _lv

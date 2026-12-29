@@ -2,20 +2,21 @@ class_name Mason
 # Builds houses of any shape out of parts. Every block looks at its neighbours and picks the right piece.
 const WALL := .39 # from the middle of a tile to its wall
 const FOOT := .1; const H0 := .54; const H1 := .45; const SLAB := .26 # the ground story, the others, and what a flat roof or a floor adds
-const PEAK := [0.0, .56, 1.02, 1.42] # how high a pointed roof is, half a tile, a whole one and one and a half from its edge
+const PEAK := [[], [0.0, .56, 1.02, 1.42], [0.0, .40, .72, 1.0]] # how high a pointed roof is, half a tile, a whole one and one and a half from its edge
 const TURN := [PI, PI / 2, 0.0, -PI / 2] # the parts are made for the south side
 var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var low := PackedInt32Array(); var seed := 0
 static var _parts := {}
 static func top(l: int) -> float: return FOOT + H0 + H1 * (l - 1) # how high the walls reach
 # ---- parts
+var age := 1; const STONE := [Color("a2a6ab"), Color("a2a6ab"), Color("e3d9c8")]; const PALE := [Color("ebe1ce"), Color("ebe1ce"), Color("ddb67c")]; const CEIL := [Color("93989f"), Color("93989f"), Color("d0c3ae")]
 static func part(k: String) -> Dictionary: # everything a part is made of, ready to be copied (art/blocks.py makes them)
 	if _parts.has(k): return _parts[k]
-	var a := View.plain("royal/m_" + k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX]}
-	var few := PackedInt32Array(); var least := .1 if k.begins_with("tiles") else .0022; var ix_: PackedInt32Array = p.i; var v_: PackedVector3Array = p.v # from far away only the big faces are left
+	var a := View.plain(k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX]}
+	var few := PackedInt32Array(); var least := .1 if k.contains("m_tiles") else .0022; var ix_: PackedInt32Array = p.i; var v_: PackedVector3Array = p.v # from far away only the big faces are left
 	for i in range(0, ix_.size(), 3): if (v_[ix_[i + 1]] - v_[ix_[i]]).cross(v_[ix_[i + 2]] - v_[ix_[i]]).length() * .5 > least: few.append_array([ix_[i], ix_[i + 1], ix_[i + 2]])
 	p.l = few; _parts[k] = p; return p
 func add(k: String, at: Transform3D) -> void:
-	var p := part(k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u)
+	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u)
 	for i: int in p.i: ix.append(i + o)
 	for i: int in p.l: low.append(i + o)
 func rod(k: String, a: Vector3, b: Vector3, out_ := Vector3.UP) -> void: # a long part from one point to another
@@ -84,14 +85,14 @@ func roof(all: Dictionary, z: float, off: Vector3, bare := {}) -> void: # bare: 
 		for y in range(-1, 2): for x in range(-1, 2): var n := p + Vector2i(x, y); if far.get(n, 0) == -1: far[n] = far[p] + 1; line.append(n)
 	var hs := {}
 	for p in far:
-		var f: int = far[p]; hs[p] = -.05 if f == 0 else PEAK[mini(f, 3)]
+		var f: int = far[p]; hs[p] = -.05 if f == 0 else PEAK[age][mini(f, 3)]
 		if f: for s in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if flat.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1)): hs[p] = SLAB - .06
 	var at := func(p: Vector2i) -> Vector3: return off + Vector3(p.x * .5, z + hs[p], p.y * .5)
 	for q in all:
 		if bare.has(q): continue
 		for j in 2: for e in 2: _slope(Vector2i(q.x * 2 + e, q.y * 2 + j), hs, at)
 	for p: Vector2i in hs: for s: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]: # a bar on every ridge
-		var n: Vector2i = p + s; if not hs.has(n) or absf(hs[n] - hs[p]) > .01 or hs[p] < .3: continue
+		var n: Vector2i = p + s; if not hs.has(n) or absf(hs[n] - hs[p]) > .01 or hs[p] < .25: continue
 		var a := Vector2i(s.y, s.x); if [p + a, n + a, p - a, n - a].all(func(t): return hs.get(t, -1.0) < hs[p] - .01): rod("ridge", at.call(p), at.call(n))
 	for g in gables: _gable(g[0], g[1], z, off, hs)
 	for q in all: for k in 4: # a pale edge under the tiles
@@ -125,9 +126,9 @@ func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary) -> void:
 	var p0: Vector2i = run[0] * 2 + Vector2i.ONE + o - r; var top_ := 0.0; var line := []
 	for i in n * 2 + 1: var h: float = hs[p0 + r * i]; line.append(h); top_ = maxf(top_, h)
 	for i in n * 2:
-		var x := -n * .5 + i * .5; quad([at * Vector3(x, -.05, WALL), at * Vector3(x + .5, -.05, WALL), at * Vector3(x + .5, line[i + 1], WALL), at * Vector3(x, line[i], WALL)], Color("a2a6ab"))
+		var x := -n * .5 + i * .5; quad([at * Vector3(x, -.05, WALL), at * Vector3(x + .5, -.05, WALL), at * Vector3(x + .5, line[i + 1], WALL), at * Vector3(x, line[i], WALL)], STONE[age])
 		rod("cope", at * Vector3(x, line[i] + .005, .5), at * Vector3(x + .5, line[i + 1] + .005, .5))
-	if n < 4 and top_ > .4: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .08, .5)))
+	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .08, .5)))
 	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, WALL)))
 	else:
 		add("rose", at * Transform3D(Basis.from_scale(Vector3(1, 1, 1) if n == 2 else Vector3(1.4, 1.4, 1)), Vector3(0, top_ * .42, WALL)))
@@ -136,7 +137,7 @@ func _details(all: Dictionary, z: float, off: Vector3, hs: Dictionary, open: Dic
 	var spots := []
 	for q in all: for k in 4:
 		var o: Vector2i = Blocks.N4[k]; var r := Vector2i(o.y, o.x); if all.has(q + o) or bare.has(q) or open.has([q, k]) or flat.has(q): continue
-		if all.has(q + r) and all.has(q - r) and not all.has(q + r + o) and not all.has(q - r + o) and all.has(q - o) and hs[q * 2 + Vector2i.ONE] > .5 and hs[q * 2 + Vector2i.ONE - o] > .9: spots.append([dice(q, k, 9), q, k])
+		if all.has(q + r) and all.has(q - r) and not all.has(q + r + o) and not all.has(q - r + o) and all.has(q - o) and hs[q * 2 + Vector2i.ONE] > .35 and hs[q * 2 + Vector2i.ONE - o] > .65 and age == 1: spots.append([dice(q, k, 9), q, k])
 	spots.sort(); var used := []
 	for e in spots: if used.all(func(u): return absi(u.x - e[1].x) + absi(u.y - e[1].y) > 1): used.append(e[1]); add("dormer", Transform3D(Basis(Vector3.UP, TURN[e[2]]), off + Vector3(e[1].x + .5, z, e[1].y + .5)))
 	for q in all: # one chimney for every eight blocks or so
@@ -153,14 +154,14 @@ static func doors(v: Village, o: Dictionary, l: Array) -> Dictionary: # about on
 		if out.size() >= most or not out.is_empty() and e[0] >= 10: break
 		if out.keys().all(func(a): return absi(a[0].x - e[1].x) + absi(a[0].y - e[1].y) > 2): out[[e[1], e[2]]] = true
 	return out
-static func house(v: Village, o: Dictionary) -> Dictionary: # {mesh, lamp, smoke}
-	var m := Mason.new(); m.seed = o.id if o.id else 1; var l := Blocks.cells(o); var off := offset(o); var d := Blocks.set_of(l); var arch := Blocks.set_of(Blocks.arches(o)); var clear: int = o.get("clear", 1); var open := doors(v, o, l); var out := {"smoke": [], "lamp": Vector3(0, .5, 0)}
+static func house(v: Village, o: Dictionary, age_ := 1) -> Dictionary: # {mesh, lamp, smoke}
+	var m := Mason.new(); m.age = age_; m.seed = o.id if o.id else 1; var l := Blocks.cells(o); var off := offset(o); var d := Blocks.set_of(l); var arch := Blocks.set_of(Blocks.arches(o)); var clear: int = o.get("clear", 1); var open := doors(v, o, l); var out := {"smoke": [], "lamp": Vector3(0, .5, 0)}
 	for s in range(1, o.lv + 1 if not l.is_empty() else 1): var here := d if s > clear or arch.is_empty() else Blocks.set_of(l.filter(func(q): return not arch.has(q))); m.story(here, s, off, open)
 	for q in arch:
-		m.box(off + Vector3(q.x + .5, top(clear) + .02, q.y + .5), Vector3(1, .06, 1), Color("93989f"))
+		m.box(off + Vector3(q.x + .5, top(clear) + .02, q.y + .5), Vector3(1, .06, 1), CEIL[age_])
 		for k in 4: if not d.has(q + Blocks.N4[k]): m.gate(q, k, off, clear)
 	if not l.is_empty(): m.roof(d, top(o.lv), off, Blocks.set_of(Blocks.floor_tiles(o).map(func(q): return Blocks.up(q, Blocks.band(o.y)))) if Blocks.ready(v, o) else {})
-	if Blocks.ready(v, o): for q in l: m.box(off + Vector3(q.x + .5, top(o.lv) + .02, q.y + .5), Vector3(.94, .04, .94), Color("93989f")) # what you see when its floor turns into glass
+	if Blocks.ready(v, o): for q in l: m.box(off + Vector3(q.x + .5, top(o.lv) + .02, q.y + .5), Vector3(.94, .04, .94), CEIL[age_]) # what you see when its floor turns into glass
 	if o.lv > 1 and l.size() > 5 and not Blocks.ready(v, o): # one turret at most, and not every house has one
 		var c := []; for q in l: for k in 4: if not d.has(q + Blocks.N4[k]) and not d.has(q + Blocks.N4[(k + 3) % 4]): c.append([m.dice(q, k, 7), q, k])
 		c.sort(); if (o.id * 7) % 3: var q: Vector2i = c[0][1]; m.add("turret", Transform3D(Basis(Vector3.UP, TURN[c[0][2]]), off + Vector3(q.x + .5, 0, q.y + .5)) * Transform3D(Basis(), Vector3(.41, top(o.lv) - .42, .41)))

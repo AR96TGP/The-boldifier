@@ -1,7 +1,9 @@
 # The parts of houses of any shape, for scripts/mason.gd: every block of a house looks at its neighbours and picks one of these.
 # python blocks.py [name,name]   writes models/royal/m_*.glb. The front looks to -y, the middle of the tile is (0, 0), a story starts at z = 0.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gothic; from gothic import *
+import gothic
+if os.environ.get('ERA') == 'empire': import imperial # ERA=empire makes the same parts in marble
+from gothic import *
 W = .39; H0, H1, F = .54, .45, .1; r_ = kit.R; PARTS = {}
 def at_x(n, dx): [setattr(o, 'location', Vector(o.location) + Vector((dx, 0, 0))) for o in CUR[n:]]
 def wall_(h, ground): # one unit wide, stretched to what is needed
@@ -12,8 +14,9 @@ def wall_(h, ground): # one unit wide, stretched to what is needed
     return f
 def corner(h, ground):
     def f():
-        [box((W - .012 * (i % 2), -W + .012 * (i % 2), h / 5 * (i + .5)), (.105 - .02 * (i % 2), .105 - .02 * (i % 2), h / 5 * .97), ('pale', 'pale2')[i % 2], 0) for i in range(5)]
-        if ground: box((W, -W, -F / 2), (.14, .14, F), 'pale3', 0); [box((W - .03 + a, -W - .05 + b, .05), (.085, .09, .30) if not a else (.09, .085, .30), 'pale2', 0, taper=.6) for a, b in ((0, 0), (.08, .08))]
+        quoin(W, -W, 0, h, 5, .105)
+        if ground: box((W, -W, -F / 2), (.14, .14, F), 'pale3', 0)
+        if ground and BUTT[0]: [box((W - .03 + a, -W - .05 + b, .05), (.085, .09, .30) if not a else (.09, .085, .30), 'pale2', 0, taper=.6) for a, b in ((0, 0), (.08, .08))]
     return f
 def ground(i):
     def f():
@@ -57,11 +60,13 @@ def gate(h): # one block wide, open below; the street goes through
 # tiles for half a block: x is -.25 .. .25 along the eaves, z goes 0 (eaves) .. 1 up the slope, -y looks out of the roof
 def tiles(cut):
     def f():
-        rows, k = 5, 3; tw, tl = .5 / k, 1 / rows
+        rows, k = (4, 4) if ROUND[0] else (5, 3); tw, tl = .5 / k, 1 / rows
         put(mesh([(-.25, 0, 0), (.25, 0, 0), (.25, 0, 1), (-.25, 0, 1)], [(0, 1, 2, 3)]), 'roof4')
         for i in range(rows):
-            for j in range(k + i % 2):
-                a = -.25 + tw * (j - (.5 if i % 2 else 0)); b = a + tw * .97; a, b = max(a, -.25), min(b, .25); z0, z1 = tl * i, min(1, tl * (i + 1.02)); kind = 'roof' + r_.choice(['', '', '2', '3']); o0, o1 = -.052, -.012
+            for j in range(k + (i % 2 if not ROUND[0] else 0)):
+                a = -.25 + tw * (j - (.5 if i % 2 and not ROUND[0] else 0)); b = a + tw * .97; a, b = max(a, -.25), min(b, .25); z0, z1 = tl * i, min(1, tl * (i + 1.02)); kind = 'roof' + r_.choice(['', '', '2', '3']); o0, o1 = -.052, -.012
+                if ROUND[0]: # barrel tiles
+                    c, w = (a + b) / 2, (b - a) / 2; put(mesh([(c + w * x, y + (0 if e else -.012), z) for z, e in ((z0, 0), (z1, 1)) for x, y in ((-1, -.004), (-.5, -.05), (.5, -.05), (1, -.004))], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 2, 1, 0)]), kind); continue
                 put(mesh([(a, o0, z0), (b, o0, z0), (b, o1, z1), (a, o1, z1), (a, 0, z0), (b, 0, z0)], [(0, 1, 2, 3), (4, 5, 1, 0)]), kind)
         if cut: # a hip or a valley takes one corner away
             import bmesh
@@ -96,7 +101,7 @@ def cheek(): box((0, 0, .5), (.09, 1, 1), 'gwall2', 0); box((0, 0, 1.0), (.12, 1
 def spire(): # the roof of a stair tower
     pyramid((0, 0), 0, .33, .42, 'roof')
 PARTS.update(rail=rail, lip=lip, post=post, capital=capital, base=base, step=step, cheek=cheek, spire=spire, wall_1=wall_(H0, True), wall_2=wall_(H1, False), corner_1=corner(H0, True), corner_2=corner(H1, False), door=door_, gate_1=gate(F + H0), gate_2=gate(F + H0 + H1), gate_3=gate(F + H0 + 2 * H1), tiles=tiles(''), tiles_a=tiles('a'), tiles_b=tiles('b'), tiles_c=tiles('c'), tiles_d=tiles('d'),
-    pave=pave, ridge=bar('roof2', .07, .06), cope=bar('pale', .075, .085), eave=bar('pale2', .05, .045), rose=rose_, lancet=small_window, dormer=dormer, turret=turret_, finial=lambda: finial(0, 0, .03, 1.25), pinnacle=lambda: pinnacle(0, 0, 0, 'roof'), chimney=lambda: chimney((0, 0, -.25), .55), mast=mast)
+    pave=pave, ridge=bar(RIDGE[0] or 'roof2', .07, .06), cope=bar(EDGE[0], .075, .085), eave=bar('pale2', .05, .045), rose=rose_, lancet=small_window, dormer=dormer, turret=turret_, finial=lambda: finial(0, 0, .03, 1.25), pinnacle=lambda: pinnacle(0, 0, 0, 'roof'), chimney=lambda: chimney((0, 0, -.25), .55), mast=mast)
 for i_ in range(1, 7): PARTS['ground_%d' % i_] = ground(i_)
 for i_ in range(1, 6): PARTS['upper_%d' % i_] = upper(i_)
 if __name__ == '__main__':

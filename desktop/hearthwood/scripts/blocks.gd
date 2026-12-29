@@ -190,6 +190,7 @@ static func locked(v: Village, o: Dictionary) -> String: # "" when nothing holds
 	if floor_tiles(o).any(func(q): return used(v, q)): return "Something stands on its roof"
 	return "A floor in the air hangs on it" if hangs_on(v, o) else ""
 static func why_no_floor(v: Village, o: Dictionary) -> String:
+	if not v.may_climb(): return "Floors on roofs come with the Empire"
 	if o.has("floor"): return "It has a floor already"
 	if o.has("todo"): return "The builders are still busy with this house"
 	if not parts(o) or flat(cells(o)).is_empty(): return "A floor needs a roof of four by four blocks"

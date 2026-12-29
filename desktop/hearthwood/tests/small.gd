@@ -16,10 +16,10 @@ func go() -> void:
 	# 3. and 4. the crowning: what you build in the middle of it turns to stone, and its cards come once and never get lost
 	v = Village.unpack(s); v.phase = 7; v.rank = 3; v.the("hall").lv = 3; v.happy = 80; rich(v); v.seen.erase("crowned"); for k in v.safe: v.safe[k] = 99999.0
 	m.ui.reveal.quick = false; m._show(v); m.resume(); await wait(2); m.grow_hall(); for i in 900: await wait(1); if m.view.royal and m.view.front > 4: break
-	ok(m.view.royal and m.view.front < 60, "the stone is running: %s" % m.view.front); var far := {}; for y in range(94, 1, -1): for x in range(94, 1, -1): if far.is_empty() and v.spot("house", x, y) == "" and not m.view.stone(View.spot(x, y)): far = v.place("house", x, y)
-	ok(not far.is_empty() and not m.view.nodes[far.id].get_meta("stone"), "a new house, still made of wood"); var half: Dictionary = JSON.parse_string(JSON.stringify(v.pack()))
+	ok(m.view.royal and m.view.front < 60, "the stone is running: %s" % m.view.front); var far := {}; for y in range(94, 1, -1): for x in range(94, 1, -1): if far.is_empty() and v.spot("house", x, y) == "" and not m.view.age(View.spot(x, y)): far = v.place("house", x, y)
+	ok(not far.is_empty() and m.view.nodes[far.id].get_meta("age") == 0, "a new house, still made of wood"); var half: Dictionary = JSON.parse_string(JSON.stringify(v.pack()))
 	for i in 1500: await wait(1); if m.view.front > 500: break
-	ok(m.view.nodes[far.id].get_meta("stone") and m.view.nodes.values().all(func(k): return k.get_meta("stone", true)), "and then of stone, like everything"); ok(v.seen.has("crowned"), "the cards have come")
+	ok(m.view.nodes[far.id].get_meta("age") > 0 and m.view.nodes.values().all(func(k): return k.get_meta("age", 9) > 0), "and then of stone, like everything"); ok(v.seen.has("crowned"), "the cards have come")
 	m.ui.reveal.clear(); u = Village.unpack(half); ok(not u.seen.has("crowned"), "whoever left in the middle has not seen them"); m._show(u); m.resume(); await wait(100); ok(u.seen.has("crowned") and words(m.ui.reveal).contains("Kingdom"), "they come after loading"); m.ui.reveal.clear()
 	u = Village.unpack(JSON.parse_string(JSON.stringify(u.pack()))); m._show(u); m.resume(); await wait(100); ok(not words(m.ui.reveal).contains("Kingdom"), "but only once"); m.view.crowned.get_connections().size(); ok(m.view.crowned.get_connections().size() == 1, "and nobody else is listening")
 	# 5. two by two tiles of road have no hole in the middle

@@ -63,28 +63,34 @@ static func cook(k: String) -> ArrayMesh:
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); if ix.size() > 300: im.generate_lods(25, 60, [])
 	return im.get_mesh()
 # ---- the kingdom: the same buildings, another kit
-var ways: Waterways; var royal := false; var front := 999.0; var heart := Vector3.ZERO; var _dress := false; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
-func look(k: String) -> String: # the stone version, if this is a building of a kingdom and there is one
-	if k in ["hall_4", "dock_1"]: return "royal/" + k # only a kingdom has these
-	if not _dress: return k
-	if not _fine.has(k): _fine[k] = ResourceLoader.exists("res://models/baked/royal/%s.res" % k)
-	return "royal/" + k if _fine[k] else k
-func stone(p: Vector3) -> bool: return royal and Vector2(p.x - heart.x, p.z - heart.z).length() <= front
+var ways: Waterways; var era := 0; var royal: bool: get = _royal # 0 village, 1 kingdom, 2 empire
+const DIRS := ["", "royal/", "empire/"]; var front := 999.0; var heart := Vector3.ZERO; var _dress := 0; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
+func _royal() -> bool: return era > 0
+static func dressed(k: String, e: int) -> String: # the model of that age, or of the one before it
+	for i in range(e, 0, -1):
+		var d: String = DIRS[i] + k; if not _fine.has(d): _fine[d] = ResourceLoader.exists("res://models/baked/%s.res" % d)
+		if _fine[d]: return d
+	return k
+func look(k: String) -> String: return dressed(k, maxi(_dress, 1) if k in ["hall_4", "dock_1"] else _dress) # only a kingdom has these two
+func age(p: Vector3) -> int: return era if era == 0 or Vector2(p.x - heart.x, p.z - heart.z).length() <= front else era - 1 # how far the change has come
+func base_age() -> int: return era if front > 45 or era == 0 else era - 1 # canals and floors change all together
+static func age_of(v_: Village) -> int: return 2 if v_.phase >= 9 else (1 if v_.phase >= 8 else 0)
 func warm() -> void: # have the stone models ready before the big moment, one now and then
-	var seen_ := {}; _warm = []
+	var seen_ := {}; _warm = []; var next := age_of(v)
 	for o in v.b.values():
 		var l := ["home_%s_%d" % [o.shape, o.lv]] + (["home_%s_garden" % o.shape] if o.garden else []) if o.type == "house" else ["%s_%d" % [o.type, o.lv]]
-		for k in l: if not seen_.has(k) and ResourceLoader.exists("res://models/baked/royal/%s.res" % k): seen_[k] = true; _warm.append("royal/" + k)
-	_warm.append_array(["royal/hall_4", "royal/bridge", "royal/d_lamp", "royal/sails"])
+		for k in l: if not seen_.has(k) and dressed(k, next) != k: seen_[k] = true; _warm.append(dressed(k, next))
+	for k in ["hall_4", "bridge", "d_lamp", "sails"]: _warm.append(dressed(k, next))
 func crown() -> void: # it begins at the palace, and runs through every street
-	royal = true; front = 0.0; heart = middle(v.the("hall")) if not v.the("hall").is_empty() else goto; warm()
+	era = age_of(v); front = 0.0; ground.set_shader_parameter("age", era); heart = middle(v.the("hall")) if not v.the("hall").is_empty() else goto; warm()
 func _crowning(dt: float) -> void:
 	if not _warm.is_empty() and Engine.get_process_frames() % 6 == 0: model(_warm.pop_back())
 	if not royal or front > 500: return
-	front += dt * (3.2 + front * .22); ground.set_shader_parameter("royal_far", front); ground.set_shader_parameter("royal_at", Vector2(heart.x, heart.z)); var n := 0
-	_wait = nodes.keys().filter(func(i): return v.b.has(i) and not nodes[i].get_meta("stone", true)) # also what was built, moved or joined a moment ago
-	for i in _wait: if n < 4 and stone(nodes[i].position): n += 1; _redress(i)
-	for q in bridges.keys(): if not bridges[q].get_meta("stone", false) and stone(bridges[q].position): _road(q)
+	var was := base_age(); front += dt * (3.2 + front * .22); if was != base_age(): ways.old = true; loft.old = true
+	ground.set_shader_parameter("royal_far", front); ground.set_shader_parameter("royal_at", Vector2(heart.x, heart.z)); var n := 0
+	_wait = nodes.keys().filter(func(i): return v.b.has(i) and nodes[i].get_meta("age", 9) < era) # also what was built, moved or joined a moment ago
+	for i in _wait: if n < 4 and age(nodes[i].position) == era: n += 1; _redress(i)
+	for q in bridges.keys(): if bridges[q].get_meta("age", 0) < age(bridges[q].position): _road(q)
 	if front > 140 and _wait.is_empty(): front = 999.0; ground.set_shader_parameter("royal_far", 999.0); _avenue(); crowned.emit()
 signal crowned
 func _redress(i: int) -> void:
@@ -99,7 +105,7 @@ static func middle(o: Dictionary) -> Vector3: var b: int = o.y >> 7 if o.y > 0 e
 func show_village(nv: Village) -> void:
 	if stage: stage.queue_free(); ways = null
 	spot_mark = null; squares = []; border = null; own_img = Image.create(4, 4, false, Image.FORMAT_R8); own_tex = ImageTexture.create_from_image(own_img); ground.set_shader_parameter("owned", own_tex)
-	v = nv; royal = v.phase >= 8; front = 999.0; _wait = []; _warm = []; ground.set_shader_parameter("royal_far", 999.0 if royal else 0.0); stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
+	v = nv; era = age_of(v); front = 999.0; ground.set_shader_parameter("age", era); _wait = []; _warm = []; ground.set_shader_parameter("royal_far", 999.0 if royal else 0.0); stage = Node3D.new(); add_child(stage); nodes = {}; bridges = {}; wild = {}; tuft = {}; walkers = []; grass_nodes = []; crowd = []; lamps = []; _dust = []; ghost = null; ghost_type = ""; _hidden = []; focusing = false
 	var L := v.land; var raw := PackedFloat32Array(); var n := Land.N; raw.resize(n * n * 4)
 	for i in n * n: raw[i * 4] = L.d[i]; raw[i * 4 + 1] = L.fx[i]; raw[i * 4 + 2] = L.fz[i]; raw[i * 4 + 3] = L.h[i]
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, raw.to_byte_array()); img.convert(Image.FORMAT_RGBAH); var field := ImageTexture.create_from_image(img)
@@ -242,7 +248,7 @@ func _road(q: Vector2i) -> void:
 			var k := Color(clampf(d * .5 + .5, 0, 1), 0, 0); if q.y < 128: paint.set_pixel(q.x * 6 + x, q.y * 6 + y, k)
 			else: loft.paint.set_pixel(q.x * 6 + x, ((q.y & 127) + (Blocks.band(q.y) - 1) * Defs.MAP) * 6 + y, k)
 	var need := v.is_road(q.x, q.y) and v.is_water(q.x, q.y); if bridges.has(q): bridges[q].queue_free(); bridges.erase(q)
-	if need: var b := MeshInstance3D.new(); b.layers = 3; b.position = spot(q.x + .5, q.y + .5); _dress = stone(b.position); b.set_meta("stone", _dress); b.mesh = model(look("bridge")); _dress = false; var ns := v.is_road(q.x, q.y - 1) or v.is_road(q.x, q.y + 1); var we := v.is_road(q.x - 1, q.y) or v.is_road(q.x + 1, q.y); b.rotation.y = PI / 2 if ns and not we else 0.0; stage.add_child(b); bridges[q] = b
+	if need: var b := MeshInstance3D.new(); b.layers = 3; b.position = spot(q.x + .5, q.y + .5); _dress = age(b.position); b.set_meta("age", _dress); b.mesh = model(look("bridge")); _dress = 0; var ns := v.is_road(q.x, q.y - 1) or v.is_road(q.x, q.y + 1); var we := v.is_road(q.x - 1, q.y) or v.is_road(q.x + 1, q.y); b.rotation.y = PI / 2 if ns and not we else 0.0; stage.add_child(b); bridges[q] = b
 func _avenue() -> void: # trees and lamps along a main street, always between two doors
 	if avenue: avenue.queue_free()
 	avenue = Node3D.new(); stage.add_child(avenue); var trees := [[], [], []]; var posts := [[], [], []]; shine = []; _glass_for = ""
@@ -257,7 +263,7 @@ func _avenue() -> void: # trees and lamps along a main street, always between tw
 			elif a % 4 == 2: posts[up_].append(p); shine.append(p + Vector3(0, .62, 0))
 	for q in [["d_streettree", trees[0], 0], ["d_lamp", posts[0], 0], ["d_streettree", trees[1], 1], ["d_lamp", posts[1], 1], ["d_streettree", trees[2], 2], ["d_lamp", posts[2], 2]]:
 		if q[1].is_empty(): continue
-		var mi := many(model("royal/d_lamp" if royal and q[0] == "d_lamp" else q[0]), q[1].size()); mi.reparent(avenue); mi.set_meta("lv", q[2])
+		var mi := many(model(dressed(q[0], era) if q[0] == "d_lamp" else q[0]), q[1].size()); mi.reparent(avenue); mi.set_meta("lv", q[2])
 		for i in q[1].size(): mi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.4), q[1][i]))
 # ---- decorations
 func height_at(x: float, z: float, up := 0) -> float: # how high a building is here: 0 on the grass, a little on a terrace, a lot in a wall
@@ -350,14 +356,14 @@ func _mi(k: String, up: Node3D, o := {}) -> MeshInstance3D:
 func home_offset(o: Dictionary) -> Vector3: # from the middle of its ground to the first square of the model, before turning
 	var c := Homes.corner(o.shape, o.turn); return Basis(Vector3.UP, -o.turn * PI / 2) * (spot(o.x + .5 - c.x, o.y + .5 - c.y) - middle(o))
 func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building under a node that stands in the middle of its ground
-	n.rotation.y = o.turn * PI / 2; var turn := Basis(Vector3.UP, n.rotation.y); var c := middle(o); var smoke := []; _dress = stone(c); n.set_meta("glass", false); _filled += 1
+	n.rotation.y = o.turn * PI / 2; var turn := Basis(Vector3.UP, n.rotation.y); var c := middle(o); var smoke := []; _dress = age(c); n.set_meta("glass", false); _filled += 1
 	if Blocks.parts(o):
-		n.rotation.y = 0; var h := Mason.house(v, o); var m := MeshInstance3D.new(); m.mesh = h.mesh; m.layers = 3; if h.mesh.get_surface_count(): m.material_override = clay
+		n.rotation.y = 0; var h := Mason.house(v, o, maxi(_dress, 1)); var m := MeshInstance3D.new(); m.mesh = h.mesh; m.layers = 3; if h.mesh.get_surface_count(): m.material_override = clay
 		n.add_child(m); m.name = "home"; var r_: Color = ROOFS[o.var % ROOFS.size()]; m.set_instance_shader_parameter("paint", Vector4(r_.r, r_.g, r_.b, SHUTTERS[o.var % ROOFS.size()])); smoke = h.smoke.map(func(p): return c + p); n.set_meta("lamp", c + h.lamp)
 	elif o.type == "house":
 		var off := home_offset(o); var m := _mi("home_%s_%d" % [o.shape, o.lv], n, o); m.position = off; m.name = "home"
 		if o.garden: var g := _mi("home_%s_garden" % o.shape, n); g.position = off; g.name = "garden"
-		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in Homes.smoke("%s_%d" % [o.shape, o.lv], _dress): smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
+		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in Homes.smoke("%s_%d" % [o.shape, o.lv], _dress > 0): smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
 		var d := Vector3([0, 1, 0, -1][int(f.door[2])], 0, [1, 0, -1, 0][int(f.door[2])]); n.set_meta("lamp", c + turn * (off + Vector3(f.door[0], .44, -f.door[1]) + d * .62))
 	else:
 		_mi("%s_%d" % [o.type, o.lv], n)
@@ -374,7 +380,7 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 		if o.type == "find_ponies" and o.lv > 1: for i in 4: var s := _mi("pony_%d" % (i % 3), n); s.name = "pony%d" % i; s.position = Places.HERD[i]; s.rotation.y = i * 1.9; s.scale = Vector3.ONE * (.8 if i == 2 else 1.0)
 		if o.type == "find_spring": for q in [Vector3(-.3, .16, .1), Vector3(.2, .16, -.2), Vector3(.98, .12, -.72)]: smoke.append(c + turn * q)
 		var f: Dictionary = Defs.B[o.type]; n.set_meta("lamp", c + turn * (Places.LAMP.get(o.type.substr(5), Vector3.ZERO) if f.cat == "land" else Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (f.w - 1), .42, f.d * .5 + .12)))
-	n.set_meta("stone", _dress or Defs.B[o.type].cat in ["land", "wonder", "start"]); _dress = false; n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
+	n.set_meta("age", 9 if Defs.B[o.type].cat in ["land", "wonder", "start"] else _dress); _dress = 0; n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
 func _add(o: Dictionary, fresh: bool, from := HOVER) -> void:
 	var n := Node3D.new(); n.position = middle(o); stage.add_child(n); nodes[o.id] = n; fill(n, o)
 	for q in v.ground(o): _nature(q.x, q.y)

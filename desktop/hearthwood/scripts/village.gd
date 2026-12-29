@@ -140,7 +140,7 @@ func have(k: String) -> int:
 		"pieces": return pieces()
 		"canals": return dug.size()
 		"wonder": return Defs.WONDERS.keys().filter(wonder).size()
-		"great": return b.values().filter(func(o): return Blocks.parts(o) and not Blocks.flat(Blocks.set_of(o).keys() if Blocks.set_of(o) is Dictionary else Blocks.cells(o)).is_empty()).size()
+		"great": return b.values().filter(func(o): return Blocks.parts(o) and not Blocks.flat(Blocks.cells(o)).is_empty()).size()
 	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
 func opened(t: String) -> bool: return not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t))
 func near_open(t: String) -> bool: return tasks.has(t) or have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
@@ -1154,7 +1154,7 @@ static func unpack(s: Dictionary) -> Village:
 	if int(s.v) < 6: v.done = Defs.GOALS_BEFORE.slice(0, v.goal); v.goal = 0; v._next_goal()
 	else:
 		v.done = s.done
-		for d in s.deco: d.id = int(d.id); v.deco[d.id] = d
+		for d in s.deco: d.id = int(d.id); d.up = int(d.get("up", 0)); v.deco[d.id] = d
 		for k in s.own: v.own[k] = int(s.own[k])
 		v.next_deco = int(s.next_deco); v.seen = s.seen; v.feast = s.feast; v.feasts = int(s.feasts); v.last_feast = float(s.last_feast); v.last_stars = int(s.last_stars); v.prizes = s.prizes; v.shop = s.shop; v.last_shop = float(s.last_shop)
 		if not v.feast.is_empty(): v.feast.x = int(v.feast.x); v.feast.y = int(v.feast.y)
