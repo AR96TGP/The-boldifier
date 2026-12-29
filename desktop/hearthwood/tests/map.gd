@@ -1,0 +1,26 @@
+extends "res://tests/roads.gd"
+# The painted map, clearing in straight lines, and the calmer left side, with a real mouse
+func paper() -> Control: var l: Array = m.ui.page.find_children("*", "Control", true, false).filter(func(c): return c is LandMap) if m.ui.page else []; return l[0] if l else null
+func go() -> void:
+	root.size = Vector2i(1600, 900); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(4); m.opt.chosen = true; seed(7); m.new_village(); var v: Village = m.v; m.ui.reveal.clear(); m.ui.reveal.quick = true; for g in v.res: v.res[g] = 9000.0
+	m.ui.refresh(); await key(KEY_M); ok(not m.ui.on_page() and not m.ui.map_button.visible, "no map before the scout"); var cx := int(v.land.start.x + 48); var cy := int(v.land.start.y + 48)
+	v.build_roads(range(-6, 7).map(func(i): return Vector2i(cx + i, cy))); for i in 5: v.place("house", cx - 5 + i * 2, cy - 1)
+	for t in Defs.OPENS: v.open[t] = true
+	v.phase = 4; v.rank = 1; v.pop = 100; var cards: Array = m._extra(4); ok(cards.any(func(c): return c[1] == "compass") and m.fresh_map, "the map comes with a card"); m.ui.refresh(); await wait(2); ok(m.ui.map_button.visible and m.ui.map_button.get_node("new").visible, "a compass with a bubble"); v.uncover(7); await wait(3); m.ui.reveal.clear(); m.ui.close_talk(); v.res.food = 900.0
+	for yaw in [0.0, 1.1, -2.4]:
+		m.view.yaw = yaw; m.view.yaw_to = yaw; await wait(3); await key(KEY_M); ok(m.ui.on_map() and not m.fresh_map, "M opens the map"); await wait(3); var p := paper(); fits("map"); if yaw == 0.0: await shot("m1-map")
+		var q: Vector2 = p.spot(5, -7); ok(p.ground(q).distance_to(Vector2(5, -7)) < .01, "there and back"); for c in [Vector2(-48, -48), Vector2(48, -48), Vector2(48, 48), Vector2(-48, 48)]: ok(Rect2(Vector2.ZERO, p.size).has_point(p.spot(c.x, c.y)), "the whole land fits, turned by %.1f: %s" % [yaw, p.spot(c.x, c.y)])
+		for a in p.marks: for b in p.marks: ok(is_same(a, b) or a[1].distance_to(b[1]) > (a[2] + b[2]) * .45, "no picture lies on another one: %s %s" % [a, b])
+		var s: Vector2 = p.get_global_transform() * p.spot(-12, 9); await click(s); ok(not m.ui.on_page() and Vector2(m.view.goto.x + 12, m.view.goto.z - 9).length() < 2.5, "a click takes you there: %s" % m.view.goto)
+	m.view.yaw = 0.0; m.view.yaw_to = 0.0; await wait(2); await key(KEY_M); await wait(2); var p2 := paper(); var names: Array = buttons(p2).map(func(b): return b.get_meta("what", "")); ok(names.size() == p2.marks.size() and names.any(func(n): return n.contains("waits at")), "who waits for you is on it: %s" % [names])
+	await click(p2.get_global_transform() * p2.spot(-40, 44)); ok(not m.ui.on_page() and m.ui.talk.visible and words(m.ui.talk).contains("The scout"), "a click on the clouds asks the scout"); m.ui.close_talk(); await key(KEY_M); await key(KEY_M); ok(not m.ui.on_page(), "M closes it"); await key(KEY_M); await key(KEY_ESCAPE); ok(not m.ui.on_page() and m.mode == "look", "Esc closes it")
+	await key(KEY_M); await wait(2); var f: Array = buttons(paper()).filter(func(b): return b.get_meta("what", "").contains("waits at")); await click(f[0].get_global_rect().get_center()); ok(m.ui.talk.visible and not m.ui.on_page(), "a face on the map: go there and talk: " + words(m.ui.talk)); m.ui.close_talk()
+	# the left side: one line, and the others behind a small button
+	for t in ["port", "tavern", "barn"]: v.open.erase(t); Efforts.start(v, t); v.tasks[t].new = true
+	m.ui.refresh(); await wait(2); var n: int = m.ui.tracker.get_child_count(); ok(n == 2 and words(m.ui.tracker).contains("more"), "one line and a button: %d %s" % [n, words(m.ui.tracker)]); await shot("m2-side"); await click(m.ui.tracker.get_child(1).get_global_rect().get_center()); ok(m.ui.tracker.get_child_count() >= 4 and words(m.ui.tracker).contains("Show less"), "and all of them: " + words(m.ui.tracker)); await click(m.ui.tracker.get_child(m.ui.tracker.get_child_count() - 1).get_global_rect().get_center()); ok(m.ui.tracker.get_child_count() == 2, "and one again")
+	for g in v.res: v.made[g] = 1234.0; v.used[g] = 0.0; v.res[g] = 88888.0 # the longest numbers still fit beside each other
+	v.phase = 6; v.pop = 1420; m.ui._bar_rank = -1; m.ui.refresh(); await wait(3); fits("the top bar"); v.phase = 4; v.pop = 100; m.ui._bar_rank = -1; m.ui.refresh(); await wait(2)
+	# clearing: straight lines, corners, and Clear confirms
+	m.view.jump(View.spot(cx + 1, cy + 2), 9); await wait(3); m.start_building(); m.ui.cat = "tools"; m.pick("clear"); await wait(2); var had := v.road_count(); ok(words(m.ui.shelf).contains("Click where to begin"), "it tells how"); await tap(cx - 6, cy); ok(m.plan.size() == 1, "one road marked"); await over(cx - 2, cy + 1); ok(m.plan.size() == 1 and m.line_to(Vector2i(cx - 2, cy + 1)).size() == 4, "a straight line follows"); await tap(cx - 3, cy); ok(m.plan.size() == 4, "four roads: %d" % m.plan.size()); await shot("m3-clear")
+	ok(v.road_count() == had, "nothing is gone yet"); await press("Undo"); ok(m.plan.size() == 1, "one click back"); await tap(cx - 3, cy); await tap(cx - 3, cy); await press("Clear 4"); ok(v.road_count() == had - 4 and m.plan.is_empty(), "Clear confirms all of it: %d" % (had - v.road_count())); m.stop_building()
+	print("ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)

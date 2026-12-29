@@ -1,0 +1,6 @@
+*.glb
+*.png
+*.import
+.godot/
+__pycache__/
+*.bin

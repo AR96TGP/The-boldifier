@@ -1,0 +1,9 @@
+import sys, time; sys.path.insert(0, '.'); from nature import *; t0 = time.time(); seed, pct, smp, out, scale, half = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], float(sys.argv[5]), float(sys.argv[6])
+bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.world = S.world or bpy.data.worlds.new('w'); M = {n: make(n) for n in NAT}
+for o in M.values(): o.location = (100, 100, 0); o.hide_render = True
+L = Land(seed, half); begin(); L.ground(); L.rocks(); bpy.context.view_layer.update(); join('land'); P = scatter(L, half)
+for n, x, y, z, r, s in P: o = bpy.data.objects.new(n, M[n].data); S.collection.objects.link(o); o.location = (x, y, z); o.rotation_euler = (0, 0, r); o.scale = (s,) * 3
+cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = scale; co = bpy.data.objects.new('c', cam); S.collection.objects.link(co); d = Vector((1, -1, .98)).normalized(); co.location = Vector((0, 0, .1)) + d * 30; co.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); S.camera = co
+sun = bpy.data.lights.new('s', 'SUN'); sun.energy = 3.4; sun.angle = .12; sun.color = (1, .9, .76); so = bpy.data.objects.new('s', sun); S.collection.objects.link(so); so.rotation_euler = Vector((-.55, -.75, .95)).to_track_quat('Z', 'Y').to_euler()
+bg = S.world.node_tree.nodes.get('Background') or S.world.node_tree.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value = (.62, .74, .95, 1); bg.inputs[1].default_value = .75
+S.render.engine = 'CYCLES'; S.cycles.samples = smp; S.cycles.use_denoising = True; S.cycles.max_bounces = 4; S.render.resolution_x, S.render.resolution_y = 1600, 900; S.render.resolution_percentage = pct; S.view_settings.view_transform = 'Standard'; S.view_settings.exposure = -.15; S.render.filepath = out; bpy.ops.render.render(write_still=True); print('done', round(time.time() - t0, 1), 's', len(P), 'things', len(L.patch), 'patches')
