@@ -36,6 +36,7 @@ func key(s: String, icon: String, name_: String, f: Callable, px := 44) -> Butto
 func lit(b: Button, on: bool) -> void: var x: StyleBoxFlat = b.get_theme_stylebox("normal"); x.bg_color = Color(.80, .55, .20, .9) if on else CARD; x.border_color = GOLD if on else LINE
 func pic(k: String, px: int, as_village := false) -> TextureRect: # in a kingdom every building is shown in stone
 	if not as_village and g.v and g.v.phase >= 8 and ResourceLoader.exists("res://icons/royal/%s.png" % k): k = "royal/" + k
+	if Defs.STAND_IN.has(k) and not ResourceLoader.exists("res://icons/%s.png" % k): k = Defs.STAND_IN[k]
 	if not _pics.has(k): _pics[k] = load("res://icons/%s.png" % k)
 	var t := TextureRect.new(); t.texture = _pics[k]; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(px, px); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; return t
 func row(gap := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", gap); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; return h
@@ -661,12 +662,12 @@ func _from(k: String) -> String: # one of the two comes from people you don't kn
 	for t in Defs.RECIPES[k].of: if Defs.B[t].has("folk") and g.v.folk[Defs.B[t].folk].step < 3: return {"river": "with the river people", "forest": "with the forest people", "mountain": "with the mountain people"}[Defs.B[t].folk]
 	return ""
 func recipes(sel := "") -> void:
-	var v: Village = g.v; g.fresh_page = false; var b := open("Recipe book", 1270, Callable(), "%d of %d recipes are known" % [v.pages(), Defs.RECIPES.size()]); var h := row(26); b.add_child(h); var left := col(10); h.add_child(left); var gr := GridContainer.new(); gr.columns = 5; gr.add_theme_constant_override("h_separation", 12); gr.add_theme_constant_override("v_separation", 12); left.add_child(gr); var found := Defs.RECIPES.keys().filter(func(k): return v.book.has(k))
+	var v: Village = g.v; g.fresh_page = false; var b := open("Recipe book", 1270, Callable(), "%d of %d recipes are known" % [v.pages(), Defs.pages_in(v.phase).size()]); var h := row(26); b.add_child(h); var left := col(10); h.add_child(left); var gr := GridContainer.new(); gr.columns = 5; gr.add_theme_constant_override("h_separation", 12); gr.add_theme_constant_override("v_separation", 12); left.add_child(gr); var found := Defs.RECIPES.keys().filter(func(k): return v.book.has(k))
 	if sel == "" and turn_to < 0 and not found.is_empty(): var open_ := found.filter(func(k): return v.book[k] == 1); sel = open_[0] if not open_.is_empty() else found.back()
 	if sel != "" and turn_to < 0: turn_to = Defs.RECIPES.keys().find(sel) / 10
-	var page_ := clampi(turn_to, 0, 1); turn_to = -1; var keys: Array = Defs.RECIPES.keys().slice(page_ * 10, page_ * 10 + 10)
+	var page_ := clampi(turn_to, 0, Defs.pages_in(v.phase).size() / 10 - 1); turn_to = -1; var keys: Array = Defs.RECIPES.keys().slice(page_ * 10, page_ * 10 + 10)
 	var marks := row(8); marks.alignment = BoxContainer.ALIGNMENT_CENTER; left.add_child(marks)
-	for i in 2: var m := key("Page %d" % (i + 1), "", "Recipes %d to %d" % [i * 10 + 1, i * 10 + 10], func(): turn_to = i; recipes(sel if Defs.RECIPES.keys().find(sel) / 10 == i else _first(i)), 38); m.custom_minimum_size.x = 110; lit(m, i == page_); marks.add_child(m)
+	for i in Defs.pages_in(v.phase).size() / 10: var m := key("Page %d" % (i + 1), "", "Recipes %d to %d" % [i * 10 + 1, i * 10 + 10], func(): turn_to = i; recipes(sel if Defs.RECIPES.keys().find(sel) / 10 == i else _first(i)), 38); m.custom_minimum_size.x = 110; lit(m, i == page_); marks.add_child(m)
 	for k in keys:
 		var how: int = v.book.get(k, 0); var c := card(156, 252, func(): recipes(k), k == sel); c.disabled = how == 0; gr.add_child(c); var x := inside(c, 4)
 		var st := v.stage(k)

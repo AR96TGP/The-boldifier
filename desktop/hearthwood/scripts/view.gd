@@ -15,6 +15,8 @@ var building := false; var _build := 0.0; var walkers := []; var crowd: Array[Mu
 const ROOFS := [Color("#D9735A"), Color("#6C92C6"), Color("#7FA98A"), Color("#DDA94E"), Color("#A8799B"), Color("#E88FA6"), Color("#3F4A86"), Color("#E9B43A")]
 const SHUTTERS := [0, 1, 2, 0, 2, 0, 2, 1]
 const WEIGHT := {"bench": .25, "garden": .25, "well": .45, "fishing": .65, "lumber": .6, "bakery": .75, "windmill": .8, "sawmill": .75, "veg": .6, "farm": .7, "quarry": 1.0, "market": .85, "tavern": 1.0, "millbakery": 1.0, "inn": 1.0, "farmstead": .9, "beergarden": .95, "townsquare": 1.0, "bakershouse": 1.0, "piekitchen": .9, "timberyard": .95, "hall": 1.0, "port": .7, "embassy": .95, "teahouse": .7, "boatbuilder": .8, "teagarden": .85, "harbour": 1.0, "barn": .85, "embassy_forest": .95, "greenhouse": .75, "beekeeper": .65, "embassy_mountain": 1.0, "smithy": .9, "bathhouse": .85, "goldenmill": 1.0, "farmersmarket": .9, "stonecutter": .9, "forester": .8, "rosefountain": .55, "nightmarket": 1.0, "orchidhouse": .85, "gingerbread": .85, "sculptor": .95, "hotspringinn": 1.0, "elder": 1.0, "moonfountain": 1.0, "startower": 1.0}
+# what turns by itself at the buildings of the empire: [model, where, round which axis, how fast]
+const TURNS := {"millhouse": [["p_millsails", Vector3(.52, 1.12, -.02), Vector3.FORWARD, .7]], "windpump": [["p_pump", Vector3(-.52, 1.22, .58), Vector3.FORWARD, 1.1]], "fairground": [["p_merry", Vector3(-.72, 0, -.16), Vector3.UP, .35], ["p_wheel", Vector3(.78, .8, -.19), Vector3.FORWARD, .22]]}
 const SAILS := {"windmill": Vector3(-.42, 1.12, .35), "millbakery": Vector3(-.5, 1.42, .12), "goldenmill": Vector3(-1, 1.42, .12)}
 # where people sit and dance in the evening
 const DANCE := {"beergarden": [Vector3(-.95, 0, .2), Vector3(-.3, 0, .72), Vector3(.35, 0, .3), Vector3(.7, 0, .75), Vector3(1.25, 0, .25), Vector3(-1.2, 0, .62), Vector3(.05, 0, .28), Vector3(1.0, 0, .5)], "townsquare": [Vector3(-.45, 0, .12), Vector3(-.2, 0, .6), Vector3(.3, 0, .68), Vector3(.72, 0, .3), Vector3(.62, 0, -.18), Vector3(.12, 0, -.38), Vector3(-.4, 0, -.24), Vector3(-1.0, 0, .3)],
@@ -348,6 +350,10 @@ func _blocked(p: Vector3) -> bool: # nobody stands inside a statue
 	for d in _near_deco: if absf(d.x - p.x) + absf(d.z - p.z) < (.62 if Defs.DECO[d.type].get("big", false) else .2): return true
 	return false
 # ---- buildings
+func _spin(o: Dictionary) -> void: # without a road everything stands still, nearly
+	var n: Node3D = nodes[o.id]; var k: float = t * (1.0 if v.active(o) else .08) + o.id
+	for i in TURNS[o.type].size(): var q: Array = TURNS[o.type][i]; n.get_node("part%d" % i).basis = Basis(q[2], k * q[3])
+	if n.has_node("seat0"): var q: Array = TURNS[o.type][1]; for i in 8: var a: float = i * TAU / 8 - k * q[3]; n.get_node("seat%d" % i).position = q[1] + Vector3(cos(a), sin(a), 0) * .56 # the seats always hang straight down
 func weight(o: Dictionary) -> float: return minf(1.0, .35 + .06 * Homes.many(o) * o.lv) if o.type == "house" else WEIGHT.get(o.type, .5)
 func _mi(k: String, up: Node3D, o := {}) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = model(look(k)); m.layers = 3; up.add_child(m)
@@ -368,10 +374,13 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 	else:
 		_mi("%s_%d" % [o.type, o.lv], n)
 		if SAILS.has(o.type): var s := _mi("sails", n); s.position = SAILS[o.type]; s.name = "sails"
+		if TURNS.has(o.type):
+			for i in TURNS[o.type].size(): var q: Array = TURNS[o.type][i]; var s := _mi(q[0], n); s.position = q[1]; s.name = "part%d" % i
+			if o.type == "fairground": for i in 8: var s := _mi("p_seat_%d" % (i % 4), n); s.name = "seat%d" % i
 		if SMOKE.has(o.type): smoke.append(c + turn * SMOKE[o.type])
 		if _facts.is_empty(): _facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/recipes.json"))
 		var fact: Dictionary = _facts.get(o.type, _facts.get("%s_%d" % [o.type, o.lv], {}))
-		if _dress: if _stone_facts.is_empty(): _stone_facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/recipes.json"))
+		if _dress: if _stone_facts.is_empty(): _stone_facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/recipes.json")); _stone_facts.merge(JSON.parse_string(FileAccess.get_file_as_string("res://models/empire/new.json")))
 		if _dress: fact = _stone_facts.get("%s_%d" % [o.type, o.lv], {})
 		if not fact.is_empty():
 			for p in fact.smoke: smoke.append(c + turn * Vector3(p[0], p[2], -p[1]))
@@ -593,6 +602,7 @@ func frame(dt: float, speed: float) -> void:
 	if not light: mirror.size = Vector2i(get_viewport().get_visible_rect().size * .5); cam2.size = size; cam2.near = cam.near; cam2.far = cam.far; var b := cam.global_basis; cam2.global_transform = Transform3D(Basis(b.x, -Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z)), Vector3(cam.position.x, 2 * LEVEL - cam.position.y, cam.position.z))
 	_sky(light_clock if light_clock >= 0 else v.clock); for m in [clay, ground, water]: m.set_shader_parameter("t", t); m.set_shader_parameter("night", night)
 	clay.set_shader_parameter("duck", _build); ground.set_shader_parameter("building", _build)
+	for o in v.b.values(): if TURNS.has(o.type) and nodes.has(o.id) and nodes[o.id].has_node("part0"): _spin(o)
 	for o in v.b.values(): if SAILS.has(o.type) and nodes.has(o.id): nodes[o.id].get_node("sails").rotation.z = -t * ((.6 + 4.0 * Efforts.bonus(v, o)) if v.active(o) else .1) + o.id
 	for id in trinkets: if v.deco.has(id): var kind_: String = v.deco[id].type; if kind_ == "carousel": trinkets[id].rotation.y = t * .45
 	for id in trinkets: if v.deco.has(id) and v.deco[id].type == "balloon": var d: Dictionary = v.deco[id]; trinkets[id].position = Vector3(d.x + .22 * sin(t * .23 + id), Blocks.high(int(d.get("up", 0))) + 1.75 + .14 * sin(t * .5 + id), d.z + .22 * cos(t * .19 + id)); trinkets[id].rotation = Vector3(.03 * sin(t * .6), d.rot + .2 * sin(t * .11), .03 * cos(t * .5))

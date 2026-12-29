@@ -142,8 +142,8 @@ func have(k: String) -> int:
 		"wonder": return Defs.WONDERS.keys().filter(wonder).size()
 		"great": return b.values().filter(func(o): return Blocks.parts(o) and not Blocks.flat(Blocks.cells(o)).is_empty()).size()
 	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
-func opened(t: String) -> bool: return not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t))
-func near_open(t: String) -> bool: return tasks.has(t) or have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
+func opened(t: String) -> bool: return phase >= Defs.B[t].get("phase", 0) and (not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t)))
+func near_open(t: String) -> bool: return tasks.has(t) or phase >= Defs.B[t].get("phase", 0) and have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
 func may_join() -> bool: return not step or rank >= 1
 func cost_of(p: int) -> Dictionary: return {} if p >= Defs.PHASES.size() else (Defs.RANKS[Defs.PHASES[p].rank].safe if Defs.PHASES[p].need[0][0] == "hall" else Defs.PHASES[p].get("cost", {})) # what this step takes out of the chest
 func next_cost() -> Dictionary: return cost_of(phase + 1) if step else (Defs.RANKS[rank + 1].safe if rank < 4 else {})
@@ -441,7 +441,7 @@ func pairs(o: Dictionary) -> Array: # [recipe, id] of every building beside this
 		var a: Dictionary = b.get(bld[q.y * M + q.x], {})
 		if a.is_empty() or a.id == o.id or seen.has(a.id) or not simple(a): continue
 		seen[a.id] = true; var k := recipe_of(o.type, a.type)
-		if k != "": out.append([k, a.id])
+		if k != "" and phase >= Defs.B[k].get("phase", 0): out.append([k, a.id])
 	return out
 func ways(o: Dictionary, k: String, id: int) -> Array: # where the new building could stand: over the two old ones, and never far from them
 	var old := {}; var f: Dictionary = Defs.B[k]; var out := []; var lo := Vector2i(99, 99); var hi := Vector2i(-99, -99)
@@ -488,8 +488,19 @@ func stage(k: String) -> String: # "", "found", "asks", "helping" or "known"
 	return "asks" if played - found.get(k, -999.0) >= Defs.COMES else "found"
 func _much(what: String) -> int: # how much of it there is in the village now
 	var all := b.values(); var near_ := func(t: String, by_: Array, far: int): return all.filter(func(o): return counts_as(o, t) and by_.any(func(q): return by(o, q, far) > 0))
+	if what.begins_with("s_") and what != "s_happy": return int(res[what.substr(2)])
 	match what:
 		"bread": return int(res.bread)
+		"s_happy": return happy
+		"floor": return all.reduce(func(n, o): return n + (Blocks.cells(o).size() if o.get("laid", false) else 0), decks.size())
+		"great": return have("great")
+		"orchard", "glass": return count(what, false)
+		"canal": return dug.size()
+		"garden_high": return all.filter(func(o): return counts_as(o, "garden") and o.y >= M).size()
+		"high": return all.reduce(func(n, o): return n + (Homes.many(o) if o.type == "house" and o.y >= M else 0), 0)
+		"stairs": return steps.size()
+		"gate": return all.filter(func(o): return not o.get("arch", []).is_empty()).size()
+		"grand": return int(seen.get("grand", 0))
 		"happy": return happy
 		"trips": return trips
 		"stories": return all.reduce(func(n, o): return n + (o.lv - 1 if o.type == "house" else 0), 0)
@@ -498,7 +509,7 @@ func _much(what: String) -> int: # how much of it there is in the village now
 		"lantern_tavern": return near_.call("bench", ["tavern"], 4).size()
 		"garden_tavern": return near_.call("garden", ["tavern"], 4).size()
 		"garden_square": return near_.call("garden", ["market", "well"], 4).size()
-		"scarecrow", "lamp", "birdbath", "hedge", "picnic": return deco.values().filter(func(d): return d.type == what).size()
+		_ when Defs.DECO.has(what): return deco.values().filter(func(d): return d.type == what).size()
 		"feasts": return feasts
 		"paved": lane(0, 0); return _lanes.count(2)
 		"veg_market": return near_.call("veg", ["market"], 4).size()
@@ -511,7 +522,7 @@ func _now(when: String) -> bool: return when == "" or (when == "morning" and clo
 func help(k: String) -> void: # you say yes: from here on it counts
 	if stage(k) != "asks": return
 	var q := {"base": {}, "wait": _now(Defs.RECIPES[k].when) and Defs.RECIPES[k].when != "", "tall": mini(3, maxi(2, rank + 1))}
-	for w in Defs.RECIPES[k].wants: q.base[w[0]] = _much(w[0]) if w[1] else 0
+	for w in Defs.RECIPES[k].wants: q.base[w[0]] = _much(w[0]) if w[1] and not w[0].begins_with("s_") else 0
 	quests[k] = q; helping.emit(k); _after()
 func wants(k: String) -> Array: # every part of the wish: [picture, name, have, need]
 	var out := []
@@ -843,7 +854,8 @@ func _feasts() -> void:
 		return
 	if clock > .68 and clock < .90: return
 	var k: String = feast.kind; var n := maxi(1, stars(l)); var prize := ""; var gold := 35 * n + mini(120, pop / 2) * n / 3; if wonder("moonfountain"): gold *= 2
-	feast = {}; feasts += 1; last_feast = played; last_stars = n; res.gold += gold
+	feast = {}; feasts += 1; if n == 3: seen.grand = seen.get("grand", 0) + 1
+	last_feast = played; last_stars = n; res.gold += gold
 	if n == 3 and not k in prizes: prizes.append(k); prize = Defs.FEASTS[k].prize; own[prize] = own.get(prize, 0) + 1
 	feasting.emit(false); feasted.emit(k, n, prize, gold)
 # ---- the merchant
