@@ -5,7 +5,7 @@ const CURSORS := {"arrow": [Input.CURSOR_ARROW, .04, .03], "point": [Input.CURSO
 var cursor := ""; var _cursor_px := 0; var _turning := false; var _look := 0; var _drag := Vector2.INF; var _moved := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
-	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
+	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
 	var last := 0; var when := 0; for i in range(1, 6): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
 	if last and _load(last): ui.start(true)
 	else: _show(Village.new(randi() % 1000000)); slot = 0; view.jump(_pretty(), 9.0); v.clock = .3; ui.start(false)
@@ -34,7 +34,7 @@ func _steps() -> void: # what opens next, and what your settlement has become
 	v.worked.connect(func(t, _q, last): var e: Dictionary = Efforts.ALL[t]; sound.play(e.last if last and e.has("last") and e.last != "sail" else e.sound); if last and e.has("last") and e.last == "sail": sound.soon(.4, "sail"); ui.refresh())
 	v.phased.connect(func(p):
 		fresh_way = true
-		if p == 8: _when_free(_crown); return # not while you take a photo or play dice
+		if p == 8: _when_free(_crown.bind(v)); return # not while you take a photo or play dice
 		if not Defs.PHASES[p].need[0][0] == "hall": _title_of(p)
 		if v.step: ui.reveal.cards(_extra(p))
 		if p == 4 and v.step: sound.later(3.0, func(): _when_free(ui.give_book)))
@@ -42,12 +42,14 @@ func _ranked(r: int) -> void: # the hall has grown
 	if r == 4: return # a palace has a moment of its own
 	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
 func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal."
-func _crown() -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
-	if v.phase < 8 or view.royal: return
+func _crowned() -> void: # the stone has reached the last house
+	ui.reveal.clear(); sound.play("newland"); _kingdom_cards()
+func _kingdom_cards() -> void: v.seen.crowned = true; _title_of(8); ui.reveal.cards(_extra(8))
+func _crown(who: Village) -> void: # the biggest moment so far: grey-blue stone runs from the palace through every street
+	if v != who or v.phase < 8 or view.royal: return # another village may be open by now
 	ui.reveal.clear(); ui.close_side(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
 	if not h.is_empty(): view.goto = View.middle(h)
 	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
-	view.crowned.connect(func(): ui.reveal.clear(); sound.play("newland"); _title_of(8); ui.reveal.cards(_extra(8)), CONNECT_ONE_SHOT)
 func _lands() -> void: # the land under the clouds
 	v.auto = false; v.scouting.connect(func(_i): sound.play("whistle"); ui.say("The scout sets off, and will be back in about a minute.", true, "w_scout"); ui.refresh())
 	v.dared.connect(func(): sound.play("whistle"); ui.say("The scout wants to look behind another cloud!", true, "w_scout"); ui.refresh())
@@ -202,7 +204,8 @@ func _when_free(f: Callable) -> void: # not while you sit in the tavern, take a 
 func grow_wonder(k: String) -> void: if v.grow_wonder(k): ui.close(); view.goto = View.middle(v.the(k)); view.zoom = minf(view.zoom, 8.0)
 func grow_hall() -> void: if v.grow_hall(): ui.close(); view.goto = View.middle(v.the("hall")); view.zoom = minf(view.zoom, 8.0)
 func sail(who: String, with: Array, to := "river") -> void: if v.send(who, with.duplicate(), to): ui.crew = ""; ui.packs = []; ui.close(); view.goto = View.middle(v.the("port"))
-func resume() -> void: running = true; ui.close(); ui.refresh()
+func resume() -> void:
+	running = true; ui.close(); ui.refresh(); if v.phase >= 8 and view.royal and view.front > 500 and not v.seen.has("crowned"): _when_free(func(): if v.phase >= 8 and not v.seen.has("crowned"): _kingdom_cards()) # you left while the stone was still running
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
 	for i in range(1, 6): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); ui.reveal.title("A new beginning", "Your Camp", "A tent, a fire, and a chest that is nearly empty", "camp_1", "herald", ["house_1", "First build a road and a House beside it. Then somebody will come to live here."]); ui.reveal.wait(.7); return

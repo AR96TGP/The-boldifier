@@ -126,7 +126,7 @@ func refresh() -> void: # numbers in the bar
 		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "full" if v.full.has(k) else ("" if absf(d) < .5 else ("%+d" % roundi(d) if absf(d) < 1000 else ("+" if d > 0 else "-") + "%.1fk" % (absf(d) / 1000))); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
 	goal.get_parent().visible = v.goal < Defs.GOALS.size()
 	if v.goal < Defs.GOALS.size():
-		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text); var l := v.goal_steps(); if l.size() > 3: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
+		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text.replace("in your City Hall", "in your " + Defs.RANKS[maxi(3, v.rank)].hall)); var l := v.goal_steps(); if l.size() > 3: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
 		steps.visible = not l.is_empty()
 		if str(l) != _steps_was: # how far it is, right where you read it
 			_steps_was = str(l); for c in steps.get_children(): steps.remove_child(c); c.queue_free()
@@ -355,6 +355,7 @@ func shown(t: String) -> bool: # there is only one hall, and friends bring their
 func _soon(t: String) -> bool: # what opens next is already there, but locked
 	var q: Array = Defs.OPENS[t]
 	if Efforts.open(g.v, t): return true
+	if q[0] == "canals": return g.v.phase >= 8 # nobody has heard of a canal before the kingdom
 	return g.v.phase >= 2 if q[0] == "pop" else (q[1] <= g.v.phase + 1 if q[0] == "phase" else g.v.opened(q[0]))
 func _tab_open(c: String) -> bool:
 	if not g.v.step or c in ["homes", "tools"]: return true

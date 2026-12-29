@@ -76,15 +76,13 @@ func warm() -> void: # have the stone models ready before the big moment, one no
 		for k in l: if not seen_.has(k) and ResourceLoader.exists("res://models/baked/royal/%s.res" % k): seen_[k] = true; _warm.append("royal/" + k)
 	_warm.append_array(["royal/hall_4", "royal/bridge", "royal/d_lamp", "royal/sails"])
 func crown() -> void: # it begins at the palace, and runs through every street
-	royal = true; front = 0.0; heart = middle(v.the("hall")) if not v.the("hall").is_empty() else goto; _wait = nodes.keys().filter(func(i): return v.b.has(i)); _wait.sort_custom(func(a, b): return nodes[a].position.distance_squared_to(heart) < nodes[b].position.distance_squared_to(heart)); warm()
+	royal = true; front = 0.0; heart = middle(v.the("hall")) if not v.the("hall").is_empty() else goto; warm()
 func _crowning(dt: float) -> void:
 	if not _warm.is_empty() and Engine.get_process_frames() % 6 == 0: model(_warm.pop_back())
 	if not royal or front > 500: return
 	front += dt * (3.2 + front * .22); ground.set_shader_parameter("royal_far", front); ground.set_shader_parameter("royal_at", Vector2(heart.x, heart.z)); var n := 0
-	while not _wait.is_empty() and n < 4:
-		var i: int = _wait[0]; if not nodes.has(i) or not v.b.has(i): _wait.pop_front(); continue
-		if not stone(nodes[i].position): break
-		_wait.pop_front(); n += 1; _redress(i)
+	_wait = nodes.keys().filter(func(i): return v.b.has(i) and not nodes[i].get_meta("stone", true)) # also what was built, moved or joined a moment ago
+	for i in _wait: if n < 4 and stone(nodes[i].position): n += 1; _redress(i)
 	for q in bridges.keys(): if not bridges[q].get_meta("stone", false) and stone(bridges[q].position): _road(q)
 	if front > 140 and _wait.is_empty(): front = 999.0; ground.set_shader_parameter("royal_far", 999.0); _avenue(); crowned.emit()
 signal crowned
@@ -227,6 +225,7 @@ func _road(q: Vector2i) -> void:
 			var c := q + Vector2i(i, j); if not v.is_road(c.x, c.y) or v.is_water(c.x, c.y): continue
 			var m := Vector2(c) + Vector2(.5, .5); segs.append([m, m])
 			for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if v.is_road(c.x + s.x, c.y + s.y): segs.append([m, m + Vector2(s) * .5])
+	var full := []; for c in [q, q + Vector2i(1, 0), q + Vector2i(0, 1), q + Vector2i(1, 1)]: if [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)].all(func(s): return v.is_road(c.x + s.x, c.y + s.y) and not v.is_water(c.x + s.x, c.y + s.y)): full.append(Vector2(c)) # four tiles in a block have no hole in the middle
 	for y in 6:
 		for x in 6:
 			var p := Vector2(q) + Vector2(x + .5, y + .5) / 6.0; var d := 1.0; var inside := false
@@ -235,6 +234,7 @@ func _road(q: Vector2i) -> void:
 				var e := 9.0
 				for w in (thin if inside else wides): var k: Vector2 = (p - w[0]).clamp(Vector2.ZERO, Vector2.ONE) + w[0]; e = minf(e, p.distance_to(k))
 				d = .07 - minf(e, 1.0) if inside else minf(d, e + .07)
+			for c in full: d = minf(d, p.distance_to(p.clamp(c - Vector2(.5, .5), c + Vector2(.5, .5))) - .36)
 			for s in segs: d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) - .36)
 			paint.set_pixel(q.x * 6 + x, q.y * 6 + y, Color(clampf(d * .5 + .5, 0, 1), 0, 0))
 	var need := v.is_road(q.x, q.y) and v.is_water(q.x, q.y); if bridges.has(q): bridges[q].queue_free(); bridges.erase(q)
@@ -365,7 +365,7 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 		if o.type == "find_ponies" and o.lv > 1: for i in 4: var s := _mi("pony_%d" % (i % 3), n); s.name = "pony%d" % i; s.position = Places.HERD[i]; s.rotation.y = i * 1.9; s.scale = Vector3.ONE * (.8 if i == 2 else 1.0)
 		if o.type == "find_spring": for q in [Vector3(-.3, .16, .1), Vector3(.2, .16, -.2), Vector3(.98, .12, -.72)]: smoke.append(c + turn * q)
 		var f: Dictionary = Defs.B[o.type]; n.set_meta("lamp", c + turn * (Places.LAMP.get(o.type.substr(5), Vector3.ZERO) if f.cat == "land" else Vector3(.42, .5, 0) if o.type == "bench" else Vector3(-.3 * (f.w - 1), .42, f.d * .5 + .12)))
-	_dress = false; n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
+	n.set_meta("stone", _dress or Defs.B[o.type].cat in ["land", "wonder", "start"]); _dress = false; n.set_meta("smoke", smoke); n.set_meta("lv", o.lv); n.set_meta("garden", o.get("garden", false))
 func _add(o: Dictionary, fresh: bool, from := HOVER) -> void:
 	var n := Node3D.new(); n.position = middle(o); stage.add_child(n); nodes[o.id] = n; fill(n, o)
 	for q in v.ground(o): _nature(q.x, q.y)

@@ -675,7 +675,7 @@ func garden_cost(o: Dictionary) -> Dictionary:
 	return c
 func why_no_garden(o: Dictionary) -> String:
 	for q in garden_tiles(o):
-		if not inside(q.x, q.y) or is_water(q.x, q.y): return "There is water in the corner"
+		if not inside(q.x, q.y) or soaked(q.x, q.y): return "There is water in the corner"
 		if road[q.y * M + q.x] or bld[q.y * M + q.x]: return "Something stands in the corner"
 	return missing(garden_cost(o))
 func plant_garden(o: Dictionary) -> bool:
@@ -1038,7 +1038,7 @@ func goal_steps() -> Array: # how far the next goal is: [picture, name, have, ne
 		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
 	elif way.has(id): out = needs(way[id])
 	return out
-func pack() -> Dictionary: return {"v": 11, "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
+func pack() -> Dictionary: return {"v": 12, "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road), "bare": Marshalls.raw_to_base64(bare), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
 static func _bigger(s: Dictionary, v: Village) -> void: # before 0.8 the map was only the middle: everything moves over by 24 tiles
 	for k in ["road", "bare"]:
 		var a: PackedByteArray = v.get(k); var out := PackedByteArray(); out.resize(M * M)
@@ -1122,6 +1122,8 @@ static func unpack(s: Dictionary) -> Village:
 	if int(s.v) >= 10:
 		v.tasks = s.tasks; v.unseen = s.unseen; v.known = s.known
 		for t in v.tasks: v.tasks[t].n = int(v.tasks[t].n); v.tasks[t].by = int(v.tasks[t].by); v.tasks[t].spots = v.tasks[t].spots.map(func(q): return [int(q[0]), int(q[1]), int(q[2])]); v.tasks[t].finds = v.tasks[t].finds.map(func(q): return [int(q[0]), int(q[1]), float(q[2])])
+	for o in v.b.values(): if o.type == "house" and o.garden and v.garden_tiles(o).any(func(q): return v.is_canal(q.x, q.y)): v._leave(o); o.garden = false; v._stand(o); for k in Defs.GARDEN: v.res[k] += Defs.GARDEN[k] * Homes.garden(o.shape, o.turn).size() # until 0.9.3 a garden could grow in a canal
+	if int(s.v) < 12 and v.phase >= 8: v.seen.crowned = true # who was a kingdom before 0.9.4 has seen it
 	v._count_deco(); v._look_around(true); v._news(); if int(s.v) < 10: v.unseen.clear()
 	return v
 # ---- walking
