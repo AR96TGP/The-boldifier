@@ -37,7 +37,6 @@ func lit(b: Button, on: bool) -> void: var x: StyleBoxFlat = b.get_theme_stylebo
 func pic(k: String, px: int, as_village := false) -> TextureRect: # in a kingdom every building is shown in stone
 	if not as_village and g.v:
 		for q in [[9, "empire/"], [8, "royal/"]]: if g.v.phase >= q[0] and ResourceLoader.exists("res://icons/%s%s.png" % [q[1], k]): k = q[1] + k; break
-	if Defs.STAND_IN.has(k) and not ResourceLoader.exists("res://icons/%s.png" % k): k = Defs.STAND_IN[k]
 	if not _pics.has(k): _pics[k] = load("res://icons/%s.png" % k)
 	var t := TextureRect.new(); t.texture = _pics[k]; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(px, px); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; return t
 func row(gap := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", gap); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; return h
@@ -578,7 +577,7 @@ func _free_home(o: Dictionary, c: VBoxContainer) -> void: # a house of any shape
 		var tiles := Blocks.flat(Blocks.cells(o)).size()
 		if o.has("floor"):
 			c.add_child(fact("stone", "A stone floor of %d tiles lies on its roof" % tiles if o.get("laid", false) else "The floor will be ready in the morning", GOOD)); if Blocks.why_no_lift(v, o) == "": c.add_child(but("Take the floor away", func(): Blocks.lift(v, o); g.sound.play("demolish"); show_side(o), "brown", 19))
-		else: _big_step(c, "Lay a stone floor", Blocks.floor_cost(o), Blocks.why_no_floor(v, o), func(): Blocks.lay(v, o); g.sound.play("dig"); show_side(o))
+		else: _big_step(c, "Lay a stone floor", Blocks.floor_cost(o), Blocks.why_no_floor(v, o), func(): Blocks.lay(v, o); g.sound.play("slab"); show_side(o))
 	var ways := Blocks.arches(o).filter(func(q): return v.is_road(q.x, q.y) or v.is_canal(q.x, q.y)); if not ways.is_empty(): c.add_child(but("Close the tunnel", func(): v.clear(ways, g.view.wild_at); g.sound.play("demolish"); show_side(o), "brown", 19))
 	c.add_child(rule())
 func _big_step(c: VBoxContainer, t: String, cost: Dictionary, why: String, f: Callable) -> void: # a button, its price, and what is missing
@@ -713,7 +712,7 @@ func recipes(sel := "") -> void:
 var _at_wonders := false # a City Hall shows two things: the way to the palace, and the wonders
 func hall() -> void:
 	var v: Village = g.v; v.see(["laws"]); var h := v.the("hall"); var none := h.is_empty(); var due: int = v.hall_due; var chest := none and not due; var b := open("Your chest" if chest else ("Your " + Defs.RANKS[due].hall if none else v.name_of(h)), 800 if chest else 1240); var r := row(28); b.add_child(r); var a := col(10); a.custom_minimum_size.x = 270; r.add_child(a); var p := pic("camp_1" if chest else "hall_%d" % (due if none else h.lv), 262); a.add_child(p)
-	a.add_child(mid(para("This chest stands in your camp. A tenth of your taxes and of your wood goes in by itself. It pays for every step on your way, and one day for your Village Hall." if chest else ("Your village was already a %s before there were halls, so this one is a gift. You only choose where it stands." % Defs.RANKS[due].name if none else Defs.RANKS[v.rank].text), 20, SOFT)))
+	a.add_child(mid(para("This chest stands in your camp. A tenth of your taxes and of your wood goes in by itself. It pays for every step on your way, and one day for your Village Hall." if chest else ("Your village was already a %s before there were halls, so this one is a gift. You only choose where it stands." % Defs.RANKS[due].name if none else "From under the golden dome you can see all your land at once." if v.phase >= 9 else Defs.RANKS[v.rank].text), 20, SOFT)))
 	var stands := h if not none else v.the("camp")
 	if not stands.is_empty(): var mv := but("Move" if not chest else "Move the camp", func(): g.carry(stands), "brown", 20, "move"); mv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; a.add_child(mv)
 	r.add_child(rule(true)); var m := wide(col(9)); m.custom_minimum_size.x = 370; r.add_child(m); var next := v.rank + 1

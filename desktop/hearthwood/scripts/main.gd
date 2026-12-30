@@ -23,7 +23,7 @@ func _load(i: int) -> bool:
 	slot = i; _show(Village.unpack(s)); return true
 func save() -> void: if slot and v: var f := FileAccess.open(_file(slot) + ".new", FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close(); DirAccess.rename_absolute(_file(slot) + ".new", _file(slot)); _save = 0
 func _show(nv: Village) -> void:
-	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); _lands(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(_ranked); _seen = 0; _slow = 0
+	v = nv; view.show_village(v); view.jump(Vector3(v.land.start.x, 0, v.land.start.y), 9.0); ui._bar_rank = -1; hall_pic = 0; ui.close_talk(); ui.refresh(); sound.forget(); ui.reveal.clear(); v.said.connect(func(t, good): ui.say(t, good); if t.begins_with("Done!") or t.begins_with("Your stores are full"): sound.play("gift" if good else "full")); v.built.connect(sound.voice); v.grew.connect(func(o): if o.type != "house" or view.nodes[o.id].get_meta("lv") < o.lv: sound.play("story" if o.type == "house" else "block")); v.brick.connect(func(o): sound.play("brick", _near_by(o))); v.finished.connect(func(o): sound.play("done", maxf(.4, _near_by(o)))); v.floored.connect(func(_o): sound.rarely("slab", 5.0)); v.removed.connect(func(o): sound.play("b_home" if o.type == "camp" else ("demolish_big" if o.w * o.d >= 4 else "demolish"))); v.joined.connect(func(o, _g): sound.play("join"); if o.type != "house": sound.soon(.35, "unlock")); v.glowed.connect(func(k): sound.play("found"); fresh_page = true; ui.refresh(); ui.reveal.title("You found a secret", "These two belong together", "A shadow appears in your recipe book", "book", "", ["book", "But how do they belong together? Somebody will soon come and tell you."])); _wishes(); _fair(); _friends(); _steps(); _lands(); v.roads.connect(func(l): if v.is_road(l[0].x, l[0].y): sound.play("road")); v.cleared.connect(func(_l): sound.play("chop")); v.changed.connect(ui.refresh); v.ranked.connect(_ranked); _seen = 0; _slow = 0
 func _steps() -> void: # what opens next, and what your settlement has become
 	fresh_way = false; v.opens.connect(func(l):
 		if "port" in l and v.tasks.has("port"): sound.soon(.35, "horn", 1.6) # somebody out there has seen your jetty
@@ -43,16 +43,17 @@ func _steps() -> void: # what opens next, and what your settlement has become
 func _ranked(r: int) -> void: # the hall has grown
 	if r == 4: return # a palace has a moment of its own
 	sound.rise("rank", func(): pass); _title_of(Defs.HALL_PHASE[r], ""); ui.reveal.wait(Sound.TOP + .05); if ui.shelf.visible: ui.show_shelf()
+func _near_by(o: Dictionary) -> float: return clampf(1.25 - View.middle(o).distance_to(view.at) / 14.0 - view.size / 60.0, .12, 1.0) # builders far away are quiet
 func _needs_way() -> String: return "Now give it a road." if v.phase < 8 else "Now give it a road or a canal."
 func _crowned() -> void: # the stone has reached the last house
-	ui.reveal.clear(); sound.play("newland"); _kingdom_cards()
+	ui.reveal.clear(); sound.play("newland" if v.phase < 9 else "empire"); _kingdom_cards()
 const CROWNS := {8: "crowned", 9: "marbled"} # what you have already seen
 func _kingdom_cards() -> void: v.seen[CROWNS[v.phase]] = true; v.seen.crowned = true; _title_of(v.phase); ui.reveal.cards(_extra(v.phase))
 func _crown(who: Village) -> void: # the biggest moments: grey-blue stone, and later marble, runs from the palace through every street
 	if v != who or v.phase < 8 or view.era >= View.age_of(v): return # another village may be open by now
 	ui.reveal.clear(); ui.close_side(); var h := v.the("hall"); if h.is_empty(): h = v.the("camp")
 	if not h.is_empty(): view.goto = View.middle(h)
-	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
+	view.zoom = 7.5; view.warm(); ui.reveal.wait(60.0); sound.rise("rank", func(): view.crown(); sound.play("b_craft" if v.phase < 9 else "marble"); create_tween().tween_property(view, "zoom", minf(view.most, 21.0), 9.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE))
 func _lands() -> void: # the land under the clouds
 	v.auto = false; v.scouting.connect(func(_i): sound.play("whistle"); ui.say("The scout sets off, and will be back in about a minute.", true, "w_scout"); ui.refresh())
 	v.dared.connect(func(): sound.play("whistle"); ui.say("The scout wants to look behind another cloud!", true, "w_scout"); ui.refresh())
@@ -157,11 +158,11 @@ func _click_deco(p: Vector2) -> void:
 		lift_deco(id); return
 	_aim_deco(p); if not _good: ui.say("There is no room for it here."); sound.play("nope"); return
 	if trinket.has("id"):
-		v.move_deco(trinket.id, trinket); trinket = {}; picked = ""; view.drop_hand(); sound.soon(.12, "deco")
+		v.move_deco(trinket.id, trinket); sound.soon(.12, Sound.PUT.get(trinket.type, "deco")); trinket = {}; picked = ""; view.drop_hand()
 		if _back: _back = false; stop_building()
 		else: ui.show_shelf()
 		return
-	var k: String = trinket.type; v.put_deco(trinket); sound.soon(.12, "deco")
+	var k: String = trinket.type; v.put_deco(trinket); sound.soon(.12, Sound.PUT.get(k, "deco"))
 	if v.why_no_deco(k) != "": trinket = {}; picked = ""; view.drop_hand()
 	ui.show_shelf()
 var _back := false # it was picked up from the street, not from the shelf
@@ -279,7 +280,7 @@ var level := 2 # how high you look: 0 the grass, 1 the first floors, 2 everythin
 func set_level(n: int) -> void:
 	if v.lofts == 0: return
 	n = clampi(n, 0, 2); if n == level: return
-	level = n; _mark = ""; sound.play("turn"); ui.ladder()
+	level = n; _mark = ""; sound.play("level"); ui.ladder()
 func _show_it(o: Dictionary) -> void: ui.show_side(o)
 func add_story(o: Dictionary) -> void: if v.add_story(o): _show_it(o)
 func take_story(o: Dictionary) -> void: if v.take_story(o): sound.play("demolish"); _show_it(o)
@@ -385,7 +386,7 @@ func set_tall(n: int) -> void: draft.tall = clampi(n, 1, 4); draft.open = draft.
 func set_open(x: bool) -> void: draft.open = x; draft.again(); sound.play("turn"); _mark = ""; ui.show_shelf()
 func make_draft() -> void:
 	var why := draft.make(); if why != "": sound.play("nope"); ui.say(why + ".", false); return
-	var k := draft.kind; var o := draft.of; sound.play({"trim": "demolish", "deck": "dig"}.get(k, "timber")); if k == "trim": stop_building(); _show_it(o); return
+	var k := draft.kind; var o := draft.of; sound.play({"trim": "demolish", "deck": "slab"}.get(k, "timber")); if k == "trim": stop_building(); _show_it(o); return
 	if k == "big" and not v.connected(o): ui.say(_needs_way())
 	start_draft(k)
 func do_plan() -> void:
@@ -399,7 +400,7 @@ func do_plan() -> void:
 			if not v.is_road(u[0].x, u[0].y) or not v.is_road(u[1].x, u[1].y): continue
 			var way: Vector2i = Blocks.down(u[1]) - Blocks.down(u[0]); var back := []; for i in range(1, 10): var q: Vector2i = u[0] - way * i; if v.is_road(q.x, q.y) and back.size() == i - 1: back.append(q)
 			if not Blocks.climb(v, Blocks.stair(v, u[0], u[1], back)): ui.say("The stair needs more gold or stone.", false)
-			else: sound.soon(.25, "drop_mid", 1.2)
+			else: sound.soon(.25, "stair")
 		if k < n: ui.say("Built %d of %d. The rest needs more gold%s." % [k, n, " or wood" if plan_cost().has("wood") else ""])
 	else: v.clear(plan.keys(), view.wild_at, plan)
 	drop_plan()

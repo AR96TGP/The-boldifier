@@ -1,7 +1,7 @@
 # sounds.py <folder with mp3s>: cuts silence, sets the loudness, makes loops without a seam, writes ../sounds/*.ogg
 import sys, os, subprocess, numpy as np
 src = sys.argv[1]; out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../sounds'); SR = 44100
-LOOPS = ['river', 'birds', 'crickets', 'village', 'tavern', 'feast', 'wind']; TUNES = ['win', 'lose', 'friends', 'wonder', 'newland', 'clouds'] # tunes keep their own dynamics
+LOOPS = ['city', 'falls', 'river', 'birds', 'crickets', 'village', 'tavern', 'feast', 'wind']; TUNES = ['empire', 'win', 'lose', 'friends', 'wonder', 'newland', 'clouds'] # tunes keep their own dynamics
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4').reshape(-1, 2).copy()
 def save(k, a): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4', f'{out}/{k}.ogg'], input=a.astype('<f4').tobytes(), check=True)
 for f in sorted(os.listdir(src)):

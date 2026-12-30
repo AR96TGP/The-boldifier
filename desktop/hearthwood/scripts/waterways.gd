@@ -2,7 +2,7 @@ class_name Waterways extends Node3D
 # How canals look: water between walls of stone, and edges that change by themselves with what stands beside them.
 const TURN := [PI, PI / 2, 0.0, -PI / 2] # the pieces are made for the south side; north, east, south, west
 const HUMP := .12; const OPEN := ["spring", "mouth", "brink"]
-var g: View; var v: Village; var old := true; var born := {}; var info: Image; var tex: ImageTexture; var parts: Node3D; var wet: ShaderMaterial; var fall: ShaderMaterial; var boats := []; var fleet := []; var edges := {}; var springs := []; var on := {} # on: tiles of a river bank that a canal goes through
+var g: View; var v: Village; var old := true; var born := {}; var info: Image; var tex: ImageTexture; var parts: Node3D; var wet: ShaderMaterial; var fall: ShaderMaterial; var boats := []; var fleet := []; var edges := {}; var drops := []; var springs := []; var on := {} # on: tiles of a river bank that a canal goes through
 func _init(view: View) -> void:
 	g = view; v = g.v; info = Image.create(Defs.MAP, Blocks.ROWS, false, Image.FORMAT_RGBA8); info.fill(Color(0, .502, .502)); tex = ImageTexture.create_from_image(info); wet = ShaderMaterial.new(); wet.shader = load("res://shaders/canal.gdshader"); fall = ShaderMaterial.new(); fall.shader = load("res://shaders/fall.gdshader"); g.ground.set_shader_parameter("canal", tex)
 	for k in ["canal", "canal_soft"]: wet.set_shader_parameter(k, tex)
@@ -38,7 +38,7 @@ func _spring_side(q: Vector2i) -> int: # opposite the canal, but better where yo
 	return free[0] if not free.is_empty() else 0
 func build() -> void:
 	old = false; g._glass_for = ""; if parts: parts.queue_free(); parts = null
-	info.fill(Color(0, .502, .502)); edges = {}; springs = []; var before := on; on = {}
+	info.fill(Color(0, .502, .502)); edges = {}; drops = []; springs = []; var before := on; on = {}
 	if v.dug.is_empty(): tex.update(info); fleet = []; for m in boats: m.visible_instance_count = 0
 	if v.dug.is_empty(): return
 	parts = Node3D.new(); add_child(parts); var put := {}; var water := []; var flow := _flow()
@@ -100,7 +100,7 @@ func _fall(at: Transform3D) -> void:
 	for e in [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]: st.set_uv(Vector2(3 + e[0], 1 + e[1])); st.set_normal(Vector3.UP); st.add_vertex(Vector3(e[0] * .17, View.LEVEL + .006, .125 + e[1] * .13))
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = fall; m.transform = at; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.layers = 3; parts.add_child(m)
 func _long_fall(q: Vector2i, s: int, c: Vector3) -> void: # over the edge of a floor: down into a canal, or into a small round pool
-	var to := Canals.fall_to(v, q, s); var into := v.is_canal(to.x, to.y); var low := View.spot(to.x + .5, to.y + .5).y + (View.LEVEL if into else .10) - c.y; var top := View.LEVEL; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 14; var line := [Vector2(.30, top + .004)]
+	drops.append(c); var to := Canals.fall_to(v, q, s); var into := v.is_canal(to.x, to.y); var low := View.spot(to.x + .5, to.y + .5).y + (View.LEVEL if into else .10) - c.y; var top := View.LEVEL; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 14; var line := [Vector2(.30, top + .004)]
 	for i in n: var f := (i + 1.0) / n; line.append(Vector2(.50 + .26 * sqrt(f), lerpf(top, low, f * f)))
 	for i in line.size() - 1:
 		for e in [[i, 0], [i + 1, 0], [i, 1], [i + 1, 0], [i + 1, 1], [i, 1]]: var a: Vector2 = line[e[0]]; st.set_uv(Vector2(e[1], e[0] * absf(low - top) / n * 1.4)); st.set_normal(Vector3(0, .4, 1)); st.add_vertex(Vector3((e[1] - .5) * .70, a.y, a.x))

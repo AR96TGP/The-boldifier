@@ -47,6 +47,7 @@
   - **Stone floors** are earned: the master builder lets you test a flat roof with a hammer. A floor is ordered today and ready in the morning. Up to three levels. A road climbs by itself (a wide stair with room, else a small tower), a floor in the air needs a floor on both sides and pillars when it is long. A canal up there falls down as a waterfall. Whatever carries something can't be torn down or moved.
   - The owner's rules that stay: building on a level is **its own mode**, new buildings come only from joining **side by side**, and the trick of tall and low houses side by side is never explained to the player.
   - Empire only: six buildings (Vineyard, Orange Grove, Aqueduct, Glassblower, Library, Theatre), twenty more recipes (the book has four pages then), eight imperial decorations.
+  - **Since 0.10.1:** every building has a third painted icon in marble (`icons/empire/`), the 27 new people have their own faces, and the empire has 31 sounds and four songs of its own.
 - The remarks file about 0.7.2 is settled, the owner does not need it addressed any more. Fishing as a second minigame, later.
 - **Every new village gets its own random map**: a river, a lake, forest, rocks, flowers. **Flat land, no cliffs.** Only **one kind of ground** (grass): no patches of sand, mud or gravel.
 - Water must look like **real water**: see-through, moving, reflecting, with smooth shores (see `desktop/look-test/nature-2/`).

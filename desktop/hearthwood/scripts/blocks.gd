@@ -154,7 +154,7 @@ static func work(v: Village, dt: float) -> void: # one team of builders, and the
 static func finish(v: Village, o: Dictionary) -> void:
 	var t: Dictionary = o.todo; var l := cells(o) + todo(o); var arch: Array = arches(o) + t.open.map(func(c): return Vector2i(c[0], c[1])); v._leave(o); o.erase("todo"); v.plans.erase(o.id); o.lv = t.lv
 	for k in t.paid: o.cost[k] = o.cost.get(k, 0) + t.paid[k]
-	frame(o, l, arch); v._stand(o); v.raised.emit(o); v._after()
+	frame(o, l, arch); v._stand(o); v.raised.emit(o); v.finished.emit(o); v._after()
 static func drop(v: Village, o: Dictionary) -> void: # you change your mind: what the builders used comes back
 	if not o.has("todo"): return
 	v._leave(o); for k in o.todo.paid: v.res[k] += o.todo.paid[k]
