@@ -216,7 +216,7 @@ func stat(o: Dictionary, k: String) -> float:
 	if o.type == "house": return float(Homes.garden(o.shape, o.turn).size()) if k == "joy" and o.garden else 0.0
 	if Defs.B[o.type].cat == "wonder" and o.lv < 3: return 0.0 # it is still growing
 	return Defs.B[o.type].get(k, 0.0)
-func name_of(o: Dictionary) -> String: return Homes.name_of(o) if o.type == "house" else (Defs.RANKS[o.lv].hall if o.type == "hall" else Defs.B[o.type].name)
+func name_of(o: Dictionary) -> String: return Homes.name_of(o) if o.type == "house" else (("Imperial Palace" if phase >= 9 and o.lv >= 4 else Defs.RANKS[o.lv].hall) if o.type == "hall" else Defs.B[o.type].name)
 static func counts_as(o: Dictionary, t: String) -> bool: return o.type == t or t in Defs.B[o.type].get("also", [])
 func ground(o: Dictionary) -> Array: # every tile it stands on, the garden too
 	if o.type != "house": return tiles(o.x, o.y, o.w, o.d)
@@ -402,7 +402,7 @@ func melted(o: Dictionary, ids: Array, pick := 0) -> Dictionary: # the home they
 	for q in l: c = c.min(q)
 	if l.size() > Homes.MOST or ids.any(func(i): return b[i].lv > 1 or Blocks.parts(b[i])): # any shape, made of parts
 		var a: Dictionary = b[ids[0]]; var n2 := {"type": "house", "shape": "free", "turn": 0, "garden": false, "id": 0, "lv": a.lv, "var": a.var, "born": played, "ways": 1, "clear": a.get("clear", 1)}; var arch := []; for i in ids: if Blocks.parts(b[i]): arch.append_array(Blocks.arches(b[i]))
-		if a.has("floor"): n2.floor = a.floor; n2.laid = a.get("laid", false); n2.floor_paid = a.get("floor_paid", {})
+		for i in ids: Blocks.floors(n2, b[i])
 		Blocks.frame(n2, l, arch); return n2
 	var ways := Homes.find(l); var best := []
 	for w in ways: var h := {"type": "house", "shape": w[0], "turn": w[1], "garden": false, "x": c.x, "y": c.y}; best.append([_door_on_road(h), h])

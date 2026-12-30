@@ -118,8 +118,14 @@ static func _melt(v: Village, l: Array) -> Dictionary: # several houses that a p
 	for o in l: for i in range(low + 1, o.lv + 1): for k in Defs.STORY[i].cost: var back: int = Defs.STORY[i].cost[k] * o.cells.size(); v.res[k] += back; o.cost[k] = maxi(0, o.get("cost", {}).get(k, 0) - back) # they build these stories again, so nobody pays twice
 	for o in l.slice(1):
 		var all := cells(a) + cells(o); var arch := arches(a) + arches(o); v._leave(o); v._leave(a); v.b.erase(o.id); a.lv = mini(a.lv, o.lv); for k in o.get("cost", {}): a.cost[k] = a.cost.get(k, 0) + o.cost[k]
-		frame(a, all, arch); v._stand(a); v.removed.emit(o)
+		if a.has("floor") and o.has("floor"): v.lofts -= 1
+		floors(a, o); frame(a, all, arch); v._stand(a); v.removed.emit(o)
 	return a
+static func floors(a: Dictionary, o: Dictionary) -> void: # two houses with a floor become one: it stays, and what it cost, too
+	if not o.has("floor"): return
+	if not a.has("floor"): a.floor = o.floor; a.laid = o.get("laid", false); a.floor_paid = o.get("floor_paid", {}).duplicate(); return
+	a.laid = a.get("laid", false) and o.get("laid", false); a.floor = maxi(a.floor, o.floor); var paid: Dictionary = a.get("floor_paid", {}).duplicate(); for k in o.get("floor_paid", {}): paid[k] = paid.get(k, 0) + o.floor_paid[k]
+	a.floor_paid = paid
 static func units(o: Dictionary) -> int: # how many blocks of one story there are to make
 	if not o.has("todo"): return 0
 	return o.todo.cells.size() * o.todo.lv + o.cells.size() * (o.todo.lv - o.lv)
