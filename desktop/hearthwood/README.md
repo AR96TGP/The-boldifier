@@ -83,3 +83,12 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `Defs.B[...].phase = 9` means empire only; `Defs.LATE` and `pages_in` cut the recipe book.
 - **Tests:** `blocks` (rules), `shapes`, `high` and `marble` (pictures), `build` (the real mouse), `empire` (the change), `late` (all that opens with the empire; `PAGES=1 SHOTS=folder ONLY=p1,p3` for the pages), `builder` (a wild builder, `SEED=1`, `OLD=1`), `exp` with `FROM=res://tests/city.json GOAL=9` (how long from a City to the Empire).
 - **Review build:** `exp` with `KEEP=folder` saves the village at every step, `tests/sample.gd` the small city on three levels. Five of them go into `res://review/1..5.json` of a copy whose `config/name` is "Hearthwood Review" (so it has its own save folder), and `main.gd` copies them to `user://villages` on the first start. This never goes into the real game.
+
+## The opening (0.10.2)
+- The game starts with `opening.tscn` (`scripts/opening.gd`), not with `main.tscn`. In this order: the studio's animation (`rembe.ogv`), a painting with the loading bar (`loading_1..3.jpg`, the next one at every start, `opt.starts`), the film (`film.ogv`, only while `opt.film` is false), the calm logo with Play, then the start page of `main.tscn`. A key or a click skips the studio and the film.
+- **`main.tscn` still works alone**, and all tests start it directly. With an opening in front of it (`door`), `_ready` takes a breath between its bigger pieces (`_breath`), so the bar can move. `made` says it is ready. Behind the film and the logo the 3D picture is switched off (`disable_3d`).
+- `g.watch()` plays only the film again (Settings, "The opening film").
+- Godot only plays Ogg Theora: `ffmpeg -i in.mp4 -vf "scale=1280:720:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt601,format=yuv420p" -c:v libtheora -q:v 9 -g 24 -c:a libvorbis -q:a 6 film.ogv`. Without the two colour words the blue of the studio is wrong. A new film only replaces `opening/film.ogv`.
+- The calm logo is one picture of the 3D model (`logo.png`) and a second one that says which way the metal looks (`logo_light.png`); `shaders/bronze.gdshader` lets a light walk over it. `city.jpg` is the blurred evening city from the film.
+- `config/name` stays "Hearthwood" for now: Godot names the save folder after it, so changing it alone would hide every old village.
+- `tests/opening.gd` plays all of it: first start, second start, old settings, skipping, and the film from the settings. `SHOTS=folder` takes pictures.
