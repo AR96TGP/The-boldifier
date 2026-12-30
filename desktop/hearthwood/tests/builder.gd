@@ -1,5 +1,5 @@
 extends "res://tests/high.gd"
-# A wild builder in the empire: big houses, floors, floors in the air, stairs, gates, taking blocks off, moving and tearing down, all at random, with a check after every step. SEED=1
+# A wild builder in the empire: big houses, floors, floors in the air, stairs, gates, taking blocks off, moving and tearing down, all at random, with a check after every step. SEED=1, OLD=1 a village from before 0.7.3
 var wrong_ := 0; var did := {}
 func no(t: String) -> void: wrong_ += 1; print("WRONG step ", did.get("steps", 0), ": ", t)
 func count(k: String) -> void: did[k] = did.get(k, 0) + 1
@@ -27,7 +27,8 @@ func differ(a: Dictionary, b: Dictionary) -> String:
 		t += "%s ..%s | ..%s  " % [k, x.substr(maxi(0, i - 60), 120), y.substr(maxi(0, i - 60), 120)]
 	return t
 func go() -> void:
-	RenderingServer.render_loop_enabled = false; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; var v := city(); rich(v); m._show(v); m.slot = 0; m.resume(); await wait(4); m.ui.reveal.clear(); m.running = true
+	RenderingServer.render_loop_enabled = false; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; var v := city(); rich(v); if OS.has_environment("OLD"): v.step = false; v.open = {}; v.tasks = {} # from before 0.7.3
+	m._show(v); m.slot = 0; m.resume(); await wait(4); m.ui.reveal.clear(); m.running = true
 	var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED")); seed(r.seed); var p := place_for(v, 18, 11); var t0 := Time.get_ticks_msec(); v.build_roads(rect(p.x, p.y + 11, 18, 1)); var near_ := []; rich(v)
 	for i in 5: # what tall houses need stays there
 		var t: String = ["well", "market", "tavern", "well", "bench"][i]; for x in range(p.x + 8, p.x + 12): for y in range(p.y + 4, p.y + 8): var f := v.fresh(t, x, y); if near_.size() == i and v.fits(f) == "": near_.append(v.put(f).id)

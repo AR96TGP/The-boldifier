@@ -283,7 +283,7 @@ static func _pillars(v: Village) -> void:
 # ---- stairs: the road climbs by itself
 static func stair(v: Village, low: Vector2i, top: Vector2i, back: Array = []) -> Dictionary: # back: the tiles of your line before the last one, the nearest first. With room it is a wide stair, else a small tower
 	var n := band(top.y) - band(low.y); var need: int = RUN[mini(n, 10)]; var way := down(top) - down(low); var l := [low]
-	for i in range(1, need): var q := low - way * i; if i - 1 < back.size() and back[i - 1] == q and lone(v, q, way): l.append(q)
+	for i in range(1, need): var q := low - way * i; if i - 1 < back.size() and back[i - 1] == q and lone(v, q, way) and v.bld[at(q)] == 0 and over(v, q) >= band(top.y) + 2: l.append(q)
 	var last: Vector2i = l[-1] - way; if l.size() < need or not lone(v, low, way) or not last in back: l = [low]
 	return {"tiles": l.map(func(q): return [q.x, q.y]), "top": [top.x, top.y], "way": [way.x, way.y], "kind": "wide" if l.size() == need and last in back else "tower", "n": n}
 static func lone(v: Village, q: Vector2i, way: Vector2i) -> bool: var side := Vector2i(way.y, way.x); return v.owns(q.x, q.y) and not v.soaked(q.x, q.y) and not v.is_road(q.x + side.x, q.y + side.y) and not v.is_road(q.x - side.x, q.y - side.y)
