@@ -1,14 +1,20 @@
 extends Node
 # Holds it all together: the mouse and the keys, building, saving.
-var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var trinket := {}; var _good := false; var photo := false; var hall_pic := 0; var running := false
+var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2, "film": false, "starts": 0}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var trinket := {}; var _good := false; var photo := false; var hall_pic := 0; var running := false
 const CURSORS := {"arrow": [Input.CURSOR_ARROW, .04, .03], "point": [Input.CURSOR_POINTING_HAND, .38, .03], "open": [Input.CURSOR_BDIAGSIZE, .5, .45], "fist": [Input.CURSOR_DRAG, .5, .45], "turn": [Input.CURSOR_MOVE, .5, .5], "hammer": [Input.CURSOR_CROSS, .10, .42], "axe": [Input.CURSOR_CAN_DROP, .10, .45], "no": [Input.CURSOR_FORBIDDEN, .5, .5], "join": [Input.CURSOR_HELP, .5, .5]}
 var cursor := ""; var _cursor_px := 0; var _turning := false; var _look := 0; var _drag := Vector2.INF; var _moved := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
+var door: Opening; var made := false # door: the opening in front of the game, which shows how far the loading is
+func _breath(x: float) -> void: if door: await door.reach(x)
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
-	view = View.new(); view.light = opt.light; add_child(view); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_tree().auto_accept_quit = false; get_viewport().physics_object_picking = false
+	get_tree().auto_accept_quit = false; view = View.new(); view.light = opt.light; add_child(view); await _breath(.32); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_viewport().physics_object_picking = false; await _breath(.45)
 	var last := 0; var when := 0; for i in range(1, 6): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
 	if last and _load(last): ui.start(true)
 	else: _show(Village.new(randi() % 1000000)); slot = 0; view.jump(_pretty(), 9.0); v.clock = .3; ui.start(false)
+	made = true
+func watch() -> void: # the film once more, from the settings
+	if door: return
+	door = Opening.new(); door.g = self; door.film_only = true; process_mode = Node.PROCESS_MODE_DISABLED; get_tree().root.add_child(door)
 func _pretty() -> Vector3: # the lake, for the first page; a little to the left, because the menu covers that side
 	var best := Vector3.ZERO; var low := 9.0
 	for z in range(-15, 16): for x in range(-15, 16): if v.land.at(v.land.d, x, z) < low: low = v.land.at(v.land.d, x, z); best = Vector3(x, 0, z)

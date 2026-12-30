@@ -891,7 +891,7 @@ func way() -> void: # from a camp to an empire
 func start(can_go: bool) -> void: # the village lies behind it
 	close(); close_side(); close_talk(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = g.resume if can_go else func(): pass
 	var gr := Gradient.new(); gr.colors = [Color(.10, .06, .035, .92), Color(.11, .065, .04, .80), Color(.12, .07, .04, 0)]; gr.offsets = [0, .5, 1]; var gt := GradientTexture2D.new(); gt.gradient = gr; gt.width = 512; gt.height = 4; var bg := TextureRect.new(); bg.texture = gt; bg.set_anchors_preset(Control.PRESET_LEFT_WIDE); bg.offset_right = 940; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(bg)
-	var c := col(13); c.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.offset_left = 110; c.offset_right = 700; c.offset_bottom = -30; page.add_child(c); var t := lab("Hearthwood", 96, GOLD, bold); t.add_theme_constant_override("shadow_offset_y", 4); c.add_child(t); c.add_child(lab("A small village by the river", 28, INK, book)); c.add_child(gap(24))
+	var c := col(13); c.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.offset_left = 110; c.offset_right = 700; c.offset_bottom = -30; page.add_child(c); var t := lab("A Quiet Crown", 96, GOLD, bold); t.add_theme_constant_override("shadow_offset_y", 4); c.add_child(t); c.add_child(lab("A small village by the river", 28, INK, book)); c.add_child(gap(24))
 	if can_go: c.add_child(but("Continue", g.resume, "green", 28)); c.add_child(but("New village", g.new_village, "brown", 24)); c.add_child(but("My villages", villages, "brown", 24))
 	else: c.add_child(but("Start a village", g.new_village, "green", 28))
 	c.add_child(but("How to play", help, "brown", 24)); c.add_child(but("Settings", settings, "brown", 24)); c.add_child(but("Save and quit" if can_go else "Quit", g.quit, "brown", 24))
@@ -911,6 +911,7 @@ func settings() -> void:
 	line.call("fiddle", "Music", "Three calm pieces, with long pauses in between.", Sound.STEP_NAMES[g.sound.music], func(): g.louder("music"); settings())
 	line.call("c_village", "Sounds", "The river, birds, crickets, and everything you build.", Sound.STEP_NAMES[g.sound.sounds], func(): g.louder("sounds"); settings())
 	line.call("sun", "Graphics", "Light looks a little softer and has no reflections in the water, but runs much faster. This game runs on: " + RenderingServer.get_video_adapter_name(), "Light" if g.opt.light else "Full", func(): g.set_opt("light", not g.opt.light); settings())
+	line.call("camera", "The opening film", "From one camp to an empire. It only plays by itself the first time.", "Watch", func(): g.watch())
 	line.call("c_homes", "Screen", "F11 does the same at any time.", "Whole screen" if g.is_full() else "Window", func(): g.flip_screen(); settings())
 	line.call("gear", "Show the speed", "Pictures per second, in the corner. 60 is perfect, 30 is fine.", "Shown" if g.opt.perf else "Hidden", func(): g.set_opt("perf", not g.opt.perf); settings())
 func help() -> void:
