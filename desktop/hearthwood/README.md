@@ -81,4 +81,4 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - **Icons:** `art/royalphotos.gd` with `ERA=2 OUT=folder PART=0..3 ONLY=names`. `ui.pic` looks in `icons/empire/`, then `icons/royal/`, then `icons/`. Without a portrait `Defs.STAND_IN` lends a face.
 - `Defs.B[...].phase = 9` means empire only; `Defs.LATE` and `pages_in` cut the recipe book.
 - **Tests:** `blocks` (rules), `shapes`, `high` and `marble` (pictures), `build` (the real mouse), `empire` (the change), `late` (all that opens with the empire; `PAGES=1 SHOTS=folder ONLY=p1,p3` for the pages), `builder` (a wild builder, `SEED=1`, `OLD=1`), `exp` with `FROM=res://tests/city.json GOAL=9` (how long from a City to the Empire).
-
+- **Review build:** `exp` with `KEEP=folder` saves the village at every step, `tests/sample.gd` the small city on three levels. Five of them go into `res://review/1..5.json` of a copy whose `config/name` is "Hearthwood Review" (so it has its own save folder), and `main.gd` copies them to `user://villages` on the first start. This never goes into the real game.

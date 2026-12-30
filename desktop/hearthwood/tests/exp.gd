@@ -14,7 +14,11 @@ func run(s: int, A: float, hours: float, lazy: bool, blind: bool, neglect: float
 	v.phased.connect(func(p):
 		new_.call(); var h: Array = H.slice(q.from); out.append("%-14s %6.1f min (+%5.1f) %4d people %3d buildings, happy %d (lowest %d, average %d), land %d%% + %d pieces, house %s, waiting %d%%, longest quiet %.1f | %s" % [Defs.PHASES[p].name, v.played / 60, (v.played - q.t0) / 60, v.pop, v.b.size(), v.happy, h.min(), h.reduce(func(a, b): return a + b, 0) / h.size(), 100 - (v.bld.count(0) - v.road_count() - 6912) * 100 / 2304, v.pieces(), v.price("house"), q.idle * 100 / maxi(1, q.acts), q.gap / 60, ", ".join(opened)]); q.idle = 0; q.acts = 0; q.gap = 0.0; q.t0 = v.played; q.from = H.size(); opened.clear())
 	v.build_roads(range(-6, 7).map(func(i): return Vector2i(cx + i, cy))); var clock := 0.0; var wide := 6; var seen_ := 0; H.append(v.happy); var low := 100; var back := -1.0
+	var keep := OS.get_environment("KEEP"); var last_ := v.phase; if keep != "": for k in v.treasure: v.treasure[k] = 9; v.folk[k].step = 3 # KEEP=folder: a saved village at every step
+	if keep != "" and OS.has_environment("FROM"): kept(v, keep, "city")
 	while v.played < hours * 3600 and v.phase < goal_:
+		if keep != "" and v.phase != last_: last_ = v.phase; kept(v, keep, "step%d" % v.phase)
+		if keep != "" and v.phase == 8 and int(v.played) % 600 < 5: kept(v, keep, "near")
 		v.update(5); clock += 5; H.append(v.happy); var off := neglect > 0 and v.played > 1800 and v.played < 1800 + neglect * 60
 		if neglect > 0 and v.played > 1800: low = mini(low, v.happy); if not off and back < 0 and v.happy >= 60: back = v.played - 1800 - neglect * 60; out.append("  after %d minutes of neglect (lowest %d) happiness is back at 60 after %.1f minutes, %d people" % [neglect, low, back / 60, v.pop])
 		if v.has_book() and int(v.played) % 420 < 5 and v.phase < 9: for k in Defs.pages_in(v.phase): if v.book.get(k, 0) < 2: v.book[k] = 2; v.learned.emit(k); break
@@ -26,8 +30,10 @@ func run(s: int, A: float, hours: float, lazy: bool, blind: bool, neglect: float
 			clock -= A; q.acts += 1
 			if not off and not _act(v, cx, cy, q.acts, lazy, blind): q.idle += 1
 		if v.b.size() > seen_ + 9: seen_ = v.b.size(); wide += 1; var r := mini(wide - 3, 21); for k in range(-r, r + 1): v.build_roads([Vector2i(cx - 6 + (wide % 4) * 4, cy + k), Vector2i(cx + k, cy + [5, -5, 10, -10, 15, -15][wide % 6])])
+	if keep != "" and v.phase >= goal_: kept(v, keep, "step%d" % v.phase)
 	if v.phase < goal_: out.append("STOPPED on the way to %s after %.1f hours: %s, waiting %d%%, happy %d, open %s, efforts %s" % [Defs.PHASES[v.phase + 1].name, v.played / 3600, v.needs(v.phase + 1).map(func(n): return "%s %d/%d" % [n[1], n[2], n[3]]), q.idle * 100 / maxi(1, q.acts), v.happy, v.open.size(), v.tasks.keys().filter(func(t): return Efforts.open(v, t))])
 	print("\n".join(out))
+func kept(v: Village, folder: String, name_: String) -> void: var f := FileAccess.open("%s/%s.json" % [folder, name_], FileAccess.WRITE); f.store_string(JSON.stringify(v.pack())); f.close()
 func worst(v: Village) -> String: # what the chest waits for longest
 	var top := ""; var t := 0.0; var n := v.next_cost()
 	for k in n: var m: float = (n[k] - v.safe[k] - v.res[k]) / maxf(.5, v.made[k] - (v.used[k] if k == "gold" else 0.0)); if m > t: t = m; top = k
