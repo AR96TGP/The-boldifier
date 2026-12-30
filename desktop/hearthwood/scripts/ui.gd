@@ -35,7 +35,8 @@ func key(s: String, icon: String, name_: String, f: Callable, px := 44) -> Butto
 	_live(b, f); return b
 func lit(b: Button, on: bool) -> void: var x: StyleBoxFlat = b.get_theme_stylebox("normal"); x.bg_color = Color(.80, .55, .20, .9) if on else CARD; x.border_color = GOLD if on else LINE
 func pic(k: String, px: int, as_village := false) -> TextureRect: # in a kingdom every building is shown in stone
-	if not as_village and g.v and g.v.phase >= 8 and ResourceLoader.exists("res://icons/royal/%s.png" % k): k = "royal/" + k
+	if not as_village and g.v:
+		for q in [[9, "empire/"], [8, "royal/"]]: if g.v.phase >= q[0] and ResourceLoader.exists("res://icons/%s%s.png" % [q[1], k]): k = q[1] + k; break
 	if Defs.STAND_IN.has(k) and not ResourceLoader.exists("res://icons/%s.png" % k): k = Defs.STAND_IN[k]
 	if not _pics.has(k): _pics[k] = load("res://icons/%s.png" % k)
 	var t := TextureRect.new(); t.texture = _pics[k]; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(px, px); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; return t
@@ -361,6 +362,7 @@ var _cards := []
 func shown(t: String) -> bool: # there is only one hall, and friends bring their buildings later
 	var f: Dictionary = Defs.B[t]; return (g.v.opened(t) or _soon(t)) and f.cat == cat and not (f.get("one", false) and g.v.count(t, false) > 0) and (not f.has("folk") or f.friend <= maxi(0, g.v.folk[f.folk].step - 1))
 func _soon(t: String) -> bool: # what opens next is already there, but locked
+	if not Defs.OPENS.has(t): return false # a recipe comes from the book
 	var q: Array = Defs.OPENS[t]
 	if Efforts.open(g.v, t): return true
 	if q[0] == "great": return false

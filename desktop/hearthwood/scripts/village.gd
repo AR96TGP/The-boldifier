@@ -1174,7 +1174,8 @@ static func unpack(s: Dictionary) -> Village:
 		v.done = s.done
 		for d in s.deco: d.id = int(d.id); d.up = int(d.get("up", 0)); v.deco[d.id] = d
 		for k in s.own: v.own[k] = int(s.own[k])
-		v.next_deco = int(s.next_deco); v.seen = s.seen; v.feast = s.feast; v.feasts = int(s.feasts); v.last_feast = float(s.last_feast); v.last_stars = int(s.last_stars); v.prizes = s.prizes; v.shop = s.shop; v.last_shop = float(s.last_shop)
+		v.next_deco = int(s.next_deco); v.seen = s.seen; if v.seen.has("grand"): v.seen.grand = int(v.seen.grand)
+		v.feast = s.feast; v.feasts = int(s.feasts); v.last_feast = float(s.last_feast); v.last_stars = int(s.last_stars); v.prizes = s.prizes; v.shop = s.shop; v.last_shop = float(s.last_shop)
 		if not v.feast.is_empty(): v.feast.x = int(v.feast.x); v.feast.y = int(v.feast.y)
 		for o in v.shop.get("offers", []): o.price = int(o.price)
 	if int(s.v) < 8: # who has travelled before 0.7 has brought something home, too
@@ -1201,6 +1202,7 @@ static func unpack(s: Dictionary) -> Village:
 	if int(s.v) >= 13:
 		for i in s.high: v.road[int(i)] = 1; v.bare[int(i)] = 1
 		for q in s.decks: var t := Vector2i(int(q[0]), int(q[1])); v.decks[t] = int(q[2]); v.stone[Blocks.at(t)] = int(q[2])
+		for q in s.steps: for k in q.get("cost", {}): q.cost[k] = int(q.cost[k])
 		for q in s.steps: q.n = int(q.n); q.top = [int(q.top[0]), int(q.top[1])]; q.way = [int(q.way[0]), int(q.way[1])]; q.tiles = q.tiles.map(func(c): return [int(c[0]), int(c[1])]); v.steps.append(q)
 		for i in s.plans: if v.b.has(int(i)) and v.b[int(i)].has("todo"): v.plans.append(int(i))
 		v.lofts = v.b.values().filter(func(o): return o.has("floor")).size() + int(not v.decks.is_empty()); for n in 2: for o in v.b.values(): Blocks.stamp(v, o, true) # twice: the second floor stands on the first

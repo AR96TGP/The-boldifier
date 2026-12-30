@@ -41,7 +41,7 @@ func shapes() -> void: # every shape in every turn: the squares fit together and
 	var o := Village.unpack(JSON.parse_string(JSON.stringify(s))); ok(o.b[1].shape == "two" and o.b[1].lv == 3 and o.rank == 1 and o.hall_due == 1 and Defs.GOALS[o.goal].id in ["hall", "story"] and o.bld.count(1) == 2, "a village from version 0.1 opens"); ok(o.b[2].lv == 1 and o.res.gold == v.res.gold + 230, "old upgrades are paid back")
 func magic() -> void: # every recipe: it glows, its story can be finished, and the new building stands
 	for k in Defs.RECIPES:
-		var q: Dictionary = Defs.RECIPES[k]; var v := Village.new(42); v.rank = 3; v.pop = 20
+		var q: Dictionary = Defs.RECIPES[k]; var v := Village.new(42); v.rank = 3; v.pop = 20; v.phase = 9 if Defs.B[k].has("phase") else v.phase; if v.phase == 9: v.rank = 4; for t in q.of: v.open[t] = true
 		for w in v.folk: v.folk[w].step = 3
 		for g in v.res: v.res[g] = 9999.0
 		var a := {}; var c := {}
@@ -49,11 +49,11 @@ func magic() -> void: # every recipe: it glows, its story can be finished, and t
 			for x in range(26, 68):
 				if not c.is_empty(): break
 				var o := v.fresh(q.of[0], x, y); if v.fits(o) != "" or (k == "harbour" and not Village.around(v.ground(o)).any(v.is_river)): continue
-				a = v.put(o)
+				a = v.put(o); if a.is_empty(): ok(false, k + ": " + v.why_not(q.of[0])); break
 				for s in Village.around(v.ground(a)):
 					var h := v.fresh(q.of[1], s.x, s.y); if v.fits(h) == "" and v.pairs(h) == [[k, a.id]] and not v.ways(h, k, a.id).is_empty(): c = h; break
 				if c.is_empty(): v.remove(a)
-		ok(not c.is_empty(), k + ": the pair glows and there is room"); if c.is_empty(): continue
+		ok(not c.is_empty(), k + ": the pair glows and there is room"); if c.is_empty() or v.phase == 9: continue # tests/late.gd plays the wishes of the empire
 		ok(v.transform(c, k, a.id).is_empty() and not v.book.has(k), k + ": nothing happens before you know it"); v.glow(k); ok(v.book[k] == 1, k + ": a shadow"); c = v.put(c)
 		var one := _some.bind(v); v.safe.gold = 0.0; v.clock = .3
 		for i in 2: _make(k, one, a, c, v) # everything the wish could ask for is there already, twice
@@ -166,7 +166,7 @@ func fair() -> void: # decorations, wide roads, a festival and the merchant
 	var u := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), "it is saved, with everything around it" + _diff(v, u)); ok(u.deco.size() == 9 and u.lane(c.x - 2, c.y + 1) == 2, "decorations and squares come back"); v.clock = .91; v.tick(); ok(v.feast.is_empty() and v.own.get("maypole", 0) == 1 and ["dance", 3, "maypole", true] in got, "three stars bring a maypole: %s" % [got]); ok(v.why_no_feast("lanterns") != "", "a day of rest"); v.played += 700; ok(v.why_no_feast("lanterns") == "", "and then again"); ok(not v.put_deco({"type": "maypole", "x": c.x - 50.0, "z": c.y - 47.0, "rot": 0.0}).is_empty() and v.own.maypole == 0, "the maypole can stand anywhere")
 	var from := [c + Vector2i(-4, 1)]; ok(not v.path(from, [c + Vector2i(-1, 1)]).is_empty() and not Vector2i(floori(c.x - 50.0 + Defs.MID), floori(c.y - 47.0 + Defs.MID)) in v.path(from, [c + Vector2i(-1, 1)]).slice(1, -1), "people walk around it")
 	v.put(find(v, "port")); v.build_roads(Village.around(v.ground(v.the("port"))).filter(func(q): return not v.is_water(q.x, q.y))); v.clock = .23; v.tick(); ok(got.has("shop") and v.shop.offers.size() == 4, "the merchant comes in the morning"); var kinds: Array = v.shop.offers.map(func(o): return o.what); ok(kinds.has("box") and kinds.size() == 4 and kinds[0] != kinds[1], "three rare things and a box: %s" % [kinds]); ok(v.buy(0) and not v.buy(0) and v.own[kinds[0]] == 1, "you can buy each thing once"); ok(v.buy(3), "and the box"); v.res.gold = 1.0; ok(not v.buy(1), "not without gold")
-	u = Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), "the shop is saved"); v.clock = .61; v.tick(); ok(v.shop.is_empty() and got.has("gone"), "in the afternoon she leaves")
+	u = Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); ok(JSON.stringify(u.pack()) == JSON.stringify(v.pack()), "the shop is saved " + _diff(v, u)); v.clock = .61; v.tick(); ok(v.shop.is_empty() and got.has("gone"), "in the afternoon she leaves")
 	for i in range(2, 15): var w := Village.unpack(JSON.parse_string(JSON.stringify(v.pack()))); w.last_shop = -9999.0; w.played += i * 77; w.clock = .23; w.res.gold = 999.0; w.tick(); ok(w.shop.offers.size() == 4 and w.buy(3), "every box has something in it")
 func rescue() -> void: # far too many workshops and hardly any homes: there must always be a way out
 	var v := Village.new(7); v.rank = 2; v.done = Defs.GOALS.map(func(g): return g.id)
@@ -185,18 +185,21 @@ func efforts() -> void: # every new building can be earned on every map, by hand
 		for t in Defs.OPENS.keys().filter(func(k): return Efforts.ALL.has(k)): # one after the other, as they open
 			for q in Defs.OPENS: if q != t and not Efforts.ALL.has(q) and v.near_open(q): v.open[q] = true
 			var before: String = Defs.OPENS[t][0]; for g in v.res: v.res[g] = 150.0
+			if v.phase == 9: v.rank = 4; for g in v.res: v.res[g] = 99999.0
 			if Defs.B.has(before): v.open[before] = true
 			if Defs.B.has(before) and v.count(before, false) == 0: v.put(find(v, before))
-			if t == "dock": # only a kingdom has canals
+			v.phase = Defs.B[t].get("phase", 4)
+			if t == "floor": big_house(v)
+			if t in ["dock", "aqueduct"]: # only a kingdom has canals
 				for g in v.res: v.res[g] = 9000.0
-				var c := v.land.start + Vector2(Defs.MID, Defs.MID); for y in range(-14, 15): if v.dug.size() < 10: Canals.build(v, range(-8, 9).map(func(i): return Vector2i(int(c.x) + i, int(c.y) + y)))
+				var c := v.land.start + Vector2(Defs.MID, Defs.MID); for y in range(-14, 15): if v.dug.size() < 24: Canals.build(v, range(-8, 9).map(func(i): return Vector2i(int(c.x) + i, int(c.y) + y)))
 			for g in v.res: v.res[g] = 0.0
 			v._after(); ok(Efforts.open(v, t) and not v.opened(t) and v.why_not(t).begins_with("First: "), "map %d: %s asks for something: %s" % [s, t, v.why_not(t)]); if not Efforts.open(v, t): continue
 			var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; same.call(t)
 			match e.kind:
 				"spots":
 					ok(q.spots.size() == e.n, "map %d: %d places for %s, wanted %d" % [s, q.spots.size(), t, e.n])
-					if e.has("pay"): ok(not Efforts.hit(v, t, 0), t + " needs something first"); v.res.merge({"wood": 20.0, "planks": float(e.pay.get("planks", 20))}, true)
+					if e.has("pay"): ok(not Efforts.hit(v, t, 0), t + " needs something first"); v.res.merge({"wood": 20.0, "planks": float(e.pay.get("planks", 20))}, true); for g in e.pay: v.res[g] = maxf(v.res[g], 9999.0 if v.phase == 9 else v.res[g])
 					if e.at in ["rock", "tree"]: v.bld[q.spots[0][1] * Defs.MAP + q.spots[0][0]] = 999; var was: Array = q.spots[0].duplicate(); v._after(); ok(q.spots.size() == e.n and not was in q.spots, t + ": another place when something was built there"); v.bld[was[1] * Defs.MAP + was[0]] = 0
 					var gold: float = v.res.wood + v.res.stone; for i in q.spots.size(): for k in e.hits: ok(Efforts.hit(v, t, i), "%s: hit %d %d" % [t, i, k])
 					ok(not e.has("gift") or v.res.wood + v.res.stone == gold + e.n * e.gift.values()[0], t + ": you keep what you get")
@@ -207,7 +210,7 @@ func efforts() -> void: # every new building can be earned on every map, by hand
 					for i in e.n: var h := Efforts.hint(v, t, Defs.MID, Defs.MID); ok(h.is_finite() and Efforts.seek(v, t, int(h.x), int(h.y)) == "", "map %d: %s place %d" % [s, t, i]); if i == 0: same.call(t + " in between"); ok(Efforts.seek(v, t, int(h.x), int(h.y)).begins_with("Too close"), "not twice at the same place")
 				"fill": v.res.wood = 9999.0; v.tick()
 				"goods": for g in ["wood", "stone", "food", "planks"]: v.res[g] = 60.0
-				"evening": v.clock = .67; for i in 40: v.mood = 80.0; v.tick(); v.clock += .008
+				"evening": v.clock = .67; for i in 40: v.mood = 90.0; v.tick(); v.clock += .008
 			v.tick(); v._after(); ok(v.opened(t) and t in got and not Efforts.open(v, t), "map %d: %s is earned (%s)" % [s, t, q])
 		for i in Defs.MAP * Defs.MAP: ok(v.wind(i % Defs.MAP, i / Defs.MAP) >= 0 and v.wind(i % Defs.MAP, i / Defs.MAP) <= 1, "wind") if i % 97 == 0 else null
 		for t in Efforts.GOOD:
@@ -222,6 +225,10 @@ func efforts() -> void: # every new building can be earned on every map, by hand
 	v = Village.new(42); v.begin(); v.phase = 1; ok(not v.chest_gap().has("stone") and v.chest_gap().has("gold"), "the stone for the first well is safe")
 	# below 40 nobody new moves in, and nobody runs away either
 	v = Village.new(42); v.pop = 20; v.mood = 30.0; v.res.food = 900.0; var H := {"room": 60}; v._slow_tick(H, 20.0); ok(v.pop == 20, "nobody new when people are sad"); v.mood = 50.0; v._slow_tick(H, 20.0); ok(v.pop > 20, "and then they come again")
+func big_house(v: Village) -> void: # five by five, the first place that is free
+	for g in v.res: v.res[g] = 99999.0
+	for y in range(26, 66): for x in range(26, 66):
+		var l := range(25).map(func(i): return Vector2i(x + i % 5, y + i / 5)); if Blocks.why_no_plan(v, l, 1) == "": Blocks.plan(v, l, 1); Blocks.work(v, 5000); return
 func _diff(v: Village, u: Village) -> String: # which part of a saved village is not the same
 	var a := v.pack(); var b := u.pack(); for k in a: if JSON.stringify(a[k]) != JSON.stringify(b[k]): return ": %s %s, %s" % [k, JSON.stringify(a[k]).left(160), JSON.stringify(b[k]).left(160)]
 	return ""

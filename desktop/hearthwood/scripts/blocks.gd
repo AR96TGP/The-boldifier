@@ -113,7 +113,9 @@ static func plan(v: Village, l: Array, lv: int, clear := 0) -> Dictionary: # cle
 	var had := cells(o); var was := arches(o); o.todo = {"cells": fresh.map(func(q): return [q.x, q.y]), "open": open.map(func(q): return [q.x, q.y]), "lv": lv, "n": 0, "paid": {}}; frame(o, had, was); v._stand(o); v.plans.append(o.id); v.planned.emit(o); v._after(); return o
 static func _melt(v: Village, l: Array) -> Dictionary: # several houses that a plan touches are one from now on
 	for o in l: loosen(v, o)
-	var a: Dictionary = l[0]
+	var a: Dictionary = l[0]; var low: int = l.reduce(func(n, o): return mini(n, o.lv), 9)
+	for o in l: for k in o.get("cost", {}): o.cost[k] = int(o.cost[k])
+	for o in l: for i in range(low + 1, o.lv + 1): for k in Defs.STORY[i].cost: var back: int = Defs.STORY[i].cost[k] * o.cells.size(); v.res[k] += back; o.cost[k] = maxi(0, o.get("cost", {}).get(k, 0) - back) # they build these stories again, so nobody pays twice
 	for o in l.slice(1):
 		var all := cells(a) + cells(o); var arch := arches(a) + arches(o); v._leave(o); v._leave(a); v.b.erase(o.id); a.lv = mini(a.lv, o.lv); for k in o.get("cost", {}): a.cost[k] = a.cost.get(k, 0) + o.cost[k]
 		frame(a, all, arch); v._stand(a); v.removed.emit(o)
@@ -152,7 +154,15 @@ static func drop(v: Village, o: Dictionary) -> void: # you change your mind: wha
 	v._leave(o); for k in o.todo.paid: v.res[k] += o.todo.paid[k]
 	var had := cells(o); var arch := arches(o); o.erase("todo"); v.plans.erase(o.id)
 	if had.is_empty(): v.b.erase(o.id); v.removed.emit(o); v._after(); return
-	frame(o, had, arch); v._stand(o); v.raised.emit(o); v._after()
+	var one: Array = reach([had[0]], set_of(had)).keys(); var rest := had.filter(func(q): return not q in one); var all := had.size(); var cost: Dictionary = o.get("cost", {}).duplicate()
+	var part := func(e: Dictionary, l: Array): e.cost = {}; for k in cost: e.cost[k] = int(cost[k] * l.size() / float(all))
+	if not rest.is_empty(): part.call(o, one)
+	frame(o, one, arch.filter(func(q): return q in one)); v._stand(o); v.raised.emit(o)
+	while not rest.is_empty(): # the blocks between two houses were never made, so they are two houses again
+		var l: Array = reach([rest[0]], set_of(rest)).keys(); rest = rest.filter(func(q): return not q in l)
+		var e := v.fresh("house"); e.shape = "free"; e.cells = []; e.arch = []; e.clear = o.get("clear", 1); e.id = v.next; v.next += 1; e.lv = o.lv; e.x = l[0].x; e.y = l[0].y; e.born = o.get("born", 0.0); e["var"] = (e.id * 7 + v.seed) % 5; part.call(e, l)
+		v.b[e.id] = e; frame(e, l, arch.filter(func(q): return q in l)); v._stand(e); v.placed.emit(e)
+	v._after()
 static func first(v: Village, id: int) -> void: v.plans.erase(id); v.plans.push_front(id); v.changed.emit()
 static func why_no_off(v: Village, o: Dictionary, l: Array) -> String: # taking single blocks away
 	if o.has("todo"): return "The builders are still busy with this house"
@@ -309,3 +319,5 @@ static func ints(o: Dictionary) -> void:
 	o.clear = int(o.get("clear", 1)); for k in o.get("cost", {}): o.cost[k] = int(o.cost[k])
 	if o.has("floor"): o.floor = int(o.floor)
 	if o.has("todo"): o.todo.lv = int(o.todo.lv); o.todo.n = int(o.todo.n); for k in ["cells", "open"]: o.todo[k] = o.todo[k].map(func(c): return [int(c[0]), int(c[1])])
+	if o.has("todo"): for k in o.todo.paid: o.todo.paid[k] = int(o.todo.paid[k])
+	if o.has("floor_paid"): for k in o.floor_paid: o.floor_paid[k] = int(o.floor_paid[k])
