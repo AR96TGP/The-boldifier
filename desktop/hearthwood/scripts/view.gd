@@ -30,14 +30,14 @@ var _hidden := []; var _lean := Vector3.ZERO; var _was := Vector3.ZERO; var _bum
 var trinkets := {}; var hand: Node3D; var hand_type := ""; var hidden_deco := 0; var lanes_img: Image; var lanes_tex: ImageTexture; var avenue: Node3D; var shine := []; var sky_lights: MultiMesh; var tables: MultiMesh; var light_clock := -1.0; var lowest := .60; var _under := 0; var glowing := []; var _lit := []; var sparks: MultiMesh; var _facts := {}; var lane := PackedVector2Array(); var _lane_for := ""; var boats := {}; var guest_walk := {}
 static var _mesh := {}
 func _ready() -> void:
-	clay = ShaderMaterial.new(); clay.shader = load("res://shaders/clay.gdshader"); ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); water = ShaderMaterial.new(); water.shader = load("res://shaders/water.gdshader"); water.render_priority = -1
+	clay = ShaderMaterial.new(); clay.shader = load("res://shaders/clay.gdshader"); clay.set_shader_parameter("noise", load("res://shaders/noise.res")); clay.set_shader_parameter("carpet", load("res://shaders/leaves.res")); ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); water = ShaderMaterial.new(); water.shader = load("res://shaders/water.gdshader"); water.render_priority = -1
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.light_angular_distance = 0; sun.shadow_blur = 1.4; sun.shadow_bias = .04; sun.shadow_normal_bias = 2.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(.33, .42, .22); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ssao_radius = .25; env.ssao_intensity = 2.4; env.ssao_light_affect = .12; env.glow_enabled = true; env.glow_hdr_threshold = 1.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we); cam = Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(cam); cam.current = true
 	mirror = SubViewport.new(); mirror.transparent_bg = true; mirror.msaa_3d = Viewport.MSAA_DISABLED; add_child(mirror); cam2 = Camera3D.new(); cam2.projection = Camera3D.PROJECTION_ORTHOGONAL; cam2.cull_mask = 2; menv = Environment.new(); menv.background_mode = Environment.BG_CLEAR_COLOR; menv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; cam2.environment = menv; mirror.add_child(cam2); cam2.current = true
 	water.set_shader_parameter("mirror", mirror.get_texture()); set_light(light)
 func set_light(on: bool) -> void: # lighter graphics for computers without a big graphics card
-	light = on; env.ssao_enabled = not on; RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if on else RenderingServer.SHADOW_QUALITY_SOFT_HIGH); get_viewport().scaling_3d_scale = .75 if on else 1.0; mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS; water.set_shader_parameter("reflect_on", 0.0 if on else 1.0); RenderingServer.directional_shadow_atlas_set_size(2048 if on else 4096, true)
+	light = on; clay.set_shader_parameter("rich", 0.0 if on else 1.0); env.ssao_enabled = not on; RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if on else RenderingServer.SHADOW_QUALITY_SOFT_HIGH); get_viewport().scaling_3d_scale = .75 if on else 1.0; mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS; water.set_shader_parameter("reflect_on", 0.0 if on else 1.0); RenderingServer.directional_shadow_atlas_set_size(2048 if on else 4096, true)
 	for g in grass_nodes: g.multimesh.visible_instance_count = g.multimesh.instance_count / 2 if on else -1
 	if clouds and is_instance_valid(clouds) and clouds.light != on: clouds.queue_free(); clouds = Clouds.new(v, on); stage.add_child(clouds)
 # ---- models: all their colours in one mesh, with simpler versions for when they are small on the screen
@@ -48,7 +48,7 @@ static func plain(k: String) -> ArrayMesh: return load(baked(k)) if ResourceLoad
 static func baked(k: String) -> String: return "res://models/baked/%s.res" % k # made by art/bake.gd, so nothing has to be put together while you play
 static func cook(k: String) -> ArrayMesh:
 	var src: Node = (load("res://models/%s.glb" % k) as PackedScene).instantiate(); var mesh: Mesh = (src.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var tall := 10.0 if k.left(4) in TALL else 0.0
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var g0 := PackedFloat32Array(); var g1 := PackedFloat32Array(); var tall := 10.0 if k.left(4) in TALL else 0.0
 	for s in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(s); var m := mesh.surface_get_material(s) as BaseMaterial3D; var nm := m.resource_name; var kind := 0.0
 		if nm in LEAVES: kind = 1.0
@@ -59,10 +59,12 @@ static func cook(k: String) -> ArrayMesh:
 		elif nm == "trim": kind = 6.0
 		elif nm.begins_with("shine"): kind = 7.0
 		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL])
-		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); cs.append_array(c); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
+		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); if a[Mesh.ARRAY_COLOR] != null: c = a[Mesh.ARRAY_COLOR]; for i in n: c[i] = c[i].linear_to_srgb() # a tree has its own shades
+		cs.append_array(c); var place := PackedVector3Array(); if nm == "treebark": for i in n: place.append(Vector3(a[Mesh.ARRAY_TEX_UV][i].x, a[Mesh.ARRAY_TEX_UV][i].y, a[Mesh.ARRAY_TEX_UV2][i].x) - Vector3.ONE * .5)
+		var g := Grain.of(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], nm, place); g0.append_array(g[0]); g1.append_array(g[1]); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
-	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
-	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); if ix.size() > 300: im.generate_lods(25, 60, [])
+	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; arr[Mesh.ARRAY_CUSTOM0] = Grain.small(g0); arr[Mesh.ARRAY_CUSTOM1] = Grain.small(g1)
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", Grain.HALF); if ix.size() > 300: im.generate_lods(25, 60, [])
 	return im.get_mesh()
 # ---- the kingdom: the same buildings, another kit
 var ways: Waterways; var era := 0; var royal: bool: get = _royal # 0 village, 1 kingdom, 2 empire

@@ -12,18 +12,20 @@ def room(x, y, w, d, h, rise, kind, foot=.1, over=.07, wall='cream', th=.07):
     footing(x, y, w + .02, d + .02, foot); box((x, y, foot + h / 2 - .02), (w, d, h), wall, .03); timber(x, y, w, d, foot, h); prism((x, y, foot + h - .02), d, w, rise, wall); roof((x, y, foot + h - .02), w, d, rise, kind, over, th)
 def roof_y(x, y, z, L, W, rise, kind, over=.07, th=.07):  # a roof whose ridge runs from front to back
     n = len(CUR); roof((0, 0, 0), L, W, rise, kind, over, th); turn(n, x, y, z)
-def turn(n, x, y, z, a=math.pi / 2):
-    M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z')
-    for o in CUR[n:]: m = M @ (Matrix.Translation(o.location) @ o.rotation_euler.to_matrix().to_4x4()); o.location = m.to_translation(); o.rotation_euler = m.to_euler()
 def fence(x0, y0, x1, y1, h=.2):
     L = math.hypot(x1 - x0, y1 - y0); n = max(1, round(L / .28)); a = math.atan2(y1 - y0, x1 - x0)
-    for i in range(n + 1): t = i / n; box((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, h / 2), (.05, .05, h), 'timber', .02)
-    for z in (h * .45, h * .8): box(((x0 + x1) / 2, (y0 + y1) / 2, z), (L, .026, .034), 'timber2', .01, (0, 0, a))
+    for i in range(n + 1): t = i / n; hh = h * F.uniform(.97, 1.08); beam((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, hh / 2), (.046, .046, hh), e=.012, wob=.003); cyl((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, hh + .010), .030, .026, 'timber2', r2=.008, bevel=0, n=4, rot=(0, 0, a + math.pi / 4))
+    n0 = len(CUR)
+    for z in (h * .42, h * .78): beam((0, .014, z + F.uniform(-.004, .004)), (L, .020, .030), 'timber2', (0, F.uniform(-.02, .02), 0), .005, .003)
+    m = max(2, round(L / .075)); [brick((-L / 2 + L * (i + .5) / m, -.012, h * .5), (.034, h * F.uniform(.74, .90), .014), F.choice(('timber', 'timber', 'timber2')), (math.pi / 2, F.uniform(-.05, .05), 0), .006, .003) for i in range(m) if abs((i + .5) / m * n - round((i + .5) / m * n)) > .12]
+    turn(n0, (x0 + x1) / 2, (y0 + y1) / 2, 0, a)
 def barrel(x, y, top=None, s=1.0):
-    cyl((x, y, .1 * s), .072 * s, .2 * s, 'timber', bevel=.022); [cyl((x, y, z * s), .078 * s, .02, 'iron', bevel=.004) for z in (.05, .15)]
+    for i in range(10):  # ten bent staves
+        a = i * .6283; v = [(math.cos(a + d) * r, math.sin(a + d) * r, z * s) for z, r in ((0, .060 * s), (.055 * s / s, .074 * s), (.145, .074 * s), (.2, .060 * s)) for d in (-.29, .29)]; put(mesh(v, [(k, k + 1, k + 3, k + 2) for k in (0, 2, 4)]), ('timber', 'timber', 'timber2')[i % 3], (x, y, 0))
+    cyl((x, y, .186 * s), .059 * s, .012 * s, 'timber2', bevel=0, n=10); [cyl((x, y, z * s), r * s, .016 * s, 'iron', bevel=0, n=12) for z, r in ((.03, .0715), (.075, .0775), (.125, .0775), (.17, .0715))]
     if top: ball((x, y, .2 * s), .056 * s, top, (1, 1, .55))
 def crate(x, y, m='carrot', a=0.0):
-    box((x, y, .07), (.18, .15, .13), 'timber', .02, (0, 0, a)); [ball((x + dx, y + dy, .145), .04, m) for dx, dy in ((-.04, -.02), (.045, .0), (0, .035))]
+    n0 = len(CUR); box((0, 0, .06), (.16, .13, .10), 'timber2', 0); [brick((0, sy * .072, .028 + i * .046), (.186, .038, .012), ('timber', 'wood2')[(i + (sy > 0)) % 2], (math.pi / 2, 0, 0 if sy < 0 else math.pi), .003, .002) for i in range(3) for sy in (-1, 1)]; [brick((sx * .088, 0, .028 + i * .046), (.142, .038, .012), 'timber', (math.pi / 2, 0, sx * math.pi / 2), .003, .002) for i in range(3) for sx in (-1, 1)]; [beam((sx * .086, sy * .071, .072), (.018, .018, .144), 'timber2', e=.004) for sx in (-1, 1) for sy in (-1, 1)]; turn(n0, x, y, 0, a); [ball((x + dx, y + dy, .145), .04, m) for dx, dy in ((-.04, -.02), (.045, .0), (0, .035))]
 def sack(x, y, s=1.0, a=0.0, m='sack'): box((x, y, .075 * s), (.15 * s, .12 * s, .16 * s), m, .05 * s, (0, 0, a), .8); ball((x, y, .165 * s), .03 * s, 'sack2', (1, 1, .8))
 def logs(x, y, n=3, L=.5, r=.055, a=0.0):  # a neat pile
     k = 0
@@ -35,8 +37,8 @@ def planks(x, y, n=4, L=.5, a=0.0):
     for k in range(n): [box((x - math.sin(a) * dy, y + math.cos(a) * dy, .035 + k * .042), (L, .1, .032), ('wood', 'wood2')[(k + j) % 2], .008, (0, 0, a)) for j, dy in enumerate((-.055, .055))]
 def flowerbed(x, y, n=4, dx=.09, dy=0.0, seed=1):
     r = B(seed)
-    for i in range(n): X, Y = x + i * dx + r.uniform(-.015, .015), y + i * dy + r.uniform(-.025, .025); h = r.uniform(.07, .11); cyl((X, Y, h / 2), .007, h, 'leaf2', bevel=0, n=5); ball((X, Y, h), .034, r.choice(['rose', 'white', 'pumpkin', 'lilac', 'gold']), (1, 1, .75))
-def bushy(x, y, s=1.0): ball((x, y, .07 * s), .11 * s, 'leafg', lump=.2); ball((x + .09 * s, y - .03 * s, .05 * s), .075 * s, 'leaf', lump=.2)
+    for i in range(n): X, Y = x + i * dx + r.uniform(-.015, .015), y + i * dy + r.uniform(-.025, .025); h = r.uniform(.07, .11); cyl((X, Y, h / 2), .006, h, 'leaf2', bevel=0, n=3); bloom((X, Y, h), .034, r.choice(['rose', 'white', 'pumpkin', 'lilac', 'gold']), (F.uniform(-.4, .4), F.uniform(-.6, .1), 1)); leaves([((X, Y, .02 + h * .2 * q), (math.cos(q * 2.1), math.sin(q * 2.1), .5)) for q in range(4)], ('leafg', 'leaf2'), .022)
+def bushy(x, y, s=1.0): clump((x, y, .07 * s), .11 * s, ('leafg', 'ivy2')); clump((x + .09 * s, y - .03 * s, .05 * s), .075 * s, ('leaf', 'leafg'))
 def flag(x, y, z, m='thatch', h=.26): cyl((x, y, z + h / 2), .012, h, 'timber2', bevel=0, n=8); box((x + .085, y, z + h - .05), (.16, .014, .09), m, .006)
 def awning(x, y, z, w, d=.24, a='red', b='white'):
     n = max(4, round(w / .075)); [box((x - w / 2 + w / n * (i + .5), y, z), (w / n * .98, d, .028), (a, b)[i % 2], .01, (.42, 0, 0)) for i in range(n)]

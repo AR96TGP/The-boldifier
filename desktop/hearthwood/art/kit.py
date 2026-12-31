@@ -1,9 +1,9 @@
 # A small clay kit for Hearthwood: soft blocks, puffy roofs, rounded tiles. One tile of the game is 1 unit.
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Euler
-R = random.Random(7)
+R = random.Random(7); F = random.Random(11) # F only for the fine parts, so the old dice stay the same
 def srgb(h): h = h.lstrip('#'); f = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4; return tuple(f(int(h[i:i+2], 16) / 255) for i in (0, 2, 4)) + (1,)
-PAL = dict(cream='#F3E3C6', timber='#A8653A', timber2='#8E5230', stone='#A9A29C', stone2='#8F8A8C', stone3='#C1B8AC', thatch='#E3B75A', thatch2='#D3A248', thatch3='#F0CB72', red='#D9735A', red2='#CB6450', red3='#E58A6C', blue='#6C92C6', blue2='#5E84BA', blue3='#82A6D4', green='#7FA98A', green2='#70997C', green3='#93BB9C', grass='#A2BF70', grass2='#93B262', soil='#8A5E42', soil2='#9B6C4C', leaf='#7FAE5C', leaf2='#6D9E54', pine='#5C9774', pine2='#4E8665', cabbage='#A9CF6A', cabbage2='#8DBB58', door='#8A5230', glow='#FFD27A', sail='#FBF3E2', water='#6DB2D6', pumpkin='#E88B3A', rose='#EE9BAA', path='#CDB692', path2='#BFA582', path3='#D9C5A3', bread='#D08B45', white='#FBF6EA', iron='#6C6A74')
+PAL = dict(cream='#F3E3C6', timber='#A8653A', timber2='#8E5230', stone='#A9A29C', stone2='#8F8A8C', stone3='#C1B8AC', thatch='#E3B75A', thatch2='#D3A248', thatch3='#F0CB72', red='#D9735A', red2='#CB6450', red3='#E58A6C', blue='#6C92C6', blue2='#5E84BA', blue3='#82A6D4', green='#7FA98A', green2='#70997C', green3='#93BB9C', grass='#A2BF70', grass2='#93B262', soil='#8A5E42', soil2='#9B6C4C', leaf='#7FAE5C', leaf2='#6D9E54', pine='#5C9774', pine2='#4E8665', cabbage='#A9CF6A', cabbage2='#8DBB58', door='#8A5230', glow='#FFD27A', sail='#FBF3E2', brick='#C98A68', brick2='#B87A5C', leafg='#86B45C', ivy='#7DA957', ivy2='#94BD63', lilac='#B9A2DE', gold='#F0BE4A', water='#6DB2D6', pumpkin='#E88B3A', rose='#EE9BAA', path='#CDB692', path2='#BFA582', path3='#D9C5A3', bread='#D08B45', white='#FBF6EA', iron='#6C6A74')
 MATS = {}
 def mat(n):
     if n in MATS: return MATS[n]
@@ -15,7 +15,9 @@ def mat(n):
     MATS[n] = m; return m
 CUR = []
 LIGHT = True
-def begin(): CUR.clear()
+def begin():
+    CUR.clear(); old = [m for m in bpy.data.meshes if not m.users]
+    if old: bpy.data.batch_remove(old) # thousands of small parts make Blender slow
 def put(me, m, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0, seg=3, sub=0):
     seg = 2 if bevel >= .03 else 1
     o = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(o); o.location = loc; o.rotation_euler = rot; me.materials.append(mat(m))
@@ -41,20 +43,83 @@ def ball(c, r, m, s=(1, 1, 1), rot=(0, 0, 0), lump=0, sub=3):
     me = bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); return put(me, m, c, rot)
 def prism(c, w, d, h, m, bevel=.02):  # gable wall: triangle in the yz plane, d long in x
     y, x = w / 2, d / 2; return put(mesh([(-x, -y, 0), (-x, y, 0), (-x, 0, h), (x, -y, 0), (x, y, 0), (x, 0, h)], [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]), m, c, bevel=bevel)
+# ---------------------------------------------------------------- the fine parts (0.11): everything small enough to look at up close
+def turn(n, x, y, z, a=math.pi / 2):
+    M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z')
+    for o in CUR[n:]: m = M @ (Matrix.Translation(o.location) @ o.rotation_euler.to_matrix().to_4x4()); o.location = m.to_translation(); o.rotation_euler = m.to_euler()
+def beam(c, s, m='timber', rot=(0, 0, 0), e=.014, wob=.0):  # a timber with soft edges along its length only; wob: cut by hand, never quite straight
+    k = max(range(3), key=lambda i: s[i]); i, j = [q for q in range(3) if q != k]; a, b, l = s[i] / 2, s[j] / 2, s[k] / 2; e = min(e, a * .6, b * .6); ring = [(a, b - e), (a - e, b), (-a + e, b), (-a, b - e), (-a, -b + e), (-a + e, -b), (a - e, -b), (a, -b + e)]; v = []; n = max(2, min(5, 2 + round(l * 2 / .17))) if wob else 2
+    for t in range(n):
+        dx, dy, g = (F.uniform(-wob, wob), F.uniform(-wob, wob), 1 + F.uniform(-wob, wob) * 6) if 0 < t < n - 1 else (0, 0, 1)
+        for p, q in ring: w = [0, 0, 0]; w[i], w[j], w[k] = p * g + dx + F.uniform(-wob, wob) * .5, q * g + dy + F.uniform(-wob, wob) * .5, -l + 2 * l * t / (n - 1); v.append(tuple(w))
+    f = [(t * 8 + q, t * 8 + (q + 1) % 8, t * 8 + 8 + (q + 1) % 8, t * 8 + 8 + q) for t in range(n - 1) for q in range(8)] + [tuple(reversed(range(8))), tuple(range(n * 8 - 8, n * 8))]; f = f if k != 1 else [tuple(reversed(q)) for q in f]
+    return put(mesh(v, f), m, c, rot)
+def brick(c, s, m, rot=(0, 0, 0), e=.012, wob=.004):  # a stone or a board in a wall: five faces, no bottom, corners never quite the same
+    x, y, z = s[0] / 2, s[1] / 2, s[2] / 2; e = min(e, x * .5, y * .5); u = lambda: F.uniform(-wob, wob); v = [(a * x + u(), b * y, -z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(a * (x - e) + u(), b * (y - e) + u(), z + u()) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    return put(mesh(v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), m, c, rot)
+def stones(x0, x1, y, h, m=('stone', 'stone2', 'stone3'), row=.062, d=.05):  # dry stones in rows along a wall that looks to -y
+    n = max(1, round(h / row)); q = h / n
+    for r in range(n):
+        x = x0 - (F.uniform(0, .04) if r % 2 else 0)
+        while x < x1 - .02:
+            w = F.uniform(.07, .14); a, b = max(x, x0), min(x + w, x1); b = x1 if x1 - b < .035 else b; dd = d + F.uniform(-.008, .012); hh = q * F.uniform(.90, 1.02); brick(((a + b) / 2, y - dd / 2, q * (r + .5)), (b - a - .006, hh, dd), F.choice(m), (math.pi / 2, 0, F.uniform(-.03, .03))); x = b
+def leaves(pts, m=('leafg',), r=.03):  # pts: place and which way it looks; every leaf is folded along the middle
+    by = {}
+    for p, n in pts:
+        n = Vector(n).normalized(); t = Vector((F.uniform(-1, 1), F.uniform(-1, 1), -1.1)); t = (t - n * t.dot(n)); t = t.normalized() if t.length > .05 else Vector((1, 0, 0)); s = n.cross(t); q = r * F.uniform(.75, 1.3); p = Vector(p); v, f = by.setdefault(F.choice(m), ([], [])); k = len(v)
+        v += [p, p + t * q + s * q * .52 - n * q * .10, p + t * q * 2.1 + n * q * .10, p + t * q - s * q * .52 - n * q * .10, p + t * q + n * q * .22]; f += [(k, k + 1, k + 4), (k + 1, k + 2, k + 4), (k + 2, k + 3, k + 4), (k + 3, k, k + 4)]
+    return [put(mesh([tuple(a) for a in v], f), m_) for m_, (v, f) in by.items()]
+def ring(c, r, s=(1, 1, 1), n=20):  # places on a ball for leaves, evenly
+    o = []
+    for i in range(n): z = 1 - (i + .5) / n * 1.7; a = i * 2.4 + F.uniform(-.3, .3); q = math.sqrt(max(0, 1 - z * z)); d = Vector((math.cos(a) * q, math.sin(a) * q, z)); o.append((Vector(c) + Vector((d.x * r * s[0], d.y * r * s[1], d.z * r * s[2])), d + Vector((0, 0, .25))))
+    return o
+def clump(c, r, m=('leafg', 'ivy2'), s=(1, 1, 1), n=None, leaf=None):  # a small bush: dark inside, leaves all round
+    ball(c, r * .88, m[0], s, lump=.15, sub=1); leaves(ring(c, r * .88, s, n or max(14, int(r * 330))), m, leaf or max(.016, r * .30))
+def bloom(c, r, m, out=(0, 0, 1)):  # five petals and a heart
+    o = Vector(out).normalized(); a = o.orthogonal().normalized(); b = o.cross(a); w = F.uniform(0, 6); v, f = [Vector(c) - o * r * .25], []
+    for i in range(5):
+        for d, q, h in ((-.30, .85, .18), (.30, .85, .18)): t = w + i * 1.2566 + d; v.append(Vector(c) + (a * math.cos(t) + b * math.sin(t)) * r * q + o * r * h)
+        k = 1 + i * 2; f.append((0, k, k + 1))
+    put(mesh([tuple(p) for p in v], f), m); ball(Vector(c) + o * r * .06, r * .30, 'gold' if m != 'gold' and 'gold' in PAL else 'white', sub=1)
+def shingle(c, s, m, rot, low=1):  # a roof tile with a round lower end; low says which way down is
+    x, y, z = s[0] / 2, s[1] / 2, s[2] / 2; e = .010; p = [(-x, -y), (x, -y), (x, y * .62), (x * .62, y * .94), (-x * .62, y * .94), (-x, y * .62)]; k = len(p); g = F.uniform(.93, 1.04)
+    v = [(a, b * low * g, -z) for a, b in p] + [((a - math.copysign(e, a)), (b * g - (e if b > 0 else 0)) * low, z) for a, b in p]; f = [tuple(range(k, 2 * k))] + [(i, i + 1, k + i + 1, k + i) for i in range(1, k - 1)] + [(0, 1, k + 1, k)] * 0 + [(k - 1, 0, k, 2 * k - 1)]
+    return put(mesh(v, f if low > 0 else [tuple(reversed(q)) for q in f]), m, c, rot)
+def ridge(L, z, m, x0=0, y=0, w=.062, axis_caps=True):  # round caps along the top, each one lying over the next
+    n = max(2, round(L / .115)); q = L / n
+    for i in range(n):
+        v = []; r0, r1 = w * F.uniform(.96, 1.05), w * .88; tilt = F.uniform(-.004, .004)
+        for x, r in ((-q * .56, r0), (q * .56, r1)): v += [(x, math.cos(a) * r, math.sin(a) * r * .95 - w * .35 + tilt) for a in [math.pi * (-.08 + 1.16 * k / 5) for k in range(6)]]
+        put(mesh(v, [(k, k + 1, 7 + k, 6 + k)[::-1] for k in range(5)] + [tuple(range(6)), tuple(reversed(range(6, 12)))]), m if isinstance(m, str) else F.choice(m), (x0 - L / 2 + q * (i + .5), y, z))
+def finial(x, y, z, m='timber2'): beam((x, y, z), (.034, .034, .15), m, e=.008); ball((x, y, z + .085), .024, m, (1, 1, 1.25), sub=1)
+def peg(x, y, z, r=.010): put(mesh([(math.cos(a) * r, -.004, math.sin(a) * r) for a in [k * 1.2566 for k in range(5)]] + [(0, -.009, 0)], [(k, (k + 1) % 5, 5) for k in range(5)]), 'timber2', (x, y, z))
 def arch(c, w, h, d, m, face='y', bevel=.02):  # a round-topped slab for doors and windows
     n = 9; pts = [(-w / 2, 0), (w / 2, 0)] + [(math.cos(math.pi * i / n) * w / 2, h - w / 2 + math.sin(math.pi * i / n) * w / 2) for i in range(n + 1)]; k = len(pts)
     v = [(x, -d / 2, z) for x, z in pts] + [(x, d / 2, z) for x, z in pts]; f = [tuple(range(k)), tuple(reversed(range(k, 2 * k)))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]
     return put(mesh(v, f), m, c, (0, 0, math.pi / 2 if face == 'x' else 0), bevel)
-def door(c, w, h, face='y'):
-    out = -1 if face == 'y' else 1; q = lambda a: (c[0], c[1] + out * a, c[2]) if face == 'y' else (c[0] + out * a, c[1], c[2])
-    arch(q(.0), w + .09, h + .05, .07, 'timber', face, .025); arch(q(.025), w, h, .06, 'door', face, .015); k = q(.065); ball((k[0] + (w * .28 if face == 'y' else 0), k[1] + (0 if face == 'y' else w * .28), k[2] + h * .45), .018, 'thatch', sub=2)
-def window(c, w, h, face='y', box_=True):
-    out = 1 if face == 'x' else -1; face = face[0]; q = lambda a, z=0: (c[0], c[1] + out * a, c[2] + z) if face == 'y' else (c[0] + out * a, c[1], c[2] + z)
-    arch(q(0, -.02), w + .08, h + .06, .06, 'timber', face, .022); arch(q(.022), w, h, .045, 'glow', face, .012)
-    s = (.02, .03, h) if True else 0; box(q(.04, h / 2), (.022, .022, h * .95), 'timber', .008); box(q(.04, h * .48), (w, .022, .022) if face == 'y' else (.022, w, .022), 'timber', .008)
+def slab(w, h, y, z, m, d=.05, n=5):  # a round-topped door or window, only the sides you can see
+    p = [(-w / 2, 0), (w / 2, 0)] + [(math.cos(math.pi * i / n) * w / 2, h - w / 2 + math.sin(math.pi * i / n) * w / 2) for i in range(n + 1)]; k = len(p); v = [(x, y - d, z + q) for x, q in p] + [(x, y, z + q) for x, q in p]
+    o = put(mesh(v, [tuple(range(k))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]), m); [setattr(q, 'use_smooth', False) for q in o.data.polygons]; return o
+def frame(w, h, y, z, m, t=.034, d=.05, n=6):  # posts and a bent beam round a door or a window, with a real edge inside
+    P = lambda q: [(-w / 2 - q, 0), (-w / 2 - q, h - w / 2)] + [(-math.cos(math.pi * i / n) * (w / 2 + q), h - w / 2 + math.sin(math.pi * i / n) * (w / 2 + q)) for i in range(1, n)] + [(w / 2 + q, h - w / 2), (w / 2 + q, 0)]
+    a, b, c_ = P(t), P(t * .5), P(0); k = len(a); v = [(x, y, z + q) for x, q in a] + [(x, y - d * .82, z + q) for x, q in a] + [(x, y - d, z + q) for x, q in b] + [(x, y - d * .82, z + q) for x, q in c_] + [(x, y - d * .2, z + q) for x, q in c_]
+    return put(mesh(v, [(r * k + i, (r + 1) * k + i, (r + 1) * k + i + 1, r * k + i + 1)[::-1] for r in range(4) for i in range(k - 1)]), m)
+FACE = {'y': 0, 'x': math.pi / 2, 'x-': -math.pi / 2}
+def door(c, w, h, face='y'):  # boards, two iron bands, a ring to knock with, a worn step
+    n0 = len(CUR); slab(w, h, .0, 0, 'door', .030); frame(w, h, .015, -.01, 'timber', .042, .068)
+    for i in range(1, 4): x = -w / 2 + w * i / 4; t = h - w / 2 + math.sqrt(max(0, (w / 2) ** 2 - x * x)); brick((x, -.031, t / 2), (.007, t * .97, .004), 'timber2', (math.pi / 2, 0, 0), .001, 0)
+    for q in (.24, .62): brick((-w * .06, -.036, h * q), (w * .80, .020, .010), 'iron', (math.pi / 2, 0, 0), .003, .001); [ball((-w * .36 + i * w * .28, -.042, h * q), .007, 'iron', sub=1) for i in range(3)]
+    cyl((w * .30, -.042, h * .42), .021, .008, 'iron', rot=(math.pi / 2, 0, 0), bevel=0, n=8); cyl((w * .30, -.044, h * .42), .012, .009, 'door', rot=(math.pi / 2, 0, 0), bevel=0, n=8); beam((0, -.055, h + .012), (.045, .03, .06), 'timber2', e=.006)
+    turn(n0, *c, FACE[face])
+def window(c, w, h, face='y', box_=True):  # small panes, a sill on two brackets, and real flowers in the box
+    n0 = len(CUR); slab(w, h, .012, 0, 'glow', .030); frame(w, h, .015, -.012, 'timber', .036, .066); t = h - w / 2
+    beam((0, -.024, h * .5), (.016, .018, h * .97), 'timber', e=.004); beam((0, -.024, t), (w, .018, .016), 'timber', e=.004); beam((0, -.022, t * .5), (w, .014, .012), 'timber', e=.003)
+    beam((0, -.045, -.022), (w + .11, .072, .030), 'timber2', e=.008, wob=.002); [beam((s * w * .38, -.036, -.058), (.026, .046, .050), 'timber2', (.35, 0, 0), .006) for s in (-1, 1)]
     if box_:
-        box(q(.07, -.035), (w + .1, .09, .07) if face == 'y' else (.09, w + .1, .07), 'timber2', .025)
-        for i in (-1, 0, 1): k = q(.08, .015); ball((k[0] + (i * w * .36 if face == 'y' else 0), k[1] + (0 if face == 'y' else i * w * .36), k[2]), .034, ('rose', 'white', 'pumpkin')[i + 1], sub=2)
+        L = w + .07; brick((0, -.104, .012), (L, .056, .012), 'wood2' if 'wood2' in PAL else 'timber', (math.pi / 2, 0, 0), .003, .002); [brick((s * L / 2, -.075, .012), (.056, .056, .010), 'timber2', (math.pi / 2, 0, s * math.pi / 2), .002, 0) for s in (-1, 1)]; beam((0, -.072, .030), (L - .01, .05, .012), 'soil', e=.002)
+        k = max(4, round(L / .038)); xs = [-L / 2 + L * (i + .5) / k for i in range(k)]; leaves([((x + F.uniform(-.01, .01), -.085 + F.uniform(-.02, .016), .045 + F.uniform(-.004, .016)), (F.uniform(-.5, .5), -1, F.uniform(.1, .9))) for x in xs for _ in range(3)], ('leafg', 'ivy2'), .017); cs = F.sample(['rose', 'white', 'pumpkin', 'lilac', 'gold'], 2)
+        [bloom((x, -.098 + F.uniform(-.016, .012), .062 + F.uniform(-.006, .016)), F.uniform(.019, .024), cs[i % 2], (F.uniform(-.3, .3), -.8, .9)) for i, x in enumerate(xs)]
+    turn(n0, *c, FACE[face])
 def roof(c, L, W, rise, kind, over=.1, th=.09, cols=None):  # ridge along x, c is the middle at the top of the walls
     a = math.atan2(rise, W / 2); run = math.hypot(W / 2 + over, (W / 2 + over) * math.tan(a)); LL = L + over * 2
     for s in (-1, 1):
@@ -72,24 +137,34 @@ def roof(c, L, W, rise, kind, over=.1, th=.09, cols=None):  # ridge along x, c i
                 for j in range(k + (r % 2)):
                     x = -LL / 2 + tw * (j + (.5 if r % 2 == 0 else 0)); w = tw * .97
                     if r % 2 and j in (0, k): w = tw * .5; x += tw * .25 * (1 if j == 0 else -1)
-                    box(Vector(c) + mid + Vector((x, 0, 0)) + d + n * .06, (w, tl * 1.35, .055), kind + R.choice(['', '', '2', '3']), .024, (ang + (.13 if s < 0 else -.13), R.uniform(-.03, .03), R.uniform(-.03, .03)))
-    box(Vector(c) + Vector((0, 0, rise + th * .95)), (LL + .06, .11, .1), 'timber', .035)
-def timber(cx, cy, w, d, z0, h, lean=True):  # beams round a box of w by d
+                    shingle(Vector(c) + mid + Vector((x, 0, 0)) + d + n * (.06 + F.uniform(-.004, .006)), (w, tl * 1.42, .042), kind + R.choice(['', '', '2', '3']), (ang + (.13 if s < 0 else -.13), R.uniform(-.03, .03), R.uniform(-.03, .03)), s)
+    if kind == 'thatch': beam(Vector(c) + Vector((0, 0, rise + th * 1.05)), (LL + .06, .10, .085), 'timber', e=.026, wob=.004); [beam(Vector(c) + Vector((x, s * .075, rise + th * .72)), (.022, .17, .022), 'timber2', (s * -a, 0, 0), .005) for s in (-1, 1) for x in [-LL / 2 + LL * (i + .5) / 4 for i in range(4)]]
+    else:
+        k0 = len(CUR); ridge(LL + .03, c[2] + rise + th * .95, (kind + '2', kind + '3'), c[0], c[1])
+    for s in (-1, 1): # the ends of the rafters under the eaves
+        m_ = max(2, round(L / .17)); [brick(Vector(c) + Vector((-L / 2 + L * (i + .5) / m_, s * (W / 2 + over * .45), -over * .45 * math.tan(a) - .035)), (.034, .11, .04), 'timber2', (-s * a, 0, 0), .003, .001) for i in range(m_)]
+    for s in (-1, 1): finial(c[0] + s * (LL / 2 - .02), c[1], c[2] + rise + th * .9)
+def timber(cx, cy, w, d, z0, h, lean=True):  # beams round a box of w by d, held by wooden pegs
     t = .075
     for sx in (-1, 1):
-        for sy in (-1, 1): box((cx + sx * w / 2, cy + sy * d / 2, z0 + h / 2), (t, t, h), 'timber', .022)
+        for sy in (-1, 1): beam((cx + sx * w / 2, cy + sy * d / 2, z0 + h / 2), (t, t, h), e=.018, wob=.003)
     for z in (z0 + .03, z0 + h - .02):
-        for sy in (-1, 1): box((cx, cy + sy * d / 2, z), (w + t, t * .95, t), 'timber', .022)
-        for sx in (-1, 1): box((cx + sx * w / 2, cy, z), (t * .95, d + t, t), 'timber', .022)
+        for sy in (-1, 1): beam((cx, cy + sy * d / 2, z), (w + t, t * .95, t), e=.018, wob=.003)
+        for sx in (-1, 1): beam((cx + sx * w / 2, cy, z), (t * .95, d + t, t), e=.018, wob=.003)
+        for a, L, D in ((0, w, d), (math.pi / 2, d, w), (math.pi, w, d), (-math.pi / 2, d, w)): n0 = len(CUR); [peg(s * L / 2 + o, -D / 2 - t * .49, z + q) for s in (-1, 1) for o, q in ((-.012, .012), (.012, -.012))]; turn(n0, cx, cy, 0, a)
 def footing(cx, cy, w, d, h=.11):
-    for ax, n, L, D in (('x', max(3, round(w / .2)), w, d), ('y', max(3, round(d / .2)), d, w)):
-        for s in (-1, 1):
-            for i in range(n):
-                p = -L / 2 + L / n * (i + .5); c = (cx + p, cy + s * D / 2, h / 2) if ax == 'x' else (cx + s * D / 2, cy + p, h / 2); q = L / n * .97; box(c, (q, .11, h * R.uniform(.9, 1.1)) if ax == 'x' else (.11, q, h * R.uniform(.9, 1.1)), R.choice(['stone', 'stone2', 'stone3']), .03)
-def chimney(c, h=.34, w=.15): box((c[0], c[1], c[2] + h / 2), (w, w, h), 'stone', .03, taper=.94); box((c[0], c[1], c[2] + h), (w + .06, w + .06, .07), 'stone2', .025); cyl((c[0], c[1], c[2] + h + .06), .05, .08, 'red2', bevel=.015)
-def tuft(x, y): [ball((x + dx, y + dy, .03), .035, 'leaf', (.45, .45, 1.5), (tx, ty, 0), sub=2) for dx, dy, tx, ty in ((0, 0, 0, 0), (.03, .01, .1, .5), (-.03, 0, 0, -.5))]
+    for a, L, D in ((0, w, d), (math.pi / 2, d, w), (math.pi, w, d), (-math.pi / 2, d, w)): n0 = len(CUR); stones(-L / 2 - .045, L / 2 + .045, -D / 2 + .01, h, row=.055, d=.055); turn(n0, cx, cy, 0, a)
+def chimney(c, h=.34, w=.15):  # laid stone by stone, a little crooked
+    x, y, z = c; box((x, y, z + h / 2 - .02), (w * .9, w * .9, h), 'stone2', 0); n = max(3, round((h + .06) / .058)); q = (h + .06) / n
+    for r in range(n):
+        g = w * (1.04 - .06 * r / n)
+        for k in range(4): n0 = len(CUR); t = g * F.uniform(.36, .64); [brick((a, -g / 2 + .004, 0), (l - .005, q * F.uniform(.88, 1), F.uniform(.028, .038)), F.choice(('stone', 'stone', 'stone2', 'stone3', 'brick')), (math.pi / 2, 0, 0), .009, .003) for a, l in ((-g / 2 + t / 2, t), (t / 2, g - t))]; turn(n0, x, y, z - .06 + q * (r + .5), k * math.pi / 2)
+    box((x, y, z + h + .012), (w + .055, w + .055, .036), 'stone3', .012); box((x, y, z + h - .022), (w + .025, w + .025, .03), 'stone2', .008); cyl((x, y, z + h + .068), .042, .09, 'red2', r2=.034, bevel=0, n=10); cyl((x, y, z + h + .108), .046, .018, 'red', bevel=0, n=10); cyl((x, y, z + h + .1185), .030, .004, 'iron', bevel=0, n=10)
+def tuft(x, y): leaves([((x + F.uniform(-.03, .03), y + F.uniform(-.03, .03), F.uniform(.05, .09)), (math.cos(a), math.sin(a), .35)) for a in [i * .7 for i in range(9)]], ('leaf', 'leafg'), .026)
 def pebble(x, y, r=.04): ball((x, y, r * .3), r, R.choice(['stone3', 'path3', 'stone']), (1.2, 1, .7), (0, 0, R.uniform(0, 3)), sub=2)
-def lantern(x, y): cyl((x, y, .22), .022, .44, 'timber2', bevel=.006, n=10); box((x + .05, y, .43), (.15, .035, .035), 'timber2', .012); box((x + .1, y, .355), (.065, .065, .085), 'glow', .018); box((x + .1, y, .405), (.085, .085, .025), 'iron', .01)
+def lamp(x, y, z):  # a small iron lantern: glass, four bars, a pointed hat and a hook
+    box((x, y, z), (.05, .05, .072), 'glow', .0); [brick((x + a * .027, y + b * .027, z), (.010, .010, .078), 'iron', (0, 0, 0), .002, 0) for a in (-1, 1) for b in (-1, 1)]; cyl((x, y, z - .042), .042, .012, 'iron', bevel=0, n=4, rot=(0, 0, math.pi / 4)); cyl((x, y, z + .055), .052, .034, 'iron', r2=.010, bevel=0, n=4, rot=(0, 0, math.pi / 4)); cyl((x, y, z + .083), .006, .03, 'iron', bevel=0, n=5)
+def lantern(x, y): cyl((x, y, .22), .022, .44, 'timber2', bevel=.006, n=10); box((x + .05, y, .43), (.15, .035, .035), 'timber2', .012); lamp(x + .1, y, .355)
 
 # ---------------------------------------------------------------- buildings, each standing on z = 0 around (0, 0)
 def cottage(roofk='thatch'):

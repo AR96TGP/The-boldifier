@@ -92,3 +92,9 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - The calm logo is one picture of the 3D model (`logo.png`) and a second one that says which way the metal looks (`logo_light.png`); `shaders/bronze.gdshader` lets a light walk over it. `city.jpg` is the blurred evening city from the film.
 - `config/name` stays "Hearthwood" for now: Godot names the save folder after it, so changing it alone would hide every old village.
 - `tests/opening.gd` plays all of it: first start, second start, old settings, skipping, and the film from the settings. `SHOTS=folder` takes pictures.
+
+## Detail and textures (since the branch after 0.10.2)
+- **Fine parts:** `art/kit.py` has the small things every village building is made of: `beam` (cut by hand, never quite straight), `stones`, `frame`, `door`, `window`, `leaves`, `clump`, `bloom`, `shingle`, `ridge`, `finial`, `peg`, `lamp`. They use their own dice `F`, so the old dice `R` stay the same. The kingdom (`gothic.py`) and the empire (`marble.py`) replace these functions with their own; their shapes are not refined yet, but they have the textures.
+- **Textures:** no picture per model. `scripts/grain.gd` tells every beam, tile and stone which way it lies, how big it is and what it is made of (`STUFF`, by the name of the material); `shaders/clay.gdshader` paints the material from `shaders/noise.res` and `shaders/leaves.res` (made by `art/grain.py` and `art/grain.gd`, the second one needs a window, not `--headless`). `rich` 0 switches it off, as the light graphics do.
+- **Oaks:** `node grow.js <folder>` (copy it out of the repo first), then `python trees.py <folder>`.
+- After any change: `art/bake.gd`, four at a time with `PARTS=4 PART=0..3`. `K="home_one_1 oak_a" SHOTS=folder` with `tests/stand.gd` photographs models in a row.
