@@ -19,10 +19,10 @@ def yard(l):
 def hall1():  # Village Hall: a friendly house with a bell
     block({(0, 1): 1, (1, 1): 2, (2, 1): 1}, 'royal', 11, [((1, 1), 0)], 'sh_yellow'); yard(1); tower(1.0, 1.0, 1.60, .40, .36, bell=True); banner(.72, .56, 1.0, 0, h=.26); banner(1.28, .56, 1.0, 0, h=.26)
 def hall2():  # Town Hall: taller, with a clock
-    block({(0, 1): 2, (1, 1): 3, (2, 1): 2}, 'royal', 12, [((1, 1), 0)], 'sh_yellow'); yard(2); tower(1.0, 1.0, 1.9, .82, .48); banner(.72, .55, 1.42, 0); banner(1.28, .55, 1.42, 0); banner(0, .57, .98, 0, 'gold2', .28); banner(2, .57, .98, 0, 'gold2', .28); [beam((1 + s * .3, .36, .3), (.05, .05, .6)) for s in (-1, 1)]; beam((1, .42, .6), (.76, .32, .05), 'royal2')
+    block({(0, 1): 2, (1, 1): 3, (2, 1): 2}, 'royal', 12, [((1, 1), 0)], 'sh_yellow'); yard(2); tower(1.0, 1.0, 1.9, .82, .48); banner(.72, .55, 1.42, 0); banner(1.28, .55, 1.42, 0); banner(-.26, .57, .98, 0, 'gold2', .28); banner(2.26, .57, .98, 0, 'gold2', .28); [beam((1 + s * .3, .36, .3), (.05, .05, .6)) for s in (-1, 1)]; beam((1, .42, .6), (.76, .32, .05), 'royal2')
 def hall3():  # City Hall: two wings round a yard, and a tower you see from everywhere
     block({(0, 1): 3, (1, 1): 3, (2, 1): 3, (0, 0): 2, (2, 0): 2}, 'royal', 13, [((1, 1), 0)], 'sh_yellow'); slabs(.52, 1.48, -.46, .52, 4, 4, 4); X, Y = 1.0, .0
-    tower(1.0, 1.0, 1.75, 1.05, .56); [tower(x, 1.0, 1.86, .26, .24, face=False, bell=False) for x in (0, 2)]; banner(.70, .54, 1.42, 0); banner(1.30, .54, 1.42, 0); [banner(x, -.44, .98, 0, 'gold2', .3) for x in (0, 2)]; [flag(x, 1.0, 2.36, 'gold', .2) for x in (0, 2)]
+    tower(1.0, 1.0, 1.75, 1.05, .56); [tower(x, 1.0, 1.86, .26, .24, face=False, bell=False) for x in (0, 2)]; banner(.70, .54, 1.42, 0); banner(1.30, .54, 1.42, 0); [banner(x, -.44, .98, 0, 'gold2', .3) for x in (-.28, 2.28)]; [flag(x, 1.0, 2.36, 'gold', .2) for x in (0, 2)]
     cyl((X, Y - .05, .06), .2, .12, 'stone', bevel=.02, n=16); cyl((X, Y - .05, .125), .16, .02, 'water', bevel=0, n=16); cyl((X, Y - .05, .2), .035, .2, 'stone3', bevel=0, n=10); ball((X, Y - .05, .33), .055, 'gold', sub=2); lantern(.62, -.4); lantern(1.3, -.4); flowerbed(.62, .38, 2, .1, seed=4); flowerbed(1.3, .38, 2, .1, seed=6)
 def deck(x0, x1, y0, y1, z=.05, legs=True):  # boards along x
     m = max(2, round((y1 - y0) / .13)); [beam(((x0 + x1) / 2, y0 + (y1 - y0) / m * (i + .5), z), (x1 - x0, (y1 - y0) / m * .9, .035), ('wood2', 'wood2', 'timber')[i % 3]) for i in range(m)]

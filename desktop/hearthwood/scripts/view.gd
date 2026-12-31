@@ -58,6 +58,7 @@ static func cook(k: String) -> ArrayMesh:
 		elif nm.begins_with("roof"): kind = 5.0
 		elif nm == "trim": kind = 6.0
 		elif nm.begins_with("shine"): kind = 7.0
+		elif nm == "stained": kind = 8.0
 		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL])
 		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); if a[Mesh.ARRAY_COLOR] != null: c = a[Mesh.ARRAY_COLOR]; for i in n: c[i] = c[i].linear_to_srgb() # a tree has its own shades
 		cs.append_array(c); var place := PackedVector3Array(); if nm == "treebark": for i in n: place.append(Vector3(a[Mesh.ARRAY_TEX_UV][i].x, a[Mesh.ARRAY_TEX_UV][i].y, a[Mesh.ARRAY_TEX_UV2][i].x) - Vector3.ONE * .5)

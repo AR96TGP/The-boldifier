@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 // One material for everything that stands on the land. The vertex colour is the clay's colour; UV.x is how much it sways, UV.y what it is:
-// 0 plain, 1 crown of leaves, 2 thin leaf, 3 grass, 4 window or lantern, 5 roof tile, 6 shutters: these two take the colour of the home, 7 shines all night in its own colour. 10 is added for trees and rocks, which duck down while you build.
+// 0 plain, 1 crown of leaves, 2 thin leaf, 3 grass, 4 window or lantern, 5 roof tile, 6 shutters: these two take the colour of the home, 7 shines all night in its own colour, 8 leaded glass. 10 is added for trees and rocks, which duck down while you build.
 // CUSTOM0 and CUSTOM1 come from scripts/grain.gd: where you are in this beam, tile or stone (along, across, through) and its own number; how big it is and what it is made of.
 #include "common.gdshaderinc"
 uniform sampler3D noise : filter_linear_mipmap, repeat_enable; // r: soft noise, g: noise in three sizes, b: fine, a: wide
@@ -39,7 +39,8 @@ void fragment() {
 	vec3 e = vec3(0.0);
 	if (lamp) { vec3 w = floor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 2.6); float on = step(dim * .8, h1(w.xz + w.y * 3.1)); e = vec3(1.0, .50, .13) * mix(.10, 1.25 * on + .02, night); c = mix(c, vec3(.95, .74, .40), .5) * mix(1.0, .5, night); }
 	if (kind > 6.5 && kind < 7.5) { e = c * mix(.10, 1.15, night); c *= mix(1.0, .35, night); }
-	float rough = .74, spec = .22, met = 0.0; int what = int(size.w + .5);
+	bool stained = kind > 7.5 && kind < 8.5; if (stained) { vec3 w = floor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 2.6); float on = step(dim * .8, h1(w.xz + w.y * 3.1)); e = (vec3(1.0, .47, .11) * 1.05 + c * .6) * (on + .03) * night; } // small panes: dark by day, lit from inside at night
+	float rough = stained ? .28 : .74, spec = stained ? .5 : .22, met = 0.0; int what = int(size.w + .5);
 	if (what > 0 && rich > .01) {
 		vec3 q = part.xyz, s = lp + part.w * 7.0 + o * .37, e3 = size.xyz - abs(q); float e1 = min(min(max(e3.x, e3.y), max(e3.y, e3.z)), max(e3.x, e3.z)); // how far to the nearest edge of this part
 		float px = length(fwidth(lp)), fine = 1.0 - smoothstep(.006, .022, px), h = 0.0, foot = smoothstep(.34, .0, lp.y); vec3 k = c; e1 += px * .4;
