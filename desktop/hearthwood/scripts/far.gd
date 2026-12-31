@@ -67,11 +67,11 @@ static func add(a: Array) -> Dictionary: # how big a box is: its triangles
 		var few := pick(a, s, a[Mesh.ARRAY_INDEX])
 		if few.size() > 35 and few.size() < last * .8: lods[s * NEAR] = few; last = few.size()
 	return lods
-static func round_off(a: Array) -> void: # nobody sees a tenth of a millimetre, and round numbers make the game half as big
+static func round_off(a: Array, near := 1.0) -> void: # near: how much finer, for what you see from close by; nobody sees a tenth of a millimetre, and round numbers make the game half as big
 	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]; var lo := V[0]; var hi := lo
 	for p in V: lo = lo.min(p); hi = hi.max(p)
-	var step := (hi - lo) / 65535.0; var k := Vector3.ONE; for j in 3: k[j] = maxf(1.0, roundf(.001 / maxf(step[j], 1e-9))) * maxf(step[j], 1e-9)
-	for i in V.size(): V[i] = lo + ((V[i] - lo) / k).round() * k; N[i] = (N[i] * 16.0).round().normalized(); var c := C[i]; C[i] = Color(roundf(c.r * 85) / 85, roundf(c.g * 85) / 85, roundf(c.b * 85) / 85, c.a)
+	var step := (hi - lo) / 65535.0; var k := Vector3.ONE; for j in 3: k[j] = maxf(1.0, roundf(.001 / near / maxf(step[j], 1e-9))) * maxf(step[j], 1e-9)
+	for i in V.size(): V[i] = lo + ((V[i] - lo) / k).round() * k; N[i] = (N[i] * 16.0 * minf(near, 4.0)).round().normalized(); var c := C[i]; C[i] = Color(roundf(c.r * 85) / 85, roundf(c.g * 85) / 85, roundf(c.b * 85) / 85, c.a)
 	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C
 	for q in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1]:
 		var b: PackedByteArray = a[q]
