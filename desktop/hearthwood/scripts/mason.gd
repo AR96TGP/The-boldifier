@@ -4,19 +4,28 @@ const WALL := .39 # from the middle of a tile to its wall
 const FOOT := .1; const H0 := .54; const H1 := .45; const SLAB := .26 # the ground story, the others, and what a flat roof or a floor adds
 const PEAK := [[], [0.0, .56, 1.02, 1.42], [0.0, .40, .72, 1.0]] # how high a pointed roof is, half a tile, a whole one and one and a half from its edge
 const TURN := [PI, PI / 2, 0.0, -PI / 2] # the parts are made for the south side
-var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var low := PackedInt32Array(); var seed := 0
+var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var low := PackedInt32Array(); var seed := 0; var g0 := PackedByteArray(); var g1 := PackedByteArray()
+const PULL := .065 # the edge of a roof stands this much inside its tile
 static var _parts := {}
 static func top(l: int) -> float: return FOOT + H0 + H1 * (l - 1) # how high the walls reach
 # ---- parts
-var age := 1; const STONE := [Color("a2a6ab"), Color("a2a6ab"), Color("e3d9c8")]; const PALE := [Color("ebe1ce"), Color("ebe1ce"), Color("ddb67c")]; const CEIL := [Color("93989f"), Color("93989f"), Color("d0c3ae")]
+var age := 1; const STONE := [Color("959daa"), Color("959daa"), Color("e3d9c8")]; const PALE := [Color("e8dcc8"), Color("e8dcc8"), Color("ddb67c")]; const CEIL := [Color("878f9d"), Color("878f9d"), Color("d0c3ae")]
 static func part(k: String) -> Dictionary: # everything a part is made of, ready to be copied (art/blocks.py makes them)
 	if _parts.has(k): return _parts[k]
-	var a := View.plain(k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX]}
+	var a := View.plain(k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX], "g0": a[Mesh.ARRAY_CUSTOM0], "g1": a[Mesh.ARRAY_CUSTOM1]}; if p.g0 == null: p.g0 = _none(p.v.size()); p.g1 = p.g0
 	var few := PackedInt32Array(); var least := .1 if k.contains("m_tiles") else .0022; var ix_: PackedInt32Array = p.i; var v_: PackedVector3Array = p.v # from far away only the big faces are left
 	for i in range(0, ix_.size(), 3): if (v_[ix_[i + 1]] - v_[ix_[i]]).cross(v_[ix_[i + 2]] - v_[ix_[i]]).length() * .5 > least: few.append_array([ix_[i], ix_[i + 1], ix_[i + 2]])
 	p.l = few; _parts[k] = p; return p
 func add(k: String, at: Transform3D) -> void:
-	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u)
+	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
+	for i: int in p.i: ix.append(i + o)
+	for i: int in p.l: low.append(i + o)
+static func _none(n: int) -> PackedByteArray: var b := PackedByteArray(); b.resize(n * 8); return b # nothing known about its material
+func bend(k: String, c: Array) -> void: # a part that is laid over four corners: low left, low right, high left, high right
+	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); var x: Vector3 = (c[1] - c[0]) + (c[3] - c[2]); var y: Vector3 = (c[2] - c[0]) + (c[3] - c[1]); if x.length() < 1e-5 or y.length() < 1e-5: return
+	x = x.normalized(); var n := x.cross(y).normalized(); var b := Basis(x, n.cross(x), n)
+	for v: Vector3 in p.v: var s := v.x * 2 + .5; vs.append((c[0] as Vector3).lerp(c[1], s).lerp((c[2] as Vector3).lerp(c[3], s), v.y) + n * v.z)
+	ns.append_array(Transform3D(b, Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
 	for i: int in p.i: ix.append(i + o)
 	for i: int in p.l: low.append(i + o)
 func rod(k: String, a: Vector3, b: Vector3, out_ := Vector3.UP) -> void: # a long part from one point to another
@@ -25,16 +34,18 @@ func box(c: Vector3, s: Vector3, col: Color, kind := 0.0, at := Transform3D()) -
 	for f in 6:
 		var n := Vector3.ZERO; n[f / 2] = 1.0 if f % 2 else -1.0; var a := Vector3.ZERO; a[(f / 2 + 1) % 3] = .5; var b := Vector3.ZERO; b[(f / 2 + 2) % 3] = .5; var o := vs.size()
 		for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: vs.append(at * (c + (n * .5 + a * e[0] + b * e[1]) * s)); ns.append(at.basis * n); cs.append(col); uv.append(Vector2(0, kind))
+		g0.append_array(_none(4)); g1.append_array(_none(4))
 		for i in ([0, 2, 1, 0, 3, 2] if f % 2 else [0, 1, 2, 0, 2, 3]): ix.append(o + i); low.append(o + i)
 func quad(p: Array, col: Color, kind := 0.0) -> void: # both sides are drawn anyway
 	var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]); if n.length() < 1e-6: n = (p[3] - p[0]).cross(p[2] - p[0])
 	n = n.normalized(); if n.y < 0: n = -n
 	var o := vs.size(); for q in p: vs.append(q); ns.append(n); cs.append(col); uv.append(Vector2(0, kind))
+	g0.append_array(_none(4)); g1.append_array(_none(4))
 	for i in [0, 1, 2, 0, 2, 3]: ix.append(o + i); low.append(o + i)
 func mesh() -> ArrayMesh:
 	var m := ArrayMesh.new(); if vs.is_empty(): return m
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_COLOR] = cs; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {.045: low} if low.size() < ix.size() else {}); return m
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_COLOR] = cs; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_CUSTOM0] = g0; a[Mesh.ARRAY_CUSTOM1] = g1
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {.045: low} if low.size() < ix.size() else {}, Grain.HALF); return m
 # ---- walls
 static func reach(d: Dictionary, q: Vector2i, k: int, side: int) -> float: # how far a wall goes to its side: to a corner, on to the next block, or into an inner corner
 	var n: Vector2i = q + Blocks.N4[posmod(k - side, 4)]; return WALL if not d.has(n) else (1 - WALL if d.has(n + Blocks.N4[k]) else .5)
@@ -87,17 +98,23 @@ func roof(all: Dictionary, z: float, off: Vector3, bare := {}) -> void: # bare: 
 	for p in far:
 		var f: int = far[p]; hs[p] = -.05 if f == 0 else PEAK[age][mini(f, 3)]
 		if f: for s in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if flat.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1)): hs[p] = SLAB - .06
-	var at := func(p: Vector2i) -> Vector3: return off + Vector3(p.x * .5, z + hs[p], p.y * .5)
+	var at := func(p: Vector2i) -> Vector3: # a point on the edge stands a little inside
+		var here := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)].map(func(s): return all.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1))); var n := here.count(true); var d := Vector2.ZERO
+		if n < 4: # l, r: is there roof to the left and to the right
+			var l: bool = here[0] or here[2]; var r: bool = here[1] or here[3]; var u: bool = here[0] or here[1]; var w: bool = here[2] or here[3]
+			if n == 3: d = Vector2(-1 if not (here[1] and here[3]) else 1, -1 if not (here[2] and here[3]) else 1)
+			else: d = Vector2(int(r) - int(l), int(w) - int(u))
+		return off + Vector3(p.x * .5 + d.x * PULL, z + hs[p], p.y * .5 + d.y * PULL)
 	for q in all:
 		if bare.has(q): continue
 		for j in 2: for e in 2: _slope(Vector2i(q.x * 2 + e, q.y * 2 + j), hs, at)
 	for p: Vector2i in hs: for s: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]: # a bar on every ridge
 		var n: Vector2i = p + s; if not hs.has(n) or absf(hs[n] - hs[p]) > .01 or hs[p] < .25: continue
 		var a := Vector2i(s.y, s.x); if [p + a, n + a, p - a, n - a].all(func(t): return hs.get(t, -1.0) < hs[p] - .01): rod("ridge", at.call(p), at.call(n))
-	for g in gables: _gable(g[0], g[1], z, off, hs)
+	for g in gables: _gable(g[0], g[1], z, off, hs, at)
 	for q in all: for k in 4: # a pale edge under the tiles
 		if all.has(q + Blocks.N4[k]) or open.has([q, k]) or bare.has(q): continue
-		var o: Vector2i = Blocks.N4[k]; var m := off + Vector3(q.x + .5 + o.x * .475, z - .075, q.y + .5 + o.y * .475); var t := Vector3(o.y, 0, o.x) * .5; rod("eave", m - t, m + t)
+		var o: Vector2i = Blocks.N4[k]; var m := off + Vector3(q.x + .5 + o.x * .400, z - .030, q.y + .5 + o.y * .400); var t := Vector3(o.y, 0, o.x) * .5; rod("eave", m - t, m + t)
 	_details(all, z, off, hs, open, bare, flat)
 func _slope(p: Vector2i, hs: Dictionary, at: Callable) -> void: # half a tile: one slope, or two that meet in a fold
 	var c := [p, p + Vector2i(1, 0), p + Vector2i(1, 1), p + Vector2i(0, 1)]; var h := c.map(func(n): return hs[n])
@@ -118,21 +135,24 @@ func _slope(p: Vector2i, hs: Dictionary, at: Callable) -> void: # half a tile: o
 static func _low(p: Vector2i, k: int) -> Array: # the corners of half a tile, seen from below the slope: low left, low right, high left, high right
 	return [[p + Vector2i(1, 0), p, p + Vector2i(1, 1), p + Vector2i(0, 1)], [p + Vector2i(1, 1), p + Vector2i(1, 0), p + Vector2i(0, 1), p], [p + Vector2i(0, 1), p + Vector2i(1, 1), p, p + Vector2i(1, 0)], [p, p + Vector2i(0, 1), p + Vector2i(1, 0), p + Vector2i(1, 1)]][k]
 func _patch(k: String, lo: Array, side: int, at: Callable, l_ := -9.0, t_ := -9.0, hs := {}) -> void:
-	var a: Vector3 = (at.call(lo[0]) + at.call(lo[1])) / 2; var b: Vector3 = (at.call(lo[2]) + at.call(lo[3])) / 2
-	if l_ > -9: var z: float = at.call(lo[0]).y - hs[lo[0]]; a.y = z + l_; b.y = z + t_
-	var x := Basis(Vector3.UP, TURN[side]) * Vector3.RIGHT; var y := b - a; add(k, Transform3D(Basis(x, y, x.cross(y).normalized()), a))
-func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary) -> void:
+	var c := lo.map(func(p): return at.call(p)); match k: # the corner that is missing lies in the same plane as the other three
+		"tiles_a": c[2] = c[0] + c[3] - c[1]
+		"tiles_b": c[3] = c[1] + c[2] - c[0]
+		"tiles_c": c[1] = c[0] + c[3] - c[2]
+		"tiles_d": c[0] = c[1] + c[2] - c[3]
+	bend(k, c)
+func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary, spot: Callable) -> void:
 	var n := run.size(); var at := Transform3D(Basis(Vector3.UP, TURN[k]), off + Vector3((run[0].x + run[-1].x) * .5 + .5, z, (run[0].y + run[-1].y) * .5 + .5)); var o: Vector2i = Blocks.N4[k]; var r: Vector2i = Blocks.N4[posmod(k - 1, 4)]
-	var p0: Vector2i = run[0] * 2 + Vector2i.ONE + o - r; var top_ := 0.0; var line := []
-	for i in n * 2 + 1: var h: float = hs[p0 + r * i]; line.append(h); top_ = maxf(top_, h)
+	var p0: Vector2i = run[0] * 2 + Vector2i.ONE + o - r; var top_ := 0.0; var line := []; var back := Vector3(o.x, 0, o.y) * .040; var to := at.affine_inverse()
+	for i in n * 2 + 1: top_ = maxf(top_, hs[p0 + r * i]); line.append(to * (spot.call(p0 + r * i) as Vector3))
 	for i in n * 2:
-		var x := -n * .5 + i * .5; quad([at * Vector3(x, -.05, WALL), at * Vector3(x + .5, -.05, WALL), at * Vector3(x + .5, line[i + 1], WALL), at * Vector3(x, line[i], WALL)], STONE[age])
-		rod("cope", at * Vector3(x, line[i] + .005, .5), at * Vector3(x + .5, line[i + 1] + .005, .5))
-	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .08, .5)))
+		var a: Vector3 = line[i]; var b: Vector3 = line[i + 1]; for t in 4: # in strips, so it stays smooth
+			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); quad([at * Vector3(u.x, -.05, WALL), at * Vector3(w.x, -.05, WALL), at * Vector3(w.x, w.y, WALL), at * Vector3(u.x, u.y, WALL)], STONE[age])
+		var c := (b - a).normalized() * .012; rod("cope", at * (a - c) - back + Vector3(0, .012, 0), at * (b + c) - back + Vector3(0, .012, 0))
+	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .06, WALL)))
 	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, WALL)))
-	else:
-		add("rose", at * Transform3D(Basis.from_scale(Vector3(1, 1, 1) if n == 2 else Vector3(1.4, 1.4, 1)), Vector3(0, top_ * .42, WALL)))
-		for s in [-1, 1]: add("pinnacle", at * Transform3D(Basis(), Vector3(s * (n * .5 - .07), -.06, .46)))
+	else: add("rose", at * Transform3D(Basis.from_scale(Vector3(1, 1, 1) if n == 2 else Vector3(1.4, 1.4, 1)), Vector3(0, top_ * .42, WALL)))
+	for s in [-1, 1]: add("pinnacle", at * Transform3D(Basis(), Vector3(s * (n * .5 - .5 + WALL - .006), .02, WALL - .006)))
 func _details(all: Dictionary, z: float, off: Vector3, hs: Dictionary, open: Dictionary, bare: Dictionary, flat: Dictionary) -> void: # dormers, a chimney, and now and then a turret
 	var spots := []
 	for q in all: for k in 4:

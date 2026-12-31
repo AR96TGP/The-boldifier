@@ -131,14 +131,14 @@ def emit(k): # the numbers become one object of the old kit
     me.polygons.foreach_set('material_index', [ix[n] for n in k.m]); me.polygons.foreach_set('use_smooth', [True] * len(k.f)); me.normals_split_custom_set_from_vertices([tuple(q) for q in k.n])
     a = np.ones((len(k.v), 4), np.float32); a[:, :3] = np.array([tuple(c) for c in k.c]); me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', a.ravel()); me.attributes.new('soft', 'FLOAT', 'POINT').data.foreach_set('value', np.array(k.k, np.float32))
     o = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(o); CUR.append(o); return o
-_join = kit.join
+_join = kit.join; GROUND = [True] # parts that hang in the air have no ground below them
 def join(name): # and the soft shadows, for old parts and new ones
     o = _join(name); me = o.data; n = len(me.vertices); had = 'Col' in me.color_attributes; ca = me.color_attributes['Col'] if had else me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a = np.zeros(n * 4, np.float32); had and ca.data.foreach_get('color', a); a = a.reshape(-1, 4); so = me.attributes.get('soft') or me.attributes.new('soft', 'FLOAT', 'POINT'); w = np.zeros(n, np.float32); so.data.foreach_get('value', w); nm = [m.name for m in me.materials]; stuff = [''] * n
     for p in me.polygons:
         for v in p.vertices: stuff[v] = nm[p.material_index]
     for m in set(stuff) - {''}: q = np.array([s == m for s in stuff]) & (a[:, 3] < .5); h = PAL[m].lstrip('#'); a[q] = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]; w[q] = .8
     dark = np.array([s in ('glow', 'stained', 'water', 'iron', 'hot', 'pane', 'pane2') or s[:5] == 'shine' for s in stuff]); me.color_attributes.active_color = ca; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = int(os.environ.get('AO', '16')); sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = .28; sc.render.bake.target = 'VERTEX_COLORS'
-    f = bpy.data.objects.new('ground', mesh([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [(0, 1, 2, 3)])); sc.collection.objects.link(f); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO'); b = np.zeros(n * 4, np.float32); ca.data.foreach_get('color', b); bpy.data.objects.remove(f)
+    f = bpy.data.objects.new('ground', mesh([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [(0, 1, 2, 3)])); f.location.z = 0 if GROUND[0] else -20; sc.collection.objects.link(f); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO'); b = np.zeros(n * 4, np.float32); ca.data.foreach_get('color', b); bpy.data.objects.remove(f)
     q = 1 - (1 - np.clip(np.clip(b.reshape(-1, 4)[:, 0], 0, 1) * 1.35, 0, 1)[:, None] ** .8) * w[:, None]; low = np.array([.50, .45, .50]); f = low + (1 - low) * q; f[dark] = 1; s = np.clip(a[:, :3] * f, 0, 1); a[:, :3] = np.where(s <= .04045, s / 12.92, ((s + .055) / 1.055) ** 2.4); ca.data.foreach_set('color', a.astype(np.float32).ravel()); me.attributes.remove(me.attributes['soft']); return o
 kit.join = join; buildings.join = join; homes.join = join
 # ---------------------------------------------------------------- the homes
