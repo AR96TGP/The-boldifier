@@ -31,17 +31,53 @@ static func melt(a: Array, box: float, own := false) -> Array: # [corners, trian
 		if seen.has(e): continue
 		seen[e] = true; ix.append(x); ix.append(y); ix.append(z)
 	o[Mesh.ARRAY_VERTEX] = v2; o[Mesh.ARRAY_NORMAL] = ns; o[Mesh.ARRAY_COLOR] = c2; o[Mesh.ARRAY_TEX_UV] = u2; o[Mesh.ARRAY_CUSTOM0] = g0; o[Mesh.ARRAY_CUSTOM1] = g1; o[Mesh.ARRAY_INDEX] = ix; return o
-static func add(a: Array) -> Dictionary: # puts the simpler corners behind the real ones; how big a box is: its triangles
-	var lods := {}; var from := a.duplicate(); var last: int = a[Mesh.ARRAY_INDEX].size()
+static func pick(a: Array, box: float, I: PackedInt32Array) -> PackedInt32Array: # the same without new corners: in every box one of the real ones speaks for all
+	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var U: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var G: PackedByteArray = a[Mesh.ARRAY_CUSTOM1]; var n := V.size(); var k := 1.0 / box; var cells := {}; var kinds := {}; var cell := PackedInt32Array(); cell.resize(n); var kind := PackedInt32Array(); kind.resize(n)
+	var mid := PackedVector3Array(); var cnt := PackedInt32Array(); var cl := PackedVector3Array(); var ch := PackedVector3Array(); var lo := V[0]; var hi := lo; var ns := PackedVector3Array(); var best := PackedInt32Array(); var far := PackedFloat32Array(); var place := PackedInt32Array()
+	for p in V: lo = lo.min(p); hi = hi.max(p)
+	for i in n:
+		var p := V[i]; var q := Vector3i((p * k).floor()); var w: int = cells.get(q, -1)
+		if w < 0: w = mid.size(); cells[q] = w; mid.append(Vector3.ZERO); cnt.append(0); cl.append(p); ch.append(p)
+		cl[w] = cl[w].min(p); ch[w] = ch[w].max(p); mid[w] += p; cnt[w] += 1; cell[i] = w; var m := N[i]; var am := m.abs().max_axis_index()
+		var e := Vector3i(w, am if m[am] > 0 else am + 3, int(U[i].y) * 65536 + G.decode_u16(i * 8 + 6)); var j: int = kinds.get(e, -1)
+		if j < 0: j = ns.size(); kinds[e] = j; ns.append(Vector3.ZERO); best.append(i); far.append(1e9); place.append(w)
+		ns[j] += m; kind[i] = j
+	for w in mid.size():
+		mid[w] /= cnt[w]
+		for j in 3:
+			if cl[w][j] < lo[j] + 1e-4: mid[w][j] = lo[j]
+			elif ch[w][j] > hi[j] - 1e-4: mid[w][j] = hi[j]
+	for i in n:
+		var j := kind[i]; var d := V[i].distance_squared_to(mid[cell[i]]) - N[i].dot(ns[j].normalized()) * box * box * .002
+		if d < far[j]: far[j] = d; best[j] = i
+	var ix := PackedInt32Array(); var seen := {}
+	for i in range(0, I.size(), 3):
+		var x := kind[I[i]]; var y := kind[I[i + 1]]; var z := kind[I[i + 2]]; var px := place[x]; var py := place[y]; var pz := place[z]
+		if px == py or py == pz or px == pz: continue
+		var e := Vector3i(px, py, pz)
+		if py < px and py < pz: e = Vector3i(py, pz, px)
+		elif pz < px and pz < py: e = Vector3i(pz, px, py)
+		if seen.has(e): continue
+		seen[e] = true; ix.append(best[x]); ix.append(best[y]); ix.append(best[z])
+	return ix
+static func add(a: Array) -> Dictionary: # how big a box is: its triangles
+	var lods := {}; var last: int = a[Mesh.ARRAY_INDEX].size()
 	for s: float in STEPS:
 		if last < 240: break
-		var m := melt(from, s); var ix: PackedInt32Array = m[Mesh.ARRAY_INDEX]
-		if ix.size() < 36: break
-		if ix.size() > last * .8: continue
-		var o: int = a[Mesh.ARRAY_VERTEX].size(); for i in ix.size(): ix[i] += o
-		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1]: var l = a[k]; l.append_array(m[k]); a[k] = l
-		lods[s * NEAR] = ix; last = ix.size()
+		var few := pick(a, s, a[Mesh.ARRAY_INDEX])
+		if few.size() > 35 and few.size() < last * .8: lods[s * NEAR] = few; last = few.size()
 	return lods
+static func round_off(a: Array) -> void: # nobody sees a tenth of a millimetre, and round numbers make the game half as big
+	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]; var lo := V[0]; var hi := lo
+	for p in V: lo = lo.min(p); hi = hi.max(p)
+	var step := (hi - lo) / 65535.0; var k := Vector3.ONE; for j in 3: k[j] = maxf(1.0, roundf(.001 / maxf(step[j], 1e-9))) * maxf(step[j], 1e-9)
+	for i in V.size(): V[i] = lo + ((V[i] - lo) / k).round() * k; N[i] = (N[i] * 16.0).round().normalized(); var c := C[i]; C[i] = Color(roundf(c.r * 85) / 85, roundf(c.g * 85) / 85, roundf(c.b * 85) / 85, c.a)
+	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C
+	for q in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1]:
+		var b: PackedByteArray = a[q]
+		for i in range(0, b.size(), 2):
+			if i % 8 != 6: b.encode_half(i, roundf(b.decode_half(i) * 200) / 200)
+		a[q] = b
 static func of(m: ArrayMesh) -> Array: # reads them back: for every step the triangles of that version, or of the one before it
 	var s := RenderingServer.mesh_get_surface(m.get_rid(), 0); var out := []; var now: PackedInt32Array = m.surface_get_arrays(0)[Mesh.ARRAY_INDEX]; var l: Array = s.get("lods", [])
 	for step: float in STEPS:

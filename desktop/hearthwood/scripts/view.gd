@@ -67,7 +67,7 @@ static func cook(k: String) -> ArrayMesh:
 	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; arr[Mesh.ARRAY_CUSTOM0] = Grain.small(g0); arr[Mesh.ARRAY_CUSTOM1] = Grain.small(g1)
 	var im := ImporterMesh.new()
 	if k.get_slice("_", 0) in ["oak", "pine", "birch", "blossom"]: im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); im.generate_lods(25, 60, []); return im.get_mesh() # a skin without gaps: Godot does it well
-	arr = Far.melt(arr, Far.TINY, true); var lods := Far.add(arr); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, null, "", Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); return im.get_mesh()
+	arr = Far.melt(arr, Far.TINY, true); var lods := Far.add(arr); Far.round_off(arr); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, null, "", Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); return im.get_mesh()
 # ---- the kingdom: the same buildings, another kit
 var ways: Waterways; var era := 0; var royal: bool: get = _royal # 0 village, 1 kingdom, 2 empire
 const DIRS := ["", "royal/", "empire/"]; var front := 999.0; var heart := Vector3.ZERO; var _dress := 0; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}
