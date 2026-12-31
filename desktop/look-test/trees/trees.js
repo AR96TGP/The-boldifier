@@ -1,12 +1,12 @@
 // The new trees of A Quiet Crown: every tree is grown from a list of leaf tufts. Crooked branches look for their way from the trunk to each tuft.
-// Used by the page and by the export for the game. One tile of the game is 1 unit, y is up. grow(shape, {leaves, crooked, soft}) gives triangles.
-// Everything has flat faces, but the border between two faces is always a soft curve; soft says how wide.
+// Used by the page and by the export for the game. One tile of the game is 1 unit, y is up. grow(shape, {leaves, crooked, soft}) gives a mesh.
+// The wood is one skin poured over all branches, so every joint flows. A tuft is one skin over its leaves. soft says how wide the borders melt together.
 const TREES = (() => {
   const dice = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), mul = (a, k) => a.map(x => x * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(...a), unit = a => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const hex = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
-  const PAL = { bark: hex('#6E3F2C'), barkLight: hex('#9A6240'), barkDark: hex('#40231B'), top: hex('#B9D34B'), side: hex('#7FAE3A'), low: hex('#3F7A35'), inside: hex('#2F5B2B') };
+  const PAL = { bark: hex('#6E3F2C'), barkLight: hex('#9A6240'), barkDark: hex('#40231B'), top: hex('#B9D34B'), side: hex('#7FAE3A'), low: hex('#3F7A35') };
   // tufts: x, y, z, size, how flat; the first ones matter most, the last ones go first when there are fewer leaves
   const SHAPES = {
     wide: { seed: 5, trunk: [[0, -.04, 0], [.035, .11, .01], [-.015, .22, .015], [.02, .33, -.005]], r: [.088, .066, .058, .05], tufts: [[.02, .93, -.02, .185, .66], [-.36, .66, .06, .17, .62], [.36, .69, -.08, .175, .62], [.05, .66, .33, .165, .62], [-.17, .83, -.22, .165, .64], [.22, .84, .15, .16, .64], [.08, .68, -.36, .16, .62], [-.21, .84, .17, .15, .64], [-.30, .59, -.27, .135, .6], [.31, .56, .25, .13, .6], [-.26, .55, .31, .125, .6], [.44, .52, -.02, .10, .6]], bare: [[-.27, .43, .06], [.21, .43, -.17]] },
@@ -14,21 +14,31 @@ const TREES = (() => {
     twisted: { seed: 41, trunk: [[0, -.04, 0], [-.06, .08, .02], [-.02, .17, -.01], [-.09, .25, .015]], r: [.084, .066, .062, .05], tufts: [[.10, .95, -.05, .155, .66], [-.42, .60, .03, .165, .62], [.41, .63, .06, .16, .62], [-.10, .58, .34, .14, .62], [-.18, .80, -.12, .135, .64], [.25, .74, -.23, .135, .64], [.13, .53, .29, .115, .6], [-.33, .44, -.24, .115, .6], [.48, .43, -.12, .10, .6]], bare: [[-.33, .34, .16], [.24, .36, .10], [.02, .68, -.23]] },
   };
   function grow(name, { leaves = .5, crooked = .6, soft = .7 } = {}) {
-    const S = SHAPES[name], rnd = dice(S.seed), pos = [], nor = [], col = [], part = []; let kind = 0;
-    const V = (p, n, k) => { pos.push(...p); nor.push(...n); col.push(...k); }, face = (a, b, c) => { const f = cross(sub(b[0], a[0]), sub(c[0], a[0])), m = add(add(a[1], b[1]), c[1]); if (dot(f, m) < 0) [b, c] = [c, b]; V(...a); V(...b); V(...c); part.push(kind); }; // a corner is [place, normal, colour]
+    const S = SHAPES[name], rnd = dice(S.seed), pos = [], nor = [], col = [], tex = [], kind = [], idx = [], tubes = [];
+    const melt = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+    // pours a skin: parts are {lo, hi, k, d(x, y, z)}, look(p, n, light) says the colour, the place in the texture and the kind
+    function skin(parts, cell, look) {
+      const lo = [0, 1, 2].map(j => Math.min(...parts.map(p => p.lo[j])) - cell * 2), n = [0, 1, 2].map(j => Math.ceil((Math.max(...parts.map(p => p.hi[j])) + cell * 2 - lo[j]) / cell) + 1), sy = n[0], sz = n[0] * n[1], F = new Float32Array(sz * n[2]).fill(1);
+      for (const p of parts) { const a = p.lo.map((v, j) => Math.max(0, Math.floor((v - lo[j]) / cell))), b = p.hi.map((v, j) => Math.min(n[j] - 1, Math.ceil((v - lo[j]) / cell))); for (let z = a[2]; z <= b[2]; z++) for (let y = a[1]; y <= b[1]; y++) for (let x = a[0], i = a[0] + y * sy + z * sz; x <= b[0]; x++, i++) { const d = p.d(lo[0] + x * cell, lo[1] + y * cell, lo[2] + z * cell); if (d < F[i] + p.k) F[i] = melt(F[i], d, p.k); } }
+      const read = (px, py, pz) => { const X = clamp((px - lo[0]) / cell, 0, n[0] - 1.001), Y = clamp((py - lo[1]) / cell, 0, n[1] - 1.001), Z = clamp((pz - lo[2]) / cell, 0, n[2] - 1.001), x = X | 0, y = Y | 0, z = Z | 0, u = X - x, v = Y - y, w = Z - z, i = x + y * sy + z * sz, l = (i, u) => F[i] + (F[i + 1] - F[i]) * u, q = i => { const a = l(i, u); return a + (l(i + sy, u) - a) * v; }, a = q(i); return a + (q(i + sz) - a) * w; };
+      const id = new Int32Array(F.length).fill(-1), C = [0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], e = cell * .75;
+      for (let z = 0; z < n[2] - 1; z++) for (let y = 0; y < n[1] - 1; y++) for (let x = 0; x < n[0] - 1; x++) {
+        const i = x + y * sy + z * sz; let m = 0; for (let c = 0; c < 8; c++) if (F[i + C[c]] < 0) m |= 1 << c; if (!m || m == 255) continue;
+        const p = [0, 0, 0]; let q = 0; for (const [a, b] of E) if ((m >> a & 1) != (m >> b & 1)) { const A = F[i + C[a]], t = A / (A - F[i + C[b]]); for (let j = 0; j < 3; j++) { const u = a >> j & 1; p[j] += u + ((b >> j & 1) - u) * t; } q++; }
+        const P = [lo[0] + (x + p[0] / q) * cell, lo[1] + (y + p[1] / q) * cell, lo[2] + (z + p[2] / q) * cell], N = unit([0, 1, 2].map(j => { const a = P.slice(), b = P.slice(); a[j] += e; b[j] -= e; return read(...a) - read(...b); }));
+        const near = clamp(read(...add(P, N, cell * 1.6)) / (cell * 1.6)), far = clamp(read(...add(P, N, .045)) / .045), l = look(P, N, near * .45 + far * .55); id[i] = pos.length / 3; pos.push(...P); nor.push(...N); col.push(...l[0]); tex.push(...l[1]); kind.push(l[2]);
+      }
+      const quad = (a, b, c, d, flip) => flip ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d);
+      for (let z = 1; z < n[2] - 1; z++) for (let y = 1; y < n[1] - 1; y++) for (let x = 1; x < n[0] - 1; x++) { const i = x + y * sy + z * sz, a = F[i] < 0; if (a != F[i + 1] < 0) quad(id[i - sy - sz], id[i - sz], id[i], id[i - sy], !a); if (a != F[i + sy] < 0) quad(id[i - 1 - sz], id[i - 1], id[i], id[i - sz], !a); if (a != F[i + sz] < 0) quad(id[i - 1 - sy], id[i - sy], id[i], id[i - 1], !a); }
+    }
     // ---- wood
-    const bark = (p, f, shade) => { const l = clamp(.42 + f[1] * .35 + shade); return mul(mix(l < .5 ? PAL.barkDark : PAL.bark, l < .5 ? PAL.bark : PAL.barkLight, l < .5 ? l * 2 : l * 2 - 1), 1 - .34 * clamp((p[1] - .30) / .5)); };
-    function tube(path, radii, n, ridge = .16) { // flat sides that wind round a crooked line; every corner and every kink is rounded off
-      const wave = Array.from({ length: n }, () => 1 + (rnd() - .5) * 2 * ridge), tone = path.map(() => wave.map(() => (rnd() - .5) * .30)), rough = path.map(() => wave.map(() => 1 + (rnd() - .5) * ridge)), e = path.length - 1, line = [], cutk = .10 + soft * .26;
-      path.forEach((p, i) => { if (i == 0 || i == e) { line.push([p, i]); return; } const a = mix(p, path[i - 1], cutk), b = mix(p, path[i + 1], cutk); line.push([a, i - cutk], [mix(mix(a, b, .5), p, .5), i], [b, i + cutk]); });
-      let side = unit(cross(sub(path[1], path[0]), [.3, .1, 1])); const w = .10 + soft * .24, at = (l, x, j) => { const i = Math.min(Math.floor(x), e), k = x - i; return l[i][j] + ((l[Math.min(i + 1, e)][j]) - l[i][j]) * k; }, rad = x => { const i = Math.min(Math.floor(x), e); return radii[i] + (radii[Math.min(i + 1, e)] - radii[i]) * (x - i); };
-      const rings = line.map(([p, x], i) => {
-        const d = unit(sub(line[Math.min(i + 1, line.length - 1)][0], line[Math.max(i - 1, 0)][0])); side = unit(add(side, d, -dot(side, d))); const up = cross(d, side), c = wave.map((q, j) => { const a = 6.2832 * j / n + x * .22, z = rad(x) * q * at(rough, x, j); return add(mul(side, Math.cos(a) * z), up, Math.sin(a) * z); }), N = c.map((q, j) => { const t = unit(sub(c[(j + 1) % n], q)); let m = add(q, t, -dot(q, t)); return unit(m); }), out = [];
-        for (let j = 0; j < n; j++) { const b = (j + n - 1) % n, A = mix(c[j], c[b], w), B = mix(c[j], c[(j + 1) % n], w), M = mix(mix(A, B, .5), c[j], .42), mid = unit(add(N[b], N[j])), t1 = at(tone, x, b), t2 = at(tone, x, j); for (const [q, m, t] of [[A, unit(mix(N[b], mid, .12)), t1], [M, mid, (t1 + t2) / 2], [B, unit(mix(N[j], mid, .12)), t2]]) { const P = add(p, q); out.push([P, m, bark(P, m, t)]); } }
-        return out;
-      });
-      const m = n * 3; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, A = rings[i], B = rings[i + 1]; face(A[j], A[k], B[k]); face(A[j], B[k], B[j]); }
-      const d = unit(sub(path[e], path[e - 1])), T = add(path[e], d, radii[e] * .8), last = rings[rings.length - 1], tip = [T, d, bark(T, d, 0)]; for (let j = 0; j < m; j++) face([last[j][0], unit(add(last[j][1], d, .6)), last[j][2]], [last[(j + 1) % m][0], unit(add(last[(j + 1) % m][1], d, .6)), last[(j + 1) % m][2]], tip);
+    const cone = (s, x, y, z) => { const px = x - s.a[0], py = y - s.a[1], pz = z - s.a[2], t = clamp((px * s.v[0] + py * s.v[1] + pz * s.v[2]) / s.q), ox = px - s.v[0] * t, oy = py - s.v[1] * t, oz = pz - s.v[2] * t; s.o = [ox, oy, oz]; return Math.sqrt(ox * ox + oy * oy + oz * oz) - s.r - s.dr * t; };
+    function tube(path, radii) { // a crooked line with rounded kinks
+      const e = path.length - 1, line = [], cut = .16 + soft * .22; radii = radii.map(r => Math.max(r * .88, .0065));
+      path.forEach((p, i) => { if (i == 0 || i == e) return line.push([p, radii[i]]); const a = mix(p, path[i - 1], cut), b = mix(p, path[i + 1], cut), ra = radii[i] + (radii[i - 1] - radii[i]) * cut, rb = radii[i] + (radii[i + 1] - radii[i]) * cut; for (let k = 0; k <= 4; k++) { const t = k / 4; line.push([mix(mix(a, p, t), mix(p, b, t), t), ra + (rb - ra) * t]); } });
+      const segs = []; for (let i = 0; i + 1 < line.length; i++) { const [a, r] = line[i], [b, r2] = line[i + 1], v = sub(b, a); segs.push({ a, v, q: dot(v, v) || 1e-9, r, dr: r2 - r }); }
+      const k = .010 + Math.min(...radii.slice(0, 2)) * (.22 + soft * .60), g = k + .02, all = line.map(([p, r]) => [p, r + g]);
+      tubes.push({ segs, k, lo: [0, 1, 2].map(j => Math.min(...all.map(([p, r]) => p[j] - r))), hi: [0, 1, 2].map(j => Math.max(...all.map(([p, r]) => p[j] + r))), d(x, y, z) { let m = 1; for (const s of segs) m = Math.min(m, cone(s, x, y, z)); return m; } });
     }
     function way(a, b, steps, lift) { // from a to b, but never straight: first outwards, then up, with a kink at every step
       const d = sub(b, a), L = len(d), s = unit(cross(d, [0, 1, .01])), u = unit(cross(s, d)); let flip = rnd() < .5 ? -1 : 1; const out = [a];
@@ -46,25 +56,27 @@ const TREES = (() => {
       l.slice(0, -1).forEach(p => { const b = path[1 + (rnd() < .4 ? 1 : 0)], w = way(b, add(p, [0, -p[3] * .3, 0]), 3, .12); tube(w, w.map((_, k) => r * .56 * (1 - k / 4.6)), 4); }); arms.push(path);
     });
     S.bare.forEach((p, i) => { const b = bend[bend.length - 2 + i % 2] || head, w = way(b, p, 3, .16); tube(w, w.map((_, k) => .020 * (1 - k / 4)), 3); const m = w[2], q = add(m, [(rnd() - .5) * .13, .09, (rnd() - .5) * .13]); tube([m, mix(m, q, .5).map((x, j) => j == 1 ? x - .012 : x), q], [.011, .008, .004], 3); }); // a few twigs without leaves
+    const bones = tubes.flatMap(t => t.segs);
+    skin(tubes, .0085, (p, n, light) => { // the place in the bark is measured from the middle of the branch, so the grooves run along it and flow through the joints
+      let m = 1; const l = bones.map(s => { const d = cone(s, ...p); m = Math.min(m, d); return [d, s.o]; }), o = [0, 0, 0]; let w = 0; for (const [d, q] of l) { const k = Math.exp((m - d) / .010); if (k > .01) { w += k; for (let j = 0; j < 3; j++) o[j] += q[j] * k; } }
+      const b = clamp(.44 + n[1] * .34); return [mul(mix(b < .5 ? PAL.barkDark : PAL.bark, b < .5 ? PAL.bark : PAL.barkLight, b < .5 ? b * 2 : b * 2 - 1), (1 - .30 * clamp((p[1] - .30) / .5)) * (.55 + .45 * light)), mul(o, 1 / w), 0];
+    });
     // ---- leaves
-    kind = 1; const lowest = Math.min(...S.tufts.map(p => p[1])), highest = Math.max(...S.tufts.map(p => p[1] + p[3]));
-    const green = (h, v) => { const c = h < .5 ? mix(PAL.low, PAL.side, h * 2) : mix(PAL.side, PAL.top, h * 2 - 1); return mul(c, 1 + v); };
-    S.tufts.slice(0, many).forEach((p, ti) => {
-      const c = p.slice(0, 3), R = p[3] * 1.13, flat = p[4] * 1.1, tone = (rnd() - .5) * .10, at = (d, k) => [c[0] + d[0] * R * k, c[1] + d[1] * R * flat * k, c[2] + d[2] * R * k];
-      const core = [[0, .8, 0], [0, -.42, 0], ...[0, 1, 2, 3, 4].map(i => [Math.cos(i * 1.2566 + ti) * .74, (i % 2) * .14, Math.sin(i * 1.2566 + ti) * .74])]; for (let i = 0; i < 5; i++) { const a = 2 + i, b = 2 + (i + 1) % 5; for (const e of [0, 1]) face(...[core[e], core[a], core[b]].map(d => [at(d, .84), unit(d), mul(PAL.inside, e ? .72 : 1.15)])); } // dark inside, so a tuft is never see-through
+    const lowest = Math.min(...S.tufts.map(p => p[1])), highest = Math.max(...S.tufts.map(p => p[1] + p[3]));
+    const green = (h, v) => mul(h < .5 ? mix(PAL.low, PAL.side, h * 2) : mix(PAL.side, PAL.top, h * 2 - 1), 1 + v);
+    S.tufts.slice(0, many).forEach(p => {
+      const c = p.slice(0, 3), R = p[3] * .97, flat = p[4] * 1.04, tone = (rnd() - .5) * .10, k = .002 + soft * .011, parts = [];
+      const egg = (P, X, Y, Z, a, b, h, more) => { const g = k + .015, far = [0, 1, 2].map(j => Math.hypot(X[j] * a, Y[j] * b, Z[j] * h) + g); parts.push({ k, lo: sub(P, far), hi: add(P, far), ...more, d(x, y, z) { x -= P[0]; y -= P[1]; z -= P[2]; const u = (x * X[0] + y * X[1] + z * X[2]) / a, v = (x * Y[0] + y * Y[1] + z * Y[2]) / b, w = (x * Z[0] + y * Z[1] + z * Z[2]) / h, l = Math.sqrt(u * u + v * v + w * w); return l * (l - 1) / (Math.hypot(u / a, v / b, w / h) || 1e-9); } }); };
+      egg(c, [1, 0, 0], [0, 0, 1], [0, 1, 0], R * .82, R * .82, R * flat * .82, { h: .05, v: -.25 });
       const n = Math.round((16 + leaves * 27) * (.5 + R * 2.7)), start = rnd() * 6.28;
       for (let i = 0; i < n; i++) {
-        const y = 1 - (i + .5) / n * 1.62 + (rnd() - .5) * .07, a = start + i * 2.39996 + (rnd() - .5) * .5, q = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.cos(a) * q, y, Math.sin(a) * q], up = unit([d[0], d[1] / flat, d[2]]);
-        let t = add([0, -1, 0], up, dot([0, 1, 0], up)); t = unit(add(len(t) < .25 ? [Math.cos(a), 0, Math.sin(a)] : unit(t), [rnd() - .5, rnd() - .5, rnd() - .5], 1.9)); t = unit(add(t, up, -dot(t, up) + .24 * (1 - soft * .8))); const s = unit(cross(t, up)), z = R * (.52 + rnd() * .20) * (1.16 - leaves * .26), P = at(d, .84 + rnd() * .17);
-        const w = z * (.56 + rnd() * .12), h = clamp(.10 + .52 * (d[1] * .5 + .5) + .38 * (P[1] - lowest) / (highest - lowest) + tone), v = (rnd() - .5) * .22, on = (x, y, q) => add(add(add(P, s, x), t, y), up, q);
-        // a rounded outline; in the middle a face with a soft fold, and a rim that bends down like the edge of a cushion
-        const K = [[0, -z * .58], [w, z * .06], [0, z * .62], [-w, z * .06]], rim = [], e = 1.12 + soft * 1.2; for (let i = 0; i < 16; i++) { const a = (i - 1.5) / 16 * 6.2832, x = Math.sin(a), y = -Math.cos(a), q = (Math.abs(x) ** e + Math.abs(y) ** e) ** (-1 / e); rim.push([x * q * w, y * q * z * .60 + z * .03]); } // from a folded diamond to an egg
-        const inn = .84 - soft * .24, thick = z * (.09 + soft * .20), I = K.map((c, i) => { const q = mul(mix(c, mix(rim[i * 4], rim[i * 4 + 3], .5), .55), inn), x = i % 2 ? (i == 1 ? 1 : -1) : 0; return [on(...q, x ? -z * .10 : z * .03), unit(add(add(up, s, x * .40), t, i == 2 ? .18 : i ? 0 : -.12)), green(clamp(h - (x < 0 ? .07 : 0)), v + x * .05)]; });
-        const O = rim.map((q, i) => { const x = Math.abs(q[0]) / w, o = unit(add(mul(s, q[0]), t, q[1])); return [on(...q, -z * .13 * x - thick - soft * .35 * (q[0] * q[0] + q[1] * q[1]) / R), unit(add(mul(up, .62), o, .30 + soft * .55)), green(clamp(h - .11), v - .02)]; });
-        face(I[0], I[1], I[2]); face(I[0], I[2], I[3]); for (let i = 0; i < 4; i++) { const a = i * 4, n = (i + 1) % 4; for (let k = 0; k < 3; k++) face(I[i], O[a + k], O[a + k + 1]); face(I[i], O[a + 3], O[n * 4]); face(I[i], O[n * 4], I[n]); }
+        const y = 1 - (i + .5) / n * 1.66 + (rnd() - .5) * .07, a = start + i * 2.39996 + (rnd() - .5) * .5, q = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.cos(a) * q, y, Math.sin(a) * q], up = unit([d[0], d[1] / flat, d[2]]);
+        let t = add([0, -1, 0], up, dot([0, 1, 0], up)); t = unit(add(len(t) < .25 ? [Math.cos(a), 0, Math.sin(a)] : unit(t), [rnd() - .5, rnd() - .5, rnd() - .5], 1.3)); t = unit(add(t, up, -dot(t, up) + .30)); const s = unit(cross(t, up)), z = R * (.40 + rnd() * .16) * (1.16 - leaves * .26), f = .86 + rnd() * .12;
+        const P = [c[0] + d[0] * R * f, c[1] + d[1] * R * flat * f, c[2] + d[2] * R * f]; egg(P, s, t, unit(cross(s, t)), z * (.66 + rnd() * .12), z * .84, z * .27, { h: clamp(.08 + .52 * (d[1] * .5 + .5) + .38 * (P[1] - lowest) / (highest - lowest) + tone), v: (rnd() - .5) * .24 });
       }
+      skin(parts, .0125, (p, n, light) => { let m = 1; const l = parts.map(e => { const d = e.d(...p); m = Math.min(m, d); return d; }); let w = 0, h = 0, v = 0; l.forEach((d, i) => { const q = Math.exp((m - d) / .005); w += q; h += parts[i].h * q; v += parts[i].v * q; }); return [mul(green(clamp(h / w + n[1] * .10), v / w), .42 + .58 * light), p, 1]; });
     });
-    return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), part, tris: part.length };
+    return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), tex: new Float32Array(tex), kind: new Float32Array(kind), idx: new Uint32Array(idx), tris: idx.length / 3 };
   }
   return { grow, SHAPES };
 })();
