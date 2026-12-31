@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>New oak trees</title>
+<meta name="claude:search" content="A 3D preview of new oak trees for A Quiet Crown, a cozy village builder. Three crooked low-poly oaks and the old one can be turned with a finger and zoomed with two. Sliders change how many leaves the tree has and how crooked it is, and the light switches between day and sunset. Also: 3D model viewer, tree turntable.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;color-scheme:light;background:#dfe9d2;color:#3a2418;font:500 17px/1.3 "Alegreya Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+main{flex:1;position:relative;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+h1{position:absolute;z-index:1;margin:0;top:calc(14px + env(safe-area-inset-top));left:20px;font:700 34px/1.05 Alegreya,Georgia,serif;pointer-events:none}
+#hint{position:absolute;z-index:1;margin:0;top:calc(52px + env(safe-area-inset-top));left:20px;font-size:16px;pointer-events:none}
+form{background:#3a2418;color:#fbeedb;padding:14px max(16px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;grid-column:1/-1}legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+fieldset label{flex:1;position:relative}fieldset input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset span{display:grid;place-items:center;min-height:44px;border-radius:9px;background:#573a29;text-align:center;font-weight:700}
+fieldset input:checked+span{background:#f0b54a;color:#3a2418}fieldset input:focus-visible+span{outline:3px solid #fbeedb;outline-offset:2px}
+.s{display:block}.s output{float:right;font-weight:700}.s input{display:block;width:100%;height:44px;margin:0;accent-color:#f0b54a}
+.off{opacity:.4}
+@media(min-width:760px){form{grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);align-items:center}fieldset{grid-column:auto}}
+@media(max-height:480px){form{grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);padding-block:6px;align-items:center}fieldset{grid-column:auto}h1{font-size:26px}#hint{top:42px}}
+</style></head><body>
+<main><h1 id="name">Wide oak</h1><p id="hint">Loading the trees</p><canvas id="c" tabindex="0" aria-label="3D tree. Drag to turn it, pinch to zoom."></canvas></main>
+<form id="f">
+<fieldset id="which"><legend>Tree</legend>
+<label><input type="radio" name="tree" id="t-wide" value="wide" checked><span>Wide</span></label><label><input type="radio" name="tree" id="t-tall" value="tall"><span>Tall</span></label><label><input type="radio" name="tree" id="t-twisted" value="twisted"><span>Twisted</span></label><label><input type="radio" name="tree" id="t-today" value="today"><span>Today</span></label></fieldset>
+<fieldset><legend>Light</legend><label><input type="radio" name="light" id="l-day" value="day" checked><span>Day</span></label><label><input type="radio" name="light" id="l-dusk" value="dusk"><span>Sunset</span></label></fieldset>
+<label class="s" for="leaves">Leaves <output id="lo">50</output><input type="range" id="leaves" min="0" max="100" value="50"></label>
+<label class="s" for="crooked">Crooked <output id="co">60</output><input type="range" id="crooked" min="0" max="100" value="60"></label>
+</form>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="trees.js"></script>
+<script>{
+const $ = i => document.getElementById(i), cv = $('c'), NAMES = { wide: 'Wide oak', tall: 'Tall oak', twisted: 'Twisted oak', today: "Today's oak" };
+const saved = (() => { try { return JSON.parse(localStorage.getItem('oaks')) || {}; } catch { return {}; } })();
+if (NAMES[saved.tree]) $('t-' + saved.tree).checked = true; if (saved.light === 'dusk') $('l-dusk').checked = true; for (const k of ['leaves', 'crooked']) if (saved[k] >= 0) $(k).value = saved[k];
+const gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 30), ctl = new THREE.OrbitControls(cam, cv);
+cam.position.set(1.65, 1.5, 2.75); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 1.2; ctl.maxDistance = 9; ctl.minPolarAngle = .15; ctl.maxPolarAngle = 1.62; ctl.target.set(0, .56, 0);
+ctl.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; ctl.autoRotateSpeed = 1.4; ctl.addEventListener('start', () => { ctl.autoRotate = false; });
+const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight(), rim = new THREE.DirectionalLight(); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -1.8, right: 1.8, top: 1.8, bottom: -1.8, near: .1, far: 9 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .012; sun.shadow.radius = 4; scene.add(sun, sky, rim);
+const stuff = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, side: THREE.DoubleSide });
+const make = m => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); const o = new THREE.Mesh(g, stuff()); o.castShadow = o.receiveShadow = true; return o; };
+// a piece of land to stand on: grass on a slab of earth
+function land() {
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, pos = [], nor = [], col = [], C = h => new THREE.Color(h).convertSRGBToLinear().toArray(), T = (a, b, c, k, up) => { const n = up || new THREE.Triangle(...[a, b, c].map(p => new THREE.Vector3(...p))).getNormal(new THREE.Vector3()).toArray(); pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { nor.push(...n); col.push(...k); } };
+  const N = 28, rim_ = [...Array(N)].map((_, i) => { const a = i / N * 6.2832, q = .56 / Math.pow(Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5, .2) * (.96 + r() * .07); return [Math.cos(a) * q, Math.sin(a) * q]; });
+  for (let i = 0; i < N; i++) { const [a, b] = rim_[i], [c, d] = rim_[(i + 1) % N], y = -.05 - r() * .03; T([0, 0, 0], [c, 0, d], [a, 0, b], C('#6f9a35'), [0, 1, 0]); const k = i % 3 ? '#9b6a48' : '#855639'; T([a, 0, b], [c, 0, d], [c * 1.02, y, d * 1.02], C(k)); T([a, 0, b], [c * 1.02, y, d * 1.02], [a * 1.02, -.06, b * 1.02], C(k)); T([a * 1.02, -.05, b * 1.02], [c * 1.02, -.05, d * 1.02], [c * .93, -.13, d * .93], C('#6b4430')); T([a * 1.02, -.05, b * 1.02], [c * .93, -.13, d * .93], [a * .93, -.13, b * .93], C('#6b4430')); }
+  for (let i = 0; i < 900; i++) { const a = r() * 6.2832, q = Math.sqrt(r()) * .54 / Math.pow(Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5, .2), x = Math.cos(a) * q, z = Math.sin(a) * q; if (q < .1) continue; const h = .025 + r() * .04, t = r() * 6.28, w = .007, u = Math.cos(t) * w, v = Math.sin(t) * w, k = C(['#7fae3c', '#93bd48', '#5f8c30'][i % 3]); T([x - u, 0, z - v], [x + u, 0, z + v], [x + (r() - .5) * .03, h, z + (r() - .5) * .03], k, [0, 1, 0]); }
+  return make({ pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col) });
+}
+scene.add(land());
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.ShadowMaterial({ opacity: .22 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.13; floor.receiveShadow = true; scene.add(floor);
+let tree = null, old = null; const drop = () => { if (tree) { scene.remove(tree); if (tree !== old) { tree.geometry.dispose(); tree.material.dispose(); } } };
+async function today() { if (old) return old; const l = await (await fetch('today-oak.json')).json(), pos = [], nor = [], col = []; for (const p of l) for (const i of p.idx) { pos.push(...p.pos.slice(i * 3, i * 3 + 3)); nor.push(...p.nor.slice(i * 3, i * 3 + 3)); col.push(...p.color); } return old = make({ pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col) }); }
+const pick = n => document.querySelector(`input[name=${n}]:checked`).value;
+async function show() {
+  const k = pick('tree'), l = +$('leaves').value, c = +$('crooked').value; $('lo').value = l; $('co').value = c; $('name').textContent = NAMES[k]; document.querySelectorAll('.s').forEach(e => { e.classList.toggle('off', k === 'today'); e.querySelector('input').disabled = k === 'today'; });
+  try { localStorage.setItem('oaks', JSON.stringify({ tree: k, light: pick('light'), leaves: l, crooked: c })); } catch {}
+  let next; try { next = k === 'today' ? await today() : make(TREES.grow(k, { leaves: l / 100, crooked: c / 100 })); } catch { $('hint').textContent = "Today's oak did not load. Try again."; return; }
+  if (pick('tree') !== k) return; drop(); scene.add(tree = next); $('hint').textContent = 'Turn with one finger, zoom with two';
+}
+function light() {
+  const d = pick('light') === 'dusk'; document.body.style.background = d ? 'linear-gradient(#e3b7ae,#f0b98a 60%,#f6d9a4)' : 'linear-gradient(#cfe4e6,#f1f0d8)';
+  sun.color.set(d ? '#ffa860' : '#fff0d2').convertSRGBToLinear(); sun.intensity = d ? 2.6 : 2.0; sun.position.set(...(d ? [-3.2, 1.5, 1.1] : [-2.2, 3.4, 1.9])); sky.color.set(d ? '#a49be0' : '#d5e8f5').convertSRGBToLinear(); sky.groundColor.set(d ? '#8a5a48' : '#8f9a58').convertSRGBToLinear(); sky.intensity = d ? .85 : .85; rim.color.set(d ? '#ff9f80' : '#e9f6ff').convertSRGBToLinear(); rim.intensity = d ? .5 : .25; rim.position.set(2, 1.5, -2.5); floor.material.opacity = d ? .30 : .20;
+}
+$('f').addEventListener('input', e => { if (e.target.name === 'light') { light(); show(); } else show(); }); $('f').addEventListener('submit', e => e.preventDefault());
+const size = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = Math.min(60, 2 * Math.atan(Math.tan(.227) * Math.max(1, 1.02 / cam.aspect)) * 57.3); cam.updateProjectionMatrix(); }; const watch = new ResizeObserver(size); watch.observe(cv);
+cv.addEventListener('keydown', e => { const k = { ArrowLeft: -.2, ArrowRight: .2 }[e.key]; if (k) { ctl.autoRotate = false; cam.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), k); e.preventDefault(); } });
+light(); size(); show(); gl.setAnimationLoop(() => { ctl.update(); gl.render(scene, cam); }); window.view = { cam, ctl };
+}</script></body></html>
