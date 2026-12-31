@@ -9,7 +9,7 @@ const PULL := .065 # the edge of a roof stands this much inside its tile
 static var _parts := {}
 static func top(l: int) -> float: return FOOT + H0 + H1 * (l - 1) # how high the walls reach
 # ---- parts
-var age := 1; const STONE := [Color("959daa"), Color("959daa"), Color("e3d9c8")]; const PALE := [Color("e8dcc8"), Color("e8dcc8"), Color("ddb67c")]; const CEIL := [Color("878f9d"), Color("878f9d"), Color("d0c3ae")]
+var age := 1; const STONE := [Color("959daa"), Color("959daa"), Color("f5ecdd")]; const PALE := [Color("e8dcc8"), Color("e8dcc8"), Color("e3c08a")]; const CEIL := [Color("878f9d"), Color("878f9d"), Color("d0c3ae")]
 static func part(k: String) -> Dictionary: # everything a part is made of, ready to be copied (art/blocks.py makes them)
 	if _parts.has(k): return _parts[k]
 	var a := View.plain(k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX], "g0": a[Mesh.ARRAY_CUSTOM0], "g1": a[Mesh.ARRAY_CUSTOM1]}; if p.g0 == null: p.g0 = _none(p.v.size()); p.g1 = p.g0
@@ -41,10 +41,10 @@ func box(c: Vector3, s: Vector3, col: Color, kind := 0.0, at := Transform3D()) -
 		for i in ([0, 2, 1, 0, 3, 2] if f % 2 else [0, 1, 2, 0, 2, 3]): ix.append(o + i); low.append(o + i)
 func quad(p: Array, col: Color, kind := 0.0) -> void: # both sides are drawn anyway
 	var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]); if n.length() < 1e-6: n = (p[3] - p[0]).cross(p[2] - p[0])
-	n = n.normalized(); if n.y < 0: n = -n
+	n = n.normalized(); var turned := n.y < -.0001; if turned: n = -n # it always looks the way it is wound, or the light falls on the wrong side
 	var o := vs.size(); for q in p: vs.append(q); ns.append(n); cs.append(col); uv.append(Vector2(0, kind))
 	g0.append_array(_none(4)); g1.append_array(_none(4))
-	for i in [0, 1, 2, 0, 2, 3]: ix.append(o + i); low.append(o + i)
+	for i in ([0, 2, 1, 0, 3, 2] if turned else [0, 1, 2, 0, 2, 3]): ix.append(o + i); low.append(o + i)
 func mesh() -> ArrayMesh:
 	var m := ArrayMesh.new(); if vs.is_empty(): return m
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_COLOR] = cs; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_CUSTOM0] = g0; a[Mesh.ARRAY_CUSTOM1] = g1
@@ -150,7 +150,7 @@ func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary, spot: Ca
 	for i in n * 2 + 1: top_ = maxf(top_, hs[p0 + r * i]); line.append(to * (spot.call(p0 + r * i) as Vector3))
 	for i in n * 2:
 		var a: Vector3 = line[i]; var b: Vector3 = line[i + 1]; for t in 4: # in strips, so it stays smooth
-			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); quad([at * Vector3(u.x, -.05, WALL), at * Vector3(w.x, -.05, WALL), at * Vector3(w.x, w.y, WALL), at * Vector3(u.x, u.y, WALL)], STONE[age]); _cut([Vector2(u.x, -.05), Vector2(w.x, -.05), Vector2(w.x, w.y), Vector2(u.x, u.y)])
+			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); var l := [Vector2(u.x, -.05), Vector2(u.x, u.y), Vector2(w.x, w.y), Vector2(w.x, -.05)]; quad(l.map(func(q): return at * Vector3(q.x, q.y, WALL)), STONE[age]); _cut(l)
 		var c := (b - a).normalized() * .012; rod("cope", at * (a - c) - back + Vector3(0, .012, 0), at * (b + c) - back + Vector3(0, .012, 0))
 	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .06, WALL)))
 	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, WALL)))

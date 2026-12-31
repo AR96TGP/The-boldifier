@@ -54,12 +54,18 @@ def sun(s, u, z, r, d=0, rays=12): # the golden sun of the empire
     s.ball(u, d + .004, z, r * .50, 'goldd', 13, 1.0); o = V((u, d + .006, z)); g = lambda a, q, y=0: o + V((cos(a) * q, y, sin(a) * q))
     for i in range(rays):
         a = 2 * pi * i / rays; q = r * (1.0 if i % 2 == 0 else .78); w = pi / rays * .62; T = g(a, q, 0); M_ = g(a, r * .62, .008 + r * .06); [s.poly([g(a - w * e, r * .50), M_, T], V((0, 1, 0)) + (g(a - pi / 2 * e, 1) - o) * .5, ('goldd', 'goldr')[e > 0]) for e in (-1, 1)]
+def banner_(s, u, z, w=.10, h=.27, d=0): # purple cloth with a golden edge and the sun of the empire
+    s.lathe_u(u - w / 2 - .022, u + w / 2 + .022, d + .038, z, .0065, 'goldr'); a = w / 2; e = d + .034; f = lambda x, y, o=0: (u + x, e + .006 * math.sin(y / h * 7) * (y / h) + o, z - y); b = h * .84
+    for i in range(6): y0, y1 = b * i / 6, b * (i + 1) / 6; s.poly([f(-a, y0), f(a, y0), f(a, y1), f(-a, y1)], V((0, 1, .1)), 'banner'); [s.poly([f(q * a, y0, .0015), f(q * (a - .009), y0, .0015), f(q * (a - .009), y1, .0015), f(q * a, y1, .0015)], V((0, 1, 0)), 'goldr') for q in (-1, 1)]
+    for q in (-1, 1): s.poly([f(q * a, b), f(0, b), f(0, h), f(q * a, h * .88)], V((0, 1, 0)), 'banner'); s.poly([f(q * a, h * .88, .0015), f(0, h, .0015), f(0, h - .012, .0015), f(q * a, h * .88 - .012, .0015)], V((0, 1, 0)), 'goldr')
+    s.sun(u, z - h * .42, w * .36, e + .005, 10)
+Kit.banner_ = banner_
 def rosette(s, u, z, r, d=0, petals=6, c='pale'): # where the kingdom had a round window: a honey ring with a sun
     s.poly([(u + r * cos(2 * pi * i / 24), d + .004, z + r * sin(2 * pi * i / 24)) for i in range(24)], V((0, 1, 0)), 'wall3'); f = .018 if r > .06 else .010
     s.ring(u, z, r, [(-.002, d + .002), (-.002, d + .014), (f * .5, d + .024), (f, d + .026), (f * 1.3, d + .016), (f * 1.3, d - .004)], 'pale', 26 if r > .06 else 18); sun(s, u, z, r * .86, d)
 Kit.sun = sun; Kit.rosette = rosette
 def dome(s, x, y, z, r, tall=1.0, c='goldd', ribs=10, lantern=True, fin=1.0, m=6): # beaten gold in panels, with ribs, a little lantern on top
-    n = ribs * 3; P = lambda i, j, q=1.0: V((x, y, z)) + E(2 * pi * i / n) * (r * q * cos(pi / 2 * j / m)) + Z * (r * tall * q * sin(pi / 2 * j / m)); top_ = m - (1 if lantern else 0); o = s.ao; s.ao = .5
+    n = ribs * 3; P = lambda i, j, q=1.0: V((x, y, z)) + E(2 * pi * i / n) * (r * q * cos(pi / 2 * j / m)) + Z * (r * tall * q * sin(pi / 2 * j / m)); top_ = m - (1 if lantern else 0); o = s.ao; s.ao = .16
     for j in range(top_):
         for i in range(n):
             f = 1.0 if i % 3 == 1 else .965; q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)] if j < m - 1 else [(i, j), (i + 1, j), (i, m)]; s.poly([P(*a) for a in q], [((P(*a) - V((x, y, z))) * 1.0).normalized() for a in q], mul(tint(c, .012), f))
@@ -106,6 +112,14 @@ def pier_(k, x, y, z0, z1, w=.082, foot=False): # every corner of a wall is a co
     if foot: k.lathe(x, y, [(r * 2.0, z0), (r * 2.0, z0 + .085), (r * 1.6, z0 + .115)], 'base', 4, .006); lo = z0 + .11
     L = z1 - lo; m = max(1, round(L / .52)); [column(k, x, y, lo + L * i / m, lo + L * (i + 1) / m, r) for i in range(m)]
 new(royal.pier_, pier_)
+def fence(x0, y0, x1, y1, h=.2): # a marble balustrade with golden buds
+    L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0); n = max(1, round(L / .52)); n0 = len(CUR)
+    with Fine() as k:
+        k.ao = .5
+        with k.at(0, 0, 0, 0): k.box(0, L, -.028, .028, 0, .030, 'marble', .006); [k.rail(L * i / n + .024, L * (i + 1) / n - .024, 0, .030, h * .70) for i in range(n)]
+        for i in range(n + 1): k.lathe(L * i / n, 0, [(.038, 0), (.038, .035), (.028, .046), (.028, h * .92), (.037, h * .97), (.037, h * 1.04), (.024, h * 1.08)], 'pale', 4, .003); acro(k, L * i / n, 0, h * 1.10, .55)
+    buildings.turn(n0, x0, y0, 0, a)
+new(royal.fence, fence)
 def tile_c(s): return royal.tile_(fine.KIND[0]) if fine.KIND[0] else col('slate')
 def pediment(s, u, z, w, h, d, deep, sun_=True): # a small temple roof that stands out of the wall
     s.sweep([(u - w / 2, z), (u + w / 2, z)], [(0, -.01), (0, deep - .016), (.012, deep - .010), (.018, deep), (.034, deep + .004), (.036, -.01)], 'marble', tube=True); q = z + .034; s.poly([(u - w / 2 + .02, deep - .014, q), (u + w / 2 - .02, deep - .014, q), (u, deep - .014, q + h - .01)], V((0, 1, 0)), 'wall')

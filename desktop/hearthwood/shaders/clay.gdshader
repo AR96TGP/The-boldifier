@@ -61,7 +61,7 @@ void fragment() {
 			if (size.x < .055) { k *= mix(.78, 1.18, part.w) * (1.0 + .22 * smoothstep(.006, .0, abs(q.y))); rough = .7; }
 			else { vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z; vec3 u = lp * 1.9; vec3 l = texture(carpet, vec2(u.z, -u.y) + part.w).rgb * w.x + texture(carpet, vec2(u.x, -u.y) + part.w + .3).rgb * w.z + texture(carpet, u.xz + .6).rgb * w.y;
 				float a = f3(s * 3.4 + 4.0); h = l.r * .020 * mix(.4, 1.0, fine); k *= mix(.40, 1.26, smoothstep(.18, .95, l.r)) * mix(.84, 1.17, l.g) * (1.0 + .18 * l.b * fine) * mix(.86, 1.12, a); k = mix(k, k * vec3(1.20, 1.03, .70), smoothstep(.70, 1.0, l.g) * .8); rough = .8; spec = .14; }
-		} else if (what == 7) { float a = f3(s * 22.0); h = a * .003; k *= mix(.75, 1.15, a); met = .7; rough = mix(.32, .6, a); spec = .5; k = mix(k, k * 1.4, smoothstep(.008, .001, e1) * .5); // metal
+		} else if (what == 7) { float a = f3(s * 22.0); h = a * .003; k *= mix(.75, 1.15, a); met = mix(.7, .26, smoothstep(.28, .55, c.r)); k *= mix(vec3(1.0), vec3(1.10, 1.02, .92), smoothstep(.28, .55, c.r)); rough = mix(.32, .6, a); spec = .5; k = mix(k, k * 1.4, smoothstep(.008, .001, e1) * .5); // metal
 		} else if (what == 8) { float a = f3(s * 21.0), b = n3(s * 60.0); h = a * .022 + b * .004 * fine; k *= mix(.55, 1.3, a); rough = .97; spec = .1; // earth
 		} else if (what == 9) { // cut stone: tooled flat, soft clouds, rubbed edges
 			float a = f3(s * 11.0), b = n3(vec3(q.x * 9.0, q.y * 70.0, q.z * 70.0) + part.w * 30.0); h = a * .008 + b * .0024 * fine; k *= mix(.80, 1.16, a) * mix(.92, 1.07, part.w) * mix(.95, 1.04, b); k = mix(k, k * 1.18, smoothstep(.014, .003, e1) * .5); k = mix(k, k * vec3(.72, .76, .62), foot * smoothstep(.4, .7, f3(s * 6.0)) * .6); rough = .84; spec = .25;
