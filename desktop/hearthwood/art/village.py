@@ -98,6 +98,7 @@ def farm1(): # 2 x 2: wheat, and a red barn
     n0 = len(CUR)
     with Fine() as k: cart(k)
     turn(n0, -.14, -.62, .045, 1.45)
+EDGES = 1 # white boards along the roof; the kingdom has stone there
 def red_barn(k, w, d, h, rise, z=0, kind='thatch', loft=True): # red boards, white edges, big doors with a cross, a hay loft
     foot_(k, w - .01, d - .01, z + .05); z += .05; W, H2 = (.54, .50) if w > 1 else (.30, .32)
     for s, L in around(k, w, d):
@@ -113,7 +114,7 @@ def red_barn(k, w, d, h, rise, z=0, kind='thatch', loft=True): # red boards, whi
         else: [k.pane(x, z + .15, .10, .12, .010) for x in (-L * .24, L * .24)]
     if kind == 'thatch': straw(k, w, d, z + h - .035, rise, .085, .075)
     else: lid(k, w, d, z + h - .045, rise, kind, ov=.085, ol=.075)
-    for s in (1, 3):
+    for s in (1, 3) if EDGES else ():
         with k.at(w / 2 if s == 1 else -w / 2, 0, 0, s): e = d / 2 + .066; k.sweep([(-e, z + h - .045 - rise * .066 / (d / 2)), (0, z + h - .045 + rise), (e, z + h - .045 - rise * .066 / (d / 2))], [(-.036, .06), (-.036, .078), (.004, .078), (.004, .06)], 'white', tube=True)
 def wheel(k, x, y, z, r, c='oakm', n=8, w=.022): # spokes and all; it stands across y
     k.ring  # the rim is a lathe turned on its side
