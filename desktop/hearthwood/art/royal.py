@@ -273,10 +273,10 @@ def paved(x0, x1, y0, y1, n, m, seed=1, holes=()): # broad pale slabs
 new(recipes.slabs, paved)
 def mill_tower_(kind='red', door=True): # round, with buttresses that fly, and a bell of red slates
     with Fine() as k:
-        z0, z1, a0, a1 = .10, 1.16, .330, .222; A = lambda z: a0 + (a1 - a0) * (z - z0) / (z1 - z0); k.lathe(0, 0, [(.385, 0), (.385, .10), (.350, .135)], 'base', 24); k.lathe(0, 0, [(A(z0 + (z1 - z0) * i / 12), z0 + (z1 - z0) * i / 12) for i in range(13)], 'wall', 28)
+        z0, z1, a0, a1 = .10, 1.16, .330, .222; A = lambda z: a0 + (a1 - a0) * (z - z0) / (z1 - z0); k.lathe(0, 0, [(.385, 0), (.385, .10), (.350, .135)], 'base', 24); k.ao = .30; k.lathe(0, 0, [(A(z0 + (z1 - z0) * i / 12), z0 + (z1 - z0) * i / 12) for i in range(13)], 'wall', 28); k.ao = 1
         [k.lathe(0, 0, [(A(z) - .004, z - .024), (A(z) + .016, z - .012), (A(z) + .016, z + .010), (A(z) - .004, z + .024)], 'pale', 28) for z in (.60, 1.12)]; k.lathe(0, 0, [(.225, 1.13), (.262, 1.165), (.268, 1.185), (.262, 1.20)], 'pale', 28)
-        for i in range(40): # single stones, a little lighter or darker
-            t = R.uniform(0, 2 * pi); z = R.uniform(.18, 1.05); k.box(-.045, .045, -.02, .004, z, z + .040, tint(R.choice(('wall2', 'wall3')), .012), .003, ax=(V((-math.sin(t), math.cos(t), 0)), V((math.cos(t), math.sin(t), 0)), V((0, 0, 1))), o=(A(z + .02) * math.cos(t) * .994, A(z + .02) * math.sin(t) * .994, 0), skip=((1, -1),))
+        for i in range(30): # single stones, a little lighter or darker, on places of their own
+            k.ao = .12; t = i * 2.39996; z = .18 + .84 * ((i * 7) % 30) / 30; k.box(-.042, .042, -.02, .007, z, z + .040, tint(R.choice(('wall2', 'wall3')), .012), .003, ax=(V((-math.sin(t), math.cos(t), 0)), V((math.cos(t), math.sin(t), 0)), V((0, 0, 1))), o=(A(z + .02) * math.cos(t) * .994, A(z + .02) * math.sin(t) * .994, 0), skip=((1, -1),)); k.ao = 1
         for i in range(6):
             with k.spin(0, 0, i * pi / 3 + pi / 6):
                 k.lathe(0, .455, [(.050, 0), (.050, .07), (.034, .095), (.034, .36), (.043, .372), (.043, .392), (.030, .402), (.0, .50)], 'pale', 4, .004); k.cross(0, .455, .488, .45); k.sweep([(-.016, 0), (.016, 0)], [(.25, .45), (.33, .43), (.41, .375), (.46, .30), (.50, .28), (.52, A(.5) - .02), (.45, A(.5) - .02), (.40, .33), (.36, .37), (.30, .41)][::-1], 'pale2', tube=True)
