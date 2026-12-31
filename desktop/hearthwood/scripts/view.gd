@@ -65,8 +65,9 @@ static func cook(k: String) -> ArrayMesh:
 		var g := Grain.of(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], nm, place); g0.append_array(g[0]); g1.append_array(g[1]); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
 	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; arr[Mesh.ARRAY_CUSTOM0] = Grain.small(g0); arr[Mesh.ARRAY_CUSTOM1] = Grain.small(g1)
-	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", Grain.HALF); if ix.size() > 300: im.generate_lods(25, 60, [])
-	return im.get_mesh()
+	var im := ImporterMesh.new()
+	if k.get_slice("_", 0) in ["oak", "pine", "birch", "blossom"]: im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); im.generate_lods(25, 60, []); return im.get_mesh() # a skin without gaps: Godot does it well
+	arr = Far.melt(arr, Far.TINY, true); var lods := Far.add(arr); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, null, "", Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); return im.get_mesh()
 # ---- the kingdom: the same buildings, another kit
 var ways: Waterways; var era := 0; var royal: bool: get = _royal # 0 village, 1 kingdom, 2 empire
 const DIRS := ["", "royal/", "empire/"]; var front := 999.0; var heart := Vector3.ZERO; var _dress := 0; var _wait := []; var _warm := []; static var _fine := {}; static var _stone_facts := {}

@@ -4,7 +4,7 @@ const WALL := .39 # from the middle of a tile to its wall
 const FOOT := .1; const H0 := .54; const H1 := .45; const SLAB := .26 # the ground story, the others, and what a flat roof or a floor adds
 const PEAK := [[], [0.0, .56, 1.02, 1.42], [0.0, .40, .72, 1.0]] # how high a pointed roof is, half a tile, a whole one and one and a half from its edge
 const TURN := [PI, PI / 2, 0.0, -PI / 2] # the parts are made for the south side
-var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var low := PackedInt32Array(); var seed := 0; var g0 := PackedByteArray(); var g1 := PackedByteArray()
+var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var low := Far.STEPS.map(func(_s): return PackedInt32Array()); var seed := 0; var g0 := PackedByteArray(); var g1 := PackedByteArray()
 const PULL := .065 # the edge of a roof stands this much inside its tile
 static var _parts := {}
 static func top(l: int) -> float: return FOOT + H0 + H1 * (l - 1) # how high the walls reach
@@ -13,13 +13,18 @@ var age := 1; const STONE := [Color("959daa"), Color("959daa"), Color("f5ecdd")]
 static func part(k: String) -> Dictionary: # everything a part is made of, ready to be copied (art/blocks.py makes them)
 	if _parts.has(k): return _parts[k]
 	var a := View.plain(k).surface_get_arrays(0); var p := {"v": a[Mesh.ARRAY_VERTEX], "n": a[Mesh.ARRAY_NORMAL], "c": a[Mesh.ARRAY_COLOR], "u": a[Mesh.ARRAY_TEX_UV], "i": a[Mesh.ARRAY_INDEX], "g0": a[Mesh.ARRAY_CUSTOM0], "g1": a[Mesh.ARRAY_CUSTOM1]}; if p.g0 == null: p.g0 = _none(p.v.size()); p.g1 = p.g0
-	var few := PackedInt32Array(); var least := .1 if k.contains("m_tiles") else .0022; var ix_: PackedInt32Array = p.i; var v_: PackedVector3Array = p.v # from far away only the big faces are left
-	for i in range(0, ix_.size(), 3): if (v_[ix_[i + 1]] - v_[ix_[i]]).cross(v_[ix_[i + 2]] - v_[ix_[i]]).length() * .5 > least: few.append_array([ix_[i], ix_[i + 1], ix_[i + 2]])
-	p.l = few; _parts[k] = p; return p
+	p.l = Far.of(View.plain(k)); _parts[k] = p; return p # l: simpler ones for far away
+func _ix(i: int) -> void:
+	ix.append(i)
+	for l: PackedInt32Array in low: l.append(i)
+func _lows(l: Array, o: int) -> void:
+	for f in Far.STEPS.size():
+		var t := PackedInt32Array(l[f]); for i in t.size(): t[i] += o
+		(low[f] as PackedInt32Array).append_array(t)
 func add(k: String, at: Transform3D) -> void:
 	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
 	for i: int in p.i: ix.append(i + o)
-	for i: int in p.l: low.append(i + o)
+	_lows(p.l, o)
 static func _none(n: int) -> PackedByteArray: var b := PackedByteArray(); b.resize(n * 8); return b # nothing known about its material
 func bend(k: String, c: Array) -> void: # a part that is laid over four corners: low left, low right, high left, high right
 	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); var x: Vector3 = (c[1] - c[0]) + (c[3] - c[2]); var y: Vector3 = (c[2] - c[0]) + (c[3] - c[1]); if x.length() < 1e-5 or y.length() < 1e-5: return
@@ -27,7 +32,7 @@ func bend(k: String, c: Array) -> void: # a part that is laid over four corners:
 	for v: Vector3 in p.v: var s := v.x * 2 + .5; vs.append((c[0] as Vector3).lerp(c[1], s).lerp((c[2] as Vector3).lerp(c[3], s), v.y) + n * v.z)
 	ns.append_array(Transform3D(b, Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
 	for i: int in p.i: ix.append(i + o)
-	for i: int in p.l: low.append(i + o)
+	_lows(p.l, o)
 func _cut(l: Array) -> void: # the last quad is cut stone
 	var a := PackedFloat32Array(); var b := PackedFloat32Array(); for q: Vector2 in l: a.append_array([q.x, q.y, 0, .5]); b.append_array([9, 9, 9, 9])
 	g0.resize(g0.size() - 32); g1.resize(g1.size() - 32); g0.append_array(Grain.small(a)); g1.append_array(Grain.small(b))
@@ -38,17 +43,19 @@ func box(c: Vector3, s: Vector3, col: Color, kind := 0.0, at := Transform3D()) -
 		var n := Vector3.ZERO; n[f / 2] = 1.0 if f % 2 else -1.0; var a := Vector3.ZERO; a[(f / 2 + 1) % 3] = .5; var b := Vector3.ZERO; b[(f / 2 + 2) % 3] = .5; var o := vs.size()
 		for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: vs.append(at * (c + (n * .5 + a * e[0] + b * e[1]) * s)); ns.append(at.basis * n); cs.append(col); uv.append(Vector2(0, kind))
 		g0.append_array(_none(4)); g1.append_array(_none(4))
-		for i in ([0, 2, 1, 0, 3, 2] if f % 2 else [0, 1, 2, 0, 2, 3]): ix.append(o + i); low.append(o + i)
+		for i in ([0, 2, 1, 0, 3, 2] if f % 2 else [0, 1, 2, 0, 2, 3]): _ix(o + i)
 func quad(p: Array, col: Color, kind := 0.0) -> void: # both sides are drawn anyway
 	var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]); if n.length() < 1e-6: n = (p[3] - p[0]).cross(p[2] - p[0])
 	n = n.normalized(); var turned := n.y < -.0001; if turned: n = -n # it always looks the way it is wound, or the light falls on the wrong side
 	var o := vs.size(); for q in p: vs.append(q); ns.append(n); cs.append(col); uv.append(Vector2(0, kind))
 	g0.append_array(_none(4)); g1.append_array(_none(4))
-	for i in ([0, 2, 1, 0, 3, 2] if turned else [0, 1, 2, 0, 2, 3]): ix.append(o + i); low.append(o + i)
+	for i in ([0, 2, 1, 0, 3, 2] if turned else [0, 1, 2, 0, 2, 3]): _ix(o + i)
 func mesh() -> ArrayMesh:
 	var m := ArrayMesh.new(); if vs.is_empty(): return m
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_COLOR] = cs; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_CUSTOM0] = g0; a[Mesh.ARRAY_CUSTOM1] = g1
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {.045: low} if low.size() < ix.size() else {}, Grain.HALF); return m
+	var l := {}; var last := ix.size()
+	for f in Far.STEPS.size(): if low[f].size() < last: l[Far.STEPS[f] * Far.NEAR] = low[f]; last = low[f].size()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], l, Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); return m
 # ---- walls
 static func reach(d: Dictionary, q: Vector2i, k: int, side: int) -> float: # how far a wall goes to its side: to a corner, on to the next block, or into an inner corner
 	var n: Vector2i = q + Blocks.N4[posmod(k - side, 4)]; return WALL if not d.has(n) else (1 - WALL if d.has(n + Blocks.N4[k]) else .5)

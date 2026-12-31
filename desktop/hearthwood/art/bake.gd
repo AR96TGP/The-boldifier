@@ -6,7 +6,7 @@ func _initialize() -> void:
 		for f in DirAccess.get_files_at("res://models/" + dir):
 			if not f.ends_with(".glb"): continue
 			var k: String = dir + f.get_basename(); all[k] = true; if all.size() % parts != int(OS.get_environment("PART")): continue
-			var md := "grain 1 " + FileAccess.get_md5("res://models/%s.glb" % k); # raise the number when grain.gd changes
+			var md := "grain 3 " + FileAccess.get_md5("res://models/%s.glb" % k); # raise the number when grain.gd or far.gd changes
 			var to := View.baked(k)
 			if FileAccess.file_exists(to) and (load(to) as Mesh).get_meta("from", "") == md: continue
 			old.append(k); if check: continue

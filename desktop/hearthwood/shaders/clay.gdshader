@@ -20,10 +20,10 @@ void vertex() {
 	float tall = step(9.5, UV.y); kind = UV.y - tall * 10.0; o = MODEL_MATRIX[3].xyz; v_h = VERTEX.y; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); VERTEX.y *= 1.0 - tall * duck * .74;
 	if (focus.w > 0.0 && VERTEX.y > .5) VERTEX.y = .5 + (VERTEX.y - .5) * mix(1.0, .2, focus.w * smoothstep(focus.z * .62, focus.z * .9, distance(o.xz, focus.xy))); // tall neighbours sink while you join
 	 if (grow.y > 0.0 && VERTEX.y > grow.x) VERTEX.y += grow.y;
-	if (bump.w > 0.0 && UV.x > 0.0) { // grass, flowers and trees shake when something lands
+	if (bump.w > 0.0 && UV.x > .0005) { // grass, flowers and trees shake when something lands
 		vec3 b = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 to = b.xz - bump.xy; float d = length(to); float k = bump.w * exp(-d * .8 - bump.z * 4.2) * sin(bump.z * 32.0 - d * 6.0); VERTEX += (inverse(MODEL_MATRIX) * vec4(normalize(to + .001).x * k, k * .25, normalize(to + .001).y * k, 0.0)).xyz * min(v_h, .7) * .55;
 	}
-	if (UV.x > 0.0) {
+	if (UV.x > .0005) {
 		vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float gust = sin(t * 1.3 + o.x * .9 + o.z * .7) * .6 + sin(t * 2.9 + o.x * 2.3 - o.z) * .25 + sin(t * .5 + o.x * .25) * .5; float a = UV.x * v_h * v_h * gust;
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(a, 0.0, a * .5, 0.0)).xyz; if (kind > .5 && kind < 1.5) VERTEX += UV.x * .10 * vec3(sin(t * 2.1 + p.y * 9.0 + p.x * 7.0), 0.0, cos(t * 1.8 + p.z * 8.0)) * smoothstep(.2, .5, v_h);
 	}
