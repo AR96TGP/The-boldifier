@@ -137,7 +137,7 @@ def join(name): # and the soft shadows, for old parts and new ones
     for p in me.polygons:
         for v in p.vertices: stuff[v] = nm[p.material_index]
     for m in set(stuff) - {''}: q = np.array([s == m for s in stuff]) & (a[:, 3] < .5); h = PAL[m].lstrip('#'); a[q] = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]; w[q] = .8
-    dark = np.array([s in ('glow', 'stained', 'water', 'iron') or s[:5] == 'shine' for s in stuff]); me.color_attributes.active_color = ca; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = int(os.environ.get('AO', '16')); sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = .28; sc.render.bake.target = 'VERTEX_COLORS'
+    dark = np.array([s in ('glow', 'stained', 'water', 'iron', 'hot', 'pane', 'pane2') or s[:5] == 'shine' for s in stuff]); me.color_attributes.active_color = ca; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = int(os.environ.get('AO', '16')); sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = .28; sc.render.bake.target = 'VERTEX_COLORS'
     f = bpy.data.objects.new('ground', mesh([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [(0, 1, 2, 3)])); sc.collection.objects.link(f); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO'); b = np.zeros(n * 4, np.float32); ca.data.foreach_get('color', b); bpy.data.objects.remove(f)
     q = 1 - (1 - np.clip(np.clip(b.reshape(-1, 4)[:, 0], 0, 1) * 1.35, 0, 1)[:, None] ** .8) * w[:, None]; low = np.array([.50, .45, .50]); f = low + (1 - low) * q; f[dark] = 1; s = np.clip(a[:, :3] * f, 0, 1); a[:, :3] = np.where(s <= .04045, s / 12.92, ((s + .055) / 1.055) ** 2.4); ca.data.foreach_set('color', a.astype(np.float32).ravel()); me.attributes.remove(me.attributes['soft']); return o
 kit.join = join; buildings.join = join; homes.join = join
@@ -230,7 +230,7 @@ def build(s, z, others, high, kind, wh):
         X, Y = s.world(p.x, p.y); mine = s.at(X, Y, .2); return not (any(o.at(X, Y) > mine + .03 and not (mine < .01 and o.rise < s.rise) for o in others) or inside(X, Y))
     def under(p): X, Y = s.world(p.x, p.y); return not any(o.at(X, Y) > s.at(X, Y, .2) + .10 for o in others)
     with Fine() as k:
-        for g in (-1, 1): k.slope((lo, g * (s.half + ov), -s.rise * ov / s.half), (1, 0, 0), (0, -g * s.half, s.rise), LL, run, keep, tw=.088, tl=.082, c=kind, cut=lambda p: not under(p))
+        for g in (-1, 1): k.slope((lo, g * (s.half + ov), -s.rise * ov / s.half), (1, 0, 0), (0, -g * s.half, s.rise), LL, run, keep, tw=.046 if kind == 'thatch' else .088, tl=.070 if kind == 'thatch' else .082, c=kind, cut=lambda p: not under(p))
         k.ridge((lo, 0, s.rise + .026), (hi, 0, s.rise + .026), .024, kind + '2')
         for g in (-1, 1): # rafters under the eaves
             m = max(3, round((s.hi - s.lo) / .105))
@@ -260,7 +260,7 @@ def pyramid(c, z, half, rise, kind): # the roof of a tower: small tiles round a 
 homes.chimney = chimney; homes.pyramid = pyramid
 import recipes; recipes_ = dict(recipes.RECIPES); _block = recipes.block
 def block(H, kind, *a, **k): _pal(); KIND[0] = kind; _block(H, kind, *a, **k); KIND[0] = 'roof'
-recipes.block = block; from recipes import *; import river; from river import *
+recipes.block = block; from recipes import *; import river; from river import *; river_ = dict(river.RECIPES)
 recipes.wall = wall; recipes.chimney = chimney; recipes.pyramid = pyramid
 def banner(x, y, z, k_=0, m='royal', h=.34):
     _pal(); n = len(CUR)
@@ -333,7 +333,12 @@ def bakery1(): # 2 x 1: the shop with its awning, and an oven of its own in the 
         k.box(.80, .94, -.42, -.24, .155, .172, 'oakl', .005); [k.box(x - .009, x + .009, y - .009, y + .009, 0, .156, 'oakm', .003) for x in (.815, .925) for y in (-.405, -.255)]; [k.loaf(.835 + (i % 2) * .06, -.39 + (i // 2) * .055, .172, i) for i in range(6)]
         with k.at(X + out(1), 0, 0, 1): k.box(-.352, -.340, 0, .15, .548, .560, 'iron', .002); k.sweep([(-.346, .46), (-.346, .54)], [(-.004, .0), (-.004, .012), (.004, .012), (.004, 0)], 'iron'); k.box(-.352, -.340, .035, .135, .425, .515, 'oakl', .004); [k.box(-.348, -.344, d - .002, d + .002, .515, .55, 'iron', 0) for d in (.05, .12)]; k.ball(-.355, .085, .470, .024, 'bread', 10); k.ball(-.337, .085, .470, .024, 'bread', 10)
     KIND[0] = 'roof'; clump((.93, .38, .05), .06); clump((.10, .42, .045), .05)
-def sack(s, x, y, k=1.0): s.lathe(x, y, [(.040 * k, 0), (.056 * k, .012 * k), (.060 * k, .05 * k), (.052 * k, .095 * k), (.030 * k, .118 * k), (.016 * k, .124 * k), (.018 * k, .132 * k), (.034 * k, .148 * k), (.028 * k, .150 * k), (.010 * k, .136 * k)], 'sack', 12); s.lathe(x, y, [(.018 * k, .121 * k), (.021 * k, .126 * k), (.018 * k, .131 * k)], 'oakl', 9)
+def sack(s, x, y, k=1.0): # full of flour, a little lopsided, tied with a rope, two ears of cloth on top
+    n, w = 14, R.uniform(0, 6); pr = [(.040, 0), (.060, .010), (.067, .034), (.066, .066), (.056, .094), (.036, .110), (.015, .118)]; g = lambda i, r, z: (r * (1 + (.07 * math.sin(3 * (2 * pi * i / n) + w + z * 20) + .05 * math.sin(2 * (2 * pi * i / n) + w)) * min(1, r / .05))); P = lambda i, j: V((x + k * g(i % n, *pr[j]) * math.cos(2 * pi * i / n), y + k * g(i % n, *pr[j]) * math.sin(2 * pi * i / n), k * pr[j][1])); N = lambda i, j: V((math.cos(2 * pi * i / n), math.sin(2 * pi * i / n), (-.6, -.3, 0, .15, .8, 1.6, 1.2)[j])).normalized()
+    for j in range(6):
+        for i in range(n): s.poly([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], [N(i, j), N(i + 1, j), N(i + 1, j + 1), N(i, j + 1)], mul(col('sack'), .95 if (i + j) % 5 == 0 else 1))
+    s.lathe(x, y, [(.014 * k, .115 * k), (.019 * k, .119 * k), (.014 * k, .124 * k)], 'oakl', 9); a = V((math.cos(w), math.sin(w), 0)); b = V((-a.y, a.x, 0)); t = V((x, y, .120 * k))
+    for q in (-1, 1): e = [t - b * .010 * k, t + a * q * .034 * k + V((0, 0, .030 * k)) - b * .012 * k, t + a * q * .010 * k + V((0, 0, .020 * k)) + b * .004 * k, t + b * .010 * k]; s.poly(e, b * -1 + V((0, 0, .5)), 'sack'); s.poly([p + b * .004 * k for p in e], b + V((0, 0, .5)), 'sack')
 def bent_post(s, x, y, z, q): # the knee between a post and its beam
     with s.at(x, y, 0, 0): s.bent((0, z - .13), (q * .12, z + .005), -q * .03, .022, .008)
 Fine.sack, Fine.bent_post = sack, bent_post; buildings.SHAPES['bakery_1'] = bakery1
@@ -342,9 +347,9 @@ def rail_(s, a, z): # turned posts round the bell
 Fine.rail_ = rail_; river.banner = banner; river.tower = tower; river.pyramid = pyramid
 def save(o, path): bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True); bpy.data.objects.remove(o)
 FINE = ['bakery_1'] # the buildings with a plan of their own that are done
-if __name__ == '__main__': # python fine.py part parts [folder] [names]: everything this kit makes. The facts go to homes_<part>.json and recipes_<part>.json, art/facts.py puts them together
+def make(more={}): # python village.py part parts [folder] [names]: everything this kit makes. The facts go to homes_<part>.json and recipes_<part>.json, art/facts.py puts them together
     import json, time; here = os.path.dirname(os.path.abspath(__file__)); part, parts = int(sys.argv[1]), int(sys.argv[2]); to = sys.argv[3] if len(sys.argv) > 3 else here + '/../models'; only = sys.argv[4].split(',') if len(sys.argv) > 4 else None; bpy.ops.wm.read_factory_settings(use_empty=True); info = [{}, {}]
-    jobs = [('home', f'home_{k}_{n}' if n else f'home_{k}_garden', k, n) for k in homes.SHAPES for n in (1, 2, 3, 4, 0) if n or gardens(homes.SHAPES[k])] + [('r', k if k in river.RECIPES else k + '_1', k, 0) for k in {**recipes_, **river.RECIPES}] + [('b', k, k, 0) for k in FINE]
+    jobs = [('home', f'home_{k}_{n}' if n else f'home_{k}_garden', k, n) for k in homes.SHAPES for n in (1, 2, 3, 4, 0) if n or gardens(homes.SHAPES[k])] + [('r', k if k in river_ or k in more else k + '_1', k, 0) for k in {**recipes_, **river_, **more}] + [('b', k, k, 0) for k in FINE]
     jobs = [j for j in jobs if not only or j[1] in only]; jobs.sort(key=lambda j: j[1][::-1]); t0 = time.time()
     for w, name, k, n in jobs[part::parts]:
         begin(); shift.m = 0; SMOKE.clear(); _pal(); KIND[0] = 'roof'; F.seed(3)
@@ -352,7 +357,7 @@ if __name__ == '__main__': # python fine.py part parts [folder] [names]: everyth
             q = list(homes.SHAPES).index(k); S = homes.SHAPES[k]
             if n: S, H, da, front = home(k, n, 'roof', 0, False, q + 3); info[0][f'{k}_{n}'] = dict(cells=S, heights=[H[c] for c in S], smoke=[list(p) for p in SMOKE], door=[*da, front])
             else: garden(S, gardens(S), buildings.B(q)); info[0][f'{k}_garden'] = dict(cells=gardens(S))
-        elif w == 'r': f, W, D_ = {**recipes_, **river.RECIPES}[k]; kit.R.seed(5); f(); recipes.centre(W, D_); info[1][k] = dict(smoke=[list(q) for q in SMOKE])
+        elif w == 'r': f, W, D_ = {**recipes_, **river_, **more}[k]; kit.R.seed(5); f(); recipes.centre(W, D_); info[1][k] = dict(smoke=[list(q) for q in SMOKE])
         else: buildings.SHAPES[k]()
         bpy.context.view_layer.update(); o = join(name); print('made', name, sum(len(p.vertices) - 2 for p in o.data.polygons), round(time.time() - t0), flush=True); save(o, f'{to}/{name}.glb')
     for i, f in enumerate(('homes', 'recipes')): json.dump(info[i], open(f'{to}/{f}_{part}.json', 'w'))
