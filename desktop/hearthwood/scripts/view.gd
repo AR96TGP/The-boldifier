@@ -4,7 +4,7 @@ signal landed(weight)
 # Draws a village: the land, the water, everything that stands and walks on it, and the light of the day.
 const LEVEL := -.09
 const TALL := ["pine", "oak_", "birc", "blos", "rock", "bush", "log_", "stum"]
-const LEAVES := ["leaf", "leaf2", "leafg", "pine", "pine2", "birchleaf", "birchleaf2", "blossom", "blossom2", "mosscol"]
+const LEAVES := ["leaf", "leaf2", "leafg", "pine", "pine2", "birchleaf", "birchleaf2", "blossom", "blossom2", "mosscol", "needle"]
 const THIN := ["reed", "fernc", "lily"]
 const SWAY := {"gras": 1.6, "reed": .32, "fern": .7, "fl_w": 1.6, "fl_y": 1.6, "fl_l": 1.6, "fl_r": 1.6, "oak_": .03, "pine": .03, "birc": .03, "blos": .03, "bush": .03}
 const SMOKE := {"bakery": Vector3(-.56, 1.4, -.14), "tavern": Vector3(-.66, 1.7, -.6)}
@@ -61,7 +61,7 @@ static func cook(k: String) -> ArrayMesh:
 		elif nm == "stained": kind = 8.0
 		var o := vs.size(); var n: int = a[Mesh.ARRAY_VERTEX].size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL])
 		var c := PackedColorArray(); c.resize(n); c.fill(m.albedo_color); if a[Mesh.ARRAY_COLOR] != null: c = a[Mesh.ARRAY_COLOR]; for i in n: c[i] = c[i].linear_to_srgb() # a tree has its own shades
-		cs.append_array(c); var place := PackedVector3Array(); if nm == "treebark": for i in n: place.append(Vector3(a[Mesh.ARRAY_TEX_UV][i].x, a[Mesh.ARRAY_TEX_UV][i].y, a[Mesh.ARRAY_TEX_UV2][i].x) - Vector3.ONE * .5)
+		cs.append_array(c); var place := PackedVector3Array(); if nm in ["treebark", "birchbark"]: for i in n: place.append(Vector3(a[Mesh.ARRAY_TEX_UV][i].x, a[Mesh.ARRAY_TEX_UV][i].y, a[Mesh.ARRAY_TEX_UV2][i].x) - Vector3.ONE * .5)
 		var g := Grain.of(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], nm, place); g0.append_array(g[0]); g1.append_array(g[1]); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(SWAY.get(k.left(4), 0.0), kind + tall)); uv.append_array(u)
 		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
 	src.free(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; arr[Mesh.ARRAY_CUSTOM0] = Grain.small(g0); arr[Mesh.ARRAY_CUSTOM1] = Grain.small(g1)
