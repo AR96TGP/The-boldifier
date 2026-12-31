@@ -16,11 +16,11 @@ static func part(k: String) -> Dictionary: # everything a part is made of, ready
 	p.l = Far.of(View.plain(k)); _parts[k] = p; return p # l: simpler ones for far away
 func _ix(i: int) -> void:
 	ix.append(i)
-	for l: PackedInt32Array in low: l.append(i)
+	for f in low.size(): var l: PackedInt32Array = low[f]; l.append(i); low[f] = l
 func _lows(l: Array, o: int) -> void:
 	for f in Far.STEPS.size():
 		var t := PackedInt32Array(l[f]); for i in t.size(): t[i] += o
-		(low[f] as PackedInt32Array).append_array(t)
+		var l_: PackedInt32Array = low[f]; l_.append_array(t); low[f] = l_
 func add(k: String, at: Transform3D) -> void:
 	var p := part(View.DIRS[age] + "m_" + k); var o := vs.size(); vs.append_array(at * (p.v as PackedVector3Array)); ns.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
 	for i: int in p.i: ix.append(i + o)
