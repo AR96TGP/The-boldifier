@@ -29,10 +29,17 @@ def wall_part(h, low):
     def f(k): K['wall'](k, -.5, .5, 0, h, 0, 'wall'); k.course(-.5, .5, h - .020, 0, .024, .013); (k.shift(0, 0, -F0), k.plinth(-.5, .5, .115, 0, .034), k.T.pop()) if low else k.course(-.5, .5, .004, 0, .034, .022)
     return front(f)
 def corner_part(h, low): return flat(lambda k: (pier_(k, W - .006, -W + .006, -F0 if low else 0, h, .088, low), k.lathe(W - .006, -W + .006, [(.043, h - .030), (.056, h - .016), (.056, h + .010), (.043, h + .026)], 'pale', 4, .004)))
-def some(k, n, h, seed): R.seed(seed); [k.stones(R.uniform(-.34, .24), R.uniform(.05, h - .14), 0, -.36, .36, h) for _ in range(n)]
+def some(k, n, h, seed): # a few blocks that stand out by a hair, never one on top of another
+    R.seed(seed); used = []; o = k.ao; k.ao = .15
+    for _ in range(40):
+        u, z = R.uniform(-.34, .22), .012 + .042 * R.randint(0, int((h - .12) / .042)); n_ = len(used)
+        if n_ >= n: break
+        if any(abs(u - a) < .20 and abs(z - b) < .135 for a, b in used): continue
+        used.append((u, z)); k.stones(u, z, 0, -.36, .36, h)
+    k.ao = o
 def ground(i):
     def f(k):
-        z = .045; some(k, 2, H0, i)
+        z = .045; some(k, 4, H0, i)
         if i == 1: k.window(0, z, .16, .29, hood=True, flowers=True); k.vine(.28, -F0, H0 - .08)
         elif i == 2: k.window(-.10, z, .15, .28, hood=True, flowers=True); k.banner(.17, H0 - .07, .085, .27)
         elif i == 3: k.window(0, z, .17, .30, hood=True, flowers=True)
@@ -42,7 +49,7 @@ def ground(i):
     return front(f)
 def upper(i):
     def f(k):
-        g = .105; some(k, 2, H1, i + 20)
+        g = .105; some(k, 3, H1, i + 20)
         if i == 1: [k.window(s * .125, g, .125, .26, flowers=True) for s in (-1, 1)]
         elif i == 2: k.balcony(0, .055, .30, .110); k.window(0, .058, .15, .31, sill=False, hood=True)
         elif i == 3: k.window(0, g, .15, .26, flowers=True, hood=True); [k.banner(s * .205, H1 - .075, .075, .24) for s in (-1, 1)]
@@ -115,10 +122,9 @@ def low_(): # nothing beside it: a low edge, and the grass grows over it
 def quay_(): # a building beside it: a real quay with steps down to the water, posts and a rope
     with Fine() as k:
         side(k, -.03); copes(k, -.03, .055, 3, -.515, -.345, ('pale', 'pale2')); [k.box(-.40, -.14, -.37, -.30 + i * .055, -.10 - i * .055, .018 - i * .055, ('pale2', 'pale')[i % 2], .007) for i in range(3)]
-        for x in (.02, .40): k.lathe(x, -.415, [(.036, .05), (.036, .075), (.028, .085), (.026, .150), (.040, .162), (.040, .182), (.022, .196), (.0, .198)], 'iron', 12)
-        k.pipe([(.02 + .38 * t / 10, -.415, .150 - .060 * sin(pi * t / 10)) for t in range(11)], .008, 'ropec', 6); k.ring_flat(.40, -.415, .110, .032, .008, 'ropec')
+        for x in (.40,): k.lathe(x, -.415, [(.036, .05), (.036, .075), (.028, .085), (.026, .150), (.040, .162), (.040, .182), (.022, .196), (.0, .198)], 'iron', 12)
+        k.ring_flat(.40, -.415, .110, .032, .008, 'ropec')
         with k.at(.21, -.39, 0, 2): k.ring(0, -.10, .030, [(-.005, .006), (-.005, .014), (.004, .014), (.004, .006)], 'iron', 14)
-    n = len(CUR); crate(-.42, -.45, 'bread', .2); turn(n, 0, 0, .055, 0)
 def ring_flat(s, x, y, z, r, t, c, n=14): # a coil that lies round a post
     P_ = [(x + r * cos(2 * pi * i / n), y + r * sin(2 * pi * i / n), z + .004 * sin(i)) for i in range(n + 1)]; s.pipe(P_, t, c, 6, False)
 Fine.ring_flat = ring_flat

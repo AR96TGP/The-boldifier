@@ -28,6 +28,9 @@ func bend(k: String, c: Array) -> void: # a part that is laid over four corners:
 	ns.append_array(Transform3D(b, Vector3.ZERO) * (p.n as PackedVector3Array)); cs.append_array(p.c); uv.append_array(p.u); g0.append_array(p.g0); g1.append_array(p.g1)
 	for i: int in p.i: ix.append(i + o)
 	for i: int in p.l: low.append(i + o)
+func _cut(l: Array) -> void: # the last quad is cut stone
+	var a := PackedFloat32Array(); var b := PackedFloat32Array(); for q: Vector2 in l: a.append_array([q.x, q.y, 0, .5]); b.append_array([9, 9, 9, 9])
+	g0.resize(g0.size() - 32); g1.resize(g1.size() - 32); g0.append_array(Grain.small(a)); g1.append_array(Grain.small(b))
 func rod(k: String, a: Vector3, b: Vector3, out_ := Vector3.UP) -> void: # a long part from one point to another
 	var x := b - a; var z := x.cross(out_).normalized(); var y := z.cross(x).normalized(); add(k, Transform3D(Basis(x, y, z), (a + b) / 2))
 func box(c: Vector3, s: Vector3, col: Color, kind := 0.0, at := Transform3D()) -> void:
@@ -147,7 +150,7 @@ func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary, spot: Ca
 	for i in n * 2 + 1: top_ = maxf(top_, hs[p0 + r * i]); line.append(to * (spot.call(p0 + r * i) as Vector3))
 	for i in n * 2:
 		var a: Vector3 = line[i]; var b: Vector3 = line[i + 1]; for t in 4: # in strips, so it stays smooth
-			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); quad([at * Vector3(u.x, -.05, WALL), at * Vector3(w.x, -.05, WALL), at * Vector3(w.x, w.y, WALL), at * Vector3(u.x, u.y, WALL)], STONE[age])
+			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); quad([at * Vector3(u.x, -.05, WALL), at * Vector3(w.x, -.05, WALL), at * Vector3(w.x, w.y, WALL), at * Vector3(u.x, u.y, WALL)], STONE[age]); _cut([Vector2(u.x, -.05), Vector2(w.x, -.05), Vector2(w.x, w.y), Vector2(u.x, u.y)])
 		var c := (b - a).normalized() * .012; rod("cope", at * (a - c) - back + Vector3(0, .012, 0), at * (b + c) - back + Vector3(0, .012, 0))
 	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .06, WALL)))
 	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, WALL)))
