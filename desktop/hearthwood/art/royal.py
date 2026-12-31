@@ -169,12 +169,12 @@ def wall(c, k_, l, S, H, r, door, trim):
             else: k.window(0, g, .17, .27, flowers=True); l < H[c] or k.rosette
     turn(n0, c[0], c[1], 0, k_ * math.pi / 2)
 new(fine.wall, wall); homes.wall = recipes.wall = wall
-STEEP = 1.58; _w0 = fine._wing
+STEEP, SMALL = 1.58, 1.9; _w0 = fine._wing
 def _init(s, axis, mid, lo, hi, half, rise, *a): # a gable over the door stands on the wall, not in front of it
     w = out(1); f = lambda x: abs(x - round(x)) < 1e-6; g = lambda x: round(x * 1e6) / 1e6
     if half < .45 and f(lo + w + .13): lo += .13
     if half < .45 and f(hi - w - .13): hi -= .13
-    _w0(s, axis, mid, lo, hi, half, rise * (STEEP if half > .3 else 1.9), *a)
+    _w0(s, axis, mid, lo, hi, half, rise * (STEEP if half > .3 else SMALL), *a)
 def build(s, z, others, high, kind, wh):
     _pal(); n0 = len(CUR); ov = .05; run = math.hypot(s.half + ov, s.rise * (1 + ov / s.half)); lo, hi = s.lo + (.03 if s.openlo else 0), s.hi - (.03 if s.openhi else 0); LL = hi - lo; t = s.rise / s.half; inside = lambda x, y: any(abs(x - c[0]) < .5 - .09 and abs(y - c[1]) < .5 - .09 for c in high); R.seed(int(LL * 1000 + s.mid * 77) % 9999); small = s.half < .35
     def keep(p):
