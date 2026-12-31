@@ -7,7 +7,7 @@ const TALL := ["pine", "oak_", "birc", "blos", "rock", "bush", "log_", "stum"]
 const LEAVES := ["leaf", "leaf2", "leafg", "pine", "pine2", "birchleaf", "birchleaf2", "blossom", "blossom2", "mosscol", "needle"]
 const THIN := ["reed", "fernc", "lily"]
 const SWAY := {"gras": 1.6, "reed": .32, "fern": .7, "fl_w": 1.6, "fl_y": 1.6, "fl_l": 1.6, "fl_r": 1.6, "oak_": .03, "pine": .03, "birc": .03, "blos": .03, "bush": .03}
-const SMOKE := {"bakery": Vector3(-.56, 1.4, -.14), "tavern": Vector3(-.66, 1.7, -.6)}
+const SMOKE := {"bakery": Vector3(-.61, 1.55, -.16), "tavern": Vector3(-.66, 1.7, -.6)}
 var v: Village; var cam: Camera3D; var at := Vector3.ZERO; var size := 9.0; var goto := Vector3.ZERO; var zoom := 9.0; var t := 0.0; var light := false
 var clay: ShaderMaterial; var ground: ShaderMaterial; var water: ShaderMaterial; var sun: DirectionalLight3D; var env: Environment; var menv: Environment; var mirror: SubViewport; var cam2: Camera3D
 var stage: Node3D; var nodes := {}; var bridges := {}; var wild := {}; var tuft := {}; var paint: Image; var paint_tex: ImageTexture; var marks: Image; var marks_tex: ImageTexture; var ghost: Node3D; var ghost_type := ""
@@ -373,7 +373,7 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 	elif o.type == "house":
 		var off := home_offset(o); var m := _mi("home_%s_%d" % [o.shape, o.lv], n, o); m.position = off; m.name = "home"
 		if o.garden: var g := _mi("home_%s_garden" % o.shape, n); g.position = off; g.name = "garden"
-		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in Homes.smoke("%s_%d" % [o.shape, o.lv], _dress > 0): smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
+		var f := Homes.info("%s_%d" % [o.shape, o.lv]); for p in Homes.smoke("%s_%d" % [o.shape, o.lv], _dress): smoke.append(c + turn * (off + Vector3(p[0], p[2], -p[1])))
 		var d := Vector3([0, 1, 0, -1][int(f.door[2])], 0, [1, 0, -1, 0][int(f.door[2])]); n.set_meta("lamp", c + turn * (off + Vector3(f.door[0], .44, -f.door[1]) + d * .62))
 	else:
 		_mi("%s_%d" % [o.type, o.lv], n)
@@ -384,8 +384,9 @@ func fill(n: Node3D, o: Dictionary) -> void: # puts the models of this building 
 		if SMOKE.has(o.type): smoke.append(c + turn * SMOKE[o.type])
 		if _facts.is_empty(): _facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/recipes.json"))
 		var fact: Dictionary = _facts.get(o.type, _facts.get("%s_%d" % [o.type, o.lv], {}))
-		if _dress: if _stone_facts.is_empty(): _stone_facts = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/recipes.json")); _stone_facts.merge(JSON.parse_string(FileAccess.get_file_as_string("res://models/empire/new.json")))
-		if _dress: fact = _stone_facts.get("%s_%d" % [o.type, o.lv], {})
+		if _dress:
+			if not _stone_facts.has(_dress): _stone_facts[_dress] = JSON.parse_string(FileAccess.get_file_as_string("res://models/%srecipes.json" % DIRS[_dress]))
+			fact = _stone_facts[_dress].get("%s_%d" % [o.type, o.lv], {})
 		if not fact.is_empty():
 			for p in fact.smoke: smoke.append(c + turn * Vector3(p[0], p[2], -p[1]))
 		if o.type == "find_oak": var s := _mi("oak_swing", n); s.position = Vector3(.95, 1.75, .38); s.name = "swing"

@@ -4,9 +4,9 @@ const NAMES := {"one": "House", "two": "Double House", "line": "Row House", "cor
 const MOST := 4
 static var _info := {}; static var _known := {}
 static var _stone := {}
-static func smoke(k: String, stone: bool) -> Array: # where the smoke comes out: the kingdom builds higher roofs
-	if stone and _stone.is_empty(): _stone = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/homes.json"))
-	return (_stone if stone else {}).get(k, info(k)).smoke
+static func smoke(k: String, age: int) -> Array: # where the smoke comes out: the kingdom and the empire build other roofs
+	if age and not _stone.has(age): _stone[age] = JSON.parse_string(FileAccess.get_file_as_string("res://models/%shomes.json" % ["", "royal/", "empire/"][age]))
+	return (_stone[age] if age else {}).get(k, info(k)).smoke
 static func info(k: String) -> Dictionary: # what homes.py wrote down about every model
 	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string("res://models/homes.json"))
 	return _info[k]
