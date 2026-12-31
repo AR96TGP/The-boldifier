@@ -7,6 +7,7 @@ want = set()
 for m in re.finditer(r'(?:sound\.|\b)(play|soon|rise|rarely)(?=\(([^\n]*))', code): want |= {w for w in re.findall(r'"(\w+)"', m.group(2)[:110]) if w in have | loud}
 for m in re.finditer(r'sound\.(?:play|rise)\("(\w+)"', code): want.add(m.group(1))
 for m in re.finditer(r'sound\.soon\([^,]+, "(\w+)"', code): want.add(m.group(1))
+want |= set(re.findall(r': "(\w+)"', snd[snd.index('const PUT'):snd.index('const LOOPS')]))
 for m in re.finditer(r'"(b_\w+)"', snd): want.add(m.group(1))
 want |= {w for f in ['scripts/efforts.gd'] for w in re.findall(r'"(?:sound|last)": "(\w+)"', open(f).read())}
 want |= set(re.findall(r'loud := "(\w+)"', code))

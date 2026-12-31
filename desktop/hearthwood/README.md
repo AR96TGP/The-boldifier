@@ -24,6 +24,7 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `scripts/sound.gd` plays everything. `play` is now, `soon` is in a moment, `rise` builds up first and calls you at the top (the hall grows, a wonder is finished), `voice` is what a new building says.
 - Music belongs to the place: start page, village (morning, afternoon, evening, night), festival, tavern. When a big tune plays, the music steps back (`QUIET`).
 - New sounds: put the mp3s in a folder, `python3 art/sounds.py <folder>` cuts and levels them. Then `python3 tests/sounds.py` (nothing missing, nothing unused) and `tests/music.gd`.
+- **The empire (0.10.1)** has 31 sounds and four songs of its own: `HELLO` (what each new building says), `PUT` (heavy marble, tiles, fire), the loops `city` and `falls` (a canal falling from a floor, near the camera), and `_tune` from phase 9 on.
 
 ## Step by step (0.7.3)
 - A new village is made with `Village.new(seed)` and then `begin()`: that puts the camp on the land and sets `step`, and one thing opens the next (`Defs.OPENS`, `opened`). Villages from before 0.7.3 have `step` off and know everything.
@@ -49,6 +50,7 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - Since 0.8.1 the clouds open one by one, with the number of people (`Defs.LANDS_AT`, `v.reach()`; `dared` when the scout wants to go further). The first piece costs 350 gold, every next one 28% more.
 - What a place gives is exactly what its card says: `smile` always, `eve` in the evening, `morn` in the morning, straight to happiness (`v.smiles()`, never shared out over the people), and `makes` grows with the village (`v.more_people()`). `v.gift_of(kind)` puts it into words. `tests/rules.gd` compares the card with the real change.
 - Every cloud answers from the first minute: `first` is the early rumour, `rumour` the one when the scout is ready to go.
+- **Two kinds of villages:** those from before 0.7.3 have `step` off. Whatever is not about opening buildings has to work there, too: until 0.9.3 the wishes behind the clouds could never end in them (`_look_around` stopped too early). `tests/finds.gd` plays all twelve wishes with what you can see and click, one cloud after the other: `OLD=1` in such an old village, `KING=1` in a kingdom, `SAVE=file` in any saved village.
 - `tests/land.gd` plays all of it with a real mouse, `PART=100 tests/rules.gd` wins all twelve pieces on three maps. The bigger land costs about as many triangles and draw calls as 0.7.6 did.
 
 ## Living places (0.8.2)
@@ -72,3 +74,12 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - **Icons (0.9.2):** in a kingdom `ui.pic(k)` shows `icons/royal/<k>.png` when there is one; `as_village` keeps the old picture (the way page, the start page, the dice game). `art/royalphotos.gd` takes the photos, `art/cut.py` cuts the sheets `K0` to `K6` and `W1`.
 - **The one rule (0.9.1):** a building needs a road or a canal beside it (`Village.connected`), wherever they lead. Without both it stops at once, and starts again at once. There are no quarters, no way to the palace and no countdown: the owner did not want that system from 0.9. The Dock is optional: boats stop there, and people like it.
 - `art/royaldeco.py`: eight decorations. `tests/canals.gd` draws canals with a real mouse and then builds and clears 700 times at random, `tests/crown.gd` turns a city of 750 people (`tests/city.json`, built by a robot) into a kingdom.
+
+## The empire (0.10)
+- **Rows are levels.** The map is 96 wide and 128 rows a level (`Blocks.PITCH`): `y >> 7` is the band, a band is 0.45 high (`RISE`). A house on band b with n stories carries its floor on band b + n + 1. `Blocks.up/down/band/at/level` go between them, `View.spot/middle` give the place in the picture.
+- **Free houses:** `shape == "free"`, `cells`, `arch` (blocks with a way through), `clear` (stories left open), `todo` (what the builders still make), `floor`, `laid`. `Blocks.plan`, `work`, `finish`, `drop`, `take_off`, `open_gate`, `lay`, `lift`, `deck`, `climb`. `scripts/mason.gd` builds the mesh from the parts of `art/blocks.py`, `scripts/loft.gd` the floors, stairs and pillars.
+- **Ages:** `View.era` is 0 village, 1 kingdom, 2 empire; `View.DIRS` are the folders of the models. `art/imperial.py` dresses the old kit in marble, `art/marble.py` makes the 26 new models (one full run a minute, `python3.13 art/marble.py name,name`), `art/empiredeco.py` the decorations. Then `art/bake.gd`.
+- **Icons:** `art/royalphotos.gd` with `ERA=2 OUT=folder PART=0..3 ONLY=names`. `ui.pic` looks in `icons/empire/`, then `icons/royal/`, then `icons/`. All painted since 0.10.1: sheets `M0` to `M9` (marble) and `F0` to `F2` (faces) in `art/cut.py`.
+- `Defs.B[...].phase = 9` means empire only; `Defs.LATE` and `pages_in` cut the recipe book.
+- **Tests:** `blocks` (rules), `shapes`, `high` and `marble` (pictures), `build` (the real mouse), `empire` (the change), `late` (all that opens with the empire; `PAGES=1 SHOTS=folder ONLY=p1,p3` for the pages), `builder` (a wild builder, `SEED=1`, `OLD=1`), `exp` with `FROM=res://tests/city.json GOAL=9` (how long from a City to the Empire).
+- **Review build:** `exp` with `KEEP=folder` saves the village at every step, `tests/sample.gd` the small city on three levels. Five of them go into `res://review/1..5.json` of a copy whose `config/name` is "Hearthwood Review" (so it has its own save folder), and `main.gd` copies them to `user://villages` on the first start. This never goes into the real game.

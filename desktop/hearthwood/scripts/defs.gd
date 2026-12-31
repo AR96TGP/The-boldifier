@@ -21,6 +21,8 @@ const HALL_PHASE := [0, 3, 5, 7, 8] # which step comes with which hall
 # ---- what makes things worth something: prices rise with every building of the same kind, and there is only so much room for goods
 const RISE := {"house": .02, "garden": .06, "bench": .06, "well": .10} # so much more for each one that stands already
 const RISES := .2 # and for every other building
+const KNEE := {"house": 100, "garden": 30, "bench": 30, "well": 18}; const KNEES := 8 # from the kingdom on the price only climbs like this up to so many of a kind
+const SLOW := {"house": .004, "garden": .02, "bench": .02, "well": .03}; const SLOWS := .10 # and after that so much for each one more
 const STORE := [160, 320, 560, 900, 1600] # room for each kind of goods, by the rank of the village; gold always finds a pocket
 const BARN := 260 # and so much more with every barn
 const TENTH := 0.1 # the part of the taxes, and of the wood, stone and planks you make, that goes into the safe by itself
@@ -104,6 +106,20 @@ const B := {
 		"text": "You hear it before you see it."},
 	"bathhouse": {"name": "Bath House", "cat": "village", "w": 2, "d": 2, "rank": 1, "friend": 2, "folk": "mountain", "cost": {"stone": 35, "planks": 15, "gold": 70}, "road": true, "workers": 1, "joy": 11, "keep": 6, "job": 4, "gives": "A warm pool makes people happy",
 		"text": "The water comes hot out of the ground. Nobody knows why, and nobody asks."},
+	# ---- what the empire brings
+	"floor": {"name": "Stone Floor", "cat": "roof", "w": 1, "d": 1, "rank": 4, "phase": 9, "cost": {}, "road": false, "gives": "Build on your flat roofs, just like on the grass", "text": "Click a big house with a flat roof, and lay a floor on it."},
+	"vineyard": {"name": "Vineyard", "cat": "food", "w": 2, "d": 2, "rank": 4, "phase": 9, "cost": {"wood": 900, "stone": 500, "gold": 2600}, "road": true, "workers": 2, "makes": {"food": 60, "gold": 34}, "joy": 6, "keep": 9, "job": 0, "gives": "Food, and wine for the whole land",
+		"text": "Three rows of vines and an old press. Everybody helps in autumn, and nobody walks straight home."},
+	"orchard": {"name": "Orange Grove", "cat": "food", "w": 2, "d": 2, "rank": 4, "phase": 9, "cost": {"wood": 700, "stone": 600, "gold": 2400}, "road": true, "workers": 1, "makes": {"food": 70}, "joy": 10, "keep": 7, "job": 0, "gives": "Makes food, and people love to walk there",
+		"text": "On warm evenings you can smell it three streets away."},
+	"glass": {"name": "Glassblower", "cat": "crafts", "w": 2, "d": 1, "rank": 4, "phase": 9, "cost": {"stone": 900, "planks": 400, "gold": 3200}, "road": true, "workers": 2, "uses": {"wood": 26}, "makes": {"gold": 74}, "joy": 3, "keep": 12, "job": 3, "gives": "Turns wood into glass, and glass into gold",
+		"text": "One breath too many, and it is a very large bottle."},
+	"aqueduct": {"name": "Aqueduct", "cat": "village", "w": 3, "d": 1, "rank": 4, "phase": 9, "cost": {"stone": 2200, "gold": 3000}, "road": false, "also": ["well"], "joy": 8, "reach": 24, "keep": 5, "gives": "A well for every home far around",
+		"text": "The water walks over it all day, and never looks down."},
+	"library": {"name": "Library", "cat": "village", "w": 2, "d": 2, "rank": 4, "phase": 9, "cost": {"stone": 1800, "planks": 900, "gold": 4500}, "road": true, "workers": 2, "joy": 18, "reach": 14, "dawn": 8, "keep": 14, "job": 4, "gives": "Quiet, books, and very happy people",
+		"text": "The owls on the roof have read everything. Twice."},
+	"theatre": {"name": "Theatre", "cat": "village", "w": 3, "d": 2, "rank": 4, "phase": 9, "cost": {"stone": 2600, "planks": 1200, "gold": 6000}, "road": true, "workers": 3, "joy": 16, "reach": 14, "party": 16, "makes": {"gold": 40}, "keep": 20, "job": 4, "gives": "Every evening makes your whole city happier",
+		"text": "On the highest step you see the least and laugh the most."},
 	# ---- wonders: one of each, in three steps, paid from the safe of the City Hall (see WONDERS)
 	"moonfountain": {"name": "Moon Fountain", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "river", "cost": {}, "one": true, "road": false, "also": ["well"], "joy": 10, "reach": 99, "keep": 0, "gives": "A well for every home, and festivals bring twice as much gold", "text": "The river people say the moon comes here to drink."},
 	"elder": {"name": "Elder Tree", "cat": "wonder", "w": 3, "d": 3, "rank": 3, "folk": "forest", "cost": {}, "one": true, "road": false, "joy": 10, "keep": 0, "gives": "It blooms day and night, and everybody is happier", "text": "It remembers every village that ever stood here."},
@@ -149,14 +165,56 @@ const B := {
 		"text": "She says the fox was always in there. She only let it out."},
 	"hotspringinn": {"name": "Hot Spring Inn", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 22}, "joy": 16, "reach": 10, "party": 8, "also": ["tavern"], "keep": 12, "job": 4, "gives": "A tavern with a warm pool, guests come from far away",
 		"text": "You arrive with cold feet and leave with new friends."},
+	# ---- twenty more, from the empire on
+	"millhouse": {"name": "Mill House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "people": 6, "uses": {"wheat": 44}, "makes": {"flour": 52}, "keep": 7, "job": 1, "gives": "Grinds flour, and needs no workers",
+		"text": "The family sleeps where the wind works. On quiet days everybody talks louder."},
+	"lanternhouse": {"name": "Lantern House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "people": 8, "joy": 16, "reach": 9, "party": 6, "keep": 4, "job": 3, "gives": "A home that lights up the whole street",
+		"text": "They have never bought a candle. Nobody around them has, either."},
+	"wineestate": {"name": "Wine Estate", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "people": 8, "makes": {"food": 80, "gold": 52}, "joy": 8, "keep": 9, "job": 0, "gives": "Food and wine, and needs no workers",
+		"text": "Four generations, one recipe, and nobody agrees on it."},
+	"scholar": {"name": "Scholar's House", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "people": 6, "joy": 20, "reach": 12, "dawn": 6, "keep": 6, "job": 4, "gives": "A quiet home that makes everybody around it happier",
+		"text": "Please knock. Then knock again. She is reading."},
+	"orangecourt": {"name": "Orange Court", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "people": 10, "makes": {"food": 64}, "joy": 14, "reach": 8, "keep": 5, "job": 0, "gives": "A home around a court full of oranges",
+		"text": "You wake up, you reach out of the window, and breakfast is ready."},
+	"granary": {"name": "Granary", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "makes": {"wheat": 110}, "also": ["barn"], "keep": 10, "job": 1, "gives": "A lot of wheat, and room for it",
+		"text": "Two towers of wheat, and one cat who thinks that they are hers."},
+	"brewery": {"name": "Brewery", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "uses": {"wheat": 36}, "makes": {"gold": 88}, "joy": 10, "reach": 10, "party": 10, "also": ["tavern"], "keep": 16, "job": 4, "gives": "Turns wheat into beer, and evenings into festivals",
+		"text": "The copper kettles are polished every day. The benches are polished by the guests."},
+	"breadhall": {"name": "Bread Hall", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 4, "uses": {"flour": 60}, "makes": {"bread": 110, "gold": 30}, "tax": 0.2, "reach": 10, "joy": 6, "also": ["market"], "keep": 15, "job": 1, "gives": "Turns flour into bread for the whole city",
+		"text": "A table so long that the bread gets cold on the way."},
+	"cakehouse": {"name": "Cake House", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 2, "uses": {"flour": 26}, "makes": {"gold": 66, "food": 30}, "joy": 22, "reach": 12, "dawn": 8, "keep": 11, "job": 1, "gives": "Cakes, and very happy people",
+		"text": "No, you still may not eat the walls."},
+	"marmalade": {"name": "Marmalade Kitchen", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 2, "makes": {"food": 84, "gold": 44}, "joy": 8, "keep": 9, "job": 0, "gives": "Turns oranges into food and gold",
+		"text": "The spoon is as tall as the cook."},
+	"windpump": {"name": "Wind Pump", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": false, "also": ["well"], "joy": 12, "reach": 18, "makes": {"food": 20}, "keep": 3, "gives": "A well with a big reach that everybody loves",
+		"text": "It drinks from deep below and shares it with the ducks."},
+	"butterflies": {"name": "Butterfly Garden", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": false, "also": ["garden"], "joy": 26, "reach": 12, "dawn": 10, "keep": 4, "gives": "Everybody comes out smiling",
+		"text": "If you stand still for long enough, you are a flower."},
+	"rockbaths": {"name": "Rock Baths", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 2, "makes": {"stone": 30, "gold": 44}, "joy": 22, "reach": 12, "party": 6, "keep": 13, "job": 4, "gives": "Warm pools in the rock, and guests who pay",
+		"text": "The stone is warm, the water is warmer, and nobody remembers what day it is."},
+	"clockmaker": {"name": "Clockmaker", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "uses": {"stone": 20, "planks": 8}, "makes": {"gold": 118}, "joy": 9, "reach": 12, "keep": 16, "job": 3, "gives": "Clocks for the whole world",
+		"text": "At noon three little figures come out. The third one is always late."},
+	"lampbazaar": {"name": "Lamp Bazaar", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 92}, "tax": 0.25, "joy": 14, "reach": 12, "party": 8, "also": ["market"], "keep": 17, "job": 4, "gives": "A market in every colour of light",
+		"text": "You come for one lamp. You leave with four, and a carpet."},
+	"winecellar": {"name": "Wine Cellar", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 2, "makes": {"gold": 84, "food": 40}, "joy": 16, "reach": 12, "party": 12, "also": ["tavern"], "keep": 15, "job": 4, "gives": "Wine from below, songs from above",
+		"text": "Eleven steps down, and quite a few more on the way up."},
+	"greatbaths": {"name": "Great Baths", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 60}, "joy": 28, "reach": 18, "party": 10, "also": ["well"], "keep": 18, "job": 4, "gives": "The whole city meets in warm water",
+		"text": "Everything important in the empire is decided here, up to the neck in water."},
+	"musichall": {"name": "Music Hall", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 3, "makes": {"gold": 76}, "joy": 20, "reach": 16, "party": 20, "also": ["tavern"], "keep": 20, "job": 4, "gives": "Music that everybody in the city can hear",
+		"text": "The first violin and the second violin are married. You can hear it."},
+	"fairground": {"name": "Fairground", "cat": "recipe", "w": 3, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": true, "workers": 4, "makes": {"gold": 104}, "joy": 24, "reach": 16, "party": 14, "tax": 0.15, "also": ["market"], "keep": 21, "job": 4, "gives": "Every day is a festival",
+		"text": "The ponies go round, the wheel goes up, and the grandmothers go first."},
+	"healing": {"name": "Healing Garden", "cat": "recipe", "w": 2, "d": 2, "rank": 0, "phase": 9, "cost": {}, "road": false, "also": ["garden"], "joy": 30, "reach": 16, "dawn": 12, "keep": 6, "gives": "A garden that makes the whole city feel better",
+		"text": "For every pain there is a leaf, and for every leaf there is a book."},
 }
 # ---- step by step (since 0.7.3): a village begins as a camp, and one thing opens the next. [what, how many], and what to tell the player
 const OPENS := {
 	"veg": ["house", 1, "First build a House"], "lumber": ["veg", 1, "First build a Vegetable Farm"], "well": ["phase", 1, "Opens with your Settlement"], "fishing": ["pop", 26, "Opens with 26 people"],
 	"quarry": ["well", 1, "First build a Village Well"], "bench": ["pop", 36, "Opens with 36 people"], "garden": ["phase", 2, "Opens with your Hamlet"], "barn": ["pop", 30, "Opens with 30 people"], "hall": ["phase", 2, "First become a Hamlet"],
 	"sawmill": ["phase", 3, "Opens with your Village"], "farm": ["phase", 3, "Opens with your Village"], "windmill": ["farm", 1, "First build a Wheat Farm"], "bakery": ["windmill", 1, "First build a Windmill"],
-	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"], "dock": ["canals", 10, "First build a canal of 10 tiles"]}
-# the way of a settlement. need: [what, how many]; a hall is the big step in between. Kingdom and empire come later
+	"market": ["sawmill", 1, "First build a Sawmill"], "tavern": ["market", 1, "First build a Market"], "port": ["phase", 4, "Opens with your Market Village"], "dock": ["canals", 10, "First build a canal of 10 tiles"],
+	"floor": ["great", 1, "First build a house of 4 by 4 blocks"], "vineyard": ["phase", 9, "Opens with your Empire"], "orchard": ["phase", 9, "Opens with your Empire"], "aqueduct": ["canals", 20, "First build a canal of 20 tiles"], "glass": ["vineyard", 1, "First build a Vineyard"], "library": ["glass", 1, "First build a Glassblower"], "theatre": ["library", 1, "First build a Library"]}
+# the way of a settlement. need: [what, how many]; a hall is the big step in between.
 const PHASES := [
 	{"name": "Camp", "icon": "camp_1", "rank": 0, "need": [], "text": "A tent, a fire, and a chest that is nearly empty.", "gives": ["Houses and roads", "Your first farm", "A Lumber Camp"]},
 	{"name": "Settlement", "icon": "p_settlement", "rank": 0, "cost": {"gold": 60, "wood": 24}, "need": [["pop", 8], ["veg", 1], ["lumber", 1]], "text": "A few roofs, and everybody knows everybody.", "gives": ["A Village Well", "A Stone Quarry"]},
@@ -166,14 +224,15 @@ const PHASES := [
 	{"name": "Town", "icon": "hall_2", "rank": 2, "happy": 65, "need": [["hall", 2], ["pop", 170]], "text": "People come from all around to sit in your tavern.", "gives": ["Homes with 3 stories", "All decorations", "Much more room in your stores"]},
 	{"name": "Great Town", "icon": "p_greattown", "rank": 2, "cost": {"gold": 7500, "wood": 3000, "stone": 1650, "planks": 900}, "happy": 68, "need": [["pop", 290], ["pages", 4], ["trips", 2]], "text": "Nobody knows everybody any more, but everybody says hello.", "gives": ["The plan for a City Hall"]},
 	{"name": "City", "icon": "hall_3", "rank": 3, "happy": 70, "need": [["hall", 3], ["pop", 450]], "text": "Hearthwood is known far beyond the forest.", "gives": ["Homes with 4 stories", "The plans for the wonders"]},
-	{"name": "Kingdom", "icon": "hall_4", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Canals", "Royal decorations"]}]
-const LIVING := [46, 43, 38, 34, 32, 30, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
+	{"name": "Kingdom", "icon": "hall_4", "rank": 4, "happy": 72, "need": [["hall", 4], ["pop", 650], ["pieces", 6]], "text": "Spires, banners and coloured glass. And everybody still says hello.", "gives": ["Your whole town in grey-blue stone", "Houses of any shape", "Canals", "Royal decorations"]},
+	{"name": "Empire", "icon": "p_empire", "rank": 4, "cost": {"gold": 120000, "wood": 48000, "stone": 30000, "planks": 15000}, "happy": 75, "need": [["pop", 1200], ["pieces", 12], ["pages", 14], ["wonder", 1], ["great", 1]], "text": "White marble, golden roofs, and streets above the streets.", "gives": ["Your whole land in white marble", "Stone floors: build on your roofs", "Stairs, bridges and floors in the air", "New buildings and recipes"]}]
+const LIVING := [46, 43, 38, 34, 32, 30, 30, 30, 30, 30] # a tent is an adventure, but the bigger the place, the more people expect
 const LOOK := {"food": 40} # what a scout takes along
 const LANDS_AT := [0, 150, 200, 250, 300, 350, 400, 450, 490, 530, 570, 610] # with so many people they dare to look behind the next cloud (the first one: as a Market Village)
 const LAND_GROWS := 250.0 # with so many people a place behind the clouds makes twice as much as in the beginning
 const LOOK_TIME := 75.0 # so many seconds until the scout is back
-const LATER := [["Empire", "p_empire"]] # still behind the clouds
-const NEEDS := {"pop": ["people", "People"], "bread": ["bread", "Bread in the store"], "pages": ["book", "Recipes in your book"], "trips": ["boat", "Journeys"], "pieces": ["newland", "New pieces of land"], "hall": ["hall_1", ""]}
+const LATER := [] # what is still behind the clouds
+const NEEDS := {"pop": ["people", "People"], "bread": ["bread", "Bread in the store"], "pages": ["book", "Recipes in your book"], "trips": ["boat", "Journeys"], "pieces": ["newland", "New pieces of land"], "hall": ["hall_1", ""], "wonder": ["startower_3", "A finished wonder"], "great": ["bighouse_1", "A house of 4 by 4 blocks"]}
 const FAMILY := 4.0 # one worker brings home enough for so many people
 const USED_TO := [600.0, 2400.0, .6] # after a day people begin to get used to nice places, and after four days this much of the joy is gone
 const PER := {"garden": 3.0, "home": 2.0} # food that a flower garden, and each square of a garden at a home, grows for the forest people
@@ -221,10 +280,53 @@ const RECIPES := {
 		"wish": "I have a queen here, and she refuses to stand in the mud. Pave nine more tiles of a square, and she will smile. Maybe.", "thanks": "Look, she is smiling! Now give me a hammer and a good quarry, and I will never stop."},
 	"hotspringinn": {"of": ["bathhouse", "tavern"], "when": "evening", "who": "A tired mountaineer", "wants": [["picnic", 2]], "riddle": "Warm outside, warm inside.",
 		"wish": "First a bath, then something to eat, that is all I need. Two more picnic tables, and I tell you this evening how we do it at home.", "thanks": "At home nobody walks from the bath to the tavern. Why should they? It is the same house."},
+	"millhouse": {"of": ["house", "windmill"], "when": "", "who": "The miller's daughter", "wants": [["s_flour", 300]], "riddle": "Somebody lives inside the wind.",
+		"wish": "My father says that nobody here needs so much flour. Prove him wrong! Show me 300 flour, all at once.", "thanks": "Ha! He has not said a word since. And you know what? We could just live in the mill."},
+	"lanternhouse": {"of": ["house", "glass"], "when": "evening", "who": "The lamp girl", "wants": [["firebowl", 3]], "riddle": "A home that glows from the inside.",
+		"wish": "I am a little afraid of the dark, but don't tell anybody. Three more fire bowls, and I come out in the evening and show you something.", "thanks": "Look how it dances on the walls! With coloured glass it would be even better."},
+	"wineestate": {"of": ["house", "vineyard"], "when": "", "who": "The old vintner", "wants": [["floor", 16]], "riddle": "The grapes grow up to the bedroom window.",
+		"wish": "I like a view with my wine. Lay 16 more tiles of stone floor on your roofs, so there is a place to sit up there.", "thanks": "From up here I can see my grapes! I should live beside them."},
+	"scholar": {"of": ["house", "library"], "when": "", "who": "The scholar", "wants": [["great", 1]], "riddle": "Who reads until morning needs no way home.",
+		"wish": "I count the stars, but your chimneys are in the way. One more house with a flat roof, 4 by 4 blocks, and I can start.", "thanks": "Four thousand and thirteen! There was one more. I need a room beside my books, quickly!"},
+	"orangecourt": {"of": ["house", "orchard"], "when": "morning", "who": "The orange seller", "wants": [["orangetree", 4]], "riddle": "Breakfast grows in front of the door.",
+		"wish": "I sell oranges, but I would rather give everybody a tree. Four more orange trees in pots, and tomorrow morning we eat together!", "thanks": "Sweet, aren't they? One day I want a house with the trees in the middle."},
+	"granary": {"of": ["farm", "barn"], "when": "", "who": "The grain keeper", "wants": [["s_wheat", 500]], "riddle": "Where the gold of the fields sleeps.",
+		"wish": "My grandmother always said: whoever has 500 wheat sleeps well. I have never slept well. Can you help?", "thanks": "I slept until noon! Let us build a house for all that wheat, and nobody has to worry again."},
+	"brewery": {"of": ["farm", "tavern"], "when": "evening", "who": "The brewer", "wants": [["marblebench", 4]], "riddle": "The field wants to be drunk.",
+		"wish": "My beer has to rest for a while, and so do the people who drink it. Four more marble benches, and this evening the first round is on me.", "thanks": "To the benches! And now a bigger kettle, right beside the field."},
+	"breadhall": {"of": ["bakery", "market"], "when": "morning", "who": "The baker's twins", "wants": [["s_bread", 400]], "riddle": "The longest table smells the best.",
+		"wish": "We bet that you can't have 400 bread in your store in the morning. If you win, we tell you a secret. If you lose, we get the bread.", "thanks": "We lost, and we are still hungry! All right, the secret: put the oven in the market hall."},
+	"cakehouse": {"of": ["bakery", "teahouse"], "when": "", "who": "The cake baker", "wants": [["s_happy", 85]], "riddle": "Tea alone is only wet.",
+		"wish": "Cake for sad people is a waste. Bring your city to a happiness of 85, and I unpack my grandmother's recipe.", "thanks": "Now that is a city that deserves cake! With three floors. And a cherry."},
+	"marmalade": {"of": ["orchard", "bakery"], "when": "", "who": "The marmalade cook", "wants": [["orchard", 1]], "riddle": "The sun in a jar.",
+		"wish": "One tree is a snack, two trees are a jam, and a whole grove more is a beginning. Would you plant one more Orange Grove?", "thanks": "Do you smell that? Now I need an oven, a pot, and a very long spoon."},
+	"windpump": {"of": ["windmill", "well"], "when": "", "who": "The canal keeper", "wants": [["canal", 12]], "riddle": "The wind is thirsty.",
+		"wish": "I have looked after water all my life, and there is never enough of it. Dig 12 more tiles of canal for me, wherever you like.", "thanks": "How nicely it runs! And if the wind helped, it would even run uphill."},
+	"butterflies": {"of": ["beekeeper", "garden"], "when": "morning", "who": "The butterfly catcher", "wants": [["garden_high", 3]], "riddle": "The bees invite their prettier cousins.",
+		"wish": "I have never caught one. They always fly up! Plant three flower gardens on a stone floor, high up, and tomorrow I wait for them there.", "thanks": "They came down to look at me! I don't want to catch them any more. I want to build them a house."},
+	"rockbaths": {"of": ["quarry", "bathhouse"], "when": "", "who": "The mountain guide", "wants": [["stairs", 2]], "riddle": "The rock has a warm heart.",
+		"wish": "At home we climb before we bathe, and here everything is so flat! Two more stairs up to a floor, and my legs feel at home.", "thanks": "Ahh, my knees! Now a bath. Best of all right inside the rock."},
+	"clockmaker": {"of": ["smithy", "glass"], "when": "", "who": "The clockmaker", "wants": [["high", 2]], "riddle": "The hammer learns to whisper.",
+		"wish": "Up there the hours are longer, I am sure of it. Build two more houses on a stone floor, and I will measure it.", "thanks": "Exactly the same! What a disappointment. But what a place for a clock tower."},
+	"lampbazaar": {"of": ["glass", "market"], "when": "evening", "who": "The lamp seller", "wants": [["glass", 1]], "riddle": "Shopping between a thousand little suns.",
+		"wish": "I have sold every lamp I own, and people are still queueing! One more Glassblower in your city, and I open again this evening.", "thanks": "Red, blue, green, all of them! We need a roof over this, a very long one."},
+	"winecellar": {"of": ["vineyard", "tavern"], "when": "", "who": "The cellar master", "wants": [["gate", 1]], "riddle": "The best songs come from below.",
+		"wish": "Good wine likes it dark and cool, like under a house. Make one more passage through a big house for me. Draw a road through it, that is all.", "thanks": "Cool, dark, and it echoes when you sing. Exactly what a cellar needs!"},
+	"greatbaths": {"of": ["aqueduct", "bathhouse"], "when": "", "who": "The bath master", "wants": [["mosaic", 4]], "riddle": "A river comes to take a bath.",
+		"wish": "Cold feet on a plain floor, that is no way to live. Lay four more mosaics in your city, and I believe that you have taste.", "thanks": "I walked over every single one, without shoes. Now the big plan: a river, into the bath!"},
+	"musichall": {"of": ["theatre", "tavern"], "when": "", "who": "The singer", "wants": [["grand", 1]], "riddle": "The songs from the table get a stage.",
+		"wish": "I only sing where people know how to celebrate. Show me a festival with three stars! For that you need eight different decorations around the square.", "thanks": "Three stars, and my shoes are ruined! This city needs a hall just for music."},
+	"fairground": {"of": ["theatre", "market"], "when": "", "who": "The ringmaster", "wants": [["feasts", 2]], "riddle": "Buy an apple, ride a horse.",
+		"wish": "My wheel only turns for people who can't get enough. Celebrate two more festivals, and I park my wagons right here.", "thanks": "Again! That is what I wanted to hear. Bring out the ponies!"},
+	"healing": {"of": ["library", "garden"], "when": "morning", "who": "The herb woman", "wants": [["marblecolumn", 4]], "riddle": "For everything there is a leaf, and a page about it.",
+		"wish": "My ivy heals coughs, but it needs something to climb. Four more marble columns, please, and tomorrow I brew you a tea.", "thanks": "Bitter? Then it works! Every herb should stand beside its book, don't you think?"},
 }
 # each thing somebody can wish for: its picture and its name
 const WANTS := {"bread": ["bread", "Bread for everybody"], "stories": ["home_ell_3", "New stories on your homes"], "green": ["p_flowers", "New gardens at your homes"], "lantern_tavern": ["bench_1", "New lanterns near a tavern"], "garden_tavern": ["garden_1", "New flower gardens near a tavern"], "garden_square": ["garden_1", "New flower gardens near a well or market"], "happy": ["joy", "Happiness of the village"], "home_bakery": ["house_1", "New houses near a bakery"], "bench_water": ["bench_1", "New benches by the water"], "tall": ["home_manor_4", "Home with %d stories"], "garden_tea": ["garden_1", "New flower gardens near the Tea House"], "trips": ["boat", "Journey of your boat"],
-	"scarecrow": ["d_scarecrow", "New scarecrows"], "lamp": ["d_lamp", "New street lamps"], "birdbath": ["d_birdbath", "New bird baths"], "hedge": ["d_hedge", "New pieces of rose hedge"], "picnic": ["d_picnic", "New picnic tables"], "veg_market": ["veg_1", "New Vegetable Farm near a market"], "feasts": ["skylight", "A festival on a square"], "garden_bees": ["garden_1", "New flower gardens near a Beekeeper"], "paved": ["road", "New tiles of a paved square"]}
+	"scarecrow": ["d_scarecrow", "New scarecrows"], "lamp": ["d_lamp", "New street lamps"], "birdbath": ["d_birdbath", "New bird baths"], "hedge": ["d_hedge", "New pieces of rose hedge"], "picnic": ["d_picnic", "New picnic tables"], "veg_market": ["veg_1", "New Vegetable Farm near a market"], "feasts": ["skylight", "A festival on a square"], "garden_bees": ["garden_1", "New flower gardens near a Beekeeper"], "paved": ["road", "New tiles of a paved square"],
+	"s_flour": ["flour", "Flour in your store"], "s_wheat": ["wheat", "Wheat in your store"], "s_bread": ["bread", "Bread in your store"], "s_happy": ["joy", "Happiness of your city"], "firebowl": ["d_firebowl", "New fire bowls"], "orangetree": ["d_orangetree", "New orange trees in pots"], "marblebench": ["d_marblebench", "New marble benches"], "mosaic": ["d_mosaic", "New mosaics"], "marblecolumn": ["d_marblecolumn", "New marble columns"],
+	"floor": ["floor_1", "New tiles of stone floor"], "great": ["bighouse_1", "New house of 4 by 4 blocks"], "orchard": ["orchard_1", "New Orange Grove"], "glass": ["glass_1", "New Glassblower"], "canal": ["canal", "New tiles of canal"], "garden_high": ["garden_1", "New flower gardens on a stone floor"], "stairs": ["d_balustrade", "New stairs"], "high": ["floor_1", "New houses on a stone floor"], "gate": ["bighouse_1", "New passage through a big house"], "grand": ["star", "A festival with three stars"]} # s_: what you have right now, not what is new
+# until their own portraits are painted, somebody else stands in for them
 const COMES := 25.0 # so many seconds after you find a recipe, somebody comes with a wish
 # ---- the three peoples. Each shows you the way to the next, and becomes a friend because of what your village is like
 const FOLKS := {
@@ -314,6 +416,8 @@ const TOOLS := {
 	"canal": {"name": "Canal", "gives": "40 gold and 6 stone each", "text": "Click where it begins, at every corner and at the end, then press Build. It needs no river. It goes straight under a road, and a bridge comes by itself."},
 	"clear": {"name": "Clear", "gives": "Takes away roads, canals, trees and rocks", "text": "Click where to begin, at every corner and at the end, then press Clear. Trees give 2 wood, rocks give 2 stone, canals give their stone back."},
 	"move": {"name": "Move", "gives": "Free, as often as you like", "text": "Click a building to pick it up, then click where it should stand."},
+	"big": {"name": "Big House", "icon": "bighouse_1", "gives": "A house of any shape", "text": "Click a corner, move the mouse, and click the opposite corner."},
+	"deck": {"name": "Floor in the Air", "icon": "deck_1", "gives": "60 gold and 15 stone each", "text": "From one stone floor to the other. Then build on it."},
 }
 # homes: what the next story costs for each square that rises, and what must be nearby
 const STORY := {2: {"cost": {"wood": 10, "gold": 10}, "near": "well"}, 3: {"cost": {"planks": 10, "gold": 20}, "near": "market"}, 4: {"cost": {"planks": 10, "stone": 10, "gold": 40}, "near": "tavern"}}
@@ -329,7 +433,10 @@ const GOALS := [
 	{"id": "wish", "text": "Help somebody who has a wish", "gift": {"planks": 40}}, {"id": "port", "text": "Build a Port and send out your first boat", "gift": {"gold": 80}}, {"id": "town", "text": "Fill the safe of your hall and find 2 recipes, for a Town Hall", "gift": {"planks": 40}}, {"id": "wide", "text": "Make a road two tiles wide, and see what happens", "gift": {"stone": 40}},
 	{"id": "feast", "text": "Pave a square, 3 by 3 roads or more, and click it", "gift": {"gold": 100}}, {"id": "friends", "text": "Make friends with the river people", "gift": {"gold": 150}}, {"id": "forest", "text": "Send your boat into the great forest", "gift": {"planks": 60}}, {"id": "look", "text": "Send a scout into the clouds", "gift": {"wood": 60}}, {"id": "land", "text": "Win a new piece of land", "gift": {"gold": 200}}, {"id": "greattown", "text": "Become a Great Town", "gift": {"gold": 200}}, {"id": "city", "text": "Let your hall grow into a City Hall", "gift": {"gold": 500}},
 	{"id": "mountain", "text": "Send your boat up to the blue mountains", "gift": {"stone": 120}}, {"id": "lands", "text": "Win all twelve pieces of land", "gift": {"gold": 2000}}, {"id": "wonder", "text": "Finish a wonder: the plans are in your City Hall", "gift": {"gold": 1000}},
-	{"id": "kingdom", "phase": 7, "text": "Let your City Hall grow into a Royal Palace", "gift": {"gold": 1500}}, {"id": "canals", "phase": 8, "text": "Dig a canal, ten tiles long: under Roads & Tools", "gift": {"stone": 200}}, {"id": "ring", "phase": 8, "text": "Close a canal into a ring", "gift": {"gold": 1000}}]
+	{"id": "kingdom", "phase": 7, "text": "Let your City Hall grow into a Royal Palace", "gift": {"gold": 1500}}, {"id": "canals", "phase": 8, "text": "Dig a canal, ten tiles long: under Roads & Tools", "gift": {"stone": 200}}, {"id": "ring", "phase": 8, "text": "Close a canal into a ring", "gift": {"gold": 1000}},
+	{"id": "bigroof", "phase": 8, "text": "Draw a Big House, 4 by 4 blocks or more: under Homes", "gift": {"planks": 200}}, {"id": "empire", "phase": 8, "text": "Fill the chest of your Royal Palace, for an Empire", "gift": {"gold": 3000}},
+	{"id": "floor", "phase": 9, "text": "Click a house with a flat roof and lay a stone floor", "gift": {"stone": 500}}, {"id": "upstairs", "phase": 9, "text": "Draw a road from the grass up to your stone floor", "gift": {"stone": 500}}, {"id": "skyhome", "phase": 9, "text": "Build a house on a stone floor", "gift": {"gold": 2000}},
+	{"id": "vineyard", "phase": 9, "text": "Build a Vineyard", "gift": {"gold": 1000}}, {"id": "laterecipe", "phase": 9, "text": "Find one of the twenty new recipes", "gift": {"planks": 300}}, {"id": "theatre", "phase": 9, "text": "Build a Theatre", "gift": {"gold": 4000}}]
 const GOALS_BEFORE := ["road", "house", "veg", "lumber", "join", "well", "quarry", "hall", "story", "sawmill", "bread", "market", "find", "town", "tavern", "wish", "port", "friends", "city"] # their order until version 0.4.1
 const GOAL_SAFE := {"gold": 9, "wood": 6} # every finished goal also puts a little into the chest
 const EFFORT_SAFE := {"gold": 30, "wood": 10} # and everything you earned with your own hands
@@ -351,6 +458,10 @@ const DECO := {
 	"royallamp": {"name": "Royal Lantern", "cost": {"gold": 260, "stone": 40}, "phase": 8, "lamp": true, "text": "Three lights, so nobody has to walk in the dark."}, "crownhedge": {"name": "Crown Hedge", "cost": {"gold": 400, "stone": 30}, "phase": 8, "big": true, "text": "The gardener needed eleven years. And a ladder."},
 	"lion": {"name": "Stone Lion", "cost": {"gold": 550, "stone": 140}, "phase": 8, "big": true, "text": "He looks strict, but children may sit on him."}, "knight": {"name": "Old Knight", "cost": {"gold": 600, "stone": 90}, "phase": 8, "big": true, "text": "Nobody knows if somebody is inside."},
 	"rosegate": {"name": "Rose Gate", "cost": {"gold": 480, "stone": 80}, "phase": 8, "text": "Weddings always seem to end up here."}, "royalfountain": {"name": "Royal Fountain", "cost": {"gold": 1200, "stone": 260}, "phase": 8, "big": true, "text": "Throw in a coin and wish for something good."},
+	"emperorbanner": {"name": "Imperial Banner", "cost": {"gold": 900, "planks": 80}, "phase": 9, "text": "Purple, with a golden sun. You see it from every roof."}, "marblecolumn": {"name": "Marble Column", "cost": {"gold": 700, "stone": 260}, "phase": 9, "text": "It holds up nothing, and it does that very well."},
+	"orangetree": {"name": "Orange Tree in a Pot", "cost": {"gold": 650, "wood": 120}, "phase": 9, "text": "You may take one. Everybody takes two."}, "firebowl": {"name": "Fire Bowl", "cost": {"gold": 800, "stone": 180}, "phase": 9, "lamp": true, "text": "It lights itself in the evening. Nobody has ever seen how."},
+	"mosaic": {"name": "Mosaic", "cost": {"gold": 750, "stone": 200}, "phase": 9, "text": "Four hundred little stones, and one of them is a mistake."}, "marblebench": {"name": "Marble Bench", "cost": {"gold": 600, "stone": 150}, "phase": 9, "text": "Cold in the morning, warm in the evening."},
+	"goldhorse": {"name": "Golden Horse", "cost": {"gold": 2400, "stone": 300}, "phase": 9, "big": true, "text": "The sculptor had never seen a horse this proud. The horse had."}, "victoryarch": {"name": "Arch of Friends", "cost": {"gold": 3000, "stone": 700}, "phase": 9, "big": true, "text": "Other empires build it for battles. We built it for the neighbours."},
 	"fox": {"name": "Stone Fox", "rare": 300, "big": true, "text": "He was here before the first house, people say."}, "sundial": {"name": "Sundial", "rare": 260, "big": true, "text": "Always right, except at night."}, "moonlamp": {"name": "Moon Lamp", "rare": 380, "lamp": true, "text": "A little bit of moon, for evenings without one."},
 	"tulipcart": {"name": "Tulip Cart", "rare": 350, "big": true, "text": "From a country as flat as a table."}, "organ": {"name": "Barrel Organ", "rare": 450, "big": true, "text": "The monkey turns the handle when nobody looks."}, "carousel": {"name": "Merry-go-round", "rare": 800, "big": true, "lamp": true, "text": "It really turns."},
 	"boot": {"name": "Old Boot", "rare": 0, "text": "Was in a mysterious box. Now it has flowers."},
@@ -363,6 +474,8 @@ const DECO_RISE := .05 # every one more of the same kind costs a little more
 const DECO_OLD := {"pot": {"gold": 4}, "planter": {"wood": 3, "gold": 5}, "hedge": {"gold": 3}, "fencing": {"wood": 2}, "flowerarch": {"wood": 4, "gold": 10}, "barrow": {"wood": 5, "gold": 6}, "crates": {"food": 5, "gold": 3}, "hay": {"gold": 4}, "scarecrow": {"wood": 3, "gold": 4}, "washing": {"wood": 3, "gold": 5}, "picnic": {"wood": 8, "gold": 6}, "birdbath": {"stone": 6, "gold": 8}, "sign": {"wood": 4}, "lamp": {"stone": 3, "gold": 8}, "bunting": {"wood": 2, "gold": 8}} # what they cost before 0.7.3
 const LINES := {"hedge": 1.0, "fencing": 1.0, "bunting": 1.5, "balustrade": 1.0} # long pieces are stretched to this, so they meet on the small grid
 const STEP := .25 # the small grid for decorations: four steps on every square
+const LATE := 20 # so many pages the book has before the empire
+static func pages_in(phase: int) -> Array: return RECIPES.keys() if phase >= 9 else RECIPES.keys().slice(0, LATE)
 const RARE := ["fox", "sundial", "moonlamp", "tulipcart", "organ", "carousel"] # what the merchant can have with her
 const BOX := 150 # the price of a mysterious box
 # ---- evening festivals on a square

@@ -1,6 +1,9 @@
 # The canals of the kingdom, in pieces: one side of a tile each, written as if it were the front (-y). python canals.py
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from gothic import *; import gothic
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import gothic
+if os.environ.get('ERA') == 'empire': import imperial # ERA=empire: the same edges in marble
+from gothic import *
 PAL.update(deepst='#6F7B86', deepst2='#7D8892', foam='#EAF6F7', ropec='#D9BE8A', hullb='#3E66A8', hullg='#E8B23C')
+if gothic.ERA[0] == 'empire': PAL.update(deepst='#BFD9D6', deepst2='#D3E6E2')
 def blocks(z0, z1, n, y, d, ms, seed=1): r = B(seed); [box((-.5 + (i + .5) / n, y, (z0 + z1) / 2), (1.0 / n * .985, d, z1 - z0), r.choice(ms), 0) for i in range(n)]
 def side_wall(): blocks(-.17, -.02, 4, -.445, .11, ('gwall', 'gwall2', 'gwall3'), 3); blocks(-.36, -.17, 3, -.44, .12, ('deepst', 'deepst2'), 5)
 def low_(): # nothing beside it: a low edge, and the grass grows over it

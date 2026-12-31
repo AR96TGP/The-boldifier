@@ -3,7 +3,9 @@ extends SceneTree
 var m: Node; var bad := 0; var shots := OS.get_environment("SHOTS")
 func ok(c: bool, t: String) -> void: if not c: bad += 1; print("WRONG: ", t)
 func _until(t: String) -> void: for i in 900: if not words(m.ui.talk).contains(t): await process_frame # the riser and the big title come first
-func wait(n := 2) -> void: for i in n: await process_frame
+func wait(n := 2) -> void:
+	RenderingServer.render_loop_enabled = false # see _shot
+	for i in n: await process_frame
 func fits(k: String) -> void: # nothing sticks out of the screen or out of its card
 	var all := root.get_visible_rect().grow(1); var todo := [m.ui]
 	while todo.size():
@@ -14,7 +16,13 @@ func fits(k: String) -> void: # nothing sticks out of the screen or out of its c
 			for c in n.get_children(): for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
 		todo.append_array(n.get_children())
 func shot(k: String) -> void: await wait(2); fits(k); await _shot(k)
-func _shot(k: String) -> void: if shots != "": await wait(3); root.get_texture().get_image().save_png("%s/%s.png" % [shots, k])
+# nothing is drawn between the pictures, that makes the tests much faster. It needs --fixed-fps (see run.sh), and has to go if the game ever gets particles on the graphics card
+var some := OS.get_environment("ONLY") # ONLY=b7,b9 takes just these
+func _shot(k: String) -> void:
+	if shots == "" or some != "" and not k.get_slice("-", 0) in some.split(","): return
+	if OS.get_environment("FAST") != "" and not m.view.light: m.set_opt("light", true)
+	RenderingServer.render_loop_enabled = true; for i in 3: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [shots, k]); RenderingServer.render_loop_enabled = false
 func mouse(p: Vector2, down: bool, b := 1) -> void: var e := InputEventMouseButton.new(); e.position = p; e.global_position = p; e.button_index = b; e.pressed = down; e.button_mask = 1 << (b - 1) if down else 0; root.push_input(e, true)
 func slide(a: Vector2, b: Vector2, mask := 0) -> void: var e := InputEventMouseMotion.new(); e.position = b; e.global_position = b; e.relative = b - a; e.button_mask = mask; root.push_input(e, true)
 func click(p: Vector2, b := 1) -> void: slide(p, p); await wait(1); mouse(p, true, b); mouse(p, false, b); await wait(2)

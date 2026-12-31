@@ -106,7 +106,7 @@ func _start() -> void: # a dry place near the middle with water not far away
 					elif absi(x) < 5 and absi(y) < 5: dry += 1
 			var v := dry * 1.0 - absf(near - 5.0) * 3.0 - Vector2(tx - Defs.MID, ty - Defs.MID).length() * .8
 			if v > top: top = v; start = Vector2(tx - Defs.MID + .5, ty - Defs.MID + .5)
-static func piece(x: int, y: int) -> int: return (y / PIECE) * 4 + x / PIECE # 16 pieces: 5, 6, 9 and 10 are the middle, where every village begins
+static func piece(x: int, y: int) -> int: return ((y & 127) / PIECE) * 4 + x / PIECE # 16 pieces: 5, 6, 9 and 10 are the middle, where every village begins
 static func is_core(i: int) -> bool: return i in [5, 6, 9, 10]
 func _places() -> void: # behind every cloud there is something
 	var l := KINDS.duplicate(); var r2 := RandomNumberGenerator.new(); r2.seed = seed * 17 + 3

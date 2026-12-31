@@ -59,3 +59,17 @@ for n, names in enumerate(KING):
         if k in ('windmill_1', 'bakery_1'): _, l = clean(np.asarray(im)); big = np.argmax(np.bincount(l[l > 0])); q = np.asarray(im).copy(); q[..., 3][l != big] = 0; im = Image.fromarray(q); im = im.crop(im.getbbox()) # without the piece of fence far beside it
         if k: square(im, 320 if n == 6 else 512).save(f"{home}/icons/{'' if n == 6 or k in ('hall_4', 'dock_1') else 'royal/'}{k}.png")
 if want('W1'): [square(im, 320).save(f'{home}/icons/w_ferry.png') for _, im in things(load('W1'), 1, 1)] # the ferry master
+# the empire: new people, every building in marble (the same order as in art/royalphotos.gd)
+FOLK = [['millhouse', 'lanternhouse', 'wineestate', 'scholar', 'orangecourt', 'granary', 'brewery', 'breadhall', 'cakehouse'], ['marmalade', 'windpump', 'butterflies', 'rockbaths', 'clockmaker', 'lampbazaar', 'winecellar', 'greatbaths', 'musichall'], ['fairground', 'healing', 'floor', 'vineyard', 'orangegrove', 'glass', 'aqueduct', 'library', 'theatre']]
+for n, names in enumerate(FOLK):
+    if not want(f'F{n}'): continue
+    for (r, c), im in things(load(f'F{n}'), 3, 3): square(im, 320).save(f'{home}/icons/w_{names[r * 3 + c]}.png')
+MARBLE = KING[:5] + [KING[5][:6] + ['vineyard_1', 'orchard_1', 'glass_1'], ['aqueduct_1', 'library_1', 'theatre_1', 'millhouse_1', 'lanternhouse_1', 'wineestate_1', 'scholar_1', 'orangecourt_1', 'granary_1'],
+    ['brewery_1', 'breadhall_1', 'cakehouse_1', 'marmalade_1', 'windpump_1', 'butterflies_1', 'rockbaths_1', 'clockmaker_1', 'lampbazaar_1'], ['winecellar_1', 'greatbaths_1', 'musichall_1', 'fairground_1', 'healing_1', 'bighouse_1', 'floor_1', 'deck_1', None],
+    ['d_emperorbanner', 'd_marblecolumn', 'd_orangetree', 'd_firebowl', 'd_mosaic', 'd_marblebench', 'd_goldhorse', 'd_victoryarch', None]]
+for n, names in enumerate(MARBLE):
+    if not want(f'M{n}'): continue
+    os.makedirs(home + '/icons/empire', exist_ok=True)
+    for (r, c), im in things(load(f'M{n}'), 3, 3):
+        k = names[r * 3 + c]; old = n < 5 or n == 5 and r * 3 + c < 6 # what a village has already keeps its other pictures
+        if k: square(im, 320 if n == 9 else 512).save(f"{home}/icons/{'empire/' if old else ''}{k}.png")

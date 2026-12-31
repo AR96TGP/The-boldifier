@@ -44,9 +44,11 @@ def footing(cx, cy, w, d, h=.11):
 def timber(cx, cy, w, d, z0, h, lean=True): # no beams any more: pale corner stones and a thin course on top
     m = max(3, round(h / .1))
     for sx in (-1, 1):
-        for sy in (-1, 1): [box((cx + sx * w / 2, cy + sy * d / 2, z0 + h / m * (i + .5)), (.10 - .02 * (i % 2),) * 2 + (h / m * .97,), ('pale', 'pale2')[i % 2], 0) for i in range(m)]
+        for sy in (-1, 1): quoin(cx + sx * w / 2, cy + sy * d / 2, z0, h, m)
     for sy in (-1, 1): box((cx, cy + sy * d / 2, z0 + h - .02), (w + .05, .055, .03), 'gwall2', 0)
     for sx in (-1, 1): box((cx + sx * w / 2, cy, z0 + h - .02), (.055, d + .05, .03), 'gwall2', 0)
+EDGE, BUTT, RIDGE = ['pale'], [True], [None]; ROUND = [False] # imperial.py changes these
+def quoin(x, y, z0, h, m, t=.10): [box((x, y, z0 + h / m * (i + .5)), (t - .02 * (i % 2),) * 2 + (h / m * .97,), ('pale', 'pale2')[i % 2], 0) for i in range(m)]
 def finial(x, y, z, s=1.0): cyl((x, y, z + .05 * s), .016 * s, .12 * s, 'gold', r2=.004, bevel=0, n=6); ball((x, y, z), .026 * s, 'gold', sub=1)
 def pinnacle(x, y, z, kind, h=.12, r=.055): # a small spire on a corner
     box((x, y, z + h / 2), (r * 1.7, r * 1.7, h), 'pale', 0); cyl((x, y, z + h + r * 2.1), r * 1.32, r * 4.2, kind, r2=.004, bevel=0, n=8); finial(x, y, z + h + r * 4.2, .8)
@@ -68,8 +70,8 @@ def roof(c, L, W, rise, kind, over=.1, th=.09, cols=None):
                 x = -LL / 2 + tw * (j + (.5 if r % 2 == 0 else 0)); w = tw * .985
                 if r % 2 and j in (0, k): w = tw * .5; x += tw * .25 * (1 if j == 0 else -1)
                 shingle(C + mid + Vector((x, 0, 0)) + d + nrm * .045, (w, tl * 1.3, .04), kind + kit.R.choice(['', '', '2', '3']), (ang + (.09 if s < 0 else -.09), 0, 0))
-        for e in (-1, 1): kit.box(C + Vector((e * (LL / 2 + .01), 0, 0)) + mid + nrm * .05, (.05, run + .02, .075), 'pale', 0, (ang, 0, 0))
-    kit.box(C + Vector((0, 0, rise + .06)), (LL, .07, .07), kind + '2', 0)
+        for e in (-1, 1): kit.box(C + Vector((e * (LL / 2 + .01), 0, 0)) + mid + nrm * .05, (.05, run + .02, .075), EDGE[0], 0, (ang, 0, 0))
+    kit.box(C + Vector((0, 0, rise + .06)), (LL, .07, .07), RIDGE[0] or kind + '2', 0)
     for e in (-1, 1): finial(c[0] + e * (LL / 2), c[1], c[2] + rise + .13)
 def shingle(c, s, m, rot): # flat and thin, like slate
     x, y, z = s[0] / 2, s[1] / 2, s[2] / 2; v = [(-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z), (-x + .008, -y + .008, z), (x - .008, -y + .008, z), (x - .008, y - .008, z), (-x + .008, y - .008, z)]; return put(mesh(v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), m, c, rot)
@@ -118,8 +120,8 @@ def wall(c, k, l, S, H, r, door_, trim):
     for i in range(3): X, Z = r.uniform(-a + .1, b - .1), z0 + r.uniform(.05, h - .08); put(mesh([(X - .06, y - .003, Z), (X + .06, y - .003, Z), (X + .06, y - .003, Z + .05), (X - .06, y - .003, Z + .05)], [(0, 1, 2, 3)]), r.choice(['gwall2', 'gwall3'])) # single stones, a little lighter or darker
     box((mid, y + .012, z0 + h - .018), (L + (.02 if a == w or b == w else 0), .055, .03), 'gwall2', 0) # a thin course between the stories
     for s, e in ((-1, a), (1, b)):
-        if e == w and s > 0: [box((s * (w - .012 * (i % 2)), y + .012 * (i % 2), z0 + h / 5 * (i + .5)), (.105 - .02 * (i % 2), .105 - .02 * (i % 2), h / 5 * .97), ('pale', 'pale2')[i % 2], 0) for i in range(5)] # corner stones, long and short
-        if e == w and l == 1: box((s * (w - .03), y - .05, .15), (.085, .09, .30), 'pale2', 0, taper=.6) # a buttress
+        if e == w and s > 0: quoin(s * w, y, z0, h, 5, .105) # corner stones, long and short
+        if e == w and l == 1 and BUTT[0]: box((s * (w - .03), y - .05, .15), (.085, .09, .30), 'pale2', 0, taper=.6) # a buttress
     if l == 1: m = max(2, round(L / .32)); [tile((-a + L / m * (i + .5), y, FOOT / 2), (L / m * .985, .125, FOOT), r.choice(['pale3', 'pale2']), (0, 0, 0)) for i in range(m)]
     roofed = H.get(add(c, D[k]), 0) >= 1; u = r.random()
     if roofed:
@@ -153,11 +155,11 @@ class GWing(homes.Wing):
         for e, op, sg in ((s.lo, s.openlo, -1), (s.hi, s.openhi, 1)):
             if not op: continue
             x = e + sg * ol
-            for g in (-1, 1): p = (g * (s.half + ov) / 2 + g * .035 * math.sin(a), (s.rise - ov * math.tan(a)) / 2 + .035 * math.cos(a)); box((x, p[0], p[1]), (.058, run + .02, .075), 'pale', 0, (-g * a, 0, 0))
+            for g in (-1, 1): p = (g * (s.half + ov) / 2 + g * .035 * math.sin(a), (s.rise - ov * math.tan(a)) / 2 + .035 * math.cos(a)); box((x, p[0], p[1]), (.058, run + .02, .075), EDGE[0], 0, (-g * a, 0, 0))
             finial(x, 0, s.rise + .12, 1.25 if s.half > .3 else .9)
             if s.half > .3: rose(e + sg * .005, s.rise * .34, sg, .065); [pinnacle(x - sg * .02, g * (s.half + .02), -.06, kind) for g in (-1, 1)]
             elif s.rise > .2: n1 = len(CUR); hwindow((0, 0, s.rise * .14), .10, .15, 'y', False); turn(n1, e, 0, 0, sg * math.pi / 2)
-        box((mu, 0, s.rise + .055), (LL - .02, .06, .06), kind + '2', 0); turn(n0, *(s.world(0, 0)), z, 0 if s.axis == 'x' else math.pi / 2)
+        box((mu, 0, s.rise + .055), (LL - .02, .06, .06), RIDGE[0] or kind + '2', 0); turn(n0, *(s.world(0, 0)), z, 0 if s.axis == 'x' else math.pi / 2)
 homes_init = homes.Wing.__init__
 def pyramid(c, z, half, rise, kind): # the spire of a tower, with a small one on every corner
     n0 = len(CUR); rise = rise * 1.75; ov = .03; a = math.atan2(rise, half + ov); run = (half + ov) / math.cos(a); rows = max(4, round(run / .14)); tl = run / rows; cyl((0, 0, rise / 2 - .01), (half + ov) * 1.40, rise + .02, kind + '4', r2=.006, bevel=0, n=4, rot=(0, 0, math.pi / 4))
@@ -197,7 +199,8 @@ def mill(mod, name):
     f = getattr(mod, name)
     def g(): old = mod.cyl; mod.cyl = mcyl; f(); mod.cyl = old
     return g
-def out_(k, end=''): return os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models', 'royal', k + end + '.glb')
+ERA = ['royal']
+def out_(k, end=''): return os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models', ERA[0], k + end + '.glb')
 def save(name, path):
     bpy.context.view_layer.update(); o = join(name); n = sum(len(p.vertices) - 2 for p in o.data.polygons); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True); bpy.data.objects.remove(o); return n
 def all_homes(names, info):
@@ -257,10 +260,11 @@ def others(names, info): # what is counted from its first square, and what stand
         if k.startswith('villager') or not names(k): continue
         kit.R.seed(i + 3); begin(); shift.m = 0; f(); tot[k] = save(k, out_(k))
     return tot
-if __name__ == '__main__':
+def main():
     os.makedirs(os.path.dirname(out_('x')), exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); part, parts = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (0, 1); only = sys.argv[1].split(',') if len(sys.argv) == 2 else None; count = [0]
     def mine(n):
         if only: return n in only
         count[0] += 1; return count[0] % parts == part
     H_, O_ = {}, {}; tot = all_homes(mine, H_); tot.update(others(mine, O_)); print('triangles', tot)
     if not only: json.dump([H_, O_], open(out_('facts', '_%d' % part)[:-4] + '.json', 'w'))
+if __name__ == '__main__': main()
