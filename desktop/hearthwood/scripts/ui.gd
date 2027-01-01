@@ -52,7 +52,7 @@ func rule(up := false) -> ColorRect:
 	return c
 func meter(have: float, need: float, high := 14) -> ProgressBar:
 	var b := ProgressBar.new(); b.max_value = maxf(need, .01); b.value = have; b.show_percentage = false; b.custom_minimum_size = Vector2(60, high); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_theme_stylebox_override("background", box(Color(.05, .03, .02, .7), high / 2, 0, LINE, 1)); b.add_theme_stylebox_override("fill", box(Color("#7cc653") if have >= need else Color("#eeb246"), high / 2)); return low(wide(b))
-static func short(n: float) -> String: return str(floori(n)) if n < 10000 else ("%.1fk" % (floorf(n / 100) / 10) if n < 1e6 else "%.1fM" % (floorf(n / 1e5) / 10))
+static func short(n: float) -> String: return "∞" if n >= Review.LOTS * .9 and Review.on() else str(floori(n)) if n < 10000 else ("%.1fk" % (floorf(n / 100) / 10) if n < 1e6 else "%.1fM" % (floorf(n / 1e5) / 10))
 func costs(c: Dictionary, size := 18) -> HBoxContainer:
 	var h := row(3)
 	for k in c: h.add_child(pic(k, size + 8)); h.add_child(lab(str(c[k]), size, INK if g.v == null or g.v.res[k] >= c[k] else BAD, textb)); h.add_child(gap(3))
@@ -82,7 +82,8 @@ func _hud() -> void:
 	side = panel(14, 18, 14); side.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); side.grow_horizontal = Control.GROW_DIRECTION_BEGIN; side.offset_right = -14; side.offset_top = 84; side.custom_minimum_size.x = 392; side.visible = false; hud.add_child(side)
 	talk = panel(16, 22, 16); talk.visible = false; talk.custom_minimum_size.x = 780; hud.add_child(talk)
 	perf = lab("", 16, Color(INK, .9), text); perf.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); perf.grow_vertical = Control.GROW_DIRECTION_BEGIN; perf.offset_left = 14; perf.offset_bottom = -10; hud.add_child(perf)
-var map_button: Button; var dial: Dial; var way_button: Button; var steps: HBoxContainer; var _steps_was := ""
+	if Review.on(): lots_button = key("Unlimited: off", "", "Gold, goods, treasures and a full chest, as much as you want (U)", func(): g.unlimited(), 40); lots_button.custom_minimum_size.x = 158; var lp := panel(12, 8, 6); lp.add_child(lots_button); hud.add_child(lp); lots_panel = lp; lp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); lp.grow_vertical = Control.GROW_DIRECTION_BEGIN; lp.offset_left = 14; lp.offset_bottom = -38
+var lots_button: Button; var lots_panel: Control; var map_button: Button; var dial: Dial; var way_button: Button; var steps: HBoxContainer; var _steps_was := ""
 class Dial extends Control: # sun and moon, and a needle that wanders between them
 	var x := 0.0; var sun: Texture2D; var moon: Texture2D
 	func _draw() -> void:
@@ -129,7 +130,7 @@ func refresh() -> void: # numbers in the bar
 			if k in Defs.PRICES: c.mouse_filter = Control.MOUSE_FILTER_PASS
 	nums.people[0].text = str(v.pop); nums.people[1].text = "of %d" % v.homes().room; nums.joy[0].text = str(v.happy)
 	for k in Defs.RES:
-		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "full" if v.full.has(k) else ("" if absf(d) < .5 else ("%+d" % roundi(d) if absf(d) < 1000 else ("+" if d > 0 else "-") + "%.1fk" % (absf(d) / 1000))); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
+		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "" if v.before else "full" if v.full.has(k) else ("" if absf(d) < .5 else ("%+d" % roundi(d) if absf(d) < 1000 else ("+" if d > 0 else "-") + "%.1fk" % (absf(d) / 1000))); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
 	goal.get_parent().visible = v.goal < Defs.GOALS.size()
 	if v.goal < Defs.GOALS.size():
 		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text.replace("in your City Hall", "in your " + Defs.RANKS[maxi(3, v.rank)].hall)); var l := v.goal_steps(); if l.size() > 3: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
@@ -138,6 +139,7 @@ func refresh() -> void: # numbers in the bar
 			_steps_was = str(l); for c in steps.get_children(): steps.remove_child(c); c.queue_free()
 			if Efforts.open(v, gid): steps.add_child(pic(Efforts.ALL[gid].face, 40))
 			for q in l: var p := pic(q[0], 26); p.tooltip_text = q[1]; steps.add_child(p); steps.add_child(low(lab("%d of %d" % [q[2], q[3]], 18, GOOD if q[2] >= q[3] else INK, textb))); steps.add_child(gap(5))
+	if lots_button: lots_button.text = "Unlimited: on" if Review.lots(v) else "Unlimited: off"; lit(lots_button, Review.lots(v)) # only in the review build
 	lit(speeds[0], g.speed == 0); map_button.visible = v.phase >= 4 or not v.step
 	_bubbles()
 	dial.x = smoothstep(0.0, 1.0, v.clock / .76) * .5 + v.clock / .76 * .5 if v.clock < .76 else 1 - (v.clock - .76) / .24; dial.queue_redraw()
@@ -162,6 +164,7 @@ func _process(dt: float) -> void:
 	if _news_t > 0 and not reveal.showing():
 		_news_t -= dt; _shown += dt; if not _line.is_empty() and _shown > 3.2: var q: Array = _line.pop_front(); _news_t = 0; say(q[0], q[1], q[2])
 		if _news_t <= 0: news.get_parent().get_parent().visible = false
+	if lots_panel: lots_panel.offset_bottom = -38.0 if not shelf.visible else shelf.position.y - hud.size.y - 10; lots_panel.offset_top = lots_panel.offset_bottom - lots_panel.get_combined_minimum_size().y # above the shelf
 	if side.visible: # only as tall as what is in it
 		var m := side.get_combined_minimum_size()
 		if side.size != m or side.position.x != hud.size.x - m.x - 14: side.size = m; side.position = Vector2(hud.size.x - m.x - 14, 84)
@@ -636,9 +639,9 @@ func _embassy(o: Dictionary, c: VBoxContainer) -> void: # what they buy, and how
 		var b := key("Never sell" if n < 0 else "Keep %d" % n, "", "Click to change how much you keep", func(): v.set_keep(k, Defs.KEEP[(Defs.KEEP.find(n) + 1) % Defs.KEEP.size()]); show_side(o), 34); b.custom_minimum_size.x = 116; r.add_child(b); c.add_child(r)
 	c.add_child(rule()); c.add_child(fact("gold", "They pay %d gold a minute" % roundi(sum)))
 func _back_text(o: Dictionary) -> String: return "New today: you get everything back." if g.v.is_new(o) else "Half of what it cost goes into the safe."
-func _sure(asked: Array, b: Button, f: Callable) -> void: # the first press only asks
+func _sure(asked: Array, b: Button, f: Callable, ask := "Really remove?") -> void: # the first press only asks
 	if asked[0]: f.call()
-	else: asked[0] = true; b.text = "Really remove?"
+	else: asked[0] = true; b.text = ask
 # ---- windows
 func open(title: String, w := 900, on_back := Callable(), note := "") -> VBoxContainer:
 	if g.sound: g.sound.play("page")
@@ -892,12 +895,16 @@ func start(can_go: bool) -> void: # the village lies behind it
 	close(); close_side(); close_talk(); hud.visible = false; page = Control.new(); page.theme = look; page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(page); back = g.resume if can_go else func(): pass
 	var gr := Gradient.new(); gr.colors = [Color(.10, .06, .035, .92), Color(.11, .065, .04, .80), Color(.12, .07, .04, 0)]; gr.offsets = [0, .5, 1]; var gt := GradientTexture2D.new(); gt.gradient = gr; gt.width = 512; gt.height = 4; var bg := TextureRect.new(); bg.texture = gt; bg.set_anchors_preset(Control.PRESET_LEFT_WIDE); bg.offset_right = 940; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(bg)
 	var c := col(13); c.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.offset_left = 110; c.offset_right = 700; c.offset_bottom = -30; page.add_child(c); var t := lab("A Quiet Crown", 96, GOLD, bold); t.add_theme_constant_override("shadow_offset_y", 4); c.add_child(t); c.add_child(lab("A small village by the river", 28, INK, book)); c.add_child(gap(24))
-	if can_go: c.add_child(but("Continue", g.resume, "green", 28)); c.add_child(but("New village", g.new_village, "brown", 24)); c.add_child(but("My villages", villages, "brown", 24))
-	else: c.add_child(but("Start a village", g.new_village, "green", 28))
+	if Review.on(): c.add_child(but("Ready villages", villages, "green" if not can_go else "brown", 28 if not can_go else 24)) # the review build
+	if can_go:
+		c.add_child(but("Continue", g.resume, "green", 28)); c.add_child(but("New village", g.new_village, "brown", 24))
+		if not Review.on(): c.add_child(but("My villages", villages, "brown", 24))
+	else: c.add_child(but("Start a village", g.new_village, "green" if not Review.on() else "brown", 28 if not Review.on() else 24))
 	c.add_child(but("How to play", help, "brown", 24)); c.add_child(but("Settings", settings, "brown", 24)); c.add_child(but("Save and quit" if can_go else "Quit", g.quit, "brown", 24))
 	for b in c.get_children(): if b is Button: b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size.x = 340
-	var ver := lab("Version " + str(ProjectSettings.get_setting("application/config/version")), 18, SOFT); ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); ver.grow_vertical = Control.GROW_DIRECTION_BEGIN; ver.offset_left = 112; ver.offset_bottom = -24; page.add_child(ver)
+	var ver := lab("Version " + str(ProjectSettings.get_setting("application/config/version")) + (", for the review" if Review.on() else ""), 18, SOFT); ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); ver.grow_vertical = Control.GROW_DIRECTION_BEGIN; ver.offset_left = 112; ver.offset_bottom = -24; page.add_child(ver)
 func villages(full := false) -> void:
+	if Review.on(): _review(full); return
 	var b := open("My villages", 860, g.to_start); if full: b.add_child(para("All 5 places are taken. Remove a village to make room for a new one.", 21, BAD))
 	for i in range(1, 6):
 		var s: Dictionary = g.peek(i); var h := row(18); h.custom_minimum_size.y = 82; b.add_child(h)
@@ -906,6 +913,19 @@ func villages(full := false) -> void:
 			h.add_child(low(pic(["house_1", "hall_1", "hall_2", "hall_3", "hall_4"][clampi(int(s.rank), 0, 4)], 82, true))); var c := low(wide(col(0))); h.add_child(c); c.add_child(lab("%s with %d villagers" % [Defs.RANKS[int(s.rank)].name, int(s.pop)], 25, INK, bold)); c.add_child(lab("%d buildings, played for %d minutes" % [s.b.size(), int(s.played / 60)], 18, SOFT))
 			var sure := [false]; var r := but("Remove", func(): pass, "red", 19); r.pressed.connect(func(): _sure(sure, r, func(): g.forget(i); villages())); h.add_child(low(r)); h.add_child(low(but("Play", func(): g.play(i), "green", 19)))
 		if i < 5: b.add_child(rule())
+func _review(full := false) -> void: # the review build: a ready village for every phase, and places of your own
+	var b := open("Ready villages", 1460, g.to_start, "One for every phase. Start over brings it back as it was."); var l := Review.ready_ones(); if full: b.add_child(para("All your own places are taken. Remove a village to make room for a new one.", 21, BAD))
+	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 34); grid.add_theme_constant_override("v_separation", 9); b.add_child(grid); var half := ceili(l.size() / 2.0)
+	for n in half * 2: # down the left side, then down the right one
+		var i := n / 2 + (half if n % 2 else 0) + 1; if i > l.size(): grid.add_child(gap(0)); continue
+		var h := row(14); wide(h); h.custom_minimum_size = Vector2(660, 66); grid.add_child(h); h.add_child(low(pic(l[i - 1][2], 60, true))); var c := low(wide(col(-2))); h.add_child(c); c.add_child(lab("%d. %s" % [i, l[i - 1][0]], 23, INK, bold)); c.add_child(para(l[i - 1][1], 17, SOFT))
+		if FileAccess.file_exists(g._file(i)): var sure := [false]; var r := but("Start over", func(): pass, "brown", 17); r.pressed.connect(func(): _sure(sure, r, func(): g.forget(i); _review(), "Really?")); h.add_child(low(r))
+		h.add_child(low(but("Play", func(): g.play(i), "green", 19)))
+	b.add_child(rule()); var own := HFlowContainer.new(); own.add_theme_constant_override("h_separation", 12); b.add_child(own); own.add_child(low(lab("Your own", 23, GOLD, bold)))
+	for i in range(Review.first_own(), g.places() + 1):
+		var s: Dictionary = g.peek(i); if s.is_empty(): continue
+		own.add_child(low(but("%s, %d people" % [Defs.PHASES[int(s.get("phase", 0))].name, int(s.pop)], func(): g.play(i), "green", 17))); var sure := [false]; var r := but("Remove", func(): pass, "red", 15); r.pressed.connect(func(): _sure(sure, r, func(): g.forget(i); _review(), "Really?")); own.add_child(low(r))
+	own.add_child(low(but("New village", g.new_village, "brown", 19)))
 func settings() -> void:
 	var b := open("Settings", 860, g.to_start); var line := func(icon: String, t: String, d: String, s: String, f: Callable): var h := row(16); b.add_child(h); h.add_child(low(pic(icon, 46))); var c := low(wide(col(-2))); h.add_child(c); c.add_child(lab(t, 24, INK, bold)); c.add_child(para(d, 18, SOFT)); var x := low(but(s, f, "brown", 20)); x.custom_minimum_size.x = 180; h.add_child(x)
 	line.call("fiddle", "Music", "Three calm pieces, with long pauses in between.", Sound.STEP_NAMES[g.sound.music], func(): g.louder("music"); settings())

@@ -82,7 +82,7 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - **Icons:** `art/royalphotos.gd` with `ERA=2 OUT=folder PART=0..3 ONLY=names`. `ui.pic` looks in `icons/empire/`, then `icons/royal/`, then `icons/`. All painted since 0.10.1: sheets `M0` to `M9` (marble) and `F0` to `F2` (faces) in `art/cut.py`.
 - `Defs.B[...].phase = 9` means empire only; `Defs.LATE` and `pages_in` cut the recipe book.
 - **Tests:** `blocks` (rules), `shapes`, `high` and `marble` (pictures), `build` (the real mouse), `empire` (the change), `late` (all that opens with the empire; `PAGES=1 SHOTS=folder ONLY=p1,p3` for the pages), `builder` (a wild builder, `SEED=1`, `OLD=1`), `exp` with `FROM=res://tests/city.json GOAL=9` (how long from a City to the Empire).
-- **Review build:** `exp` with `KEEP=folder` saves the village at every step, `tests/sample.gd` the small city on three levels. Five of them go into `res://review/1..5.json` of a copy whose `config/name` is "Hearthwood Review" (so it has its own save folder), and `main.gd` copies them to `user://villages` on the first start. This never goes into the real game.
+- **Review build:** thirteen ready villages and the Unlimited switch: `desktop/look-test/review/README.md`. `scripts/review.gd` sleeps in the real game, because the folder `review/` is not there.
 
 ## The opening (0.10.2)
 - The game starts with `opening.tscn` (`scripts/opening.gd`), not with `main.tscn`. In this order: the studio's animation (`rembe.ogv`), a painting with the loading bar (`loading_1..3.jpg`, the next one at every start, `opt.starts`), the film (`film.ogv`, only while `opt.film` is false), the calm logo with Play, then the start page of `main.tscn`. A key or a click skips the studio and the film.

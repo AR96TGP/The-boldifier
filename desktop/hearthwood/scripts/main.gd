@@ -7,8 +7,9 @@ var door: Opening; var made := false # door: the opening in front of the game, w
 func _breath(x: float) -> void: if door: await door.reach(x)
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
+	elif Review.on(): opt.film = true # a review begins at once; the film is in the settings
 	get_tree().auto_accept_quit = false; view = View.new(); view.light = opt.light; add_child(view); await _breath(.32); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_viewport().physics_object_picking = false; await _breath(.45)
-	var last := 0; var when := 0; for i in range(1, 6): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
+	var last := 0; var when := 0; for i in range(1, places() + 1): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
 	if last and _load(last): ui.start(true)
 	else: _show(Village.new(randi() % 1000000)); slot = 0; view.jump(_pretty(), 9.0); v.clock = .3; ui.start(false)
 	made = true
@@ -20,9 +21,11 @@ func _pretty() -> Vector3: # the lake, for the first page; a little to the left,
 	for z in range(-15, 16): for x in range(-15, 16): if v.land.at(v.land.d, x, z) < low: low = v.land.at(v.land.d, x, z); best = Vector3(x, 0, z)
 	return best + Vector3(-2, 0, 2)
 func _file(i: int) -> String: return "user://villages/%d.json" % i
+func places() -> int: return Review.places() if Review.on() else 5
 func peek(i: int) -> Dictionary:
-	if not FileAccess.file_exists(_file(i)): return {}
-	var s = JSON.parse_string(FileAccess.get_file_as_string(_file(i))); return s if s is Dictionary and s.has("seed") else {}
+	var f := _file(i); if not FileAccess.file_exists(f): f = Review.fresh(i) # a ready village that nobody has touched
+	if not FileAccess.file_exists(f): return {}
+	var s = JSON.parse_string(FileAccess.get_file_as_string(f)); return s if s is Dictionary and s.has("seed") else {}
 func _load(i: int) -> bool:
 	var s := peek(i)
 	if s.is_empty(): return false
@@ -220,9 +223,13 @@ func resume() -> void:
 	running = true; ui.close(); ui.refresh(); if v.phase >= 8 and view.royal and view.front > 500 and not v.seen.has(CROWNS[v.phase]): _when_free(func(): if v.phase >= 8 and not v.seen.has(CROWNS[v.phase]): _kingdom_cards()) # you left while the stone was still running
 func to_start() -> void: stop_building(); save(); running = false; ui.start(slot > 0)
 func new_village() -> void:
-	for i in range(1, 6): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); ui.reveal.title("A new beginning", "Your Camp", "A tent, a fire, and a chest that is nearly empty", "camp_1", "herald", ["house_1", "First build a road and a House beside it. Then somebody will come to live here."]); ui.reveal.wait(.7); return
+	for i in range(Review.first_own() if Review.on() else 1, places() + 1): if not FileAccess.file_exists(_file(i)): save(); slot = i; var nv := Village.new(randi() % 1000000); nv.begin(); _show(nv); save(); speed = 1; resume(); _welcome(); return
 	ui.villages(true)
-func play(i: int) -> void: save(); if i == slot or _load(i): resume()
+func _welcome() -> void: ui.reveal.title("A new beginning", "Your Camp", "A tent, a fire, and a chest that is nearly empty", "camp_1", "herald", ["house_1", "First build a road and a House beside it. Then somebody will come to live here."]); ui.reveal.wait(.7)
+func play(i: int) -> void:
+	save(); if i != slot and not _load(i): return
+	resume(); if v.played == 0: _welcome() # the ready camp of the review build
+func unlimited() -> void: if Review.on() and slot and v: Review.flip(v); sound.play("coins" if Review.lots(v) else "page"); ui.refresh(); ui.say("Unlimited is on. Everything you need is there, and your chest is full." if Review.lots(v) else "Unlimited is off. You have exactly what you had before.", true)
 func forget(i: int) -> void: DirAccess.remove_absolute(_file(i)); if i == slot: slot = 0
 func quit() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
@@ -466,6 +473,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F11: flip_screen()
 			KEY_SPACE: if not ui.on_page(): set_speed(0 if speed else 1)
 			KEY_1: set_speed(1)
+			KEY_U: if not ui.on_page() and not photo: unlimited()
 			KEY_B:
 				if photo: return
 				if ui.on_page(): return

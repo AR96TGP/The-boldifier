@@ -1,0 +1,67 @@
+[
+ [
+  "Camp",
+  "The very beginning: a tent and a fire",
+  "camp_1"
+ ],
+ [
+  "Settlement",
+  "The first well, and a quarry",
+  "p_settlement"
+ ],
+ [
+  "Hamlet",
+  "Saving for the Village Hall",
+  "p_hamlet"
+ ],
+ [
+  "Village",
+  "Joining homes, bread, laws, decorations",
+  "hall_1"
+ ],
+ [
+  "Market Village",
+  "The port, the scout, the recipe book",
+  "market_1"
+ ],
+ [
+  "Town",
+  "The tavern, guests, recipes and journeys",
+  "hall_2"
+ ],
+ [
+  "Great Town",
+  "Land under the clouds, the way to a City Hall",
+  "p_greattown"
+ ],
+ [
+  "City",
+  "Wonders, and homes with four stories",
+  "hall_3"
+ ],
+ [
+  "City, just before the Kingdom",
+  "Fill the chest in the City Hall, then build the palace",
+  "hall_3"
+ ],
+ [
+  "Kingdom",
+  "Canals, houses of any shape, royal decorations",
+  "hall_4"
+ ],
+ [
+  "Kingdom, just before the Empire",
+  "Fill the chest in the palace, and watch the marble run",
+  "hall_4"
+ ],
+ [
+  "Empire",
+  "Everything new is still to discover",
+  "p_empire"
+ ],
+ [
+  "A small city on three levels",
+  "Streets above the streets, to look at and build on",
+  "floor_1"
+ ]
+]

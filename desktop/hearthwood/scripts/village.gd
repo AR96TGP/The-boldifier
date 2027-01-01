@@ -29,6 +29,7 @@ var last_star := -1; var full := {}; var treasure := {"river": 0, "forest": 0, "
 var acorns := 0; var skins := []; var dice := ""; var games := {} # dice: the ones you play with; dice you own and roofs you may paint; for every opponent: [played, won]
 var done := []; var deco := {}; var next_deco := 1; var own := {}; var seen := {}; var feast := {}; var feasts := 0; var last_feast := -9999.0; var last_stars := 0; var prizes := []; var shop := {}; var last_shop := -9999.0
 var clock := .08; var played := 0.0; var bread_ok := true; var hungry := false; var broke := false
+var before := {} # only in the review build: what you had before you switched to unlimited
 var made := {}; var used := {}; var work := {}; var _a := 0.0; var _g := 0; var _quiet := {}
 static var _lands := [] # the last two lands: the same village is often opened again
 static func _land_of(s: int, old: bool) -> Land:
@@ -135,7 +136,7 @@ func have(k: String) -> int:
 		"phase": return phase
 		"pages": return pages()
 		"trips": return trips
-		"bread": return int(res.bread >= 1)
+		"bread": return int(res.bread >= 1 if before.is_empty() else made.bread > 0) # unlimited bread is not your own
 		"hall": return rank
 		"pieces": return pieces()
 		"canals": return dug.size()
@@ -255,7 +256,7 @@ func price(t: String, more := 0) -> Dictionary: # what one more of these costs n
 	var knee: int = Defs.KNEE.get(t, Defs.KNEES) if may_free() else 99999; var times: float = pow(1 + rise, mini(n, knee)) * (1 + maxi(0, n - knee) * (Defs.SLOW.get(t, Defs.SLOWS)))
 	for k in Defs.B[t].cost: c[k] = ceili(Defs.B[t].cost[k] * times)
 	return c
-func room_for(k: String) -> int: return 999999999 if k == "gold" else Defs.STORE[rank] + Defs.BARN * count("barn") # how much of it fits in your stores
+func room_for(k: String) -> int: return int(Review.LOTS) if before else 999999999 if k == "gold" else Defs.STORE[rank] + Defs.BARN * count("barn") # how much of it fits in your stores
 func lacks(to: int) -> String: # what the safe still needs for this hall
 	return safe_lacks(Defs.RANKS[to].safe)
 func safe_lacks(c: Dictionary) -> String:
@@ -1028,7 +1029,7 @@ func tick() -> void:
 	var sum := 0; for p in joy_parts(): sum += p[1]
 	sum = clampi(sum, 0, 100); mood = move_toward(mood, sum, .6 if sum > mood else .3); _stories(); changed.emit()
 func _stores(had: Dictionary) -> void: # what does not fit is not made. What you had before never gets less
-	full.clear()
+	full.clear(); if before: return
 	for k in res:
 		var top := room_for(k)
 		if res[k] >= top: res[k] = maxf(minf(had[k], res[k]), top); full[k] = true
@@ -1045,7 +1046,8 @@ func _slow_tick(H: Dictionary, eat: float) -> void: # every 15 seconds
 	elif pop < H.room and (spare >= 1 or pop < 6): pop += clampi(roundi((H.room - pop) * .3 * (.5 + happy / 100.0)), 1, maxi(1, floori(spare)) if pop >= 6 else 6); pop = mini(pop, H.room)
 	_after()
 func _after() -> void:
-	_rev += 1; _look_around(); _news()
+	_rev += 1; if before: Review.fill(self)
+	_look_around(); _news()
 	for i in Defs.GOALS.size(): # in any order: nobody has to decorate or go to sea
 		var q: Dictionary = Defs.GOALS[i]
 		if q.id in done or not _goal_done(i): continue
@@ -1074,7 +1076,7 @@ func _goal_done(i: int) -> bool:
 			var kinds := {}
 			for d in deco.values(): kinds[d.type] = true
 			return kinds.size() >= 3
-		"bread": return res.bread > 0
+		"bread": return have("bread") > 0
 		"find": return not book.is_empty()
 		"wide": return seen.has("lane1") or seen.has("lane2")
 		"wish": return book.values().has(2)
@@ -1109,7 +1111,7 @@ func goal_steps() -> Array: # how far the next goal is: [picture, name, have, ne
 		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
 	elif way.has(id): out = needs(way[id])
 	return out
-func pack() -> Dictionary: return {"v": 13, "decks": decks.keys().map(func(q): return [q.x, q.y, decks[q]]), "steps": steps, "plans": plans, "high": _high_roads(), "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road.slice(0, M * M)), "bare": Marshalls.raw_to_base64(bare.slice(0, M * M)), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}
+func pack() -> Dictionary: return {"v": 13, "decks": decks.keys().map(func(q): return [q.x, q.y, decks[q]]), "steps": steps, "plans": plans, "high": _high_roads(), "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road.slice(0, M * M)), "bare": Marshalls.raw_to_base64(bare.slice(0, M * M)), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}.merged({"before": before} if before else {})
 func _high_roads() -> Array: # the streets above the grass
 	var l := []; var i := road.find(1, M * M)
 	while i >= 0: l.append(i); i = road.find(1, i + 1)
@@ -1209,6 +1211,7 @@ static func unpack(s: Dictionary) -> Village:
 		Blocks.links(v); Blocks._pillars(v)
 	for o in v.b.values(): if o.type == "house" and o.garden and v.garden_tiles(o).any(func(q): return v.is_canal(q.x, q.y)): v._leave(o); o.garden = false; v._stand(o); for k in Defs.GARDEN: v.res[k] += Defs.GARDEN[k] * Homes.garden(o.shape, o.turn).size() # until 0.9.3 a garden could grow in a canal
 	if int(s.v) < 12 and v.phase >= 8: v.seen.crowned = true # who was a kingdom before 0.9.4 has seen it
+	v.before = s.get("before", {})
 	v._count_deco(); v._look_around(true); v._news(); if int(s.v) < 10: v.unseen.clear()
 	return v
 # ---- walking
