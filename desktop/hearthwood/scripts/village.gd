@@ -4,7 +4,7 @@ signal canals(tiles); signal ringed; signal built(b); signal joined(b, gone); si
 const M := Defs.MAP
 const ALL := M * Blocks.ROWS
 # the upper levels (scripts/blocks.gd): where a stone floor lies and on which level, floors that hang in the air, stairs, and what the builders still have to do
-var stone := PackedByteArray(); var decks := {}; var posts := []; var steps := []; var plans := []; var lofts := 0; var _on_steps := {}; var _climbs := {}; var _gated := {}; var _builders := 0.0
+var stone := PackedByteArray(); var decks := {}; var posts := []; var steps := []; var plans := []; var lofts := 0; var _on_steps := {}; var _climbs := {}; var _gated := {}; var _builders := 0.0; var floor_due := INF
 func may_free() -> bool: return phase >= 8 # houses of any shape begin in the kingdom
 func may_climb() -> bool: return phase >= 9 and (not step or open.has("floor")) # and floors on the roofs in the empire
 var seed: int; var land: Land
@@ -144,7 +144,7 @@ func have(k: String) -> int:
 		"great": return b.values().filter(func(o): return Blocks.parts(o) and not Blocks.flat(Blocks.cells(o)).is_empty()).size()
 	return count(k, false) if not k in ["house", "well"] else b.values().filter(func(o): return o.type == k or k in Defs.B[o.type].get("also", [])).size()
 func opened(t: String) -> bool: return phase >= Defs.B[t].get("phase", 0) and (not step or not Defs.OPENS.has(t) or open.has(t) or (not Efforts.ALL.has(t) and near_open(t)))
-func near_open(t: String) -> bool: return tasks.has(t) or phase >= Defs.B[t].get("phase", 0) and have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] # everything is there, only the effort may be missing
+func near_open(t: String) -> bool: return tasks.has(t) or phase >= Defs.B[t].get("phase", 0) and have(Defs.OPENS[t][0]) >= Defs.OPENS[t][1] and (t != "hall" or rank > 0 or why_no_step(3) == "") # nobody hears of the hall before it can be built. Everything is there, only the effort may be missing
 func may_join() -> bool: return not step or rank >= 1
 func cost_of(p: int) -> Dictionary: return {} if p >= Defs.PHASES.size() else (Defs.RANKS[Defs.PHASES[p].rank].safe if Defs.PHASES[p].need[0][0] == "hall" else Defs.PHASES[p].get("cost", {})) # what this step takes out of the chest
 func next_cost() -> Dictionary: return cost_of(phase + 1) if step else (Defs.RANKS[rank + 1].safe if rank < 4 else {})
@@ -245,6 +245,7 @@ func why_not(t: String) -> String: # what stops you from building this at all
 	var f: Dictionary = Defs.B[t]
 	if f.cat == "wonder": return why_no_wonder(t)
 	if f.has("folk") and f.friend > maxi(0, folk[f.folk].step - 1): return "%s bring this %s" % [Defs.FOLKS[f.folk].name, "when you are friends" if f.friend == 1 else "once they live here"]
+	if t == "hall" and rank == 0 and phase == 2 and not opened(t): return why_no_step(3)
 	if not opened(t): return Efforts.short(self, t) if Efforts.open(self, t) else Defs.OPENS[t][2]
 	if f.rank > rank: return "Opens with your " + Defs.RANKS[f.rank].hall
 	if f.get("one", false) and count(t, false) > 0: return "You already have one"
@@ -1005,7 +1006,7 @@ func tick() -> void:
 		if t.cat == "land": more *= more_people()
 		for k in t.makes: res[k] += t.makes[k] * w * f * more; made[k] += t.makes[k] * w * more
 		work[o.id] = {"w": w, "why": why}
-	_dare(); if lofts: Blocks.morning(self)
+	_dare()
 	var green := garden_food(); res.food += green * f; made.food += green
 	var H := homes(); var bn: float = pop * (H.fine / float(maxi(1, H.room))) * Defs.BREAD_EACH; bread_ok = res.bread >= bn * f; var eatb := minf(res.bread, bn * f); res.bread -= eatb; used.bread += eatb / f
 	var part := Defs.TENTH * (2.0 if law("saving") else 1.0) if rank < 4 or not dreams().is_empty() else 0.0 # a palace has all it needs, until it dreams of a wonder
@@ -1111,7 +1112,7 @@ func goal_steps() -> Array: # how far the next goal is: [picture, name, have, ne
 		if n.recipes: out.append(["book", "Recipes", mini(pages(), n.recipes), n.recipes])
 	elif way.has(id): out = needs(way[id])
 	return out
-func pack() -> Dictionary: return {"v": 13, "decks": decks.keys().map(func(q): return [q.x, q.y, decks[q]]), "steps": steps, "plans": plans, "high": _high_roads(), "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road.slice(0, M * M)), "bare": Marshalls.raw_to_base64(bare.slice(0, M * M)), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}.merged({"before": before} if before else {})
+func pack() -> Dictionary: return {"v": 14, "decks": decks.keys().map(func(q): return [q.x, q.y, decks[q]]), "steps": steps, "plans": plans, "high": _high_roads(), "dug": dug, "old": land.old, "mine": Array(mine), "scout": scout, "tasks": tasks, "unseen": unseen, "known": known, "step": step, "phase": phase, "open": open, "glad": glad, "mood": mood, "tidy": tidy, "treasure": treasure, "acorns": acorns, "skins": skins, "dice": dice, "games": games, "folk": folk, "last_star": last_star, "done": done, "deco": deco.values(), "next_deco": next_deco, "own": own, "seen": seen, "feast": feast, "feasts": feasts, "last_feast": last_feast, "last_stars": last_stars, "prizes": prizes, "shop": shop, "last_shop": last_shop, "book": book, "quests": quests, "found": found, "safe": safe, "laws": laws, "due": hall_due, "trip": trip, "trips": trips, "tales": tales, "heard": heard, "guest": guest, "keep": keep, "seed": seed, "merges": merges, "road": Marshalls.raw_to_base64(road.slice(0, M * M)), "bare": Marshalls.raw_to_base64(bare.slice(0, M * M)), "b": b.values(), "next": next, "res": res, "pop": pop, "happy": happy, "rank": rank, "goal": goal, "clock": clock, "played": played, "rates": [made, used], "bread": bread_ok}.merged({"before": before} if before else {})
 func _high_roads() -> Array: # the streets above the grass
 	var l := []; var i := road.find(1, M * M)
 	while i >= 0: l.append(i); i = road.find(1, i + 1)
@@ -1208,10 +1209,12 @@ static func unpack(s: Dictionary) -> Village:
 		for q in s.steps: q.n = int(q.n); q.top = [int(q.top[0]), int(q.top[1])]; q.way = [int(q.way[0]), int(q.way[1])]; q.tiles = q.tiles.map(func(c): return [int(c[0]), int(c[1])]); v.steps.append(q)
 		for i in s.plans: if v.b.has(int(i)) and v.b[int(i)].has("todo"): v.plans.append(int(i))
 		v.lofts = v.b.values().filter(func(o): return o.has("floor")).size() + int(not v.decks.is_empty()); for n in 2: for o in v.b.values(): Blocks.stamp(v, o, true) # twice: the second floor stands on the first
-		Blocks.links(v); Blocks._pillars(v)
+		Blocks.links(v); Blocks._pillars(v); for o in v.b.values(): if Blocks.laying(o) and not o.has("due"): o.due = v.played + Blocks.LAYING # until 0.11 a floor took until the morning
+		Blocks.look_due(v)
 	for o in v.b.values(): if o.type == "house" and o.garden and v.garden_tiles(o).any(func(q): return v.is_canal(q.x, q.y)): v._leave(o); o.garden = false; v._stand(o); for k in Defs.GARDEN: v.res[k] += Defs.GARDEN[k] * Homes.garden(o.shape, o.turn).size() # until 0.9.3 a garden could grow in a canal
 	if int(s.v) < 12 and v.phase >= 8: v.seen.crowned = true # who was a kingdom before 0.9.4 has seen it
 	v.before = s.get("before", {})
+	if int(s.v) < 14 and v.step and v.rank == 0 and v.why_no_step(3) != "": for d in [v.open, v.known, v.unseen]: d.erase("hall") # until 0.11 a Hamlet heard of the hall long before it could build it
 	v._count_deco(); v._look_around(true); v._news(); if int(s.v) < 10: v.unseen.clear()
 	return v
 # ---- walking

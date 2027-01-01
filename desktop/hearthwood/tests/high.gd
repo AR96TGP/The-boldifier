@@ -17,7 +17,7 @@ func go() -> void:
 	var a := Blocks.plan(v, rect(p.x, p.y + 2, 7, 6) + rect(p.x, p.y, 2, 2), 2); print(Blocks.why_no_plan(v, rect(p.x, p.y + 2, 7, 6), 2)); Blocks.work(v, Blocks.PACE * 40); m.view.jump(View.spot(p.x + 9, p.y + 5), 10); await wait(20); await _shot("1-builders")
 	Blocks.work(v, 2000); var c := Blocks.plan(v, rect(p.x + 11, p.y + 2, 6, 6), 2); Blocks.work(v, 2000); await wait(10); await _shot("2-flat")
 	for o in [a, c]: print("floor ", Blocks.lay(v, o))
-	v.played += 600; Blocks.morning(v); var u := Blocks.up(p, 3); var gap := rect(u.x + 7, u.y + 4, 4, 3); print("deck ", Blocks.why_no_decks(v, gap)); Blocks.deck(v, gap)
+	v.played += 61; Blocks.dry(v); var u := Blocks.up(p, 3); var gap := rect(u.x + 7, u.y + 4, 4, 3); print("deck ", Blocks.why_no_decks(v, gap)); Blocks.deck(v, gap)
 	v.build_roads(rect(u.x, u.y + 6, 17, 1) + rect(u.x + 3, u.y + 2, 1, 4)); v.build_roads(rect(p.x + 7, p.y + 6, 1, 1)); print("stair ", Blocks.why_no_stair(v, Vector2i(p.x + 7, p.y + 3), Vector2i(u.x + 6, u.y + 3)))
 	v.build_roads(rect(p.x + 7, p.y + 2, 1, 1)); v.build_roads(rect(u.x + 4, u.y + 3, 3, 1)); Blocks.climb(v, Blocks.stair(v, Vector2i(p.x + 7, p.y + 2), Vector2i(u.x + 6, u.y + 2))); v.build_roads(rect(u.x + 4, u.y + 2, 3, 1))
 	var t := v.put(v.fresh("tavern", u.x + 8, u.y + 4)); print("tavern ", not t.is_empty(), v.fits(v.fresh("tavern", u.x + 8, u.y + 4)))

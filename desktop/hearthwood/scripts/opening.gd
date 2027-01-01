@@ -23,12 +23,13 @@ func _shut(t: float) -> void: _may_skip = false; create_tween().tween_property(v
 # ---- the two videos
 func _video(k: String, loud: float, fade: float) -> void:
 	movie = VideoStreamPlayer.new(); movie.stream = load(DIR + k + ".ogv"); movie.expand = true; movie.mouse_filter = Control.MOUSE_FILTER_IGNORE; movie.volume = loud; add_child(movie); if hint: move_child(hint, -1)
-	_fit(); movie.play(); _skip = false; _may_skip = true; create_tween().tween_property(veil, "color:a", 0.0, fade)
+	_fit(); movie.play(); _skip = false; _may_skip = at != "rembe"; # the studio always plays to its end
+	create_tween().tween_property(veil, "color:a", 0.0, fade)
 	var long := movie.get_stream_length() + .5; if long < 1.0: long = 20.0
 	while is_instance_valid(movie) and movie.is_playing() and long > 0.0 and not _skip: await get_tree().process_frame; long -= get_process_delta_time()
 func _end_video(t: float) -> void: create_tween().tween_property(movie, "volume", 0.0, t); await _shut(t); movie.queue_free(); movie = null
 func _fit() -> void: # it fills the screen, but on a very wide or narrow one it keeps black edges, so the logo is never cut
-	var s := get_viewport().get_visible_rect().size; var near := minf(s.x / 16.0, s.y / 9.0); var k := minf(maxf(s.x / 16.0, s.y / 9.0), near * 1.16); movie.size = Vector2(16, 9) * k; movie.position = (s - movie.size) / 2
+	var s := get_viewport().get_visible_rect().size; var near := minf(s.x / 16.0, s.y / 9.0); var k := minf(maxf(s.x / 16.0, s.y / 9.0), near * 1.16) if at != "rembe" else near * .5; movie.size = Vector2(16, 9) * k; movie.position = (s - movie.size) / 2
 func _rembe() -> void: at = "rembe"; await _video("rembe", Sound.STEPS[int(opt.sounds)], .25); await _end_video(.5)
 func _film() -> void:
 	at = "film"; get_viewport().disable_3d = true; hint = Label.new(); hint.text = "Press any key to skip"; hint.add_theme_font_override("font", load("res://fonts/book-400.woff2")); hint.add_theme_font_size_override("font_size", 22); hint.add_theme_color_override("font_color", Color("#fbf0d8")); hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .7)); hint.modulate.a = 0.0; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE

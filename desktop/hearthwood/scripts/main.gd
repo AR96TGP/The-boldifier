@@ -390,17 +390,19 @@ func undo_leg() -> void: # one click back
 	_mark = ""; ui.show_shelf()
 func start_draft(k: String, o := {}) -> void: # a rectangle after the other, and Build confirms all of them
 	if mode == "look": start_building()
-	_let_go(); mode = k; picked = k; ui.cat = "homes" if k != "deck" else "tools"; v.see([k]); draft = Draft.new(self, k, o); sound.play("pick"); _mark = ""; ui.show_shelf()
+	_let_go(); mode = k; picked = k; ui.cat = "homes" if k != "deck" else "tools"; v.see([k]); draft = Draft.new(self, k, o); if k == "big" and not o.is_empty(): view.glowing = [o.id]
+	sound.play("pick"); _mark = ""; ui.show_shelf()
 func _tap_area(q: Vector2i) -> void:
 	var why := draft.tap(q); if why != "": sound.play("nope"); ui.say(why + ".", false)
-	else: sound.play("pick")
+	else: sound.play("pick"); if draft.adds() and draft.corner == Draft.NOWHERE and draft.why().begins_with("These blocks"): sound.play("nope"); ui.say(draft.why() + ". Draw on, or take it back with Undo.")
 	_mark = ""; ui.show_shelf()
 func set_tall(n: int) -> void: draft.tall = clampi(n, 1, 4); draft.open = draft.open and draft.tall > 1; draft.again(); sound.play("turn"); _mark = ""; ui.show_shelf()
 func set_open(x: bool) -> void: draft.open = x; draft.again(); sound.play("turn"); _mark = ""; ui.show_shelf()
 func make_draft() -> void:
-	var why := draft.make(); if why != "": sound.play("nope"); ui.say(why + ".", false); return
+	var adds := draft.adds(); var why := draft.make(); if why != "": sound.play("nope"); ui.say(why + ".", false); return
 	var k := draft.kind; var o := draft.of; sound.play({"trim": "demolish", "deck": "slab"}.get(k, "timber")); if k == "trim": stop_building(); _show_it(o); return
 	if k == "big" and not v.connected(o): ui.say(_needs_way())
+	if adds: stop_building(); _show_it(o); return # one house, one plan: you see how long it takes
 	start_draft(k)
 func do_plan() -> void:
 	var n := plan.size(); if n == 0: return
