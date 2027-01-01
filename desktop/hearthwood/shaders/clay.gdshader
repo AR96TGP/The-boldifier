@@ -33,7 +33,7 @@ void vertex() {
 void fragment() {
 	bool leafy = kind > .5 && kind < 1.5, leaf = kind > 1.5 && kind < 2.5, grass = kind > 2.5 && kind < 3.5, lamp = kind > 3.5 && kind < 4.5;
 	if (grass) NORMAL = normalize((VIEW_MATRIX * vec4(0, 1, 0, 0)).xyz); else if (leaf) NORMAL = normalize((VIEW_MATRIX * vec4(.2, 1, .2, 0)).xyz); else if (!FRONT_FACING) NORMAL = -NORMAL;
-	vec3 c = pow(COLOR.rgb, vec3(2.2)); float r = h1(floor(o.xz * 37.0)), r2 = h1(floor(o.xz * 53.0) + 9.0);
+	vec3 c = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)); /* at the rim of a tiny triangle a real graphics card reads a colour a little outside of it, below zero, and a power of that is no number: one such pixel glows as a big white blob */ float r = h1(floor(o.xz * 37.0)), r2 = h1(floor(o.xz * 53.0) + 9.0);
 	if (kind > 4.5 && kind < 5.5) c = pow(paint.rgb, vec3(2.2)) * mix(1.0, dot(c, vec3(.3, .6, .1)) / .324, .62); else if (kind > 5.5 && kind < 6.5) c = paint.a < .5 ? vec3(.115, .378, .367) : (paint.a < 1.5 ? vec3(.62, .13, .10) : vec3(.72, .42, .09));
 	if (leafy || leaf) c *= mix(vec3(.90, .97, .88), vec3(1.10, 1.03, .86), r) * mix(.93, 1.06, r2) * mix(.80, 1.13, smoothstep(-.7, .8, wn.y));
 	if (grass) c = grass_tone(o.xz) * mix(.86, 1.34, smoothstep(0.0, .1, v_h)) * mix(.92, 1.08, r);
@@ -77,5 +77,6 @@ void fragment() {
 		c = mix(c, k, rich); h /= zoom; vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX), r1 = cross(dy, NORMAL), r2_ = cross(NORMAL, dx); float det = dot(dx, r1), lim = what == 6 ? .28 : .5, sx = lim * length(dx), sy = lim * length(dy);
 		if (abs(det) > 1e-12) NORMAL = normalize(abs(det) * NORMAL - sign(det) * rich * (clamp(dFdx(h), -sx, sx) * r1 + clamp(dFdy(h), -sy, sy) * r2_));
 	}
-	c = hush(mix(c, tint.rgb, tint.a), wp); ALBEDO = c; EMISSION = e + tint.rgb * tint.a * .16; ROUGHNESS = rough; SPECULAR = spec; METALLIC = met; if (leafy) BACKLIGHT = c * .12;
+	if (!(dot(NORMAL, NORMAL) > .25)) NORMAL = VIEW; // never let a pixel through that is no number
+	c = hush(mix(c, tint.rgb, tint.a), wp); if (!(c.r + c.g + c.b >= 0.0)) c = vec3(.15, .12, .10); c = clamp(c, 0.0, 4.0); ALBEDO = c; EMISSION = e + tint.rgb * tint.a * .16; ROUGHNESS = rough; SPECULAR = spec; METALLIC = met; if (leafy) BACKLIGHT = c * .12;
 }

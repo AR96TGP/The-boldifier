@@ -20,10 +20,10 @@ var _clay: ShaderMaterial
 func _mat(nm: String, c: Color) -> Material:
 	if _mats.has(nm): return _mats[nm]
 	if nm in ["flame", "fire"]: var f := ShaderMaterial.new(); f.shader = load("res://shaders/flame.gdshader"); f.set_shader_parameter("strong", 2.1 if nm == "flame" else 1.55); _mats[nm] = f; return f
+	if nm.left(4) == "iris" or nm == "eyew": var f := ShaderMaterial.new(); f.shader = load("res://shaders/eye.gdshader"); _mats[nm] = f; return f
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .72; m.metallic_specular = .32
 	if nm == "wax": m.emission_enabled = true; m.emission = Color(1, .62, .30); m.emission_energy_multiplier = .28; m.roughness = .5 # the light shines through
 	if nm in ["gold", "gold2", "brass"]: m.metallic = .55; m.roughness = .34
-	if nm.left(4) == "iris" or nm == "eyew": m.roughness = .12; m.metallic_specular = .6; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.albedo_color = Color.WHITE
 	if nm in ["bottle", "bottle2", "honey"]: m.roughness = .10; m.metallic_specular = .7; m.rim_enabled = true; m.rim = .5
 	_mats[nm] = m; return m
 const OWN := ["flame", "fire", "iris", "irisb", "irisg", "irisu", "eyew", "bottle", "bottle2", "honey", "wax"] # everything else is clay, like the village
