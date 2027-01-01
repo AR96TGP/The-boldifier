@@ -29,12 +29,12 @@ func _video(k: String, loud: float, fade: float) -> void:
 func _end_video(t: float) -> void: create_tween().tween_property(movie, "volume", 0.0, t); await _shut(t); movie.queue_free(); movie = null
 func _fit() -> void: # it fills the screen, but on a very wide or narrow one it keeps black edges, so the logo is never cut
 	var s := get_viewport().get_visible_rect().size; var near := minf(s.x / 16.0, s.y / 9.0); var k := minf(maxf(s.x / 16.0, s.y / 9.0), near * 1.16); movie.size = Vector2(16, 9) * k; movie.position = (s - movie.size) / 2
-func _rembe() -> void: at = "rembe"; await _video("rembe", Sound.STEPS[int(opt.sounds)], .25); await _end_video(.5)
+func _rembe() -> void: at = "rembe"; await _video("rembe", Sound.loud(opt, "v_work"), .25); await _end_video(.5)
 func _film() -> void:
 	at = "film"; get_viewport().disable_3d = true; hint = Label.new(); hint.text = "Press any key to skip"; hint.add_theme_font_override("font", load("res://fonts/book-400.woff2")); hint.add_theme_font_size_override("font_size", 22); hint.add_theme_color_override("font_color", Color("#fbf0d8")); hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .7)); hint.modulate.a = 0.0; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN; hint.grow_vertical = Control.GROW_DIRECTION_BEGIN; hint.offset_right = -36; hint.offset_bottom = -26; add_child(hint)
 	var w := create_tween(); w.tween_interval(1.0); w.tween_property(hint, "modulate:a", .8, .6); w.tween_interval(4.0); w.tween_property(hint, "modulate:a", 0.0, .8)
-	await _video("film", Sound.STEPS[int(opt.music)], .7); w.kill(); hint.queue_free(); hint = null; await _end_video(.9)
+	await _video("film", Sound.loud(opt, "v_music"), .7); w.kill(); hint.queue_free(); hint = null; await _end_video(.9)
 # ---- the painting, while the game is made behind it
 func _load_game(art: String) -> void:
 	at = "loading"; var p: TextureRect = _full(TextureRect.new()); p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; p.texture = ResourceLoader.load_threaded_get(art); p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; p.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -11,18 +11,22 @@ const LOOPS := {"city": .5, "falls": .7, "river": .9, "birds": .5, "crickets": .
 const QUIET := {"rank": 3.6, "empire": 6.0, "marble": 3.0, "win": 5.0, "lose": 4.5, "friends": 5.0, "wonder": 7.5, "riser": 2.3, "herald": 3.2, "clouds": 2.5, "newland": 4.0, "note": 1.2} # while these play, the music steps back
 const TOP := 2.1 # seconds until the riser is at its top
 const PAUSE := {"title": 14.0, "tavern": 2.5, "feast": 1.5} # and the village has long pauses
-const STEPS := [0.0, .35, .7, 1.0]; const STEP_NAMES := ["Off", "Quiet", "Normal", "Loud"]
-var music := 2; var sounds := 2; var at := "title"; var _pool: Array[AudioStreamPlayer] = []; var _loops := {}; var _song: AudioStreamPlayer; var _wait := 1.0; var _last := ""; var _clock := .3; var _hush := 0.0; var _later := []; var _said := {}; var _now := 0.0; var log := []; var breeze := 0.0 # how hard the wind blows around your pinwheel
+const STEPS := [0.0, .35, .7, 1.0] # off, quiet, normal and loud, from before there were sliders
+const LIFE := ["bell", "rooster", "sail", "horn", "cart", "buzz", "gust", "fox", "foxes", "pony", "laugh", "giant", "helper"] # what belongs to nature and the village, and not to what you do yourself
+static func loud(opt: Dictionary, k: String) -> float: # 0 to 1, with the slider for everything
+	var was: String = "music" if k == "v_music" else "sounds"; return float(opt.get(k, STEPS[clampi(int(opt.get(was, 2)), 0, 3)] * 100.0)) * float(opt.get("all", 100.0)) / 10000.0
+func tune_to(opt: Dictionary) -> void: music = loud(opt, "v_music"); nature = loud(opt, "v_nature"); work = loud(opt, "v_work")
+var music := .7; var nature := .7; var work := .7; var at := "title"; var _pool: Array[AudioStreamPlayer] = []; var _loops := {}; var _song: AudioStreamPlayer; var _wait := 1.0; var _last := ""; var _clock := .3; var _hush := 0.0; var _later := []; var _said := {}; var _now := 0.0; var log := []; var breeze := 0.0 # how hard the wind blows around your pinwheel
 func _ready() -> void:
 	for i in 20: var p := AudioStreamPlayer.new(); add_child(p); _pool.append(p)
 	for k in LOOPS: var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://sounds/%s.ogg" % k); s.loop = true; p.stream = s; p.volume_linear = 0; add_child(p); _loops[k] = p
 	_song = AudioStreamPlayer.new(); _song.finished.connect(func(): _wait = PAUSE.get(at, randf_range(25, 55))); add_child(_song)
-func play(k: String, loud := 1.0, pitch := 1.0) -> void:
+func play(k: String, loud_ := 1.0, pitch := 1.0) -> void:
 	log.append(k); if log.size() > 60: log.pop_front()
-	if sounds == 0: return
+	var most := nature if k in LIFE else work; if most <= 0: return
 	_hush = maxf(_hush, QUIET.get(k, 0.0))
 	for p in _pool:
-		if not p.playing: p.stream = load("res://sounds/%s.ogg" % k); p.volume_linear = LOUD.get(k, .8) * loud * STEPS[sounds]; p.pitch_scale = pitch if QUIET.has(k) else pitch * randf_range(.96, 1.04); p.play(); return
+		if not p.playing: p.stream = load("res://sounds/%s.ogg" % k); p.volume_linear = LOUD.get(k, .8) * loud_ * most; p.pitch_scale = pitch if QUIET.has(k) else pitch * randf_range(.96, 1.04); p.play(); return
 func later(t: float, f: Callable) -> void: _later.append([t, f])
 func soon(t: float, k: String, loud := 1.0, pitch := 1.0) -> void: later(t, func(): play(k, loud, pitch))
 func rise(k: String, f: Callable) -> void: # it builds up, and at the top comes what you waited for
@@ -60,16 +64,16 @@ func frame(dt: float, v: Village, view: View, calm: bool, where := "village") ->
 	var close := clampf(1.25 - view.size / 19.0, .3, 1.0); var night := view.night; var want := {"river": sqrt(near / n) * close, "birds": (1 - night) * (.55 + .45 * close), "crickets": night, "village": minf(1, v.pop / 60.0) * close * (1 - .75 * night) * (.5 if v.phase >= 9 else 1.0), "city": minf(1, v.pop / 1200.0) * close * (1 - .7 * night) if v.phase >= 9 else 0.0, "falls": _falls(v, view) * close, "feast": .55 + .45 * close if at == "feast" else 0.0, "tavern": 0.0, "wind": breeze}
 	if inside: for k in want: want[k] = 1.0 if k == "tavern" else 0.0
 	for k in _loops:
-		var p: AudioStreamPlayer = _loops[k]; var to: float = want[k] * LOOPS[k] * STEPS[sounds] * (.45 if calm and not inside else 1.0); p.volume_linear = move_toward(p.volume_linear, to, dt * .5)
+		var p: AudioStreamPlayer = _loops[k]; var to: float = want[k] * LOOPS[k] * nature * (.45 if calm and not inside else 1.0); p.volume_linear = move_toward(p.volume_linear, to, dt * .5)
 		if p.volume_linear > .002 and not p.playing: p.play(randf() * 15)
 		elif p.volume_linear <= .002 and p.playing: p.stop()
 	if _clock < .74 and v.clock >= .74 and v.clock < .8 and v.pop > 0: play("bell", .5 if inside else 1.0)
 	if _clock > .9 and v.clock < .1 and v.pop > 0: play("rooster", .5 if inside else 1.0)
 	_clock = v.clock; _hush = maxf(0, _hush - dt)
-	if music == 0:
+	if music <= 0:
 		if _song.playing: _song.stop()
 		_wait = 2; return
-	var gone := _song.playing and not _fits(_last); var full: float = .5 * STEPS[music]
+	var gone := _song.playing and not _fits(_last); var full: float = .5 * music
 	_song.volume_linear = move_toward(_song.volume_linear, 0.0 if gone else (full * .18 if _hush > 0 else full), dt * (.45 if gone or _hush > 0 else .3))
 	if gone and _song.volume_linear <= .001: _song.stop() # stop() does not say "finished"
 	if not _song.playing:

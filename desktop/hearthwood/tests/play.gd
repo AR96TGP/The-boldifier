@@ -10,7 +10,7 @@ func fits(k: String) -> void: # nothing sticks out of the screen or out of its c
 	var all := root.get_visible_rect().grow(1); var todo := [m.ui]
 	while todo.size():
 		var n: Node = todo.pop_back()
-		if n is Reveal or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside
+		if n is Reveal or n is ScrollContainer or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside, and a list may be rolled
 		if n is Label or n is Button or n is TextureRect: ok(all.encloses(n.get_global_rect()) or n.size.x > 890, "%s: '%s' is on the screen %s" % [k, n.text if n is not TextureRect else "picture", n.get_global_rect()])
 		if n is Button:
 			for c in n.get_children(): for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
@@ -160,7 +160,7 @@ func _initialize() -> void: go()
 func go() -> void:
 	root.size = Vector2i(int(OS.get_environment("W")) if OS.has_environment("W") else 1600, int(OS.get_environment("H")) if OS.has_environment("H") else 900)
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(4); m.view.v.clock = .3; m.opt.chosen = true; await shot("start"); ok(words(m.ui).contains("Version"), "version on the start page")
-	for t in ["How to play", "Settings"]: await press(t); await shot(t.to_lower().replace(" ", "-")); await press("Close")
+	for t in ["Guide", "Settings"]: await press(t); await shot(t.to_lower().replace(" ", "-")); await press("Close")
 	seed(5); await press("Start a village" if words(m.ui).contains("Start a village") else "New village"); ok(m.running and not m.ui.on_page(), "a new village starts"); m.ui.reveal.quick = true; m.ui.reveal.clear(); m._show(Village.new(42)); await wait(3); await shot("new")
 	var v: Village = m.v; var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID); var z: float = m.view.at.x; var c := root.get_visible_rect().size / 2; mouse(c, true); slide(c, c + Vector2(60, 0), 1); slide(c + Vector2(60, 0), c + Vector2(160, 0), 1); mouse(c + Vector2(160, 0), false); await wait(3); ok(absf(m.view.at.x - z) > .3, "dragging moves the map"); mouse(c, true, 4); await wait(2); ok(m.view.zoom < 8.9, "the wheel comes closer"); mouse(c, true, 5); await wait(2)
 	await press("Build"); ok(m.mode == "choose", "the shelf opens"); await road(Vector2i(cx - 5, cy), Vector2i(cx + 5, cy)); await put("house", cx - 4, cy - 1); await key(KEY_ESCAPE); ok(m.held.is_empty(), "Esc puts it back"); await _joining(cx, cy); await put("veg", cx - 1, cy + 1); await put("lumber", cx + 2, cy - 1); await click(c, 2); ok(m.held.is_empty(), "right click puts it back"); await shot("shelf"); await press("Done"); ok(m.mode == "look", "Done closes the shelf")

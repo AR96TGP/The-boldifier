@@ -1,14 +1,15 @@
 extends Node
 # Holds it all together: the mouse and the keys, building, saving.
-var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": true, "chosen": false, "music": 2, "sounds": 2, "film": false, "starts": 0}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var trinket := {}; var _good := false; var photo := false; var hall_pic := 0; var running := false
+var v: Village; var view: View; var ui: UI; var speed := 1; var slot := 0; var mode := "look"; var picked := ""; var plan := {}; var held := {}; var opt := {"light": false, "perf": false, "chosen": false, "music": 2, "sounds": 2, "film": false, "starts": 0}; var sound: Sound; var auto := true; var join := {}; var _near_t := 0.0; var _near := ""; var fresh_page := false; var fresh_tale := false; var trinket := {}; var _good := false; var photo := false; var hall_pic := 0; var running := false
 const CURSORS := {"arrow": [Input.CURSOR_ARROW, .04, .03], "point": [Input.CURSOR_POINTING_HAND, .38, .03], "open": [Input.CURSOR_BDIAGSIZE, .5, .45], "fist": [Input.CURSOR_DRAG, .5, .45], "turn": [Input.CURSOR_MOVE, .5, .5], "hammer": [Input.CURSOR_CROSS, .10, .42], "axe": [Input.CURSOR_CAN_DROP, .10, .45], "no": [Input.CURSOR_FORBIDDEN, .5, .5], "join": [Input.CURSOR_HELP, .5, .5]}
 var cursor := ""; var _cursor_px := 0; var _turning := false; var _look := 0; var _drag := Vector2.INF; var _moved := false; var _last := Vector2i(-99, -99); var _mark := ""; var _save := 0.0; var _bar := 0.0; var _slow := 0.0; var _seen := 0.0; var _hover := {}
 var door: Opening; var made := false # door: the opening in front of the game, which shows how far the loading is
 func _breath(x: float) -> void: if door: await door.reach(x)
 func _ready() -> void:
 	DirAccess.make_dir_absolute("user://villages"); var f := FileAccess.get_file_as_string("user://settings.json"); if f != "": opt.merge(JSON.parse_string(f), true)
-	elif Review.on(): opt.film = true # a review begins at once; the film is in the settings
-	get_tree().auto_accept_quit = false; view = View.new(); view.light = opt.light; add_child(view); await _breath(.32); sound = Sound.new(); sound.music = int(opt.music); sound.sounds = int(opt.sounds); add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_viewport().physics_object_picking = false; await _breath(.45)
+	Settings.mend(opt)
+	if f == "" and Review.on(): opt.film = true # a review begins at once; the film is in the settings
+	get_tree().auto_accept_quit = false; view = View.new(); view.light = opt.light; add_child(view); await _breath(.32); sound = Sound.new(); sound.tune_to(opt); get_window().content_scale_factor = Settings.BIG if opt.big else 1.0; add_child(sound); view.landed.connect(sound.drop); view.crowned.connect(_crowned); ui = UI.new(); ui.g = self; add_child(ui); ui.glass.set_shader_parameter("soft", 0.0 if opt.light else 1.0); get_viewport().physics_object_picking = false; await _breath(.45)
 	var last := 0; var when := 0; for i in range(1, places() + 1): var t := FileAccess.get_modified_time(_file(i)) if FileAccess.file_exists(_file(i)) else 0; if t > when: when = t; last = i
 	if last and _load(last): ui.start(true)
 	else: _show(Village.new(randi() % 1000000)); slot = 0; view.jump(_pretty(), 9.0); v.clock = .3; ui.start(false)
@@ -232,11 +233,20 @@ func play(i: int) -> void:
 func unlimited() -> void: if Review.on() and slot and v: Review.flip(v); sound.play("coins" if Review.lots(v) else "page"); ui.refresh(); ui.say("Unlimited is on. Everything you need is there, and your chest is full." if Review.lots(v) else "Unlimited is off. You have exactly what you had before.", true)
 func forget(i: int) -> void: DirAccess.remove_absolute(_file(i)); if i == slot: slot = 0
 func quit() -> void: save(); get_tree().quit()
-func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
-func louder(k: String) -> void: # music or sounds: off, quiet, normal, loud
-	opt[k] = (int(opt[k]) + 1) % 4; sound.set(k, opt[k]); set_opt(k, opt[k]); sound.play("coins")
+var elsewhere := false # the player is in another window
+func _hush() -> void: AudioServer.set_bus_mute(0, elsewhere and opt.hush)
+func _notification(w: int) -> void:
+	match w:
+		NOTIFICATION_WM_CLOSE_REQUEST: quit()
+		NOTIFICATION_APPLICATION_FOCUS_OUT: elsewhere = true; _hush()
+		NOTIFICATION_APPLICATION_FOCUS_IN: elsewhere = false; _hush()
 func set_opt(k: String, x: Variant) -> void:
-	opt[k] = x; if k == "light": opt.chosen = true; view.set_light(x); ui.glass.set_shader_parameter("soft", 0.0 if x else 1.0)
+	opt[k] = x
+	match k:
+		"light": opt.chosen = true; view.set_light(x); ui.glass.set_shader_parameter("soft", 0.0 if x else 1.0)
+		"big": get_window().content_scale_factor = Settings.BIG if x else 1.0
+		"all", "v_music", "v_nature", "v_work": sound.tune_to(opt)
+		"hush": _hush()
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE); f.store_string(JSON.stringify(opt))
 func is_full() -> bool: return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 func flip_screen() -> void: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -455,7 +465,7 @@ func cancel() -> void:
 	elif mode == "move" and not held.is_empty(): held = {}; view.hide_ghost(); _mark = ""; ui.show_shelf()
 	elif picked != "": pick("")
 	elif mode != "look": stop_building()
-	else: to_start()
+	else: ui.settings()
 # ---- mouse and keys
 func _unhandled_input(e: InputEvent) -> void:
 	if tavern: _in_tavern(e); return
@@ -481,6 +491,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				else: stop_building()
 			KEY_K: if not ui.on_page() and slot and not photo: stop_building(); ui.recipes()
 			KEY_H: if not ui.on_page() and slot and not photo: stop_building(); ui.hall()
+			KEY_G:
+				if Guide.is_open(ui): ui.back.call()
+				elif not ui.on_page() and slot and not photo: stop_building(); ui.guide()
 			KEY_HOME: view.turn_back()
 			KEY_PAGEUP: set_level(level + 1)
 			KEY_PAGEDOWN: set_level(level - 1)
@@ -521,7 +534,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _drag != Vector2.INF and not _turning and e.button_mask & MOUSE_BUTTON_MASK_LEFT and (mode in LINES or draft): pass # the line follows by itself
 		elif _drag != Vector2.INF and e.button_mask != 0:
 			if not _moved and e.position.distance_to(_drag) > 7: _moved = true
-			if _moved and _turning: var h := get_viewport().get_visible_rect().size.y; view.turn_view(e.relative.x / h * 4.2, e.relative.y / h * 2.6)
+			if _moved and _turning: var h := get_viewport().get_visible_rect().size.y; var f: float = Settings.SPEED[int(opt.spin)]; view.turn_view(e.relative.x / h * 4.2 * f, e.relative.y / h * 2.6 * f)
 			elif _moved: view.goto += view.ground_at(e.position - e.relative) - view.ground_at(e.position); view.at = view.goto
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor, e.position)
 	elif e is InputEventPanGesture: _zoom(1.0 + e.delta.y * .04, e.position)
@@ -546,12 +559,13 @@ func _aim(p: Vector2, clicked := false) -> void: # the thing in your hand follow
 	elif auto and held.w == held.d: held.turn = v.facing(held)
 func _process(dt: float) -> void:
 	if v == null: return
+	if elsewhere and opt.away and running and not door: return # you are in another window, and everybody waits
 	if tavern and tavern.is_inside_tree(): # the village works on while you play
 		v.update(minf(dt, .1)); sound.frame(dt, v, view, true, "tavern"); _save += dt; if _save > 20: save()
 		return
 	var go := running and not ui.on_page() and not ui.reveal.showing(); var s := speed if go else 0; if s: v.update(minf(dt, .1) * s)
 	if go:
-		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4).rotated(Vector3.UP, view.yaw) * view.size * dt * .75
+		var k := Vector2(Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))); if k != Vector2.ZERO: view.goto += (Vector3(1, 0, -1) * k.x + Vector3(1, 0, 1) * k.y * 1.4).rotated(Vector3.UP, view.yaw) * view.size * dt * .75 * Settings.SPEED[int(opt.pan)]
 		var over := get_viewport().gui_get_hovered_control(); var m := get_viewport().get_mouse_position()
 		if not held.is_empty() and (over == null or over == ui.hud) and not _turning and not _r: _aim(m)
 		var q := _tile(m) if (mode in LINES or draft) and (over == null or over == ui.hud) else Vector2i(-99, -99); if q != _over: _over = q; _mark = ""; if draft: draft.over = q

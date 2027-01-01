@@ -93,6 +93,12 @@ Made with Godot 4.8. Open this folder in Godot (Import, choose `project.godot`) 
 - `config/name` stays "Hearthwood" for now: Godot names the save folder after it, so changing it alone would hide every old village.
 - `tests/opening.gd` plays all of it: first start, second start, old settings, skipping, and the film from the settings. `SHOTS=folder` takes pictures.
 
+## Settings and the guide (0.12)
+- `scripts/settings.gd` (class Settings): four pages, Sound, Picture, Game, Mouse and keys. `NORMAL` holds the value of every setting, `mend` turns the old steps 0 to 3 into sliders. `main.gd` keeps them in `opt` and applies them in `set_opt`. Windows, the shelf and the bar get smaller as a whole when they don't fit (`_squeeze...` in `ui.gd`), so large text never cuts anything off.
+- `scripts/guide.gd` (class Guide): all 24 pages are in `ALL`. `has` says when a page appears, `about` which page belongs to somebody who asks, `_act` where its button leads. **Whoever changes how something works, changes its page too.**
+- The pictures `guide/<id>.jpg` are the game itself: `SHOTS=folder VILLAGES=folder P=roads,homes W=1800 H=1010 LIM=1700 tests/run.sh <godot> res://tests/pages.gd` (the villages of `desktop/look-test/review/villages`, `DRAFT=1` is rough and quick), then `python3 art/pages.py <folder>`.
+- `tests/guide.gd` tries it with a real mouse: alone, with `VILLAGES=folder IN=1,4,5` (every page and every button in those villages) and with `IN=big` (large text).
+
 ## Detail and textures (since the branch after 0.10.2)
 - **Fine parts:** `art/kit.py` has the small things every village building is made of: `beam` (cut by hand, never quite straight), `stones`, `frame`, `door`, `window`, `leaves`, `clump`, `bloom`, `shingle`, `ridge`, `finial`, `peg`, `lamp`. They use their own dice `F`, so the old dice `R` stay the same. The kingdom (`gothic.py`) and the empire (`marble.py`) replace these functions with their own; their shapes are not refined yet, but they have the textures.
 - **Textures:** no picture per model. `scripts/grain.gd` tells every beam, tile and stone which way it lies, how big it is and what it is made of (`STUFF`, by the name of the material); `shaders/clay.gdshader` paints the material from `shaders/noise.res` and `shaders/leaves.res` (made by `art/grain.py` and `art/grain.gd`, the second one needs a window, not `--headless`). `rich` 0 switches it off, as the light graphics do.

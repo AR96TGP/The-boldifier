@@ -7,7 +7,7 @@ func shot(k: String) -> void:
 func _initialize() -> void: go()
 func go() -> void:
 	seed(4); var part := int(OS.get_environment("PART")); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.opt.chosen = true; m.view.v.clock = .3
-	if part == 0: await shot("start"); m.ui.help(); await shot("help"); m.ui.settings(); await shot("settings"); quit(); return
+	if part == 0: await shot("start"); m.ui.guide(); await shot("help"); m.ui.settings(); await shot("settings"); quit(); return
 	var v := Village.new(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 42); var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID); v.rank = 2; v.goal = 13; v.res = {"gold": 9e4, "food": 640.0, "wood": 9e4, "stone": 9e4, "planks": 9e4, "bread": 320.0, "wheat": 210.0, "flour": 140.0}
 	for y in [-7, 0, 5, 10]: v.build_roads(range(-11, 12).map(func(i): return Vector2i(cx + i, cy + y)))
 	for x in [-11, -3, 5, 11]: v.build_roads(range(-7, 11).map(func(i): return Vector2i(cx + x, cy + i)))
@@ -139,7 +139,7 @@ func go() -> void:
 		var turn := func(y: float, t: float) -> void: m.view.yaw_to = y; m.view.tilt_to = t; for i in 90: m.view.frame(.05, 0)
 		m.view.jump(c, 9); turn.call(PI, .98); await shot("behind"); turn.call(1.9, .62); await shot("low"); turn.call(-.8, 2.6); await shot("above"); m.view.jump(Vector3(22, 0, 22), 19); turn.call(.5, .62); await shot("edge"); m.view.jump(Vector3(-22, 0, 20), 14); turn.call(2.4, .62); await shot("edge-2"); v.clock = .8; m.view.jump(c, 9); m.view._lamp_wait = 0; turn.call(-2.2, .8); await shot("evening-behind")
 	if part == 8: # the shelf, with a building in the hand
-		v.friend = 3; m.view.jump(c, 9); m.start_building(); m.ui.cat = "village"; m.pick(""); m.ui.show_shelf(); await shot("shelf"); m.ui.cat = "tools"; m.pick("road"); m.ui.show_shelf(); await shot("shelf-road"); m.stop_building(); m.to_start(); await shot("start"); m.ui.help(); await shot("help")
+		v.friend = 3; m.view.jump(c, 9); m.start_building(); m.ui.cat = "village"; m.pick(""); m.ui.show_shelf(); await shot("shelf"); m.ui.cat = "tools"; m.pick("road"); m.ui.show_shelf(); await shot("shelf-road"); m.stop_building(); m.to_start(); await shot("start"); m.ui.guide(); await shot("help")
 	if part == 6: # a pair that glows, and a transformation before it is confirmed
 		var b2 := {}; var mill := {}; v.book = {"beergarden": 2}
 		for y in range(cy - 6, cy + 9): for x in range(cx - 9, cx + 9):

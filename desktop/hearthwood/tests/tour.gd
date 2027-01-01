@@ -9,7 +9,7 @@ func go() -> void:
 	m._show(v); m.slot = 0; m.resume(); await wait(4); m.ui.reveal.clear(); m.view.jump(View.middle(v.the("hall")), 9); var u = m.ui; await wait(20)
 	var stop := func() -> void: u.close(); u.close_side(); u.close_talk(); m.stop_building() if m.mode != "look" else null; u.reveal.clear()
 	var l := [["village", func(): pass], ["way", func(): u.way()], ["hall", func(): u.hall()], ["villagepage", func(): u.village_page()], ["map", func(): u.land_map()], ["port", func(): u.port()], ["merchant", func(): v.shop = {"until": 1.0, "goods": []}; v.last_shop = -9999.0; v.clock = .23; v.shop = {}; v._merchant(); u.merchant()],
-		["acorns", func(): v.acorns = 9; u.acorn_shelf()], ["settings", func(): u.settings()], ["help", func(): u.help()], ["villages", func(): u.villages()], ["photo", func(): u.photo_bar()],
+		["acorns", func(): v.acorns = 9; u.acorn_shelf()], ["settings", func(): u.settings()], ["help", func(): u.guide()], ["villages", func(): u.villages()], ["photo", func(): u.photo_bar()],
 		["cards", func(): u.reveal.quick = false; v.phased.emit(age)], ["home", func(): for o in v.b.values(): if o.type == "house" and o.y < 128: u.show_side(o); return], ["bakery", func(): for o in v.b.values(): if o.type == "bakery": u.show_side(o); return], ["palace", func(): u.show_side(v.the("hall"))]]
 	for w in Defs.WONDERS: l.append(["wonder" + w, func(): u.wonder(w)])
 	for c in Defs.CATS: l.append(["shelf" + c[0], func(): m.start_building(); u.cat = c[0]; u.show_shelf()])
