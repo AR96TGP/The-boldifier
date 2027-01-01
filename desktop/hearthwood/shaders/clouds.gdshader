@@ -20,6 +20,6 @@ void fragment() {
 	vec3 n = normalize(wn); float l = dot(n, normalize(sun)) * .5 + .5; // wrapped, so the light seems to go into them a little
 	float a = smoothstep(.42, 1.04, l) * .80 + smoothstep(.4, 4.2, wy) * .20; vec3 c = mix(low, mid, smoothstep(.05, .58, a)); c = mix(c, top, smoothstep(.52, 1.0, a));
 	c *= mix(.80, 1.0, smoothstep(-.55, .45, n.y)); // the creases between them are darker
-	float edge = 1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0); c = mix(c, rim, pow(edge, 3.0) * .30 * smoothstep(-.3, .6, n.y));
+	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0); c = mix(c, rim, pow(edge, 3.0) * .30 * smoothstep(-.3, .6, n.y));
 	ALBEDO = c * (.985 + .03 * fract(own * 7.7)) + rim * glow * near_ * .07;
 }

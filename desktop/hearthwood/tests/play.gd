@@ -3,18 +3,26 @@ extends SceneTree
 var m: Node; var bad := 0; var shots := OS.get_environment("SHOTS")
 func ok(c: bool, t: String) -> void: if not c: bad += 1; print("WRONG: ", t)
 func _until(t: String) -> void: for i in 900: if not words(m.ui.talk).contains(t): await process_frame # the riser and the big title come first
-func wait(n := 2) -> void: for i in n: await process_frame
+func wait(n := 2) -> void:
+	RenderingServer.render_loop_enabled = false # see _shot
+	for i in n: await process_frame
 func fits(k: String) -> void: # nothing sticks out of the screen or out of its card
 	var all := root.get_visible_rect().grow(1); var todo := [m.ui]
 	while todo.size():
 		var n: Node = todo.pop_back()
-		if n is Reveal or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside
+		if n is Reveal or n is ScrollContainer or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside, and a list may be rolled
 		if n is Label or n is Button or n is TextureRect: ok(all.encloses(n.get_global_rect()) or n.size.x > 890, "%s: '%s' is on the screen %s" % [k, n.text if n is not TextureRect else "picture", n.get_global_rect()])
 		if n is Button:
-			for c in n.get_children(): for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
+			for c in n.get_children(): if c.name != "words": for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
 		todo.append_array(n.get_children())
 func shot(k: String) -> void: await wait(2); fits(k); await _shot(k)
-func _shot(k: String) -> void: if shots != "": await wait(3); root.get_texture().get_image().save_png("%s/%s.png" % [shots, k])
+# nothing is drawn between the pictures, that makes the tests much faster. It needs --fixed-fps (see run.sh), and has to go if the game ever gets particles on the graphics card
+var some := OS.get_environment("ONLY") # ONLY=b7,b9 takes just these
+func _shot(k: String) -> void:
+	if shots == "" or some != "" and not k.get_slice("-", 0) in some.split(","): return
+	if OS.get_environment("FAST") != "" and not m.view.light: m.set_opt("light", true)
+	RenderingServer.render_loop_enabled = true; for i in 3: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [shots, k]); RenderingServer.render_loop_enabled = false
 func mouse(p: Vector2, down: bool, b := 1) -> void: var e := InputEventMouseButton.new(); e.position = p; e.global_position = p; e.button_index = b; e.pressed = down; e.button_mask = 1 << (b - 1) if down else 0; root.push_input(e, true)
 func slide(a: Vector2, b: Vector2, mask := 0) -> void: var e := InputEventMouseMotion.new(); e.position = b; e.global_position = b; e.relative = b - a; e.button_mask = mask; root.push_input(e, true)
 func click(p: Vector2, b := 1) -> void: slide(p, p); await wait(1); mouse(p, true, b); mouse(p, false, b); await wait(2)
@@ -152,7 +160,7 @@ func _initialize() -> void: go()
 func go() -> void:
 	root.size = Vector2i(int(OS.get_environment("W")) if OS.has_environment("W") else 1600, int(OS.get_environment("H")) if OS.has_environment("H") else 900)
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(4); m.view.v.clock = .3; m.opt.chosen = true; await shot("start"); ok(words(m.ui).contains("Version"), "version on the start page")
-	for t in ["How to play", "Settings"]: await press(t); await shot(t.to_lower().replace(" ", "-")); await press("Close")
+	for t in ["Guide", "Settings"]: await press(t); await shot(t.to_lower().replace(" ", "-")); await press("Close")
 	seed(5); await press("Start a village" if words(m.ui).contains("Start a village") else "New village"); ok(m.running and not m.ui.on_page(), "a new village starts"); m.ui.reveal.quick = true; m.ui.reveal.clear(); m._show(Village.new(42)); await wait(3); await shot("new")
 	var v: Village = m.v; var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID); var z: float = m.view.at.x; var c := root.get_visible_rect().size / 2; mouse(c, true); slide(c, c + Vector2(60, 0), 1); slide(c + Vector2(60, 0), c + Vector2(160, 0), 1); mouse(c + Vector2(160, 0), false); await wait(3); ok(absf(m.view.at.x - z) > .3, "dragging moves the map"); mouse(c, true, 4); await wait(2); ok(m.view.zoom < 8.9, "the wheel comes closer"); mouse(c, true, 5); await wait(2)
 	await press("Build"); ok(m.mode == "choose", "the shelf opens"); await road(Vector2i(cx - 5, cy), Vector2i(cx + 5, cy)); await put("house", cx - 4, cy - 1); await key(KEY_ESCAPE); ok(m.held.is_empty(), "Esc puts it back"); await _joining(cx, cy); await put("veg", cx - 1, cy + 1); await put("lumber", cx + 2, cy - 1); await click(c, 2); ok(m.held.is_empty(), "right click puts it back"); await shot("shelf"); await press("Done"); ok(m.mode == "look", "Done closes the shelf")

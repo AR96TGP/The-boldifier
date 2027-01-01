@@ -9,12 +9,13 @@ varying vec3 w;
 #ifdef CANAL
 uniform sampler2D canal : filter_nearest, repeat_disable, hint_default_black; // r: 1 a canal, 0.5 where it opens into a river
 uniform sampler2D canal_soft : filter_linear, repeat_disable, hint_default_black; // gb: where it flows
-void vertex() { VERTEX.y -= .24 * (1.0 - smoothstep(0.0, 1.5, t - INSTANCE_CUSTOM.x)); w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float dug(ivec2 q) { return min(q.x, q.y) < 0 || max(q.x, q.y) > 95 ? 0.0 : texelFetch(canal, q, 0).r; }
+varying flat float band; // 0 the grass, more on the floors: the picture has one square for every height
+void vertex() { band = floor((MODEL_MATRIX[3].y - level) / .45 + .5); VERTEX.y -= .24 * (1.0 - smoothstep(0.0, 1.5, t - INSTANCE_CUSTOM.x)); w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float dug(ivec2 q) { return min(q.x, q.y) < 0 || max(q.x, q.y) > 95 ? 0.0 : texelFetch(canal, q + ivec2(0, int(band + .5) * 128), 0).r; }
 vec4 bed_at(vec2 p) { // straight walls, and a flat bed
 	vec2 q = p + 48.0, f = fract(q) - .5; ivec2 i = ivec2(floor(q)); float far = .5;
 	if (dug(i) > .9) { if (dug(i + ivec2(1, 0)) < .2) far = min(far, .365 - f.x); if (dug(i - ivec2(1, 0)) < .2) far = min(far, .365 + f.x); if (dug(i + ivec2(0, 1)) < .2) far = min(far, .365 - f.y); if (dug(i - ivec2(0, 1)) < .2) far = min(far, .365 + f.y); }
-	return vec4(-max(far, .0), (textureLod(canal_soft, q / 96.0, 0.0).gb - .502) * .75, -.27); }
+	return vec4(-max(far, .0), (textureLod(canal_soft, vec2(q.x, q.y + band * 128.0) / vec2(textureSize(canal_soft, 0)), 0.0).gb - .502) * .75, level - .18); }
 #else
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec4 bed_at(vec2 p) { return land(p); }
@@ -31,7 +32,7 @@ void fragment() {
 	vec3 clear = exp(-depth * vec3(5.2, 1.55, 1.15) * 1.5); vec3 deep = vec3(.030, .235, .285) * light_tint; vec3 c = under * clear + deep * (1.0 - clear);
 	// the trees and the sky stand upside down in it
 	vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float fr = .10 + .9 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6);
-	vec4 m = vec4(0.0); if (reflect_on > .5) m = textureLod(mirror, vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(g.x, g.y) * vec2(.045, .06), 0.0);
+	vec4 m = vec4(0.0); if (reflect_on > .5 && w.y < .3) m = textureLod(mirror, vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(g.x, g.y) * vec2(.045, .06), 0.0);
 	vec3 up = mix(sky * light_tint, m.rgb, m.a * .92);
 	c = mix(c, up, clamp(fr * smoothstep(0.0, .1, depth), 0.0, .72));
 	// a thin, broken line of foam that breathes along the shore, and light streaks where the water runs

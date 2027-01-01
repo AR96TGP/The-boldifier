@@ -4,9 +4,9 @@ const NAMES := {"one": "House", "two": "Double House", "line": "Row House", "cor
 const MOST := 4
 static var _info := {}; static var _known := {}
 static var _stone := {}
-static func smoke(k: String, stone: bool) -> Array: # where the smoke comes out: the kingdom builds higher roofs
-	if stone and _stone.is_empty(): _stone = JSON.parse_string(FileAccess.get_file_as_string("res://models/royal/homes.json"))
-	return (_stone if stone else {}).get(k, info(k)).smoke
+static func smoke(k: String, age: int) -> Array: # where the smoke comes out: the kingdom and the empire build other roofs
+	if age and not _stone.has(age): _stone[age] = JSON.parse_string(FileAccess.get_file_as_string("res://models/%shomes.json" % ["", "royal/", "empire/"][age]))
+	return (_stone[age] if age else {}).get(k, info(k)).smoke
 static func info(k: String) -> Dictionary: # what homes.py wrote down about every model
 	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string("res://models/homes.json"))
 	return _info[k]
@@ -50,3 +50,10 @@ static func find(l: Array) -> Array: # every [shape, turn] that covers exactly t
 		if squares(s) != l.size(): continue
 		for t in 4: if cells(s, t).all(func(q): return want.has(q)): out.append([s, t])
 	return out
+# ---- the same questions for a house of any shape
+static func name_of(o: Dictionary) -> String:
+	if o.shape != "free": return NAMES[o.shape]
+	var n: int = o.cells.size() + (o.todo.cells.size() if o.has("todo") else 0); return "Great House" if n > 24 else ("Large House" if n > 9 else "House")
+static func many(o: Dictionary) -> int: return o.cells.size() if o.shape == "free" else squares(o.shape)
+static func beds(o: Dictionary) -> int: return Blocks.beds(o) if o.shape == "free" else rooms(o.shape, o.lv) * 2
+static func grows(o: Dictionary, stories: int) -> int: return o.cells.size() if o.shape == "free" else rising(o.shape, stories)

@@ -4,7 +4,7 @@ extends CanvasLayer
 const Z := .752; const SEAT := Vector3(0, 0, -.74); const PIECES := {"head": Vector3(0, 1.06, 0), "arm_l": Vector3(-.17, 1.0, 0), "arm_r": Vector3(.17, 1.0, 0)}
 const SIZE := .074; const SKINS := {"": Color("f8ebd2"), "night": Color("34406f"), "honey": Color("e9a233"), "cherry": Color("c2403c")}
 var g: Node; var ui: UI; var v: Village; var game: Roofs; var state := "seat"; var who := "fiddler"; var bet := 10; var mine := []; var fast := false # fast: for the tests
-var _all: Control; var _sub: SubViewport; var _box: TextureRect; var _r: Node3D; var _cam: Camera3D; var _env: Environment; var _mats := {}; var _bump: NoiseTexture2D; var _shade: ColorRect; var _t := 0.0
+var _all: Control; var _sub: SubViewport; var _box: TextureRect; var _r: Node3D; var _cam: Camera3D; var _env: Environment; var _mats := {}; var _shade: ColorRect; var _t := 0.0
 var _man: Node3D; var _part := {}; var _mood := "smile"; var _blink := 2.0; var _throw := -1.0; var _react := 0.0; var _lights := []; var _guests := []; var _sky: Gradient; var _dusk: DirectionalLight3D; var _win: SpotLight3D
 var dice := []; var _cup := Vector3(.60, 1.0, .42); var _town := [[], []]; var _coins := []; var _top: Control; var _low: Control; var _say: Label; var _news: PanelContainer; var _seen := ""; var _news_t := 0.0; var _wait := 0.0; var _todo := []; var _cheat := -1; var _hover := -1; var _over := false
 func _init(g_: Node) -> void: g = g_; ui = g.ui; v = g.v; layer = 5
@@ -16,33 +16,55 @@ func _ready() -> void:
 	_news = ui.panel(12, 14, 6); _news.visible = false; _all.add_child(_news); _shade = ColorRect.new(); _shade.color = Color(.06, .03, .02); _shade.set_anchors_preset(Control.PRESET_FULL_RECT); _shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _all.add_child(_shade); _shade.create_tween().tween_property(_shade, "color:a", 0.0, .7).set_delay(.15)
 	mine = v.my_helpers().slice(0, 3); seat(who)
 # ---- the room
-func _mat(nm: String, c: Color) -> StandardMaterial3D:
+var _clay: ShaderMaterial
+func _mat(nm: String, c: Color) -> Material:
 	if _mats.has(nm): return _mats[nm]
+	if nm in ["flame", "fire"]: var f := ShaderMaterial.new(); f.shader = load("res://shaders/flame.gdshader"); f.set_shader_parameter("strong", 2.1 if nm == "flame" else 1.55); _mats[nm] = f; return f
+	if nm.left(4) == "iris" or nm == "eyew": var f := ShaderMaterial.new(); f.shader = load("res://shaders/eye.gdshader"); _mats[nm] = f; return f
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .72; m.metallic_specular = .32
-	if nm in ["glow", "flame", "fire", "shine"]: m.emission_enabled = true; m.emission = {"flame": Color(1, .72, .30), "fire": Color(1, .36, .07), "glow": Color(1, .62, .22)}.get(nm, c); m.emission_energy_multiplier = {"flame": 2.2, "fire": 1.25, "glow": 1.1}.get(nm, 1.0)
-	elif not g.opt.light: m.normal_enabled = true; m.normal_texture = _bump; m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * 3.2; m.normal_scale = .34
+	if nm == "wax": m.emission_enabled = true; m.emission = Color(1, .62, .30); m.emission_energy_multiplier = .28; m.roughness = .5 # the light shines through
 	if nm in ["gold", "gold2", "brass"]: m.metallic = .55; m.roughness = .34
-	if nm in ["iris", "bottle", "bottle2", "honey"]: m.roughness = .16; m.normal_enabled = false
-	if nm.left(4) == "skin" or nm == "cheek": m.normal_scale = .16
+	if nm in ["bottle", "bottle2", "honey"]: m.roughness = .10; m.metallic_specular = .7; m.rim_enabled = true; m.rim = .5
 	_mats[nm] = m; return m
-func _put(k: String, at := Vector3.ZERO, s := 1.0, turn := 0.0, roof := Color.BLACK, to: Node3D = null) -> Node3D:
-	var n: Node3D = (load("res://models/%s.glb" % k) as PackedScene).instantiate()
-	for mi in n.find_children("*", "MeshInstance3D", true, false): for i in mi.mesh.get_surface_count(): var o: BaseMaterial3D = mi.mesh.surface_get_material(i); var nm: String = o.resource_name; mi.set_surface_override_material(i, _mat(nm + roof.to_html(), roof.lerp(o.albedo_color, .12)) if nm.begins_with("roof") and roof != Color.BLACK else _mat(nm, o.albedo_color))
+const OWN := ["flame", "fire", "iris", "irisb", "irisg", "irisu", "eyew", "bottle", "bottle2", "honey", "wax"] # everything else is clay, like the village
+static func baked(k: String) -> String: return "res://models/baked/t_%s.scn" % k # made by art/bake.gd
+static func cook(k: String) -> PackedScene: # a model for in here: seen from close by, so there are no simpler versions, and every piece that moves stays a piece
+	var src: Node = (load("res://models/t_%s.glb" % k) as PackedScene).instantiate(); var all := Node3D.new(); all.name = k
+	for mi: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mi.mesh; var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); var g0 := PackedFloat32Array(); var g1 := PackedFloat32Array(); var rest := []
+		for s in mesh.get_surface_count():
+			var a := mesh.surface_get_arrays(s); var o := mesh.surface_get_material(s) as BaseMaterial3D; var nm := o.resource_name; var n: int = a[Mesh.ARRAY_VERTEX].size(); var c := PackedColorArray(); c.resize(n); c.fill(o.albedo_color)
+			if a[Mesh.ARRAY_COLOR] != null: c = a[Mesh.ARRAY_COLOR]; for i in n: c[i] = c[i].linear_to_srgb()
+			if nm in OWN: var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = a[Mesh.ARRAY_VERTEX]; r[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]; r[Mesh.ARRAY_COLOR] = c; r[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]; var m := StandardMaterial3D.new(); m.resource_name = nm; m.albedo_color = o.albedo_color; rest.append([r, m]); continue
+			var at := vs.size(); vs.append_array(a[Mesh.ARRAY_VERTEX]); ns.append_array(a[Mesh.ARRAY_NORMAL]); cs.append_array(c); var g := Grain.of(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], nm); g0.append_array(g[0]); g1.append_array(g[1]); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(0, 7.0 if nm.begins_with("shine") else 0.0)); uv.append_array(u)
+			for i in a[Mesh.ARRAY_INDEX]: ix.append(i + at)
+		var out := ArrayMesh.new()
+		if vs.size(): var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; arr[Mesh.ARRAY_CUSTOM0] = Grain.small(g0); arr[Mesh.ARRAY_CUSTOM1] = Grain.small(g1); arr = Far.melt(arr, .0006, true); Far.round_off(arr, 8.0); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Grain.HALF | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); var m := StandardMaterial3D.new(); m.resource_name = "clay"; out.surface_set_material(0, m)
+		for r in rest: out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r[0]); out.surface_set_material(out.get_surface_count() - 1, r[1])
+		var to := MeshInstance3D.new(); to.mesh = out; all.add_child(to); to.name = str(mi.name).split("_0")[0].rstrip("0123456789"); to.owner = all
+	src.free(); var pack := PackedScene.new(); pack.pack(all); all.free(); return pack
+static var _cooked := {}
+func _put(k: String, at := Vector3.ZERO, s := 1.0, turn := 0.0, to: Node3D = null) -> Node3D:
+	k = k.trim_prefix("t_"); if not _cooked.has(k): _cooked[k] = load(baked(k)) if ResourceLoader.exists(baked(k)) else cook(k)
+	var n: Node3D = _cooked[k].instantiate()
+	for mi: MeshInstance3D in n.get_children(): for i in mi.mesh.get_surface_count(): var o: BaseMaterial3D = mi.mesh.surface_get_material(i); mi.set_surface_override_material(i, _clay if o.resource_name == "clay" else _mat(o.resource_name, o.albedo_color))
 	(to if to else _r).add_child(n); n.position = at; n.scale = Vector3.ONE * s; n.rotation.y = turn; return n
+func _far(k: String, at: Vector3, s: float, turn := 0.0, roof := 0, to: Node3D = null) -> MeshInstance3D: # what stands in the village: outside the window, and small on the table
+	var m := MeshInstance3D.new(); m.mesh = g.view.model(k); var c: Color = View.ROOFS[roof]; m.set_instance_shader_parameter("paint", Vector4(c.r, c.g, c.b, View.SHUTTERS[roof])); (to if to else _r).add_child(m); m.position = at; m.scale = Vector3.ONE * s; m.rotation.y = turn; return m
 func _lamp(at: Vector3, c: Color, e: float, far: float, shadow := false) -> void: var o := OmniLight3D.new(); o.position = at; o.light_color = c; o.light_energy = e; o.omni_range = far; o.omni_attenuation = 1.2; o.shadow_enabled = shadow and not g.opt.light; o.shadow_blur = 1.6; _r.add_child(o); o.set_meta("e", e); _lights.append(o)
 func _room() -> void:
-	var fn := FastNoiseLite.new(); fn.frequency = .012; fn.fractal_octaves = 3; _bump = NoiseTexture2D.new(); _bump.seamless = true; _bump.as_normal_map = true; _bump.bump_strength = 5; _bump.width = 256; _bump.height = 256; _bump.noise = fn
+	_clay = g.view.clay.duplicate(); for q in [["night", 1.0], ["near", 2.2], ["duck", 0.0], ["bump", Vector4.ZERO], ["focus", Vector4.ZERO]]: _clay.set_shader_parameter(q[0], q[1])
 	var e := Environment.new(); _env = e; e.background_mode = Environment.BG_COLOR; e.background_color = Color(.30, .26, .42); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.70, .60, .74); e.ambient_light_energy = .26; e.ssao_enabled = not g.opt.light; e.ssao_radius = .22; e.ssao_intensity = 2.6; e.ssao_light_affect = .2; e.glow_enabled = true; e.glow_intensity = .5; e.glow_bloom = .015; e.glow_hdr_threshold = 1.15; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_exposure = .98; e.tonemap_white = 4.0; e.adjustment_enabled = true; e.adjustment_saturation = 1.12; e.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new(); we.environment = e; _r.add_child(we); _cam = Camera3D.new(); _r.add_child(_cam); _cam.position = Vector3(0, 1.55, 1.12); _cam.look_at(Vector3(0, .935, -.30)); _cam.fov = 53; _cam.current = true
-	if not g.opt.light: var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 2.1; ca.dof_blur_far_transition = 1.6; ca.dof_blur_amount = .045; _cam.attributes = ca
+	if not g.opt.light: var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 2.1; ca.dof_blur_far_transition = 1.6; ca.dof_blur_amount = .028; _cam.attributes = ca
 	_lamp(Vector3(-.95, .55, -2.2), Color(1, .47, .17), 1.55, 4.0, true); _lamp(Vector3(.35, 1.88, -1.75), Color(1, .72, .42), .78, 4.2); _lamp(Vector3(-.66, .98, -.02), Color(1, .70, .36), .30, 1.3); _lamp(Vector3(1.8, 1.35, -1.75), Color(1, .72, .4), .25, 1.4); _lamp(Vector3(-1.75, 1.05, -1.4), Color(1, .72, .4), .5, 1.5)
 	var key_ := SpotLight3D.new(); key_.position = Vector3(-.55, 2.35, .55); _r.add_child(key_); key_.look_at(Vector3(.05, .8, -.25)); key_.light_color = Color(1, .86, .66); key_.light_energy = 1.75; key_.spot_range = 4; key_.spot_angle = 44; key_.spot_angle_attenuation = .7; key_.shadow_enabled = true; key_.shadow_blur = 1.8
 	_win = SpotLight3D.new(); _win.position = Vector3(1.6, 2.3, -4.2); _r.add_child(_win); _win.look_at(Vector3(.2, .8, -.6)); _win.spot_range = 6; _win.spot_angle = 30
 	# outside the window: houses of the game, and the same time of day as in your village
 	var sky := MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = Vector2(40, 16); _sky = Gradient.new(); _sky.add_point(.55, Color.WHITE); var gt := GradientTexture2D.new(); gt.gradient = _sky; gt.width = 8; gt.height = 128; gt.fill_to = Vector2(0, 1); var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.albedo_texture = gt; sq.material = sm; sky.mesh = sq; sky.position = Vector3(4, 6.6, -17); _r.add_child(sky)
 	var ground := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 14); pm.material = _mat("lawn", Color(.36, .47, .25)); ground.mesh = pm; ground.position = Vector3(4, -.05, -10.2); _r.add_child(ground); var out := [ground]
-	for q in [["home_one_2", 1.75, -11.6, 1.6, .25, 1], ["home_one_1", 3.9, -11.0, 1.6, -.35, 0], ["home_two_2", .1, -13.0, 2.0, .1, 3], ["home_one_3", 6.4, -12.6, 2.0, -.2, 2]]: out.append(_put(q[0], Vector3(q[1], 0, q[2]), q[3], q[4], View.ROOFS[q[5]]))
-	for q in [["oak_a", 3.15, -9.4, 1.7], ["pine_a", 1.0, -9.6, 1.9], ["oak_b", 5.4, -9.0, 1.7], ["d_lamp", 2.15, -7.2, 2.1]]: out.append(_put(q[0], Vector3(q[1], 0, q[2]), q[3]))
+	for q in [["home_one_2", 1.75, -11.6, 1.6, .25, 1], ["home_one_1", 3.9, -11.0, 1.6, -.35, 0], ["home_two_2", .1, -13.0, 2.0, .1, 3], ["home_one_3", 6.4, -12.6, 2.0, -.2, 2]]: out.append(_far(q[0], Vector3(q[1], 0, q[2]), q[3], q[4], q[5]))
+	for q in [["oak_a", 3.15, -9.4, 1.7], ["pine_a", 1.0, -9.6, 1.9], ["oak_b", 5.4, -9.0, 1.7], ["d_lamp", 2.15, -7.2, 2.1]]: out.append(_far(q[0], Vector3(q[1], 0, q[2]), q[3]))
 	_lamp(Vector3(2.15, 1.6, -7.1), Color(1, .72, .4), 2.2, 3.6); _dusk = DirectionalLight3D.new(); _dusk.light_cull_mask = 1 << 5; _r.add_child(_dusk); _dusk.look_at_from_position(Vector3(-4, 5, -2), Vector3(0, 0, -8))
 	for n in out: for mi in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false): mi.layers = 1 | 1 << 5
 	_put("t_room"); _put("t_table"); _guests = [_put("t_guest_a", Vector3(-2.12, -.02, -1.62), 1, .75), _put("t_guest_b", Vector3(-1.50, -.02, -1.92), 1, -.25), _put("t_guest_c", Vector3(2.12, .12, -1.62), 1, -PI / 2 - .1), _put("t_guest_d", Vector3(1.30, .0, -1.45), 1, PI / 2 - .45)]; _put("t_fiddle", Vector3(.50, .47, -.86), 1.0, -.35).rotation.z = -.16; _time()
@@ -53,7 +75,7 @@ func _time() -> void: # the window knows what time it is
 # ---- the one opposite you
 func seat(k: String) -> void:
 	who = k; if _man: _man.queue_free()
-	_man = Node3D.new(); _man.position = SEAT; _r.add_child(_man); _part = {}; var n := _put("t_" + k, Vector3.ZERO, 1, 0, Color.BLACK, _man)
+	_man = Node3D.new(); _man.position = SEAT; _r.add_child(_man); _part = {}; var n := _put("t_" + k, Vector3.ZERO, 1, 0, _man)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var nm: String = str(mi.name).split("_0")[0]; nm = nm.rstrip("0123456789"); var joint: Vector3 = PIECES.get(nm if nm in PIECES else ("head" if nm != "body" else ""), Vector3.ZERO); var at := Node3D.new(); at.position = joint; _man.add_child(at); mi.get_parent().remove_child(mi); at.add_child(mi); mi.position = -joint; _part[nm] = at
 	n.queue_free(); mood("calm"); _part.lids.visible = false; bet = mini(bet, Roofs.PEOPLE[k].bet); state = "seat"; _draw()
@@ -72,7 +94,7 @@ func _alive(dt: float) -> void: # breathing, blinking, looking, cheering
 	for i in _guests.size(): _guests[i].rotation.z = .025 * sin(_t * (1.1 + i * .23) + i * 2); _guests[i].position.y = [-.02, -.02, .12, 0.0][i] + .008 * sin(_t * (1.7 + i * .3))
 # ---- dice
 func _die(i: int) -> Node3D:
-	var n := Node3D.new(); _r.add_child(n); var m := _put("t_die", Vector3.ZERO, 1, 0, Color.BLACK, n); var skin: String = v.dice if game.turn == 0 else ""; var a := StandardMaterial3D.new(); a.albedo_color = SKINS[skin]; a.roughness = .42 if skin == "" else .22; if skin == "honey": a.emission_enabled = true; a.emission = Color(.55, .28, .04); a.emission_energy_multiplier = .35
+	var n := Node3D.new(); _r.add_child(n); var m := _put("t_die", Vector3.ZERO, 1, 0, n); var skin: String = v.dice if game.turn == 0 else ""; var a := StandardMaterial3D.new(); a.albedo_color = SKINS[skin]; a.roughness = .42 if skin == "" else .22; if skin == "honey": a.emission_enabled = true; a.emission = Color(.55, .28, .04); a.emission_energy_multiplier = .35
 	for mi in m.find_children("*", "MeshInstance3D", true, false): mi.set_surface_override_material(0, a)
 	for f in 6: var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE * .76; var p := StandardMaterial3D.new(); p.albedo_texture = load("res://icons/%s.png" % Roofs.ICONS[Roofs.FACES[f]]); p.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; p.roughness = .7; p.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; qm.material = p; q.mesh = qm; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.transform = Transform3D(_side(f), _side(f).z * .506); n.add_child(q)
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = .80; rm.outer_radius = .94; rm.rings = 28; rm.ring_segments = 8; rm.material = _mat("gold", Color("e2b04a")); ring.mesh = rm; ring.name = "ring"; ring.visible = false; _r.add_child(ring); n.set_meta("ring", ring); n.tree_exiting.connect(ring.queue_free)
@@ -131,7 +153,7 @@ func _build(side: int, n: int) -> void:
 	while _town[side].size() > n: # the wind takes one
 		var h: Node3D = _town[side].pop_back(); var w := h.create_tween(); w.tween_property(h, "position", h.position + Vector3(.5, .5, 0), .5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.parallel().tween_property(h, "rotation", Vector3(2, 1, 3), .5); w.tween_callback(h.queue_free)
 	while _town[side].size() < n:
-		var i: int = _town[side].size(); var c: Color = View.ROOFS[(i * 2 + side * 3) % 5]; var h := Node3D.new(); _r.add_child(h); var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.126, .004, .102); bm.material = _mat("plot", Color(.47, .62, .33)); m.mesh = bm; h.add_child(m); _put("home_one_%d" % [1, 2, 1, 2, 3][(i + side) % 5], Vector3(0, .002, 0), .098, 0, c, h); h.scale = Vector3.ONE * (1.0 if side == 0 else .97)
+		var i: int = _town[side].size(); var h := Node3D.new(); _r.add_child(h); var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.126, .004, .102); bm.material = _mat("plot", Color(.47, .62, .33)); m.mesh = bm; h.add_child(m); _far("home_one_%d" % [1, 2, 1, 2, 3][(i + side) % 5], Vector3(0, .002, 0), .098, 0, (i * 2 + side * 3) % 5, h); h.scale = Vector3.ONE * (1.0 if side == 0 else .97)
 		var to := Vector3(-.30 + i * .15, Z + .0205, .329 if side == 0 else -.281); h.position = to + Vector3(0, .34, 0); _town[side].append(h); var w := h.create_tween(); w.tween_interval(.02 if fast else .28 * (i % 2)); w.tween_property(h, "position", to, .22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_callback(func(): g.sound.play("roof", 1.0, .94 + .05 * i)); w.tween_property(h, "scale", Vector3(1.1, .8, 1.1), .05); w.tween_property(h, "scale", Vector3.ONE, .25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 func _bowl(n: int) -> void: # coins for the bet, from both of you
 	for c in _coins: c.queue_free()
@@ -193,7 +215,7 @@ func _process(dt: float) -> void:
 	if _sub.size != get_window().size and get_window().size.x > 0: _sub.size = get_window().size; _draw.call_deferred()
 	_hold(); _t += dt; _alive(dt); _move_dice(dt)
 	for i in _lights.size(): _lights[i].light_energy = _lights[i].get_meta("e") * (1 + (.16 if i == 0 else .05) * (sin(_t * 9.1 + i) * .5 + sin(_t * 14.3 + i * 2) * .3 + sin(_t * 23.0) * .2))
-	if _mats.has("fire"): _mats.fire.emission_energy_multiplier = 1.25 + .16 * sin(_t * 8) + .1 * sin(_t * 17)
+	if _mats.has("fire"): _mats.fire.set_shader_parameter("strong", 1.55 + .16 * sin(_t * 8) + .1 * sin(_t * 17))
 	if int(_t * 2) != int((_t - dt) * 2): _time()
 	if ui._news_t > 0 and ui.news.text != _seen: _seen = ui.news.text; _tell()
 	if _news_t > 0: _news_t -= dt; if _news_t <= 0: _news.visible = false

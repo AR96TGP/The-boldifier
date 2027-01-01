@@ -10,19 +10,6 @@ H0, H1, FOOT = .54, .45, .1
 def tile(c, s, m, rot):
     x, y, z, e = s[0] / 2, s[1] / 2, s[2] / 2, .016; v = [(-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z), (-x + e, -y + e, z), (x - e, -y + e, z), (x - e, y - e, z), (-x + e, y - e, z)]
     return put(mesh(v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), m, c, rot)
-def beam(c, s, m='timber', rot=(0, 0, 0), e=.014):  # a timber with soft edges along its length only
-    k = max(range(3), key=lambda i: s[i]); i, j = [q for q in range(3) if q != k]; a, b, l = s[i] / 2, s[j] / 2, s[k] / 2; e = min(e, a * .6, b * .6); ring = [(a, b - e), (a - e, b), (-a + e, b), (-a, b - e), (-a, -b + e), (-a + e, -b), (a - e, -b), (a, -b + e)]; v = []
-    for t in (-l, l):
-        for p, q in ring: w = [0, 0, 0]; w[i], w[j], w[k] = p, q, t; v.append(tuple(w))
-    f = [(n, (n + 1) % 8, 8 + (n + 1) % 8, 8 + n) for n in range(8)] + [tuple(reversed(range(8))), tuple(range(8, 16))]; f = f if k != 1 else [tuple(reversed(q)) for q in f]
-    return put(mesh(v, f), m, c, rot)
-def slab(w, h, y, z, m, d=.05, n=5):  # a round-topped door or window, only the sides you can see
-    p = [(-w / 2, 0), (w / 2, 0)] + [(math.cos(math.pi * i / n) * w / 2, h - w / 2 + math.sin(math.pi * i / n) * w / 2) for i in range(n + 1)]; k = len(p); v = [(x, y - d, z + q) for x, q in p] + [(x, y, z + q) for x, q in p]
-    o = put(mesh(v, [tuple(range(k))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]), m); [setattr(q, 'use_smooth', False) for q in o.data.polygons]; return o
-def window(c, w, h, face='y', box_=True):
-    x, y, z = c; n = len(CUR); slab(w + .08, h + .06, y + .02, z - .02, 'timber', .05); slab(w, h, y + .012, z, 'glow', .052); beam((0, y - .046, z + h / 2), (.02, .02, h * .95), 'timber', e=.005); beam((0, y - .046, z + h * .48), (w, .02, .02), 'timber', e=.005)
-    if box_: beam((0, y - .07, z - .035), (w + .1, .08, .065), 'timber2'); [ball((i * w * .36, y - .08, z + .015), .034, ('rose', 'white', 'pumpkin')[i + 1], sub=1) for i in (-1, 0, 1)]
-    for o in CUR[n:]: o.location = Vector(o.location) + Vector((x, 0, 0))
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
 def turned(cells, k):
     for _ in range(k): cells = [(-y, x) for x, y in cells]
@@ -40,30 +27,46 @@ def out(l): return .39 + .016 * (l - 1)          # each story leans out a little
 def reach(c, k, s, S, w):  # how far a wall goes to its side: to a corner, on to the next house, or into an inner corner
     n = add(c, tuple(s * v for v in D[(k + 1) % 4]))
     return w if n not in S else (1 - w if add(n, D[k]) in S else .5)
-def shutters(y, z, w, h, m): [box((s * (w / 2 + .055), y - .02, z + h / 2 - .01), (.055, .025, h), m, .01) for s in (-1, 1)]
-def ivy(y, z0, h, x0, r): [ball((x0 + r.uniform(-.09, .09) * (1 - i / 14), y - .015, z0 + h * i / 12), r.uniform(.035, .055), r.choice(['ivy', 'ivy2', 'leafg']), (1, .5, 1)) for i in range(12)]
+def shutters(y, z, w, h, m):  # three boards, two battens and iron hinges on each side
+    for s in (-1, 1):
+        x = s * (w / 2 + .076); H_ = h * .92; [brick((x + (i - 1) * .0205, y - .012, z + H_ / 2 - .006), (.0195, H_ - (.012 if i == 1 + s else 0), .018), m, (math.pi / 2, 0, 0), .003, .001) for i in range(3)]
+        for q in (.2, .78): brick((x, y - .024, z + H_ * q), (.056, .018, .010), m, (math.pi / 2, 0, 0), .002, .001); brick((x - s * .022, y - .031, z + H_ * q), (.026, .008, .005), 'iron', (math.pi / 2, 0, 0), .001, 0)
+def ivy(y, z0, h, x0, r):  # a stem that climbs, and leaves that hang from it
+    p = [(x0 + math.sin(i * 1.3 + x0 * 9) * .035, y - .008, z0 - .05 + (h + .08) * i / 5) for i in range(6)]
+    for a, b in zip(p, p[1:]): d = Vector(b) - Vector(a); o = cyl((Vector(a) + Vector(b)) / 2, .008, d.length + .01, 'timber2', bevel=0, n=4); o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    leaves([((x0 + F.gauss(0, .055) * (1.15 - i / 70) + math.sin(i / 11 * 1.3 + x0 * 9) * .03, y - F.uniform(.008, .034), z0 + (h + .05) * i / 58), (F.uniform(-.5, .5), -1, F.uniform(0, .6))) for i in range(58)], ('ivy', 'ivy2', 'leafg'), .024)
+def bare(x, z, y, k=6):  # here the plaster came off, and you see the bricks
+    for i in range(k): r_ = (0, 0, 0, 1, 1, 2)[i]; brick((x + ((i % 3) - 1 + (r_ % 2) * .5) * .058 + (r_ == 2) * .02, y - .001, z + r_ * .030), (.053, .025, .012), F.choice(('brick', 'brick', 'brick2')), (math.pi / 2, 0, 0), .004, .002)
+def hood(y):  # a little roof over the front door, on two brackets
+    for s in (-1, 1):
+        beam((s * .145, y - .055, .455), (.026, .11, .026), 'timber2', e=.005); beam((s * .145, y - .045, .425), (.022, .022, .10), 'timber2', (.75, 0, 0), .005)
+        for i in range(2):
+            for j in range(3): n0 = len(CUR); shingle((-.055 + j * .055, s * (.128 - i * .066), .474 + i * .046), (.054, .098, .020), 'roof' + F.choice(['', '2', '3']), (-s * .62, 0, 0), s); turn(n0, 0, y - .075, 0, math.pi / 2)
+    n0 = len(CUR); ridge(.17, .556, ('roof2', 'roof3'), 0, 0, .026); turn(n0, 0, y - .075, 0, math.pi / 2); brick((0, y - .150, .485), (.20, .05, .012), 'cream', (math.pi / 2, 0, 0), .06, 0)
 def wall(c, k, l, S, H, r, door, trim):
     w = out(l); z0 = FOOT if l == 1 else top(l - 1); h = H0 if l == 1 else H1; a, b = reach(c, k, -1, S, w), reach(c, k, 1, S, w); n0 = len(CUR); y = -w; mid, L = (b - a) / 2, a + b
     ca, cb = .02 * (a == w), .02 * (b == w); box((mid + (ca - cb) / 2, y + .03, z0 + h / 2), (L - ca - cb, .06, h), 'cream', .0)
-    for z in (z0 + .03, z0 + h - .025): beam((mid, y, z), (L + (.03 if a == w or b == w else 0), .07, .07))
+    for z in (z0 + .03, z0 + h - .025): beam((mid, y, z), (L + (.03 if a == w or b == w else 0), .07, .07), wob=.003); [peg(-a + .035 + q * (L - .07) + o_, y - .034, z + o_) for q in (0, 1) for o_ in (-.011, .011)]
+    if l > 1: m = max(2, round(L / .15)); [brick((-a + L / m * (i + .5), y - .012, z0 - .022), (.040, .038, .06), 'timber2', (math.pi / 2, 0, 0), .006, .002) for i in range(m)] # the ends of the floor beams carry the story above
     for s, e in ((-1, a), (1, b)):
-        if e == w and s > 0: beam((s * w, y, z0 + h / 2), (.08, .08, h), e=.02)
-        elif e == .5 and s > 0: beam((.5, y, z0 + h / 2), (.06, .06, h))
+        if e == w and s > 0: beam((s * w, y, z0 + h / 2), (.08, .08, h), e=.02, wob=.003)
+        elif e == .5 and s > 0: beam((.5, y, z0 + h / 2), (.06, .06, h), wob=.003)
     if l == 1:
-        m = max(3, round(L / .21)); [tile((-a + L / m * (i + .5), y, FOOT / 2), (L / m * .97, .12, FOOT * r.uniform(.95, 1.15)), r.choice(['stone', 'stone2', 'stone3']), (0, 0, 0)) for i in range(m)]
+        stones(-a - .05 * (a == w), b + .05 * (b == w), y + .012, FOOT, d=.058)
     roofed = H.get(add(c, D[k]), 0) >= 1; u = r.random()
     if roofed: 
         if H[add(c, D[k])] < l - 1: window((0, y, z0 + .13), .13, .16, 'y', False)
     elif door: 
-        kit.door((0, y, FOOT - .01), .19, .33); box((0, y - .1, .03), (.26, .14, .06), 'stone3', .02); n1 = len(CUR); cyl((.19, y - .07, .43), .012, .1, 'timber2', rot=(math.pi / 2, 0, 0), bevel=0, n=6); box((.19, y - .11, .37), (.055, .055, .075), 'glow', .015); box((.19, y - .11, .415), (.075, .075, .02), 'iron', .006); [ball((-.2 + dx, y - .07, .05), .05, m_) for dx, m_ in ((0, 'leafg'), (-.07, 'ivy2'))]; ball((-.2, y - .1, .1), .025, 'rose')
+        kit.door((0, y, FOOT - .01), .19, .33); box((0, y - .1, .03), (.26, .14, .06), 'stone3', .016); box((.01, y - .19, .014), (.32, .10, .028), 'stone', .010); hood(y); cyl((.19, y - .07, .43), .012, .1, 'timber2', rot=(math.pi / 2, 0, 0), bevel=0, n=6); lamp(.19, y - .11, .37); clump((-.21, y - .075, .05), .055, ('leafg', 'ivy2')); clump((-.29, y - .06, .035), .04, ('ivy2', 'leafg')); [bloom((-.21 + q * .035, y - .12, .085 - abs(q) * .02), .022, 'rose', (q * .4, -1, .7)) for q in (-1, 0, 1)]
     elif l == 1 and u < .22: window((0, y, z0 + .13), .15, .18); ivy(y, .06, .42, .27 * r.choice((-1, 1)), r)
     elif l == 1 and u < .4: window((.08, y, z0 + .13), .14, .17, 'y', False); [cyl((-.24 + i * .065, y - .05, .05 + j * .06), .032, .09, 'log', rot=(math.pi / 2, 0, 0), n=8, bevel=.006) for j in range(3) for i in range(3 - j)]
     elif l == 1 and u < .55: window((-.09, y, z0 + .13), .14, .17); barrel(.23, y - .07, None, .75)
     elif l > 1 and u < .3: [window((s * .15, y, z0 + .12), .12, .16, 'y', s > 0) for s in (-1, 1)]
     elif l > 1 and u < .48:  # a small balcony
-        slab(.19, .31, y + .02, z0 + .06, 'timber', .055); slab(.14, .27, y + .015, z0 + .06, 'glow', .056); box((0, y - .08, z0 + .045), (.36, .17, .035), 'wood2', .012); box((0, y - .155, z0 + .17), (.37, .028, .03), 'timber', .01); [beam((-.17 + i * .068, y - .155, z0 + .11), (.022, .022, .12), e=.004) for i in range(6)]; [box((s * .17, y - .08, z0 + .17), (.028, .15, .03), 'timber', .01) for s in (-1, 1)]; [ball((-.12 + i * .08, y - .165, z0 + .195), .032, ('rose', 'white', 'pumpkin', 'lilac')[i]) for i in range(4)]
+        frame(.14, .27, y + .015, z0 + .06, 'timber', .032, .062); slab(.14, .27, y + .012, z0 + .06, 'glow', .03); beam((0, y - .024, z0 + .19), (.014, .016, .26), 'timber', e=.003); [beam((0, y - .024, z0 + q), (.14, .014, .012), 'timber', e=.003) for q in (.13, .20)]; box((0, y - .08, z0 + .045), (.36, .17, .035), 'wood2', .012); box((0, y - .155, z0 + .17), (.37, .028, .03), 'timber', .01); [beam((-.17 + i * .068, y - .155, z0 + .11), (.022, .022, .12), e=.004) for i in range(6)]; [box((s * .17, y - .08, z0 + .17), (.028, .15, .03), 'timber', .01) for s in (-1, 1)]; leaves([((F.uniform(-.17, .17), y - .172, z0 + F.uniform(.12, .20)), (F.uniform(-.4, .4), -1, .4)) for _ in range(22)], ('leafg', 'ivy2'), .018); [bloom((-.15 + i * .06, y - .180, z0 + .19 + F.uniform(-.015, .012)), .023, ('rose', 'white', 'pumpkin', 'lilac')[i % 4], (0, -1, .8)) for i in range(6)]; [beam((s * .14, y - .05, z0 + .0), (.026, .026, .11), 'timber2', (.8, 0, 0), .005) for s in (-1, 1)]
     elif u < .8: window((0, y, z0 + .12), .15, .19); shutters(y, z0 + .12, .15, .19, trim)
-    else: window((0, y, z0 + .12), .15, .18); [beam((s * .27, y - .005, z0 + h / 2), (.045, .045, h * .95), 'timber', (0, s * .32, 0)) for s in (-1, 1)]
+    else: window((0, y, z0 + .12), .15, .18); [beam((s * .27, y - .005, z0 + h / 2), (.045, .045, h * .95), 'timber', (0, s * .32, 0), wob=.004) for s in (-1, 1)]
+    if not door and F.random() < .4: bare(F.choice((-1, 1)) * .30, z0 + (.085 if l > 1 else .10), y)
     turn(n0, c[0], c[1], 0, k * math.pi / 2)
 class Wing:  # one roof with one ridge; several of them cross and make the roof of a home
     def __init__(s, axis, mid, lo, hi, half, rise, openlo=True, openhi=True): s.axis, s.mid, s.lo, s.hi, s.half, s.rise, s.openlo, s.openhi = axis, mid, lo, hi, half, rise, openlo, openhi
@@ -84,19 +87,25 @@ class Wing:  # one roof with one ridge; several of them cross and make the roof 
                     if i % 2 and j in (0, k): w = tw * .5; u += tw * .25 * (1 if j == 0 else -1)
                     p = q(e, .055); X, Y = s.world(u, p[1]); mine = s.at(X, Y, .2)
                     if any(o.at(X, Y) > mine + .035 and not (mine < .01 and o.rise < s.rise) for o in others) or inside(X, Y): continue
-                    tile((u, p[1], p[2]), (w, tl * 1.35, .06), kind + kit.R.choice(['', '', '2', '3']), (rx + g * .13, kit.R.uniform(-.03, .03), kit.R.uniform(-.03, .03)))
+                    shingle((u, p[1], p[2] + F.uniform(-.004, .007)), (w, tl * 1.42, .042), kind + kit.R.choice(['', '', '2', '3']), (rx + g * .13, kit.R.uniform(-.03, .03), kit.R.uniform(-.03, .03)), g)
         for e, op, sg in ((s.lo, s.openlo, -1), (s.hi, s.openhi, 1)):
             if not op: continue
-            x = e + sg * (ol - .02); [beam((x, g * (s.half + ov) / 2, (s.rise - ov * math.tan(a)) / 2 + .02), (.05, run + .03, .075), 'timber', (-g * a, 0, 0)) for g in (-1, 1)]
+            x = e + sg * (ol - .02); [beam((x, g * (s.half + ov) / 2, (s.rise - ov * math.tan(a)) / 2 + .02), (.05, run + .03, .075), 'timber', (-g * a, 0, 0), wob=.003) for g in (-1, 1)]; finial(x, 0, s.rise + .10)
             if s.rise > .2: n1 = len(CUR); window((0, 0, s.rise * .2), min(.12, s.rise * .32), min(.15, s.rise * .42), 'y', False); turn(n1, e, 0, 0, sg * math.pi / 2)
-        beam((mu, 0, s.rise + .075), (LL + .05, .1, .09), e=.028); turn(n0, *(s.world(0, 0)), z, 0 if s.axis == 'x' else math.pi / 2)
+        ridge(LL + .02, s.rise + .070, (kind + '2', kind + '3', kind), mu)
+        for g in (-1, 1): # the ends of the rafters under the eaves
+            m = max(2, round((s.hi - s.lo) / .17))
+            for i in range(m):
+                u = s.lo + (s.hi - s.lo) * (i + .5) / m; X, Y = s.world(u, g * (s.half + .05))
+                if not any(o.at(X, Y) > -.02 for o in others) and not inside(X, Y): brick((u, g * (s.half + .040), -.04 * math.tan(a) - .036), (.034, .10, .038), 'timber2', (-g * a, 0, 0), .003, .001)
+        turn(n0, *(s.world(0, 0)), z, 0 if s.axis == 'x' else math.pi / 2)
 def pyramid(c, z, half, rise, kind):  # the roof of a tower
     n0 = len(CUR); ov = .08; a = math.atan2(rise, half); run = (half + ov) / math.cos(a); rows = 6; tl = run / rows; cyl((0, 0, rise / 2 - .06), (half + ov) * 1.40, rise + .1, kind + '4', r2=.02, bevel=0, n=4, rot=(0, 0, math.pi / 4))
     for k in range(4):
         n1 = len(CUR)
         for i in range(rows):
             e = tl * (i + .5); d = half + ov - e * math.cos(a); W = 2 * d + .03; m = max(1, round(W / .165))
-            for j in range(m): tile((-W / 2 + W / m * (j + .5), -d - .055 * math.sin(a), -ov * math.tan(a) + e * math.sin(a) + .055 * math.cos(a)), (W / m * .97, tl * 1.35, .06), kind + kit.R.choice(['', '', '2', '3']), (a - .13, 0, 0))
+            for j in range(m): shingle((-W / 2 + W / m * (j + .5), -d - .055 * math.sin(a), -ov * math.tan(a) + e * math.sin(a) + .055 * math.cos(a)), (W / m * .97, tl * 1.42, .042), kind + kit.R.choice(['', '', '2', '3']), (a - .13, 0, 0), -1)
         p0, p1 = Vector((half + ov + .02, -half - ov - .02, -ov * math.tan(a) + .045)), Vector((0, 0, rise + .06)); v = p1 - p0; o = cyl((p0 + p1) / 2, .036, v.length, 'timber', bevel=0, n=8); o.rotation_euler = v.to_track_quat('Z', 'Y').to_euler()
         turn(n1, 0, 0, 0, k * math.pi / 2)
     ball((0, 0, rise + .05), .055, 'timber'); flag(0, 0, rise + .06, 'gold', .24); turn(n0, c[0], c[1], z, 0)
@@ -153,7 +162,7 @@ def garden(S, G, r):
         else:
             for j in range(3): box((x - .02, y - .24 + j * .24, .03), (.7, .16, .07), 'soil2', .03); [(cab, pumpk, carrots)[j](x - .28 + t * .17, y - .24 + j * .24 - 0) for t in range(4)]
 def home(shape, n, kind='roof', turns=0, green=False, seed=1):
-    S = turned(SHAPES[shape], turns); r = B(seed * 31 + n); kit.R.seed(seed); H = heights(S, n); a = heart(S); trim = 'trim'
+    S = turned(SHAPES[shape], turns); r = B(seed * 31 + n); kit.R.seed(seed); F.seed(seed * 7 + n); H = heights(S, n); a = heart(S); trim = 'trim'
     front = next((k for k in (0, 1, 3, 2) if add(a, D[k]) not in S), None); da = a if front is not None else sorted(S)[0]; front = front if front is not None else 0
     # a bigger home has a second door at the back
     back = max((c for c in S if add(c, D[(front + 2) % 4]) not in S), key=lambda c: (abs(c[0] - da[0]) + abs(c[1] - da[1]), c), default=None); doors = [(da, front)] + ([(back, (front + 2) % 4)] if len(S) > 2 and back else [])

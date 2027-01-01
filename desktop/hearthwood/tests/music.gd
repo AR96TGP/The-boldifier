@@ -16,5 +16,15 @@ func _initialize() -> void:
 	say(s._last == "music_tavern" and s._loops.tavern.playing and not s._loops.birds.playing, "in the tavern: " + s._last); s._song.stop(); s._last = ""
 	for i in 30 * 14: s.frame(1 / 30.0, v0, m.view, false)
 	say(s._last == "music_evening" and not s._loops.tavern.playing, "back outside, before dusk: " + s._last)
+	v0.phase = 9 # the empire has its own songs, one after the other, and its own streets
+	for q in [[.40, ["music_empire_day", "music_empire_noon"]], [.70, ["music_empire_evening"]], [.85, ["music_empire_night"]]]:
+		v0.clock = q[0]; s._last = ""; var l := []; for i in 3: l.append(s._tune(v0)); s._last = l[-1]
+		say(q[1].all(func(k): return k in l) and s._fits(l[0]), "the empire at %.2f: %s" % [q[0], l])
+	v0.pop = 1200; v0.clock = .4; for i in 90: s.frame(1 / 30.0, v0, m.view, false)
+	say(s._loops.city.playing and not s._loops.falls.playing, "a busy city, and no waterfall yet"); m.view.ways.drops = [m.view.at]; v0.lofts = 1
+	for i in 90: s.frame(1 / 30.0, v0, m.view, false)
+	say(s._loops.falls.playing, "a waterfall close by can be heard"); m.view.ways.drops = []; v0.lofts = 0
+	s.log.clear(); for k in Sound.HELLO: s._later.clear(); s._said.clear(); s.voice({"type": k}); for i in 20: s.frame(.05, v0, m.view, false)
+	say(Sound.HELLO.values().all(func(k): return k in s.log), "every new building says hello: %d" % s.log.size())
 	for k in ["house", "veg", "fishing", "lumber", "well", "barn", "market", "tavern", "garden"]: s.log.clear(); s._later.clear(); s._said.clear(); s.voice({"type": k}); for i in 20: s.frame(.05, v0, m.view, false)
 	print("ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit()
