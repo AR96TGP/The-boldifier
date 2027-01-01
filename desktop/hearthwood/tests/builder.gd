@@ -70,7 +70,7 @@ func go() -> void:
 			v = u; m._show(v); m.resume(); m.ui.reveal.clear(); count(last)
 		else:
 			last = "turn"; if not o.is_empty() and Blocks.locked(v, o) == "" and not o.has("todo"): var nt := v.turned(o); if v.fits(nt) == "" and v.move(o, nt): count(last)
-		v.update(5) if r.randf() < .3 else null; Blocks.work(v, r.randf() * 900); if r.randf() < .2: v.played += 600; Blocks.morning(v)
+		v.update(5) if r.randf() < .3 else null; Blocks.work(v, r.randf() * 900); if r.randf() < .2: v.played += 61; Blocks.dry(v)
 		if did.steps % 10 == 0: await wait(1)
 		check(v, last)
 		if did.steps % 30 == 0 and not v.b.is_empty(): var e: Dictionary = v.b.values()[r.randi() % v.b.size()]; m._show_it(e); await wait(1); fits("side of " + e.type); m.stop_building() if m.mode != "look" else null

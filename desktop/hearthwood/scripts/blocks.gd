@@ -9,6 +9,8 @@ const WIDE := 4 # as wide as this has to be for a flat roof
 const N4: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const FLOOR := {"gold": 25, "stone": 6}; const DECK := {"gold": 60, "stone": 15}; const STAIR := {"gold": 60, "stone": 20} # for every tile; a stair for every band
 const PACE := 2.5 # seconds for one block of one story
+const LAYING := 60.0 # seconds until a stone floor is ready
+const HURRY := 5 # gold for every second you do not want to wait. Gold from the game, never money
 const RUN := [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5] # how many tiles a straight stair needs for so many bands
 const NO_ROOF := ["veg", "farm", "garden", "windmill", "farmstead", "greenhouse", "orchidhouse", "goldenmill", "millbakery", "teagarden", "rosefountain", "beekeeper"] # these want the sun
 const ON_EARTH := ["quarry", "lumber", "fishing", "port", "harbour", "boatbuilder", "stonecutter", "forester", "camp", "dock"] # and these want the ground
@@ -41,6 +43,8 @@ static func beds(o: Dictionary) -> int: # rooms: two for every block and story, 
 	var l := cells(o); var d := set_of(l); var arch := set_of(arches(o)); var n := 0
 	for q in l: n += (o.lv - (o.get("clear", 1) if arch.has(q) else 0)) * (1 if N4.all(func(s): return d.has(q + s)) else 2)
 	return n
+static func is_garden(v: Village, q: Vector2i) -> bool: var o: Dictionary = v.b.get(v.bld[at(q)], {}); return o.get("garden", false) and not q in v.house_tiles(o) # it goes when its house gets a free shape, so you can build there
+static func unbuilt(v: Village, l: Array) -> Array: return l.filter(func(q): return v.bld[at(q)] == 0 or is_garden(v, q)) # what the builders would have to make
 static func one_piece(l: Array) -> bool: return l.is_empty() or reach([l[0]], set_of(l)).size() == l.size()
 static func reach(from: Array, d: Dictionary) -> Dictionary:
 	var seen := set_of(from); var line := from.duplicate()
@@ -77,7 +81,7 @@ static func head_room(v: Village, l: Array, bands: int) -> bool: return v.lofts 
 # ---- plans: you draw a house, and the builders make it block by block
 static func why_no_plan(v: Village, l: Array, lv: int, clear := 0) -> String: # l: every block you drew, on free land or on houses of yours
 	if l.is_empty(): return "Draw a few blocks first"
-	var hold := houses(v, l); var all := set_of(l); var fresh := l.filter(func(q): return v.bld[at(q)] == 0)
+	var hold := houses(v, l); var all := set_of(l); var fresh := unbuilt(v, l)
 	if fresh.is_empty() and hold.size() == 1 and lv <= hold[0].lv: return "This is all there already"
 	for o in hold:
 		if o.has("todo"): return "The builders are still busy with this house"
@@ -85,7 +89,7 @@ static func why_no_plan(v: Village, l: Array, lv: int, clear := 0) -> String: # 
 		if o.lv != lv and locked(v, o) != "": return locked(v, o) + ", so it keeps its height"
 		if o.lv > lv: return "One house has the same height everywhere. This one has %d stories already" % o.lv
 	if not one_piece(all.keys()): return "All blocks have to touch"
-	for q in fresh: var why := why_no_block(v, q, lv, clear); if why != "": return why
+	for q in fresh: var why := "" if is_garden(v, q) else why_no_block(v, q, lv, clear); if why != "": return why
 	if lv > 1 and v.rank < lv - 1: return "So high needs a %s first" % Defs.RANKS[lv - 1].hall
 	var probe := {"x": l[0].x, "y": l[0].y, "w": 1, "d": 1, "type": "house", "id": 0}; for q in all: var hi := Vector2i(maxi(probe.x + probe.w, q.x + 1), maxi(probe.y + probe.d, q.y + 1)); probe.x = mini(probe.x, q.x); probe.y = mini(probe.y, q.y); probe.w = hi.x - probe.x; probe.d = hi.y - probe.y
 	for i in range(2, lv + 1): if not v.near(probe, Defs.STORY[i].near): return "%d stories need a %s nearby" % [i, Defs.B[Defs.STORY[i].near].name]
@@ -105,7 +109,7 @@ static func houses(v: Village, l: Array) -> Array: # which of your houses these 
 	return ids.values()
 static func plan(v: Village, l: Array, lv: int, clear := 0) -> Dictionary: # clear: how many stories stay open where a street or a canal goes through; above the grass too when it is more than 0
 	if not v.may_free() or why_no_plan(v, l, lv, clear) != "": return {}
-	var fresh := l.filter(func(q): return v.bld[at(q)] == 0); var hold := houses(v, l); var o: Dictionary
+	var fresh := unbuilt(v, l); var hold := houses(v, l); var o: Dictionary
 	if hold.is_empty():
 		o = v.fresh("house"); o.shape = "free"; o.cells = []; o.arch = []; o.clear = maxi(1, clear); o.id = v.next; v.next += 1; o.cost = {}; o.lv = 1; v.b[o.id] = o; o.x = l[0].x; o.y = l[0].y; o["var"] = (o.id * 7 + v.seed) % 5
 	else: o = _melt(v, hold); v._leave(o)
@@ -123,8 +127,8 @@ static func _melt(v: Village, l: Array) -> Dictionary: # several houses that a p
 	return a
 static func floors(a: Dictionary, o: Dictionary) -> void: # two houses with a floor become one: it stays, and what it cost, too
 	if not o.has("floor"): return
-	if not a.has("floor"): a.floor = o.floor; a.laid = o.get("laid", false); a.floor_paid = o.get("floor_paid", {}).duplicate(); return
-	a.laid = a.get("laid", false) and o.get("laid", false); a.floor = maxi(a.floor, o.floor); var paid: Dictionary = a.get("floor_paid", {}).duplicate(); for k in o.get("floor_paid", {}): paid[k] = paid.get(k, 0) + o.floor_paid[k]
+	if not a.has("floor"): a.floor = o.floor; a.laid = o.get("laid", false); a.due = o.get("due", 0.0); a.floor_paid = o.get("floor_paid", {}).duplicate(); return
+	a.laid = a.get("laid", false) and o.get("laid", false); a.floor = maxi(a.floor, o.floor); a.due = maxf(a.get("due", 0.0), o.get("due", 0.0)); var paid: Dictionary = a.get("floor_paid", {}).duplicate(); for k in o.get("floor_paid", {}): paid[k] = paid.get(k, 0) + o.floor_paid[k]
 	a.floor_paid = paid
 static func units(o: Dictionary) -> int: # how many blocks of one story there are to make
 	if not o.has("todo"): return 0
@@ -135,10 +139,11 @@ static func unit(o: Dictionary, i: int) -> Array: # which block comes next: [til
 static func unit_cost(v: Village, o: Dictionary, i: int) -> Dictionary: var s: int = unit(o, i)[1]; return v.price("house") if s == 1 else Defs.STORY[s].cost
 static func plan_cost(v: Village, l: Array, lv: int) -> Dictionary: # about how much all of it will take
 	var c := {}; var add := func(d: Dictionary, n: int): for k in d: c[k] = c.get(k, 0) + d[k] * n
-	var fresh := l.filter(func(q): return v.bld[at(q)] == 0).size(); add.call(v.price("house", fresh / 2), fresh); var hold := houses(v, l)
+	var fresh := unbuilt(v, l).size(); add.call(v.price("house", fresh / 2), fresh); var hold := houses(v, l)
 	for i in range(2, lv + 1): add.call(Defs.STORY[i].cost, fresh + hold.reduce(func(n, o): return n + (v.house_tiles(o).size() if o.lv < i else 0), 0))
 	return c
 static func work(v: Village, dt: float) -> void: # one team of builders, and the first plan that can go on
+	if v.played >= v.floor_due: dry(v)
 	if v.plans.is_empty(): return
 	v._builders += dt
 	while v._builders >= PACE and not v.plans.is_empty():
@@ -151,6 +156,7 @@ static func work(v: Village, dt: float) -> void: # one team of builders, and the
 			else: v.brick.emit(o)
 			break
 		if not went: v._builders = 0.0
+	if v.plans.is_empty(): v._builders = 0.0
 static func finish(v: Village, o: Dictionary) -> void:
 	var t: Dictionary = o.todo; var l := cells(o) + todo(o); var arch: Array = arches(o) + t.open.map(func(c): return Vector2i(c[0], c[1])); v._leave(o); o.erase("todo"); v.plans.erase(o.id); o.lv = t.lv
 	for k in t.paid: o.cost[k] = o.cost.get(k, 0) + t.paid[k]
@@ -214,16 +220,38 @@ static func why_no_floor(v: Village, o: Dictionary) -> String:
 	return v.missing(floor_cost(o))
 static func level_of(v: Village, o: Dictionary) -> int: return level(v, Vector2i(o.x + (o.cells[0][0] if o.has("cells") and not o.cells.is_empty() else 0), o.y + (o.cells[0][1] if o.has("cells") and not o.cells.is_empty() else 0)))
 static func floor_cost(o: Dictionary) -> Dictionary: var n := flat(cells(o)).size(); return {"gold": FLOOR.gold * n, "stone": FLOOR.stone * n}
-static func lay(v: Village, o: Dictionary) -> bool: # ordered today, ready in the morning
+static func lay(v: Village, o: Dictionary) -> bool: # ready in a minute
 	if not v.may_climb() or why_no_floor(v, o) != "": return false
-	v.pay(floor_cost(o)); o.floor = v.day(); o.floor_paid = floor_cost(o); v.lofts += 1; v.raised.emit(o); v._after(); return true
+	v.pay(floor_cost(o)); o.floor = v.day(); o.floor_paid = floor_cost(o); o.due = v.played + LAYING; v.floor_due = minf(v.floor_due, o.due); v.lofts += 1; v.raised.emit(o); v._after(); return true
 static func ready(v: Village, o: Dictionary) -> bool: return o.has("floor") and o.get("laid", false)
-static func morning(v: Village) -> void:
-	for o in v.b.values(): if o.has("floor") and not o.get("laid", false) and v.day() > o.floor: v._leave(o); o.laid = true; v._stand(o); v.floored.emit(o); v._after()
+static func laying(o: Dictionary) -> bool: return o.has("floor") and not o.get("laid", false)
+static func dry(v: Village) -> void: # every floor whose minute is over
+	for o in v.b.values(): if laying(o) and v.played >= o.get("due", 0.0): v._leave(o); o.laid = true; v._stand(o); v.floored.emit(o); v._after()
+	look_due(v)
+static func look_due(v: Village) -> void: v.floor_due = v.b.values().reduce(func(n, o): return minf(n, o.get("due", 0.0)) if laying(o) else n, INF)
+# ---- how long it takes, and what it costs not to wait
+static func own_time(v: Village, o: Dictionary) -> float: # seconds of work on this one alone
+	return (units(o) - o.todo.n) * PACE if o.has("todo") else (maxf(0.0, o.due - v.played) if laying(o) else 0.0)
+static func time_left(v: Village, o: Dictionary) -> float: # until it is ready: the team makes one house after the other, but never stands still beside one that waits for goods
+	if not o.has("todo"): return own_time(v, o)
+	var t := 0.0; for id in v.plans.slice(0, maxi(0, v.plans.find(o.id))): if v.b[id].todo.get("wait", "") == "": t += own_time(v, v.b[id])
+	return maxf(0.0, t + own_time(v, o) - v._builders)
+static func hurry_cost(v: Village, o: Dictionary) -> Dictionary: # all that is still to be paid for anyway, and some gold for the time
+	var c := {}; if o.has("todo"):
+		var fresh: int = o.todo.cells.size(); var all: int = fresh + o.cells.size(); var first_: Dictionary = v.price("house"); var per := {}
+		for i in range(o.todo.n, units(o)): var s: int = i / fresh + 1 if i < fresh * o.lv else o.lv + 1 + (i - fresh * o.lv) / all; per[s] = per.get(s, 0) + 1
+		for s in per: var one: Dictionary = first_ if s == 1 else Defs.STORY[s].cost; for k in one: c[k] = c.get(k, 0) + one[k] * per[s]
+	c.gold = c.get("gold", 0) + ceili(own_time(v, o)) * HURRY; return c
+static func hurry(v: Village, o: Dictionary) -> bool: # ready at once
+	if not o.has("todo") and not laying(o): return false
+	var c := hurry_cost(v, o); if v.missing(c) != "": return false
+	v.pay(c); if not o.has("todo"): o.due = v.played; dry(v); return true
+	c.gold -= ceili(own_time(v, o)) * HURRY; for k in c: o.todo.paid[k] = o.todo.paid.get(k, 0) + c[k] # the house is worth what it is made of, not the hurry
+	o.todo.n = units(o); finish(v, o); return true
 static func why_no_lift(v: Village, o: Dictionary) -> String: return locked(v, o)
 static func lift(v: Village, o: Dictionary) -> bool: # the tiles come back
 	if not o.has("floor") or locked(v, o) != "": return false
-	v._leave(o); v.give_back(o.get("floor_paid", {}), {"born": -9e9 if o.laid else v.played} if o.has("laid") else {"born": v.played}); o.erase("floor"); o.erase("laid"); o.erase("floor_paid"); v.lofts -= 1; v._stand(o); v.raised.emit(o); v._after(); return true
+	v._leave(o); v.give_back(o.get("floor_paid", {}), {"born": -9e9 if o.laid else v.played} if o.has("laid") else {"born": v.played}); o.erase("floor"); o.erase("laid"); o.erase("due"); o.erase("floor_paid"); v.lofts -= 1; v._stand(o); v.raised.emit(o); v._after(); return true
 static func stamp(v: Village, o: Dictionary, on: bool) -> void: # its floor in the map of the levels
 	if not ready(v, o): return
 	var n := level_of(v, o) + 1; for q in floor_tiles(o): v.stone[at(q)] = n if on else 0

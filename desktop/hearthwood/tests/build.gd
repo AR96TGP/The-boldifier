@@ -17,8 +17,8 @@ func go() -> void:
 	# a road straight through it
 	m.ui.close_side(); await look(p + Vector2i(6, 7), 10.5); m.start_building(); m.ui.cat = "tools"; m.pick("road"); await tap(p + Vector2i(0, 9)); await tap(p + Vector2i(3, 9)); await tap(p + Vector2i(3, 0)); ok(m.plan.size() == 13, "through the house: %d" % m.plan.size()); await shot("b5-tunnel"); await press("Build 13"); ok(a.arch.size() == 6, "six arches: %d" % a.arch.size()); await wait(2); ok(m.view.nodes[a.id].get_meta("glass"), "it turns to glass while you draw"); m.stop_building(); await wait(2); ok(not m.view.nodes[a.id].get_meta("glass"), "and back")
 	# the floor
-	m.ui.building(a); await wait(2); await press("Lay a stone floor"); ok(a.has("floor"), "a floor is ordered"); await shot("b6-floor"); v.played += 600; Blocks.morning(v); ok(a.laid, "ready in the morning"); m.ui.close_side()
-	var b := Blocks.plan(v, rect(p.x + 10, p.y + 2, 5, 6), 2); Blocks.work(v, 3000); Blocks.lay(v, b); v.played += 600; Blocks.morning(v); await wait(3); ok(m.ui._ladder.visible, "the ladder is there")
+	m.ui.building(a); await wait(2); await press("Lay a stone floor"); ok(a.has("floor"), "a floor is ordered"); await shot("b6-floor"); v.played += 61; Blocks.dry(v); ok(a.laid, "ready in the morning"); m.ui.close_side()
+	var b := Blocks.plan(v, rect(p.x + 10, p.y + 2, 5, 6), 2); Blocks.work(v, 3000); Blocks.lay(v, b); v.played += 61; Blocks.dry(v); await wait(3); ok(m.ui._ladder.visible, "the ladder is there")
 	# a road climbs by itself
 	m.start_building(); m.ui.cat = "tools"; m.pick("road"); await wait(1); var u := Blocks.up(p, 3); await tap(p + Vector2i(5, 11)); await over(u + Vector2i(5, 5)); await tap(u + Vector2i(5, 5)); ok(m._ups.size() == 1, "one stair: %s" % [m._ups]); await shot("b7-stair"); await press("Build %d" % m.plan.size()); ok(v.steps.size() == 1, "a stair stands: %s" % [v.steps])
 	print("b ", b.get("laid"), " ", Blocks.why_no_plan(v, rect(p.x + 10, p.y + 2, 5, 6), 2), Blocks.why_no_floor(v, b) if b else "none", " ", range(16).map(func(i): return v.stone[Blocks.at(u + Vector2i(i, 4))]))

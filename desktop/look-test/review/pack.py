@@ -9,12 +9,12 @@ L = [("step0", "Camp", "The very beginning: a tent and a fire", "camp_1", 0),
  ("step4", "Market Village", "The port, the scout, the recipe book", "market_1", 0),
  ("step5", "Town", "The tavern, guests, recipes and journeys", "hall_2", 2),
  ("step6", "Great Town", "Land under the clouds, the way to a City Hall", "p_greattown", 4),
- ("step7", "City", "Wonders, and homes with four stories", "hall_3", 5),
+ ("step7", "City", "The river and forest people live here, the mountain people can still be won", "hall_3", 5),
  ("before8", "City, just before the Kingdom", "Fill the chest in the City Hall, then build the palace", "hall_3", 8),
  ("step8", "Kingdom", "Canals, houses of any shape, royal decorations", "hall_4", 8),
  ("before9", "Kingdom, just before the Empire", "Fill the chest in the palace, and watch the marble run", "hall_4", 14),
- ("step9", "Empire", "Everything new is still to discover", "p_empire", 14),
- ("levels", "A small city on three levels", "Streets above the streets, to look at and build on", "floor_1", 99)]
+ ("step9", "Empire", "All three peoples live here. Everything new is still to discover", "p_empire", 14),
+ ("levels", "A small city on three levels", "Streets above the streets, and every empire building is open", "floor_1", 99)]
 FILL = {"before8": {"gold": 32000, "wood": 14000, "stone": 9000, "planks": 6000}, "before9": {"gold": 130000, "wood": 52000, "stone": 33000, "planks": 17000}}
 for i, (f, name, text, pic, pages) in enumerate(L, 1):
     d = json.load(open(f"{src}/{f}.json"))

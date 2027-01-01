@@ -36,15 +36,17 @@ func again() -> void: for p in cells.keys(): if not good(p): cells.erase(p) # af
 func with_mouse() -> Dictionary:
 	var d := cells.duplicate(); for q in rect(over): d[q] = true
 	return d
-func list() -> Array: return cells.keys()
+func list() -> Array: return cells.keys() + (v.house_tiles(of) if adds() else [])
+func adds() -> bool: return kind == "big" and not of.is_empty() # you clicked Add blocks: whatever you draw becomes a part of that house
 func clear_() -> int: return tall - 1 if open else 0
-func fresh() -> int: return cells.keys().filter(func(q): return v.bld[Blocks.at(q)] == 0).size()
+func fresh() -> int: return Blocks.unbuilt(v, cells.keys()).size()
+const APART := "All blocks have to touch"
 func why() -> String: # why it can't be made like this
 	if cells.is_empty(): return ""
 	match kind:
 		"deck": return Blocks.why_no_decks(v, list())
 		"trim": return Blocks.why_no_off(v, of, list())
-	return Blocks.why_no_plan(v, list(), tall, clear_())
+	var w := Blocks.why_no_plan(v, list(), tall, clear_()); return "These blocks don't touch your house yet" if adds() and w == APART else w
 func cost() -> Dictionary:
 	if cells.is_empty() or kind == "trim": return {}
 	return Blocks.deck_cost(list()) if kind == "deck" else Blocks.plan_cost(v, list(), tall)
@@ -58,5 +60,5 @@ func make() -> String: # "" when it is done
 func hint() -> String:
 	var n := rect(over).size()
 	if corner != NOWHERE: return "%d %s. Click the opposite corner." % [n, "tile" if n == 1 else "tiles"] if n else "Move the mouse, and click the opposite corner."
-	if not cells.is_empty(): return why() + "." if why() != "" else {"deck": "This piece holds. Press Build, or draw some more.", "trim": "Press Take off, or choose more blocks."}.get(kind, "Press Build, or draw another corner. Your builders make it block by block.")
-	return {"deck": "Click the edge of a stone floor, then a tile on the floor across the gap.", "trim": "Click a corner of the blocks you want to take off."}.get(kind, "Click a corner, move the mouse, and click the opposite corner. Draw over a house of yours to make it bigger.")
+	if not cells.is_empty(): return why() + "." if why() != "" else {"deck": "This piece holds. Press Build, or draw some more.", "trim": "Press Take off, or choose more blocks."}.get(kind, "Press Build, and it all becomes one house." if adds() else "Press Build, or draw another corner. Your builders make it block by block.")
+	return {"deck": "Click the edge of a stone floor, then a tile on the floor across the gap.", "trim": "Click a corner of the blocks you want to take off."}.get(kind, "Draw right beside the glowing house: click a corner, then the opposite one. What touches it becomes a part of it." if adds() else "Click a corner, move the mouse, and click the opposite corner. Draw over a house of yours to make it bigger.")

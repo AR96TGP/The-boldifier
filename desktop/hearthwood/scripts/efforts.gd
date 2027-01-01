@@ -23,7 +23,7 @@ const ALL := {
 	"market": {"kind": "goods", "n": 4, "each": 40, "tool": "food", "who": "The trader", "face": "w_trader", "short": "Have 40 each of four goods",
 		"ask": "A market needs something to sell! Show me four different goods, 40 of each, all in your stores at the same time.", "end": "Look at all these colours! People will come from far away."},
 	"tavern": {"kind": "evening", "n": 1, "happy": 68, "tool": "joy", "who": "The innkeeper", "face": "w_innkeeper", "short": "One evening with happy people",
-		"ask": "I only open a tavern where people sing. Keep happiness at 68 or more for one whole evening, from sunset to midnight. Gardens help, and so does a clean street.", "end": "They sang under my window until midnight! I'm staying."},
+		"ask": "I only open a tavern where people sing. Keep happiness at 68 or more for two minutes in the evening, any time between sunset and midnight. Gardens help, and so does a clean street.", "end": "They sang under my window until midnight! I'm staying."},
 	"port": {"kind": "spots", "at": "river", "n": 3, "hits": 3, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 20}, "who": "The harbour master", "face": "w_harbour", "short": "Build a small jetty",
 		"ask": "Boats pass by, but nobody can stop here. Take 20 planks and drive three posts into the river. Then we will see who comes.", "end": "Did you hear the horn? Somebody has seen us!"},
 	"dock": {"kind": "spots", "at": "canal", "n": 4, "hits": 2, "tool": "e_post", "sound": "hammer", "last": "hammer", "pay": {"planks": 60}, "who": "The ferry master", "face": "w_ferry", "short": "Set mooring posts along your canal",
@@ -42,7 +42,7 @@ const ALL := {
 	"library": {"kind": "spots", "at": "around", "n": 6, "hits": 1, "away": 9.0, "tool": "book", "sound": "page", "last": "b_book", "who": "The librarian", "face": "w_library", "short": "Find the six lost books",
 		"ask": "My donkey was startled by a duck, and now my best books are all over your meadows! There are six of them. Please find them before it rains.", "end": "All six! One has a bite in it, but only in the boring chapter."},
 	"theatre": {"kind": "evening", "n": 1, "happy": 82, "tool": "joy", "who": "The theatre director", "face": "w_theatre", "short": "One evening with a very happy city",
-		"ask": "Tragedies, comedies, everything I have! But my actors need an audience in a good mood. Keep happiness at 82 or more for one whole evening, from sunset to midnight.", "end": "They laughed even at the sad part. We need a stage, a big one, made of stone!"},
+		"ask": "Tragedies, comedies, everything I have! But my actors need an audience in a good mood. Keep happiness at 82 or more for two minutes in the evening, any time between sunset and midnight.", "end": "They laughed even at the sad part. We need a stage, a big one, made of stone!"},
 	# ---- behind the clouds
 	"find_oak": {"first": "Birds fly in there with twigs. A lot of birds. That must be some tree.", "rumour": "I saw a green crown as big as a hill, right above the clouds.", "kind": "spots", "at": "around", "n": 5, "hits": 2, "tool": "clear", "sound": "chop", "who": "The old forester", "face": "w_forester", "short": "Cut the ivy off the old oak",
 		"ask": "This oak was here before the river found its way. But the ivy chokes it. Cut it off on all sides, and it will breathe again.", "end": "Listen! It creaks with joy. It is yours, if you want to live here."},
@@ -57,7 +57,7 @@ const ALL := {
 	"find_tower": {"first": "I waved at the clouds once. Something waved back, from high up.", "rumour": "Every hour somebody shouts: all is well! But who?", "kind": "give", "cost": {"stone": 150}, "n": 1, "tool": "stone", "who": "The old guard", "face": "w_guard", "short": "Bring the old guard 150 stone",
 		"ask": "Halt! Forty years I guard this tower, and nobody has relieved me. The stairs are broken, too. With 150 stone I can mend them, and go home at last.", "end": "From up there you see every cloud and every boat. I hand it over to you. Attention!"},
 	"find_stage": {"first": "I found a paper crown in the grass. And a wooden turnip.", "rumour": "I heard clapping. And somebody died very loudly, three times.", "kind": "evening", "n": 1, "happy": 70, "tool": "joy", "who": "The travelling actor", "face": "w_actor", "short": "A happy evening for the first show",
-		"ask": "We only play for people who laugh easily! Keep happiness at 70 or more for one whole evening, from sunset to midnight. Then we unpack our costumes.", "end": "What an audience! We stay, and we play every evening."},
+		"ask": "We only play for people who laugh easily! Keep happiness at 70 or more for two minutes in the evening, any time between sunset and midnight. Then we unpack our costumes.", "end": "What an audience! We stay, and we play every evening."},
 	"find_ponies": {"first": "There are little round hoof marks here. They go in, and none come out.", "rumour": "Something ate my sandwich. It had hooves.", "kind": "spots", "at": "flowers", "n": 4, "hits": 1, "away": 5.0, "pay": {"food": 60}, "tool": "e_apple", "sound": "pony", "who": "The pony keeper", "face": "w_pony", "short": "Bring the ponies home",
 		"ask": "The gate was open for one minute! Now my four ponies are all over the meadow. Take 60 food with you. For an apple they follow anybody.", "end": "All four, and none of them is sorry. They will pull your carts, if you like."},
 	"find_orchard": {"first": "Some mornings the wind brings white petals from there, like snow.", "rumour": "I found an apple core. We don't have any apples!", "kind": "spots", "at": "around", "n": 6, "hits": 2, "tool": "bucket", "sound": "pour", "who": "The orchard farmer", "face": "w_orchard", "short": "Water the old apple trees",
@@ -68,6 +68,7 @@ const ALL := {
 		"ask": "He has been asleep for a hundred years. My grandma says that he wakes up if you tickle his foot. I don't dare! Will you?", "end": "He laughed! Did you feel it, too? Now he watches over us."},
 	"find_balloon": {"first": "A sandbag fell out of the sky, right beside me. Nobody said sorry.", "rumour": "I saw stripes in the sky. Red, white and yellow!", "kind": "seek", "field": "wind", "n": 2, "far": 6, "tool": "e_pin", "sound": "deco", "last": "gust", "who": "The balloon pilot", "face": "w_pilot", "short": "Find two windy places to take off",
 		"ask": "I landed here in a storm, and now there is no wind at all. Take the pinwheel and find me two windy places on this meadow. Then I can fly again!", "end": "Up, up and away! I will bring you guests from everywhere."}}
+const EVENING := 120.0 # so many happy seconds after sunset. They don't have to be in one piece, and the next evening goes on where this one stopped
 const BONUS := .25 # a good place gives up to a quarter more, and a bad one never gives less
 const GOOD := {"windmill": ["e_wind", "windy", "flour"], "fishing": ["e_drop", "good for fish", "food"], "lumber": ["clear", "close to trees", "wood"], "quarry": ["stone", "full of rocks", "stone"]}
 # ---- one effort from start to end. In the village: tasks[building] = {n: how much is done, spots: [[x, y, hits]], finds: [[x, y, how good]]}
@@ -192,10 +193,8 @@ static func tick(v: Village) -> void: # what the village has to manage
 			"fill": if v.res[ALL[t].what] >= v.room_for(ALL[t].what) - .01: q.n = 1
 			"goods": if have(v, t) >= ALL[t].n: q.n = ALL[t].n
 			"evening":
-				if v.clock > .68 and v.clock < .71 and v.happy >= ALL[t].happy: q.on = true
-				elif q.on and v.happy < ALL[t].happy: q.on = false
-				elif q.on and v.clock > .9: q.on = false; q.n = 1
-				elif v.clock < .6: q.on = false
+				q.on = v.clock >= .68 and v.happy >= ALL[t].happy
+				if q.on: q.t = q.get("t", 0.0) + 5.0; if q.t >= EVENING: q.on = false; q.n = 1
 # ---- good places
 static func bonus(v: Village, o: Dictionary) -> float: # how much more it makes here: 0 to a quarter
 	if not GOOD.has(o.type): return 0.0

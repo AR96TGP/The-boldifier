@@ -91,15 +91,29 @@ static func ends(all: Dictionary, odd: int) -> Array: # [[tiles from left to rig
 			var least: int = deep.min(); if least < run.size() or least == run.size() and deep.max() < 9 and k % 2 != odd: continue
 			out.append([run, k])
 	return out
-func roof(all: Dictionary, z: float, off: Vector3, bare := {}) -> void: # bare: where a stone floor lies instead of tiles
-	var flat := Blocks.set_of(Blocks.flat(all.keys())); var far := {}; var line := []; var gables := ends(all, seed % 2); var open := {}
+static func pieces(full: Dictionary) -> Array: # [[tiles, is it flat]]: the flat part and every pointed part beside it have a roof of their own
+	var flat := Blocks.set_of(Blocks.flat(full.keys())); if flat.is_empty(): return [[full, false]]
+	var out := []; for g in _groups(flat): out.append([g, true])
+	for g in _groups(Blocks.set_of(full.keys().filter(func(q): return not flat.has(q)))): out.append([g, false])
+	return out
+static func _groups(d: Dictionary) -> Array:
+	var out := []; var left := d.duplicate()
+	while not left.is_empty(): var g := Blocks.reach([left.keys()[0]], left); out.append(g); for q in g: left.erase(q)
+	return out
+func roof(full: Dictionary, z: float, off: Vector3, bare := {}) -> void:
+	for p in pieces(full): _roof(p[0], full, p[1], z, off, bare)
+func _roof(all: Dictionary, full: Dictionary, level: bool, z: float, off: Vector3, bare := {}) -> void: # bare: where a stone floor lies instead of tiles
+	var flat := Blocks.set_of(Blocks.flat(all.keys())); var far := {}; var line := []; var odd := seed % 2; var open := {}
+	for q in all: for k in 4: if full.has(q + Blocks.N4[k]) and not all.has(q + Blocks.N4[k]): odd = k % 2 # a square part turns its gable to the flat roof
+	var gables := ends(all, odd)
+	if level: gables = []; for q in all: for k in 4: if full.has(q + Blocks.N4[k]) and not all.has(q + Blocks.N4[k]): open[[q, k]] = true # it goes on as far as the wall of the pointed part
 	for g in gables: for q in g[0]: open[[q, g[1]]] = true
 	for q in all: for j in 3: for i in 3: far[Vector2i(q.x * 2 + i, q.y * 2 + j)] = -1
 	for q in all: for k in 4:
 		if all.has(q + Blocks.N4[k]) or open.has([q, k]): continue
 		var o: Vector2i = Blocks.N4[k]; var m: Vector2i = q * 2 + Vector2i.ONE + o; for t: int in [-1, 0, 1]: var p: Vector2i = m + Vector2i(o.y, o.x) * t; if far[p] == -1: far[p] = 0; line.append(p)
 	for q in all: for c in [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]: # inner corners
-		var p: Vector2i = q * 2 + c; if far[p] == -1 and not all.has(q + (c - Vector2i.ONE)) and all.has(q + Vector2i(c.x - 1, 0)) and all.has(q + Vector2i(0, c.y - 1)): far[p] = 0; line.append(p)
+		var p: Vector2i = q * 2 + c; if far[p] == -1 and not full.has(q + (c - Vector2i.ONE)) and all.has(q + Vector2i(c.x - 1, 0)) and all.has(q + Vector2i(0, c.y - 1)): far[p] = 0; line.append(p)
 	var i := 0
 	while i < line.size():
 		var p: Vector2i = line[i]; i += 1
@@ -109,7 +123,7 @@ func roof(all: Dictionary, z: float, off: Vector3, bare := {}) -> void: # bare: 
 		var f: int = far[p]; hs[p] = -.05 if f == 0 else PEAK[age][mini(f, 3)]
 		if f: for s in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if flat.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1)): hs[p] = SLAB - .06
 	var at := func(p: Vector2i) -> Vector3: # a point on the edge stands a little inside
-		var here := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)].map(func(s): return all.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1))); var n := here.count(true); var d := Vector2.ZERO
+		var here := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)].map(func(s): return full.has(Vector2i((p.x + s.x) >> 1, (p.y + s.y) >> 1))); var n := here.count(true); var d := Vector2.ZERO
 		if n < 4: # l, r: is there roof to the left and to the right
 			var l: bool = here[0] or here[2]; var r: bool = here[1] or here[3]; var u: bool = here[0] or here[1]; var w: bool = here[2] or here[3]
 			if n == 3: d = Vector2(-1 if not (here[1] and here[3]) else 1, -1 if not (here[2] and here[3]) else 1)
@@ -121,9 +135,10 @@ func roof(all: Dictionary, z: float, off: Vector3, bare := {}) -> void: # bare: 
 	for p: Vector2i in hs: for s: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]: # a bar on every ridge
 		var n: Vector2i = p + s; if not hs.has(n) or absf(hs[n] - hs[p]) > .01 or hs[p] < .25: continue
 		var a := Vector2i(s.y, s.x); if [p + a, n + a, p - a, n - a].all(func(t): return hs.get(t, -1.0) < hs[p] - .01): rod("ridge", at.call(p), at.call(n))
-	for g in gables: _gable(g[0], g[1], z, off, hs, at)
+	for g in gables: _gable(g[0], g[1], z, off, hs, at, full.has(g[0][0] + Blocks.N4[g[1]]))
+	if not level: _shelf(all, full, z, off, open)
 	for q in all: for k in 4: # a pale edge under the tiles
-		if all.has(q + Blocks.N4[k]) or open.has([q, k]) or bare.has(q): continue
+		if full.has(q + Blocks.N4[k]) or open.has([q, k]) or bare.has(q): continue
 		var o: Vector2i = Blocks.N4[k]; var m := off + Vector3(q.x + .5 + o.x * .400, z - .030, q.y + .5 + o.y * .400); var t := Vector3(o.y, 0, o.x) * .5; rod("eave", m - t, m + t)
 	_details(all, z, off, hs, open, bare, flat)
 func _slope(p: Vector2i, hs: Dictionary, at: Callable) -> void: # half a tile: one slope, or two that meet in a fold
@@ -151,18 +166,25 @@ func _patch(k: String, lo: Array, side: int, at: Callable, l_ := -9.0, t_ := -9.
 		"tiles_c": c[1] = c[0] + c[3] - c[2]
 		"tiles_d": c[0] = c[1] + c[2] - c[3]
 	bend(k, c)
-func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary, spot: Callable) -> void:
-	var n := run.size(); var at := Transform3D(Basis(Vector3.UP, TURN[k]), off + Vector3((run[0].x + run[-1].x) * .5 + .5, z, (run[0].y + run[-1].y) * .5 + .5)); var o: Vector2i = Blocks.N4[k]; var r: Vector2i = Blocks.N4[posmod(k - 1, 4)]
+func _shelf(all: Dictionary, full: Dictionary, z: float, off: Vector3, open: Dictionary) -> void: # the flat roof reaches in until it meets the slope, so there is no gap between them
+	for q in all: for k in 4:
+		var o: Vector2i = Blocks.N4[k]; if all.has(q + o) or not full.has(q + o) or open.has([q, k]): continue
+		var r := Vector2i(o.y, o.x); var ends_ := [.5, .5]; for e in 2: var s: Vector2i = r * (e * 2 - 1); if not full.has(q + s) or not full.has(q + s + o): ends_[e] = .5 - PULL - .17
+		for e in 2: if ends_[e] == .5: var c := off + Vector3(q.x + .5 + r.x * (e - .5) * .5 + o.x * .38, z + SLAB - .06, q.y + .5 + r.y * (e - .5) * .5 + o.y * .38); add("pave", Transform3D(Basis.from_scale(Vector3(1, 1, 1) - Vector3(absi(o.x), 0, absi(o.y)) * .52), c))
+func _gable(run: Array, k: int, z: float, off: Vector3, hs: Dictionary, spot: Callable, inside := false) -> void: # inside: it looks over the flat roof of the same house
+	var deep := .5 if inside else WALL; var n := run.size(); var at := Transform3D(Basis(Vector3.UP, TURN[k]), off + Vector3((run[0].x + run[-1].x) * .5 + .5, z, (run[0].y + run[-1].y) * .5 + .5)); var o: Vector2i = Blocks.N4[k]; var r: Vector2i = Blocks.N4[posmod(k - 1, 4)]
 	var p0: Vector2i = run[0] * 2 + Vector2i.ONE + o - r; var top_ := 0.0; var line := []; var back := Vector3(o.x, 0, o.y) * .040; var to := at.affine_inverse()
-	for i in n * 2 + 1: top_ = maxf(top_, hs[p0 + r * i]); line.append(to * (spot.call(p0 + r * i) as Vector3))
+	for i in n * 2 + 1:
+		top_ = maxf(top_, hs[p0 + r * i]); var e: Vector3 = to * (spot.call(p0 + r * i) as Vector3); if inside: e.z = .5; e.x = clampf(e.x, -n * .5 + PULL, n * .5 - PULL)
+		line.append(e)
 	for i in n * 2:
 		var a: Vector3 = line[i]; var b: Vector3 = line[i + 1]; for t in 4: # in strips, so it stays smooth
-			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); var l := [Vector2(u.x, -.05), Vector2(u.x, u.y), Vector2(w.x, w.y), Vector2(w.x, -.05)]; quad(l.map(func(q): return at * Vector3(q.x, q.y, WALL)), STONE[age]); _cut(l)
+			var u := a.lerp(b, t / 4.0); var w := a.lerp(b, (t + 1) / 4.0); var l := [Vector2(u.x, -.05), Vector2(u.x, u.y), Vector2(w.x, w.y), Vector2(w.x, -.05)]; quad(l.map(func(q): return at * Vector3(q.x, q.y, deep)), STONE[age]); _cut(l)
 		var c := (b - a).normalized() * .012; rod("cope", at * (a - c) - back + Vector3(0, .012, 0), at * (b + c) - back + Vector3(0, .012, 0))
-	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .06, WALL)))
-	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, WALL)))
-	else: add("rose", at * Transform3D(Basis.from_scale(Vector3(1, 1, 1) if n == 2 else Vector3(1.4, 1.4, 1)), Vector3(0, top_ * .42, WALL)))
-	for s in [-1, 1]: add("pinnacle", at * Transform3D(Basis(), Vector3(s * (n * .5 - .5 + WALL - .006), .02, WALL - .006)))
+	if n < 4 and top_ > .3: add("finial", at * Transform3D(Basis(), Vector3(0, top_ + .06, deep)))
+	if n == 1: add("lancet", at * Transform3D(Basis(), Vector3(0, .13, deep)))
+	else: add("rose", at * Transform3D(Basis.from_scale(Vector3(1, 1, 1) if n == 2 else Vector3(1.4, 1.4, 1)), Vector3(0, top_ * .42, deep)))
+	for s in [-1, 1]: add("pinnacle", at * Transform3D(Basis(), Vector3(s * (n * .5 - .5 + WALL - .006), .02, deep - .006)))
 func _details(all: Dictionary, z: float, off: Vector3, hs: Dictionary, open: Dictionary, bare: Dictionary, flat: Dictionary) -> void: # dormers, a chimney, and now and then a turret
 	var spots := []
 	for q in all: for k in 4:

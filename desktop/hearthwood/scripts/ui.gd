@@ -59,6 +59,21 @@ func costs(c: Dictionary, size := 18) -> HBoxContainer:
 	return h
 func panel(r := 12, x := 14, y := 7) -> PanelContainer: # the glass itself
 	var p := PanelContainer.new(); var s := box(GLASS, r, 0, BRASS, 2); s.content_margin_left = x; s.content_margin_right = x; s.content_margin_top = y; s.content_margin_bottom = y; p.add_theme_stylebox_override("panel", s); p.material = glass; return p
+var _hot := [] # glass you can click: it lights up under the mouse
+func opens(p: PanelContainer, f: Callable) -> void: # the click belongs to the glass, also when the page behind it changes at once
+	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; _hot.append(p)
+	p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: p.accept_event(); g.sound.play("click"); f.call_deferred())
+var _at := Vector2(-9, -9) # where the mouse is
+func _input(e: InputEvent) -> void: if e is InputEventMouseMotion: _at = e.position
+func _light_up() -> void:
+	_hot = _hot.filter(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion()); var over := get_viewport().gui_get_hovered_control()
+	for p: PanelContainer in _hot:
+		var on: bool = over == p or p.is_ancestor_of(over) if over else p.is_visible_in_tree() and p.get_global_rect().has_point(_at); if on == p.get_meta("lit", false): continue
+		p.set_meta("lit", on); var s: StyleBoxFlat = p.get_theme_stylebox("panel"); s.border_color = GOLD if on else BRASS; s.bg_color = Color(.42, .27, .13, .80) if on else GLASS
+var _clocks := [] # words that count down by themselves: [label, what it says now]
+func clock(l: Label, f: Callable) -> Label: l.text = f.call(); _clocks.append([l, f]); return l
+func _tick() -> void: _clocks = _clocks.filter(func(q): return is_instance_valid(q[0]) and not q[0].is_queued_for_deletion()); for q in _clocks: q[0].text = q[1].call()
+static func span(s: float) -> String: var n := ceili(s); return "%d:%02d" % [n / 60, n % 60]
 func tile(on := false, dim := false) -> Array: # styles of a card you can choose
 	return [["normal", box(Color(.45, .29, .10, .72) if on else Color(CARD, .25 if dim else .46), 11, 0, GOLD if on else LINE, 3 if on else 1)], ["hover", box(Color(.45, .29, .10, .72) if on else CARD2, 11, 0, GOLD if on else BRASS, 3 if on else 1)], ["pressed", box(CARD2, 11, 0, GOLD, 2)], ["disabled", box(Color(CARD, .25), 11, 0, Color(LINE, .12), 1)]]
 func card(w: int, h: int, f: Callable, on := false) -> Button:
@@ -69,13 +84,13 @@ func inside(b: Button, sep := 1, top := 6, bottom := 8) -> VBoxContainer: var c 
 # ---- over the map
 func _hud() -> void:
 	var top := row(8); top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.offset_left = 14; top.offset_right = -14; top.offset_top = 14; hud.add_child(top); top.minimum_size_changed.connect(_squeeze_top); _top = top
-	var p := panel(); bar = row(3); p.add_child(bar); top.add_child(p); p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: village_page()); p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; p.tooltip_text = "Your village in numbers"
+	var p := panel(); bar = row(3); p.add_child(bar); top.add_child(p); opens(p, village_page); p.tooltip_text = "Your village in numbers"
 	top.add_child(fill()); var q := panel(); var h := row(5); q.add_child(h); top.add_child(q); dial = Dial.new(); dial.custom_minimum_size = Vector2(94, 42); dial.sun = pic("sun", 10).texture; dial.moon = pic("moon", 10).texture; h.add_child(dial); h.add_child(gap(5))
 	var stop_ := key("II", "", "Pause (Space)", func(): g.set_speed(0 if g.speed else 1), 40); speeds.append(stop_); h.add_child(stop_)
 	h.add_child(gap(3)); chest_button = key("", "safe", "Your chest: it saves for the next hall", func(): hall(), 40); h.add_child(chest_button); book_button = key("", "book", "Recipe book", func(): recipes(), 40); h.add_child(book_button); map_button = key("", "compass", "Map of your land (M)", func(): land_map(), 40); h.add_child(map_button); h.add_child(key("", "camera", "Take a photo", func(): g.start_photo(), 40)); h.add_child(key("?", "", "Guide (G)", guide, 40)); h.add_child(key("", "gear", "Settings", settings, 40))
-	var left := col(6); left.position = Vector2(14, 80); hud.add_child(left); var gp := panel(10, 14, 5); var gc := col(4); gp.add_child(gc); goal = lab("", 19, INK, book); gc.add_child(goal); steps = row(6); gc.add_child(steps); left.add_child(gp); gp.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: _go_goal()); var np := panel(10, 12, 6); var nr := row(10); np.add_child(nr); news_pic = pic("w_guest", 52); nr.add_child(news_pic); news = low(lab("", 20, INK, book)); nr.add_child(news); left.add_child(np); np.visible = false
+	var left := col(6); left.position = Vector2(14, 80); hud.add_child(left); var gp := panel(10, 14, 5); var gc := col(4); gp.add_child(gc); goal = lab("", 19, INK, book); gc.add_child(goal); steps = row(6); gc.add_child(steps); left.add_child(gp); opens(gp, _go_goal); gp.tooltip_text = "Click to see more"; var np := panel(10, 12, 6); var nr := row(10); np.add_child(nr); news_pic = pic("w_guest", 52); nr.add_child(news_pic); news = low(lab("", 20, INK, book)); nr.add_child(news); left.add_child(np); np.visible = false
 	tracker = col(6); left.add_child(tracker); left.move_child(tracker, 1); left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gp.mouse_filter = Control.MOUSE_FILTER_STOP; np.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	np.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for x in [gp, np]: x.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	build = but("Build", func(): g.start_building(), "green", 27, "c_crafts"); hud.add_child(build); build.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); build.grow_horizontal = Control.GROW_DIRECTION_BOTH; build.grow_vertical = Control.GROW_DIRECTION_BEGIN; build.offset_bottom = -20; build.custom_minimum_size = Vector2(206, 62); build.reset_size()
 	get_viewport().size_changed.connect(func(): _squeeze(); _squeeze_shelf(); _squeeze_top()); shelf = PanelContainer.new(); shelf.minimum_size_changed.connect(_squeeze_shelf); shelf.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); shelf.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); shelf.grow_horizontal = Control.GROW_DIRECTION_BOTH; shelf.grow_vertical = Control.GROW_DIRECTION_BEGIN; shelf.offset_bottom = -14; shelf.visible = false; shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(shelf)
@@ -133,7 +148,7 @@ func refresh() -> void: # numbers in the bar
 		if nums.has(k): var d: float = v.made[k] - v.used[k]; nums[k][0].text = short(v.res[k]); nums[k][0].add_theme_color_override("font_color", BAD if v.res[k] < 1 and v.used[k] > 0 else (GOLD if v.full.has(k) else INK)); nums[k][1].text = "" if v.before else "full" if v.full.has(k) else ("" if absf(d) < .5 else ("%+d" % roundi(d) if absf(d) < 1000 else ("+" if d > 0 else "-") + "%.1fk" % (absf(d) / 1000))); nums[k][1].add_theme_color_override("font_color", GOLD if v.full.has(k) else (BAD if d < 0 else GOOD))
 	goal.get_parent().visible = v.goal < Defs.GOALS.size()
 	if v.goal < Defs.GOALS.size():
-		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text.replace("in your City Hall", "in your " + Defs.RANKS[maxi(3, v.rank)].hall)); var l := v.goal_steps(); if l.size() > 3: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
+		var gid: String = Defs.GOALS[v.goal].id; goal.text = "Next: " + ("Build your Village Hall" if gid == "hall" and v.rank == 0 and v.why_not("hall") == "" else "%s, for a %s" % [Efforts.ALL[gid].short, Defs.B[gid].name] if Efforts.open(v, gid) else Defs.GOALS[v.goal].text.replace("in your City Hall", "in your " + Defs.RANKS[maxi(3, v.rank)].hall)); var l := v.goal_steps(); if l.size() > 5: l = l.filter(func(q): return q[2] < q[3]) # only what is still missing
 		steps.visible = not l.is_empty()
 		if str(l) != _steps_was: # how far it is, right where you read it
 			_steps_was = str(l); for c in steps.get_children(): steps.remove_child(c); c.queue_free()
@@ -160,6 +175,7 @@ func forget_news(l: Array) -> void: # what they asked for is done
 	var faces := l.filter(func(t): return Efforts.ALL.has(t)).map(func(t): return Efforts.ALL[t].face); _line = _line.filter(func(q): return not q[2] in faces)
 	if faces.any(func(f): return news.text.begins_with(Efforts.ALL[l.filter(func(t): return Efforts.ALL.has(t) and Efforts.ALL[t].face == f)[0]].who)): _news_t = .01
 func _process(dt: float) -> void:
+	_light_up(); _tick()
 	news.get_parent().get_parent().modulate.a = move_toward(news.get_parent().get_parent().modulate.a, 0.0 if reveal.showing() else 1.0, dt * 5) # one thing at a time
 	if _news_t > 0 and not reveal.showing():
 		_news_t -= dt; _shown += dt; if not _line.is_empty() and _shown > 3.2: var q: Array = _line.pop_front(); _news_t = 0; say(q[0], q[1], q[2])
@@ -178,6 +194,8 @@ func _badges() -> void: # small pictures over a building that has something to t
 	elif not p.is_empty(): for k in Defs.FOLKS: if v.folk[k].step == 2 and v.the(Defs.FOLKS[k].embassy).is_empty(): at.home = [Defs.FOLKS[k].icon, Defs.FOLKS[k].name + " have a question", View.middle(p) + up, talk_home.bind(k)]
 	if not v.shop.is_empty() and not p.is_empty() and v.clock < .55 and v.played - v.shop.came > g.view.lane_long() / 1.4: at.shop = ["w_merchant", "The merchant is here", View.middle(p) + up + Vector3(0, .5, 0), merchant]
 	if not v.guest.is_empty(): at.guest = [Defs.FOLKS[v.guest.who].icon, "A guest " + Defs.FOLKS[v.guest.who].from, g.view.guest_at() + Vector3(0, .5, 0), talk_guest]
+	for o in v.b.values(): # every building site tells how long it takes
+		if o.has("todo") or Blocks.laying(o): at["site_%d" % o.id] = ["e_hammer" if o.has("todo") else "stone", "Your builders. Click to see more" if o.has("todo") else "A stone floor is being laid. Click to see more", View.middle(o) + Vector3(0, Mason.top(maxi(o.lv, o.todo.lv if o.has("todo") else 0)) + .5, 0), _to_plan.bind(o), until.bind(o)]
 	for k in Defs.RECIPES:
 		if v.stage(k) == "asks": var o := v.asker(k); if not o.is_empty(): at[k] = ["w_" + k, Defs.RECIPES[k].who + " has a wish", View.middle(o) + up + Vector3(.45 if o.type in ["bakery", "house"] else 0.0, 0, 0), talk_wish.bind(k)]
 	var n_ := 0
@@ -192,16 +210,20 @@ func _badges() -> void: # small pictures over a building that has something to t
 		if v.mine[i] == 2 and not v.the("find_" + v.kind_of(i)).is_empty(): at["land_%d" % i] = ["newland", "Move in here", View.middle(v.the("find_" + v.kind_of(i))) + Vector3(0, 3.0, 0), talk_land.bind(i)]
 		elif v.can_see(i) and v.scout.is_empty() and v.why_no_look(i).begins_with("You need") or v.can_see(i) and v.why_no_look(i) == "": var e: Array = g.view.edge_of(i); var p2: Vector2 = e[0].lerp(e[1], .74); at["cloud_%d" % i] = ["spyglass", "What lies under these clouds?", Vector3(p2.x, 2.0, p2.y), talk_scout.bind(i)]
 	if g.mode == "song": at = {}; for i in 7: at["song_%d" % i] = ["note", "", g.view.stone_at(i) + Vector3(0, 1.35, 0), g.sing.bind(i)]
-	for k in badges: if not at.has(k): badges[k].visible = false
+	for k in badges.keys(): if not at.has(k): badges[k].visible = false; if k.begins_with("site_"): badges[k].queue_free(); badges.erase(k)
 	var over_ := [goal.get_parent().get_parent(), news.get_parent().get_parent()].filter(func(c): return c.is_visible_in_tree()).map(func(c): return c.get_global_rect()) + tracker.get_children().map(func(c): return c.get_global_rect()) # what covers the map at the top left
 	for k in at:
 		if not badges.has(k):
 			var n := key("", at[k][0], at[k][1], func(): _badge(k), 60); hud.add_child(n); hud.move_child(n, 0); badges[k] = n
 			for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = n.get_theme_stylebox(q); x.set_corner_radius_all(30); x.bg_color = Color(.13, .08, .05, .86) if q == "normal" else Color(.36, .23, .12, .95); x.border_color = GOLD; x.set_border_width_all(2)
-		var b: Button = badges[k]; b.set_meta("go", at[k][3]); b.tooltip_text = at[k][1]; (b.get_child(0) as TextureRect).texture = pic(at[k][0], 10).texture; b.visible = g.mode in ["look", "song"] and at[k][2].is_finite()
+		var b: Button = badges[k]; b.set_meta("go", at[k][3]); b.tooltip_text = at[k][1]; (b.get_child(0) as TextureRect).texture = pic(at[k][0], 10).texture; b.visible = g.mode in ["look", "song"] and at[k][2].is_finite(); if at[k].size() > 4: _under(b, at[k][4].call())
 		if not b.visible: continue
 		b.position = g.view.cam.unproject_position(at[k][2]) - Vector2(30, 64 + 3 * sin(Time.get_ticks_msec() * .004)); if k.begins_with("ask_"): b.position = b.position.clamp(Vector2(400, 84), hud.size - Vector2(80, 170)) # who asks for you waits at the edge of the screen
 		b.visible = hud.get_rect().grow(-4).encloses(b.get_rect()) and b.position.y > 76 and not over_.any(func(r): return r.intersects(b.get_rect())) and not (side.visible and side.get_rect().intersects(b.get_rect())) and not (talk.visible and talk.get_rect().intersects(b.get_rect()))
+func _under(b: Button, s: String) -> void: # a few words below a badge
+	var p: PanelContainer = b.get_node_or_null("words")
+	if p == null: p = PanelContainer.new(); p.name = "words"; var x := box(Color(.13, .08, .05, .92), 9, 0, GOLD, 1); x.content_margin_left = 8; x.content_margin_right = 8; p.add_theme_stylebox_override("panel", x); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(mid(lab("", 18, INK, textb))); b.add_child(p)
+	(p.get_child(0) as Label).text = s; p.reset_size(); p.position = Vector2(30 - p.size.x / 2, 50)
 func _badge(k: String) -> void: (badges[k].get_meta("go") as Callable).call()
 # ---- small bubbles that lead you to what is new: ! on a button, a number on a tab, ! on the card
 func bubble(b: Control, s: String, dx := 0, dy := 0) -> void:
@@ -221,8 +243,10 @@ func _bubbles() -> void:
 # ---- somebody asks you for something, and at the end there is a new building
 func talk_effort(t: String) -> void:
 	var v: Village = g.v; if not Efforts.open(v, t): return
-	var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; q.new = false; var c := _talk(e.face, e.who, e.ask); var h := row(10); c.add_child(h); h.add_child(pic(e.tool, 42)); h.add_child(low(lab(e.short, 21, INK, bold))); h.add_child(low(lab(progress(t), 21, GOLD, textb))); h.add_child(gap(8)); h.add_child(low(lab("at" if t.begins_with("find_") else "for a", 18, SOFT))); h.add_child(pic(t + "_1", 46)); h.add_child(low(lab(Defs.B[t].name, 19, SOFT)))
+	var e: Dictionary = Efforts.ALL[t]; var q: Dictionary = v.tasks[t]; q.new = false; var c := _talk(e.face, e.who, e.ask); var h := row(10); c.add_child(h); h.add_child(pic(e.tool, 42)); h.add_child(low(lab(e.short, 21, INK, bold))); if e.kind != "evening": h.add_child(low(lab(progress(t), 21, GOLD, textb)))
+	h.add_child(gap(8)); h.add_child(low(lab("at" if t.begins_with("find_") else "for a", 18, SOFT))); h.add_child(pic(t + "_1", 46)); h.add_child(low(lab(Defs.B[t].name, 19, SOFT)))
 	if e.kind == "goods": var r := row(8); c.add_child(r); for k in Defs.RES: if k != "gold" and (v.res[k] >= 1 or v.made[k] > 0): r.add_child(pic(k, 30)); r.add_child(low(lab("%d" % v.res[k], 19, GOOD if v.res[k] >= e.each else INK, textb))); r.add_child(gap(6))
+	if e.kind == "evening": _evening(t, c)
 	var why := Efforts.why_not(v, t); var f := row(10); c.add_child(f)
 	match e.kind:
 		"spots": f.add_child(but("Show me where", func(): show_work(t), "green", 22))
@@ -234,12 +258,16 @@ func talk_effort(t: String) -> void:
 	Guide.ask(self, f, Guide.about(t), func(): close(); talk_effort(t))
 	if why != "": f.add_child(low(lab(why + ".", 18, BAD, book)))
 	refresh()
+func _evening(t: String, c: VBoxContainer) -> void: # how happy they have to be, how long it has lasted, and what it waits for
+	var v: Village = g.v; var need: int = Efforts.ALL[t].happy; var r := row(10); c.add_child(r); var bar_ := meter(v.tasks[t].get("t", 0.0), Efforts.EVENING, 20); r.add_child(pic("moon", 32)); r.add_child(bar_); r.add_child(low(clock(lab("", 19, INK, textb), func(): bar_.value = v.tasks.get(t, {}).get("t", 0.0); return progress(t) if Efforts.open(v, t) else "")))
+	var h := row(9); c.add_child(h); h.add_child(pic("joy", 28)); var l := low(lab("", 19, INK)); h.add_child(l)
+	clock(l, func(): l.add_theme_color_override("font_color", GOOD if v.happy >= need else BAD); return "Happiness %d, and %d is enough. " % [v.happy, need] + ("It counts right now!" if v.clock >= .68 else "It begins at sunset.") if v.happy >= need else "Happiness %d of %d. %s" % [v.happy, need, "As soon as it is there, it counts." if v.clock >= .68 else "You have time until the evening, and every evening counts."])
 func progress(t: String) -> String:
 	var v: Village = g.v; var e: Dictionary = Efforts.ALL[t]
 	match e.kind:
 		"fill": return "%d of %d" % [v.res[e.what], v.room_for(e.what)]
 		"give": var k: String = e.cost.keys()[0]; return "%d of %d" % [mini(int(v.res[k]), e.cost[k]), e.cost[k]]
-		"evening": return ("%d of %d, until midnight" if v.tasks[t].on else "%d of %d") % [v.happy, e.happy]
+		"evening": return "%s of %s" % [span(v.tasks[t].get("t", 0.0)).replace("0:00", "0"), span(Efforts.EVENING)]
 	return "%d of %d" % [Efforts.have(v, t), Efforts.need(v, t)]
 func show_work(t: String) -> void: # the map moves to the nearest place where you can work
 	close_talk(); var v: Village = g.v; if not Efforts.open(v, t): return
@@ -338,7 +366,7 @@ func _wants(k: String, size := 20) -> VBoxContainer: # every part of a wish with
 var _all := false # every wish at the side, or only the one that matters most
 func _row(f := Callable()) -> Array: # one line at the side: [the glass, what is inside]
 	var b := panel(10, 9, 5); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; var h := row(8); b.add_child(h)
-	if f.is_valid(): b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.gui_input.connect(func(x): if x is InputEventMouseButton and x.pressed and x.button_index == 1: g.sound.play("click"); f.call())
+	if f.is_valid(): opens(b, f)
 	return [b, h]
 func _track() -> void: ladder(); _track_()
 func _track_() -> void: # what you said yes to stays in sight: the most important one, and the others behind a small button
@@ -346,7 +374,10 @@ func _track_() -> void: # what you said yes to stays in sight: the most importan
 	for c in tracker.get_children(): tracker.remove_child(c); c.queue_free()
 	if not v.scout.is_empty(): var r := _row(); r[1].add_child(pic("w_scout", 46)); r[1].add_child(pic("cloud", 34)); var left_ := maxi(0, int(v.scout.back - v.played)); r[1].add_child(low(lab("back in %d:%02d" % [left_ / 60, left_ % 60] if left_ else "is back!", 19, INK, textb))); l.append([1, r[0]])
 	if not v.feast.is_empty() and not v.feast.on: var r := _row(); r[1].add_child(pic(Defs.FEASTS[v.feast.kind].icon, 38)); r[1].add_child(low(lab(Defs.FEASTS[v.feast.kind].name + ", this evening", 19, GOLD, textb))); l.append([2, r[0]])
-	if not v.plans.is_empty(): var o: Dictionary = v.b[v.plans[0]]; var r := _row(func(): _to_plan(o)); r[1].add_child(pic("e_hammer", 38)); r[1].add_child(low(lab("%d of %d" % [o.todo.n, Blocks.units(o)] + (", and %d more" % (v.plans.size() - 1) if v.plans.size() > 1 else ""), 19, INK, textb))); if v.plans.all(func(i): return v.b[i].todo.get("wait", "") != ""): r[1].add_child(low(lab("They need more " + _lacks(o), 17, BAD, book))); r[0].tooltip_text = "Your builders"; l.append([1, r[0]])
+	var due := v.b.values().filter(func(o): return Blocks.laying(o)); if v.plans.is_empty() and not due.is_empty(): var o: Dictionary = due[0]; var r := _row(func(): _to_plan(o)); r[1].add_child(pic("stone", 38)); r[1].add_child(low(clock(lab("", 19, INK, textb), func(): return until(o)))); r[0].tooltip_text = "A stone floor is being laid"; l.append([1, r[0]])
+	if not v.plans.is_empty():
+		var o: Dictionary = v.b[v.plans[0]]; var r := _row(func(): _to_plan(o)); r[1].add_child(pic("e_hammer", 38)); r[1].add_child(low(clock(lab("", 19, INK, textb), func(): return until(o)))); r[0].tooltip_text = "Your builders"; l.append([1, r[0]])
+		if v.plans.size() > 1: r[1].add_child(low(lab("and %d more" % (v.plans.size() - 1), 17, SOFT)))
 	for t in v.tasks:
 		if not Efforts.open(v, t) or v.goal < Defs.GOALS.size() and Defs.GOALS[v.goal].id == t: continue # the goal above says it already
 		var e: Dictionary = Efforts.ALL[t]; var r := _row(func(): talk_effort(t)); r[1].add_child(pic(e.face, 46)); r[1].add_child(pic(e.tool, 34)); r[1].add_child(low(lab(progress(t), 19, INK, textb))); r[0].tooltip_text = "%s, for a %s" % [e.short, Defs.B[t].name]; if v.tasks[t].new: r[1].add_child(low(lab("New", 17, GOLD, bold)))
@@ -364,6 +395,7 @@ func _track_() -> void: # what you said yes to stays in sight: the most importan
 # ---- the shelf
 var _cards := []
 func shown(t: String) -> bool: # there is only one hall, and friends bring their buildings later
+	if t == "hall" and g.v.why_not(t) != "": return false # only once it can really be built
 	var f: Dictionary = Defs.B[t]; return (g.v.opened(t) or _soon(t)) and f.cat == cat and not (f.get("one", false) and g.v.count(t, false) > 0) and (not f.has("folk") or f.friend <= maxi(0, g.v.folk[f.folk].step - 1))
 func _soon(t: String) -> bool: # what opens next is already there, but locked
 	if not Defs.OPENS.has(t): return false # a recipe comes from the book
@@ -410,7 +442,7 @@ func _draft_row(foot: HBoxContainer) -> void: # rectangles: how high, what it co
 		if d.tall > 1: var o := but("Open below", func(): g.set_open(not d.open), "gold" if d.open else "brown", 18); o.tooltip_text = "Only the top story, on pillars. Streets, canals and grass go on under it."; foot.add_child(low(o))
 	var c := d.cost(); if not c.is_empty(): foot.add_child(low(costs(c, 17)))
 	var u := but("Undo", func(): g.draft.undo(); g._mark = ""; show_shelf(), "brown", 19); u.disabled = d.turns.is_empty() and d.corner == Draft.NOWHERE; foot.add_child(low(u))
-	var n := d.cells.size(); var ok := but({"trim": "Take off %d", "deck": "Build %d"}.get(d.kind, "Build %d blocks") % n, func(): g.make_draft(), "red" if d.kind == "trim" else "green", 21); ok.disabled = n == 0 or d.why() != ""; foot.add_child(low(ok)); foot.add_child(low(but("Done", func(): g.stop_building(), "brown", 19)))
+	var n := d.fresh() if d.kind == "big" and d.fresh() else d.cells.size(); var ok := but({"trim": "Take off %d", "deck": "Build %d"}.get(d.kind, "Build %d blocks") % n, func(): g.make_draft(), "red" if d.kind == "trim" else "green", 21); ok.disabled = n == 0 or d.why() != ""; foot.add_child(low(ok)); foot.add_child(low(but("Done", func(): g.stop_building(), "brown", 19)))
 var _ladder: PanelContainer; var _rungs := []
 func ladder() -> void: # how high you look: everything above turns into glass
 	if _ladder == null:
@@ -525,18 +557,20 @@ func show_side(o: Dictionary) -> void:
 	if g.v.why_no_remove(o) != "": c.add_child(mid(para(g.v.why_no_remove(o) + ", so it stays as it is.", 17, SOFT))); return
 	var sure := [false]; var rm := but("Demolish", func(): pass, "red", 20); f.add_child(rm); rm.pressed.connect(func(): _sure(sure, rm, func(): g.take_away(o))); c.add_child(mid(lab(_back_text(o), 16, SOFT)))
 func fact(icon: String, s: String, c := INK) -> HBoxContainer: var h := row(9); h.add_child(low(pic(icon, 28))); var l := para(s, 19, c); h.add_child(low(wide(l))); return h
+static func amount(x: float) -> String: return str(roundi(x)) if absf(x - roundf(x)) < .05 or x >= 100 else "%.1f" % x
 func _makes(f: Dictionary, size := 20) -> HBoxContainer:
 	var l := row(6); l.alignment = BoxContainer.ALIGNMENT_CENTER
 	for k in f.get("uses", {}): l.add_child(pic(k, size + 14)); l.add_child(low(lab(str(roundi(f.uses[k])), size, INK, textb)))
 	if f.has("uses"): l.add_child(low(lab("become", size - 2, SOFT)))
-	for k in f.get("makes", {}): l.add_child(pic(k, size + 14)); l.add_child(low(lab(str(roundi(f.makes[k])), size, INK, textb)))
+	for k in f.get("makes", {}): l.add_child(pic(k, size + 14)); l.add_child(low(lab(amount(f.makes[k]), size, INK, textb)))
 	l.add_child(low(lab("a minute", size - 2, SOFT))); return l
 func _work(o: Dictionary, c: VBoxContainer) -> void:
 	var v: Village = g.v; var f: Dictionary = Defs.B[o.type]; var w: Dictionary = v.work.get(o.id, {}); c.add_child(para(f.text, 19, SOFT))
 	if f.has("makes"):
-		var f_ := f.duplicate(true); for k in f_.makes: f_.makes[k] *= v.more_people() if f.cat == "land" else 1.0
-		c.add_child(_makes(f_))
-	if Efforts.bonus(v, o) >= .01: c.add_child(fact(Efforts.GOOD[o.type][0], Efforts.praise(v, o), GOOD))
+		var good := 1.0 + Efforts.bonus(v, o); var f_ := f.duplicate(true); for k in f_.makes: f_.makes[k] *= (v.more_people() if f.cat == "land" else 1.0) * good
+		c.add_child(_makes(f_)); if good > 1.0: var k: String = Efforts.GOOD[o.type][2]; c.add_child(fact(Efforts.GOOD[o.type][0], "This place is %s: %s %s of it come from here (+%d%%)" % [Efforts.GOOD[o.type][1], amount(f_.makes[k] - f.makes[k]), k, roundi((good - 1) * 100)], GOOD))
+		if w.get("w", 0.0) > 0.0 and absf(w.w - 1.0) > .04: # too few workers, or a law
+			var now_: Array = f_.makes.keys().map(func(k): return "%s %s" % [amount(f_.makes[k] * w.w), Defs.RES_NAMES[k].to_lower()]); c.add_child(fact("people" if w.w < 1.0 else "law", "Right now it is %s%s a minute" % ["only " if w.w < 1.0 else "", " and ".join(now_)], GOLD))
 	if f.has("workers"): c.add_child(fact("people", "Workers: %d of %d" % [v.staff().get(o.id, 0), f.workers]))
 	if f.has("people"): c.add_child(fact("people", "Home for %d, and they do all the work" % f.people))
 	if v.stat(o, "joy") > 0: c.add_child(fact("joy", "Makes people happier (+%d of %d)" % [roundi(v.stat(o, "joy") * v.care(o)), roundi(v.stat(o, "joy"))] + (". They are used to it by now: look after your places, under the heart above." if v.care(o) < .8 else "")))
@@ -564,16 +598,23 @@ func _work(o: Dictionary, c: VBoxContainer) -> void:
 		var two := col(0); var a := para(Defs.B[k].name, 16); a.custom_minimum_size.x = 118; two.add_child(a); a = para("with %s" % Defs.a(other), 14, SOFT); a.custom_minimum_size.x = 118; two.add_child(a); r.add_child(low(two))
 	if known.size() < some.size(): c.add_child(para("Hold it beside other buildings and watch for a glow.", 18, SOFT))
 func _to_plan(o: Dictionary) -> void: if g.v.b.has(o.id): g.view.goto = View.middle(o); building(o)
+func until(o: Dictionary) -> String: # how long the builders still need, or what they wait for
+	if not o.has("todo") and not Blocks.laying(o): return "Ready"
+	return "Needs " + _lacks(o) if o.has("todo") and o.todo.get("wait", "") != "" and _lacks(o) != "" else span(Blocks.time_left(g.v, o))
+func _finish_now(o: Dictionary, c: VBoxContainer) -> void: # a fair price in gold from the game, and it stands there
+	var v: Village = g.v; var cost := Blocks.hurry_cost(v, o); var h := row(8); c.add_child(h); var why := v.missing(cost); var b := but("Finish now", func(): if Blocks.hurry(v, o): g.sound.play("coins"); show_side(o), "gold", 19); b.disabled = why != ""; b.tooltip_text = "%d gold for every second you don't have to wait%s" % [Blocks.HURRY, ", and what the builders still need" if o.has("todo") else ""]; h.add_child(wide(b)); h.add_child(low(costs(cost, 16)))
+	if why != "": c.add_child(para(why + ", or just wait.", 17, SOFT))
 func _lacks(o: Dictionary) -> String: # what the next block waits for
 	var c := Blocks.unit_cost(g.v, o, o.todo.n); for k in c: if g.v.res[k] < c[k]: return Defs.RES_NAMES[k].to_lower()
 	return ""
+func _ready_in(o: Dictionary, icon: String) -> HBoxContainer: var r := fact(icon, "", INK); var l: Label = r.get_child(1); clock(l, func(): var s := until(o); return s if s == "Ready" else ("The builders wait" if s.begins_with("Needs") else "Ready in " + s)); return r
 func _free_home(o: Dictionary, c: VBoxContainer) -> void: # a house of any shape
 	_roofs(o, c); var v: Village = g.v; var n: int = o.cells.size()
 	if n: c.add_child(mid(lab("%d block%s, %s" % [n, "" if n == 1 else "s", "one story" if o.lv == 1 else "%d stories" % o.lv], 18, SOFT))); c.add_child(fact("people", "Room for %d people" % v.room(o))); c.add_child(fact("gold", "Each pays %.1f a minute" % v.pays(o) + (", when somebody in the family has work" if v.busy() < 1 else "")))
 	if not v.connected(o): c.add_child(fact("road", Canals.trouble(v, o) + ", so nobody lives here.", BAD))
 	c.add_child(rule())
 	if o.has("todo"):
-		var all := Blocks.units(o); c.add_child(fact("e_hammer", "Your builders: %d of %d" % [o.todo.n, all])); c.add_child(meter(o.todo.n, all)); if o.todo.get("wait", "") != "": c.add_child(fact(_what(o), "They wait for more %s. You can do something else meanwhile." % _lacks(o), BAD))
+		var all := Blocks.units(o); c.add_child(_ready_in(o, "e_hammer")); var m_ := meter(o.todo.n, all); m_.tooltip_text = "%d of %d blocks" % [o.todo.n, all]; c.add_child(m_); _finish_now(o, c); if o.todo.get("wait", "") != "": c.add_child(fact(_what(o), "They wait for more %s. You can do something else meanwhile." % _lacks(o), BAD))
 		if v.plans.size() > 1 and v.plans[0] != o.id: c.add_child(but("Build this one first", func(): Blocks.first(v, o.id); show_side(o), "green", 20))
 		c.add_child(but("Stop, and take the new part back", func(): Blocks.drop(v, o); g.sound.play("demolish"); show_side(o), "brown", 19)); c.add_child(rule()); return
 	var grid := row(8); c.add_child(grid); grid.add_child(wide(but("Add blocks", func(): g.start_draft("big", o), "green", 19))); grid.add_child(wide(but("Take blocks off", func(): g.start_draft("trim", o), "brown", 19)))
@@ -581,7 +622,9 @@ func _free_home(o: Dictionary, c: VBoxContainer) -> void: # a house of any shape
 	if v.may_climb():
 		var tiles := Blocks.flat(Blocks.cells(o)).size()
 		if o.has("floor"):
-			c.add_child(fact("stone", "A stone floor of %d tiles lies on its roof" % tiles if o.get("laid", false) else "The floor will be ready in the morning", GOOD)); if Blocks.why_no_lift(v, o) == "": c.add_child(but("Take the floor away", func(): Blocks.lift(v, o); g.sound.play("demolish"); show_side(o), "brown", 19))
+			if Blocks.laying(o): c.add_child(para("A stone floor of %d tiles for its roof" % tiles, 18, SOFT)); c.add_child(_ready_in(o, "stone")); _finish_now(o, c)
+			else: c.add_child(fact("stone", "A stone floor of %d tiles lies on its roof" % tiles, GOOD))
+			if Blocks.why_no_lift(v, o) == "": c.add_child(but("Take the floor away", func(): Blocks.lift(v, o); g.sound.play("demolish"); show_side(o), "brown", 19))
 		else: _big_step(c, "Lay a stone floor", Blocks.floor_cost(o), Blocks.why_no_floor(v, o), func(): Blocks.lay(v, o); g.sound.play("slab"); show_side(o))
 	var ways := Blocks.arches(o).filter(func(q): return v.is_road(q.x, q.y) or v.is_canal(q.x, q.y)); if not ways.is_empty(): c.add_child(but("Close the tunnel", func(): v.clear(ways, g.view.wild_at); g.sound.play("demolish"); show_side(o), "brown", 19))
 	c.add_child(rule())
@@ -727,7 +770,7 @@ func recipes(sel := "") -> void:
 var _at_wonders := false # a City Hall shows two things: the way to the palace, and the wonders
 func hall() -> void:
 	var v: Village = g.v; v.see(["laws"]); var h := v.the("hall"); var none := h.is_empty(); var due: int = v.hall_due; var chest := none and not due; var b := open("Your chest" if chest else ("Your " + Defs.RANKS[due].hall if none else v.name_of(h)), 800 if chest else 1240); var r := row(28); b.add_child(r); var a := col(10); a.custom_minimum_size.x = 270; r.add_child(a); var p := pic("camp_1" if chest else "hall_%d" % (due if none else h.lv), 262); a.add_child(p)
-	a.add_child(mid(para("This chest stands in your camp. A tenth of your taxes and of your wood goes in by itself. It pays for every step on your way, and one day for your Village Hall." if chest else ("Your village was already a %s before there were halls, so this one is a gift. You only choose where it stands." % Defs.RANKS[due].name if none else "From under the golden dome you can see all your land at once." if v.phase >= 9 else Defs.RANKS[v.rank].text), 20, SOFT)))
+	a.add_child(mid(para("This chest stands in your camp. A tenth of your taxes and of your wood goes in by itself. It pays for every step on your way." if chest else ("Your village was already a %s before there were halls, so this one is a gift. You only choose where it stands." % Defs.RANKS[due].name if none else "From under the golden dome you can see all your land at once." if v.phase >= 9 else Defs.RANKS[v.rank].text), 20, SOFT)))
 	var stands := h if not none else v.the("camp")
 	if not stands.is_empty(): var mv := but("Move" if not chest else "Move the camp", func(): g.carry(stands), "brown", 20, "move"); mv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; a.add_child(mv)
 	r.add_child(rule(true)); var m := wide(col(9)); m.custom_minimum_size.x = 370; r.add_child(m); var next := v.rank + 1
@@ -759,7 +802,8 @@ func _step_page(m: VBoxContainer, chest: bool) -> void: # everything the next st
 	else: m.add_child(para("A tenth of your taxes, wood, stone and planks goes in by itself. Goals, recipes and helping people add a little more.", 18, SOFT))
 	m.add_child(rule()); m.add_child(lab("It brings", 20, SOFT)); for s in n.gives: m.add_child(fact("yes", s))
 	if not hall_: m.add_child(mid(para("It happens by itself, as soon as everything is there.", 18, GOLD))); return
-	var none := v.the("hall").is_empty(); m.add_child(_hall_button("Choose a place" if none else "Let it grow", v.why_not("hall") if none else v.why_no_hall(), _place_hall if none else func(): g.grow_hall()))
+	var none := v.the("hall").is_empty(); if none and v.why_not("hall") != "": m.add_child(mid(para("As soon as all of it is there, you choose a place for your Village Hall.", 18, GOLD))); return
+	m.add_child(_hall_button("Choose a place" if none else "Let it grow", v.why_not("hall") if none else v.why_no_hall(), _place_hall if none else func(): g.grow_hall()))
 func _wonders(m: VBoxContainer) -> void: # what comes after the biggest hall
 	var v: Village = g.v; if v.rank > 3: m.add_child(head("Wonders"))
 	m.add_child(para("There is only one of each in the whole world. The safe pays for them, and every people brings the plans for one.", 19, SOFT))
@@ -897,7 +941,8 @@ func way() -> void: # from a camp to an empire
 	h.add_child(rule(true)); var d := wide(col(8)); d.custom_minimum_size.x = 350; d.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(d)
 	if v.phase >= Defs.PHASES.size() - 1: d.add_child(mid(para("From a tent to an empire! There is nothing left to become, and so much left to build.", 21))); return
 	var n: Dictionary = Defs.PHASES[v.phase + 1]; d.add_child(head(("To become an " if n.name[0] in "AEIOU" else "To become a ") + n.name))
-	for q in v.needs(v.phase + 1):
+	var list := v.needs(v.phase + 1); if v.rank == 0 and list[0][0] == "hall_1": list.append(list.pop_front()); list[-1][1] = "Then build the Village Hall"
+	for q in list:
 		var l := row(9); l.add_child(pic(q[0], 34)); l.add_child(low(wide(lab(q[1], 19)))); l.add_child(low(lab("%d of %d" % [q[2], q[3]], 19, GOOD if q[2] >= q[3] else INK, textb))); if q[2] >= q[3]: l.add_child(low(pic("yes", 20)))
 		d.add_child(l)
 	if v.step or n.need[0][0] == "hall": var go := but("Look into the chest" if v.rank == 0 else "Look into the safe", func(): hall(), "green", 20, "safe"); d.add_child(go)

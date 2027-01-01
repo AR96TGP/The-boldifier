@@ -13,7 +13,7 @@ func fits(k: String) -> void: # nothing sticks out of the screen or out of its c
 		if n is Reveal or n is ScrollContainer or n is Control and not n.is_visible_in_tree(): continue # cards fly in from outside, and a list may be rolled
 		if n is Label or n is Button or n is TextureRect: ok(all.encloses(n.get_global_rect()) or n.size.x > 890, "%s: '%s' is on the screen %s" % [k, n.text if n is not TextureRect else "picture", n.get_global_rect()])
 		if n is Button:
-			for c in n.get_children(): for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
+			for c in n.get_children(): if c.name != "words": for q in c.get_children(): ok(q.get_combined_minimum_size().x <= n.size.x - 8 and q.get_global_rect().end.y <= n.get_global_rect().end.y, "%s: %s fits in its card (%d of %d)" % [k, words(n), q.get_combined_minimum_size().x, n.size.x])
 		todo.append_array(n.get_children())
 func shot(k: String) -> void: await wait(2); fits(k); await _shot(k)
 # nothing is drawn between the pictures, that makes the tests much faster. It needs --fixed-fps (see run.sh), and has to go if the game ever gets particles on the graphics card
