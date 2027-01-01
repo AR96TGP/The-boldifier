@@ -1,5 +1,5 @@
-# Roof joins (experiment, NOT in the game)
-**The owner chose `a`, the stone gable, on 2027-01-01.** It goes into the game when the owner says go.
+# Roof joins (the experiment behind the stone gable)
+**The owner chose `a`, the stone gable, on 2027-01-01.** In the game since 0.12 (`scripts/mason.gd`), without `b`, `c` and the switch `JOIN`.
 
 A pointed part (up to 3 wide) that meets a flat part (4 by 4 and more) gets bare patches today. Cause: `Mason.roof` treats the house as one surface of heights, so the slope falls from 1.42 to .20 within half a tile. Those triangles lie in no even slope, no tiled part fits, and `_slope` fills them with a plain quad. In `plain.gd` 75 of 114 random houses with a flat part have such patches, none of the 62 without one.
 

@@ -6,7 +6,7 @@ func _init() -> void:
 		if OS.has_environment("PART") and Defs.RECIPES.keys().find(k) % 2 != int(OS.get_environment("PART")): continue
 		var of: Array = Defs.RECIPES[k].of; var all := 0; var good := 0; var off := 0.0
 		for s in [42, 7, 501, 3]:
-			var v := Village.new(s); v.rank = 3; for w in v.folk: v.folk[w].step = 3
+			var v := Village.new(s); v.rank = 4; v.phase = 9; for w in v.folk: v.folk[w].step = 3
 			var cx := int(v.land.start.x + Defs.MID); var cy := int(v.land.start.y + Defs.MID)
 			for g in v.res: v.res[g] = 9e9
 			for y in [-8, -3, 2, 7]: v.build_roads(range(-14, 15).map(func(i): return Vector2i(cx + i, cy + y)))
