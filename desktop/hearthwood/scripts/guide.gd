@@ -70,7 +70,7 @@ static func show(ui: UI, t := "", from := Callable()) -> void:
 	p.custom_minimum_size = Vector2(896, 336); p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; frame.add_child(p); c.add_child(frame)
 	var three := ui.row(22); c.add_child(three)
 	for n in 3:
-		var x := ui.wide(ui.row(11)); x.size_flags_stretch_ratio = 1; x.custom_minimum_size.x = 285; three.add_child(x); var dot := PanelContainer.new(); dot.add_theme_stylebox_override("panel", ui.box(Color(.80, .55, .20, .9), 17, 0, UI.GOLD, 1)); dot.custom_minimum_size = Vector2(34, 34); dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; var num := ui.mid(ui.lab(str(n + 1), 20, UI.INK, ui.textb)); num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; dot.add_child(num); x.add_child(dot); x.add_child(ui.wide(ui.para(q[4][n], 20)))
+		var x := ui.wide(ui.row(11)); x.size_flags_stretch_ratio = 1; x.custom_minimum_size.x = 285; three.add_child(x); var dot := PanelContainer.new(); dot.add_theme_stylebox_override("panel", ui.box(Color(.80, .55, .20, .9), 17, 0, UI.GOLD, 1)); dot.custom_minimum_size = Vector2(34, 34); dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; var num := ui.mid(ui.lab(str(n + 1), 20, UI.INK, ui.textb)); num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; dot.add_child(num); x.add_child(dot); var words := ui.wide(ui.para(q[4][n], 20)); words.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; x.add_child(words)
 	c.add_child(ui.fact("star", q[5], UI.GOOD)); c.add_child(ui.fill()); var f := ui.row(10); c.add_child(f)
 	var act := _act(ui, t) if real else []
 	if not act.is_empty(): f.add_child(ui.but(act[0], func(): _there(ui, act[1]), "green", 21))
