@@ -1,4 +1,6 @@
 # Roof joins (experiment, NOT in the game)
+**The owner chose `a`, the stone gable, on 2027-01-01.** It goes into the game when the owner says go.
+
 A pointed part (up to 3 wide) that meets a flat part (4 by 4 and more) gets bare patches today. Cause: `Mason.roof` treats the house as one surface of heights, so the slope falls from 1.42 to .20 within half a tile. Those triangles lie in no even slope, no tiled part fits, and `_slope` fills them with a plain quad. In `plain.gd` 75 of 114 random houses with a flat part have such patches, none of the 62 without one.
 
 `mason.patch` (for `hearthwood/scripts/mason.gd` of 0.11.2) gives the flat part and every pointed part a roof of their own (`pieces`). With `JOIN` in the environment: `a` stone gable, `b` tiled slope, `c` the longest pointed roof runs on across the flat part; empty is today. No bare patches in any of the three.
